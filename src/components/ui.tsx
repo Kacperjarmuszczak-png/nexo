@@ -1,10 +1,10 @@
 import { type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type TextInputProps, type ViewStyle, type StyleProp } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { GlowBackground } from './GlowBackground';
 import { HeaderPill } from './HeaderPill';
-import { TAB_BAR_SPACE } from './TabBar';
+import { bottomOffset, tabBarSpace } from './TabBar';
 export { Chip } from './ui-chip';
 import { T } from './Text';
 
@@ -14,28 +14,47 @@ export function Footer() {
   return <T variant="small" style={{ textAlign: 'center', marginTop: space.sm, fontSize: 12 }}>{FOOTER_TEXT}</T>;
 }
 
+/** Wysokość górnej kapsułki „Nexo · widok” (patrz HeaderPill). */
+const PILL_HEIGHT = MIN_TOUCH + 12;
+
+/** Ile miejsca od góry zajmuje unosząca się kapsułka (dla list przewijanych pod nią). */
+export function headerSpace(insetTop: number): number {
+  return insetTop + space.sm + PILL_HEIGHT + space.lg;
+}
+
 /**
- * Ekran: tło z poświatą, górna pigułka „Nexo · widok”, treść (przewijana) i opcjonalna stopka
- * przypięta do dołu (np. „Dalej”). `tabBar` zostawia miejsce na pływający pasek zakładek.
+ * Ekran: tło z poświatą, górna kapsułka „Nexo · widok” unosząca się stale w tym samym miejscu
+ * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
+ * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
 export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false }: {
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
 }) {
-  const bottom = tabBar ? TAB_BAR_SPACE : 0;
+  const insets = useSafeAreaInsets();
+  const headerTop = insets.top + space.sm;
+  const contentTop = header ? headerSpace(insets.top) : insets.top + space.lg;
+  const nearBottom = bottomOffset(insets.bottom);
+  const bottom = tabBar ? tabBarSpace(insets.bottom) : 0;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgTop }}>
       <GlowBackground />
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-        {header ? <View style={styles.header}><HeaderPill title={header} menu={menu} /></View> : null}
-        {scroll ? (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingBottom: space.xl + (footer ? 0 : bottom) }, style]} keyboardShouldPersistTaps="handled">
-            {children}
-          </ScrollView>
-        ) : (
-          <View style={[styles.content, { flex: 1, paddingBottom: space.md + (footer ? 0 : bottom) }, style]}>{children}</View>
-        )}
-        {footer ? <View style={[styles.footer, { paddingBottom: (tabBar ? space.md : space.sm) + bottom }]}>{footer}</View> : null}
-      </SafeAreaView>
+      {scroll ? (
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={[styles.content, { paddingTop: contentTop, paddingBottom: space.xl + (footer ? 0 : bottom || nearBottom) }, style]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[styles.content, { flex: 1, paddingTop: contentTop, paddingBottom: space.md + (footer ? 0 : bottom || nearBottom) }, style]}>{children}</View>
+      )}
+      {footer ? <View style={[styles.footer, { paddingBottom: (tabBar ? space.md + bottom : nearBottom) }]}>{footer}</View> : null}
+      {header ? (
+        <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
+          <HeaderPill title={header} menu={menu} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -125,8 +144,8 @@ export function Stepper({ label, value, min, max, onChange }: { label: string; v
 }
 
 const styles = StyleSheet.create({
-  header: { paddingTop: space.md, paddingBottom: space.sm, paddingHorizontal: space.lg },
-  content: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  header: { position: 'absolute', left: space.lg, right: space.lg, alignItems: 'center', zIndex: 10 },
+  content: { paddingHorizontal: space.lg, gap: space.lg, width: '100%', maxWidth: 520, alignSelf: 'center' },
   footer: { paddingHorizontal: space.lg, paddingTop: space.sm, width: '100%', maxWidth: 520, alignSelf: 'center', gap: space.sm },
   input: {
     minHeight: MIN_TOUCH + 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass,

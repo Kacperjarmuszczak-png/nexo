@@ -5,7 +5,8 @@ import { RoundButton } from '../../components/bits';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
 import { T } from '../../components/Text';
-import { Chip, ErrorText, Field, Screen } from '../../components/ui';
+import { Chip, ErrorText, Field, Screen, headerSpace } from '../../components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { REPORT_REASONS, TEMPO_LABELS } from '../../content/copy';
 import { api, toNexoError, type Message, type ReportReason, type Spark } from '../../lib/api';
 import type { ConversationRules, Tempo } from '../../lib/matching';
@@ -42,6 +43,7 @@ export default function SparkScreen() {
   const [reason, setReason] = useState<ReportReason>('obrazliwe_tresci');
   const [details, setDetails] = useState('');
   const [inputHeight, setInputHeight] = useState<number>(MIN_TOUCH);
+  const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
 
   const loadSpark = useCallback(async () => {
@@ -142,8 +144,8 @@ export default function SparkScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bgTop }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen header="Iskra" scroll={false} footer={<><ErrorText>{error}</ErrorText>{input}</>}>
-        <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+      <Screen header="Iskra" scroll={false} style={{ paddingTop: 0 }} footer={<><ErrorText>{error}</ErrorText>{input}</>}>
+        <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md, paddingTop: headerSpace(insets.top) }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           <View style={{ alignItems: 'center', gap: space.sm }}>
             {/* Gdy rozmowa trwa, nagłówek jest mniejszy – więcej miejsca na wiadomości. */}
             <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: active ? 30 : 48, lineHeight: active ? 36 : 56, letterSpacing: active ? -0.6 : -1.2, color: colors.accent }}>To iskra.</T>
