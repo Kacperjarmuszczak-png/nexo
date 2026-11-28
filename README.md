@@ -25,6 +25,8 @@ npm run web          # albo: npm start → aplikacja Expo Go na telefonie
 
 **Strona demo:** https://kacperjarmuszczak-png.github.io/nexo/ – publikuje ją automatycznie `.github/workflows/pages.yml` po każdej zmianie na `master` (jednorazowo: Settings → Pages → Source: „GitHub Actions”; dla prywatnego repozytorium Pages wymaga płatnego planu GitHub albo repozytorium publicznego).
 
+**Na ekranie początkowym iPhone'a:** otwórz stronę w Safari → Udostępnij → „Do ekranu początkowego”. Nexo uruchamia się wtedy jak aplikacja (pełny ekran, ikona), a dane demo zostają w pamięci przeglądarki między uruchomieniami. Ikony generuje `node scripts/make-icons.js`.
+
 Paczkę do hostingu pod dowolną ścieżką buduje też `npm run build:demo` (wynik: `dist-demo/nexo.html` + pliki obok; działa pod dowolną ścieżką).
 
 Bez zmiennych `EXPO_PUBLIC_SUPABASE_*` aplikacja startuje w **trybie demo**: wszystko działa w pamięci, z tym samym algorytmem co serwer. Kod logowania w demo to `123456`. Osoby w Odkrywaj/Oczekujących to fikcyjne profile przykładowe.
