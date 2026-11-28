@@ -3,6 +3,7 @@ import {
   ageFromBirthdate,
   incompatibilityReason,
   isAdult,
+  isVisibleAsCandidate,
   orientationCompatible,
   type Gender,
 } from '../supabase/functions/_shared/matching/index.ts';
@@ -96,5 +97,28 @@ describe('filtry twarde', () => {
   });
   test('wykluczenia (decyzje, blokady, zgłoszenia, istniejące pary)', () => {
     expect(incompatibilityReason(a, b, new Set([b.id]))).toBe('excluded');
+  });
+});
+
+describe('karencja nowego konta (1 godzina)', () => {
+  const now = new Date('2027-04-01T12:00:00Z');
+  const a = person({ gender: 'kobieta', seeking: G('mezczyzna') });
+  const b = (minutesAgo: number) =>
+    person({ gender: 'mezczyzna', seeking: G('kobieta'), createdAt: new Date(now.getTime() - minutesAgo * 60_000).toISOString() });
+
+  test('konto młodsze niż godzina nie jest nikomu proponowane', () => {
+    expect(incompatibilityReason(a, b(59), new Set(), now)).toBe('too_new');
+    expect(isVisibleAsCandidate(b(0), now)).toBe(false);
+  });
+  test('po godzinie osoba trafia do propozycji', () => {
+    expect(incompatibilityReason(a, b(60), new Set(), now)).toBeNull();
+    expect(incompatibilityReason(a, b(24 * 60), new Set(), now)).toBeNull();
+  });
+  test('nowa osoba sama może już dostawać propozycje (karencja dotyczy tylko bycia proponowanym)', () => {
+    const fresh = { ...a, createdAt: now.toISOString() };
+    expect(incompatibilityReason(fresh, b(120), new Set(), now)).toBeNull();
+  });
+  test('brak daty założenia = konto traktowane jako starsze', () => {
+    expect(isVisibleAsCandidate({}, now)).toBe(true);
   });
 });

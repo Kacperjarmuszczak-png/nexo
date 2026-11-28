@@ -7,5 +7,5 @@
     "types": ["jest"]
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
-  "exclude": ["node_modules", "supabase/functions/discover", "supabase/functions/daily-suggestions", "supabase/functions/learn", "supabase/functions/delete-account", "supabase/functions/found-each-other", "supabase/functions/notify", "supabase/functions/_shared/deno"]
+  "exclude": ["node_modules", "supabase/functions/discover", "supabase/functions/suggestions", "supabase/functions/learn", "supabase/functions/delete-account", "supabase/functions/found-each-other", "supabase/functions/notify", "supabase/functions/_shared/deno"]
 }

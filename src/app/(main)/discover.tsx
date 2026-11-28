@@ -52,7 +52,7 @@ export default function Discover() {
   return (
     <Screen header="Odkrywaj" scroll={false} tabBar>
       {total ? <ProgressRow value={(seen + (card ? 1 : 0)) / total} label={card ? `Karta ${seen + 1} z ${total} · nowe` : `${total} z ${total}`} /> : null}
-      <Eyebrow>Nexo · propozycja dnia</Eyebrow>
+      <Eyebrow>Nexo · propozycje dla Ciebie</Eyebrow>
       {toast ? (
         <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.accent, padding: space.md, borderRadius: radius.md }}>
           <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }} onPress={() => router.push('/sparks')}>{toast}</T>
@@ -79,8 +79,8 @@ export default function Discover() {
           </SwipeCard>
         ) : (
           <View style={{ gap: space.md, marginTop: space.xxl }}>
-            <T variant="heading">Na dziś to wszyscy.</T>
-            <T variant="muted">Nexo szuka dalej w tle. Nowe propozycje pojawiają się raz dziennie w Oczekujących.</T>
+            <T variant="heading">Na razie to wszyscy.</T>
+            <T variant="muted">Nexo szuka na bieżąco. Gdy pojawi się ktoś, kto ma podobnie, zobaczysz go tutaj i w Oczekujących.</T>
             <Button title="Sprawdź jeszcze raz" variant="secondary" onPress={load} />
           </View>
         )}

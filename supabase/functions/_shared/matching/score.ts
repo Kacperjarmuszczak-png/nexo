@@ -49,6 +49,8 @@ export interface RankOptions {
   excluded?: ReadonlySet<string>;
   limit?: number;
   minScore?: number;
+  /** „Teraz” do reguły karencji nowych kont (domyślnie bieżący czas). */
+  now?: Date;
 }
 
 /** Filtry twarde → wynik iskry → sortowanie malejąco (remisy deterministycznie po id). */
@@ -61,7 +63,7 @@ export function rankCandidates(
   const meSide: ScoredSide = { model: myModel, vector: toVector(me.answers), tags: me.tags };
   const results: RankedCandidate[] = [];
   for (const { person, model } of pool) {
-    if (incompatibilityReason(me, person, opts.excluded) !== null) continue;
+    if (incompatibilityReason(me, person, opts.excluded, opts.now) !== null) continue;
     const s = spark(meSide, { model, vector: toVector(person.answers), tags: person.tags });
     if (s.score >= (opts.minScore ?? 0)) results.push({ id: person.id, ...s });
   }

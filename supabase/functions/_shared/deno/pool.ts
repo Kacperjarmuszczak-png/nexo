@@ -19,6 +19,7 @@ export interface PoolEntry {
 interface PoolRow {
   id: string;
   status: MatchPerson['status'];
+  created_at: string;
   gender: string;
   seeking: string[];
   age: number;
@@ -45,6 +46,7 @@ export async function loadPool(admin: SupabaseClient): Promise<PoolEntry[]> {
         gender: r.gender as Gender,
         seeking: r.seeking.filter(isGender),
         age: r.age,
+        createdAt: r.created_at,
         minAge: r.min_age,
         maxAge: r.max_age,
         answers: r.answers,

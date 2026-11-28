@@ -22,7 +22,7 @@ Wersja: szkic-2026-11
 1. Logowanie odbywa się za pomocą jednorazowego kodu wysyłanego na adres e-mail.
 2. Rejestracja obejmuje: potwierdzenie wieku, akceptację regulaminu, zapoznanie się z polityką prywatności, wyraźną zgodę na przetwarzanie danych o tym, kim jesteś i kogo szukasz (bez niej dopasowanie nie jest możliwe), uzupełnienie profilu, quiz (10 pytań) oraz trening (15 przesunięć na fikcyjnych profilach przykładowych).
 3. Nexo proponuje osoby wyłącznie wtedy, gdy obie strony szukają siebie nawzajem (płeć i to, kogo szukają) oraz mieszczą się w swoich przedziałach wieku.
-4. Nowe propozycje w sekcji „Oczekujące” pojawiają się raz dziennie.
+4. Nexo wyszukuje propozycje na bieżąco; pojawiają się w sekcji „Oczekujące”. Nowe konto jest proponowane innym osobom dopiero po upływie godziny od jego założenia, aby można było spokojnie uzupełnić profil.
 5. Rozmowa jest możliwa dopiero po **obopólnym zatwierdzeniu** („Iskra”) i ustaleniu przez obie osoby **zasad rozmowy** (tempo, zdjęcia, wideo). Obowiązują ostrożniejsze ustawienia z obu wyborów.
 6. Odrzucenie („nie mój typ”, „odrzuć”) nigdy nie jest widoczne dla drugiej osoby.
 

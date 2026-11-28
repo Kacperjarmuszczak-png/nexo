@@ -67,7 +67,7 @@ Nie sprzedajemy danych i nie przekazujemy ich reklamodawcom.
 
 - dane konta, profilu, odpowiedzi, wybory i rozmowy – do usunięcia konta;
 - dane szczególnej kategorii – do usunięcia konta albo wycofania zgody (co nastąpi wcześniej);
-- dzienne propozycje – wygasają po dobie i są usuwane;
+- propozycje oczekujące na decyzję – wygasają po 7 dniach i są usuwane;
 - zgłoszenia i decyzje moderacyjne – [okres do ustalenia, np. 12 miesięcy] od rozpatrzenia, w zakresie niezbędnym do ochrony użytkowników i obrony przed roszczeniami; po usunięciu konta osoby zgłaszającej jej identyfikator jest usuwany ze zgłoszenia;
 - kopie zapasowe – [okres rotacji u dostawcy, do potwierdzenia];
 - statystyka usunięć kont – bez danych osobowych.

@@ -66,7 +66,7 @@ export default function Settings() {
         <T variant="small">{me?.email ?? ''}</T>
       </GlassCard>
       <GlassCard>
-        <ToggleRow label="Powiadomienia" description="Nowe propozycje raz dziennie i nowe Iskry. Bez reklam." value={push} onChange={togglePush} />
+        <ToggleRow label="Powiadomienia" description="Nowe propozycje (najwyżej co kilka godzin) i nowe Iskry. Bez reklam." value={push} onChange={togglePush} />
       </GlassCard>
       <GlassCard style={{ gap: space.sm }}>
         <T variant="label">Nexo</T>
