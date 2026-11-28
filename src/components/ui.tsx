@@ -34,7 +34,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
         ) : (
           <View style={[styles.content, { flex: 1, paddingBottom: space.md + (footer ? 0 : bottom) }, style]}>{children}</View>
         )}
-        {footer ? <View style={[styles.footer, { paddingBottom: space.md + bottom }]}>{footer}</View> : null}
+        {footer ? <View style={[styles.footer, { paddingBottom: (tabBar ? space.md : space.sm) + bottom }]}>{footer}</View> : null}
       </SafeAreaView>
     </View>
   );

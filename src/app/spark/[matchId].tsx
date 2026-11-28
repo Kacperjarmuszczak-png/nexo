@@ -41,6 +41,7 @@ export default function SparkScreen() {
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState<ReportReason>('obrazliwe_tresci');
   const [details, setDetails] = useState('');
+  const [inputHeight, setInputHeight] = useState<number>(MIN_TOUCH);
   const scroll = useRef<ScrollViewInstance>(null);
 
   const loadSpark = useCallback(async () => {
@@ -72,6 +73,7 @@ export default function SparkScreen() {
     try {
       await api.sendMessage(matchId, body);
       setText('');
+      setInputHeight(MIN_TOUCH);
       if (!api.demo) setMessages(await api.listMessages(matchId));
     } catch (e) {
       const err = toNexoError(e);
@@ -129,10 +131,12 @@ export default function SparkScreen() {
         accessibilityLabel="Treść wiadomości"
         maxLength={2000}
         multiline
+        numberOfLines={1}
         onSubmitEditing={send}
-        style={{ flex: 1, minHeight: MIN_TOUCH + 12, maxHeight: 120, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.xl, paddingTop: 16, paddingBottom: 14, fontFamily: font.regular, fontSize: 17 }}
+        style={{ flex: 1, minHeight: MIN_TOUCH, height: inputHeight, maxHeight: 112, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingVertical: 10, fontFamily: font.regular, fontSize: 16, lineHeight: 22 }}
+        onContentSizeChange={(e) => setInputHeight(Math.min(112, Math.max(MIN_TOUCH, Math.ceil(e.nativeEvent.contentSize.height) + 2)))}
       />
-      {text.trim() ? <RoundButton icon="send" label="Wyślij" variant="accent" size={MIN_TOUCH + 12} onPress={send} /> : null}
+      {text.trim() ? <RoundButton icon="send" label="Wyślij" variant="accent" size={MIN_TOUCH} onPress={send} /> : null}
     </View>
   ) : undefined;
 
@@ -141,8 +145,9 @@ export default function SparkScreen() {
       <Screen header="Iskra" scroll={false} footer={<><ErrorText>{error}</ErrorText>{input}</>}>
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           <View style={{ alignItems: 'center', gap: space.sm }}>
-            <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 48, lineHeight: 56, letterSpacing: -1.2, color: colors.accent }}>To iskra.</T>
-            <T variant="muted">Ty i {spark?.name ?? '…'}. Ustalcie zasady rozmowy.</T>
+            {/* Gdy rozmowa trwa, nagłówek jest mniejszy – więcej miejsca na wiadomości. */}
+            <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: active ? 30 : 48, lineHeight: active ? 36 : 56, letterSpacing: active ? -0.6 : -1.2, color: colors.accent }}>To iskra.</T>
+            <T variant={active ? 'small' : 'muted'}>{active ? `Ty i ${spark?.name ?? '…'}` : `Ty i ${spark?.name ?? '…'}. Ustalcie zasady rozmowy.`}</T>
           </View>
 
           {choosing ? (
@@ -167,7 +172,7 @@ export default function SparkScreen() {
             </GlassCard>
           ) : spark ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm }}>
-              {ruleChips(spark.rules ?? rules).map((c) => <Chip key={c} label={c} selected={false} />)}
+              {ruleChips(spark.rules ?? rules).map((c) => <Chip key={c} label={c} selected={false} small={active} />)}
             </View>
           ) : null}
 
