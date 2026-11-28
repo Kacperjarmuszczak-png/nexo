@@ -51,7 +51,9 @@ extra = (
     f'    <link rel="apple-touch-icon" href="{base}/apple-touch-icon.png" />\n'
     f'    <link rel="manifest" href="{base}/manifest.webmanifest" />\n'
     '    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />\n'
-    '    <style>html, body { background: #120408; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }</style>\n'
+    '    <style>html, body { background: #120408; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }\n'
+    '      /* Strona nie może się przewijać jako całość (iOS podsuwa ją przy klawiaturze i nie wraca). */\n'
+    '      html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }</style>\n'
     '  </head>'
 )
 html = html.replace('</head>', extra, 1)
