@@ -23,7 +23,9 @@ npm install
 npm run web          # albo: npm start → aplikacja Expo Go na telefonie
 ```
 
-Wersję demo w przeglądarce, do pokazania innym, buduje `npm run build:demo` (wynik: `dist-demo/nexo.html` + pliki obok; działa pod dowolną ścieżką).
+**Strona demo:** https://kacperjarmuszczak-png.github.io/nexo/ – publikuje ją automatycznie `.github/workflows/pages.yml` po każdej zmianie na `main` (jednorazowo: Settings → Pages → Source: „GitHub Actions”; dla prywatnego repozytorium Pages wymaga płatnego planu GitHub albo repozytorium publicznego).
+
+Paczkę do hostingu pod dowolną ścieżką buduje też `npm run build:demo` (wynik: `dist-demo/nexo.html` + pliki obok; działa pod dowolną ścieżką).
 
 Bez zmiennych `EXPO_PUBLIC_SUPABASE_*` aplikacja startuje w **trybie demo**: wszystko działa w pamięci, z tym samym algorytmem co serwer. Kod logowania w demo to `123456`. Osoby w Odkrywaj/Oczekujących to fikcyjne profile przykładowe.
 
