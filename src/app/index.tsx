@@ -1,6 +1,6 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Logo } from '../components/Logo';
 import { T } from '../components/Text';
@@ -10,11 +10,16 @@ import { routeFor } from '../lib/routing';
 import { useSession } from '../lib/session';
 import { colors, font, space } from '../theme/tokens';
 
-/** 1. Start */
+/** 1. Start: RANDKI, monogram 2×2, „Ktoś, kto ma podobnie.” */
 export default function Start() {
   const router = useRouter();
   const { me, loading } = useSession();
   const focused = useIsFocused();
+  const { width } = useWindowDimensions();
+  // Rozmiary liczone z szerokości ekranu, żeby nic nie wychodziło poza wąski telefon.
+  const content = Math.min(width, 520) - 2 * space.lg;
+  const randki = Math.min(56, Math.floor(content / 6.2));
+  const headline = Math.min(32, Math.floor(content / 11));
 
   // Tylko gdy start jest na wierzchu – inaczej każde odświeżenie sesji przerzucałoby z innych ekranów.
   useEffect(() => {
@@ -23,7 +28,7 @@ export default function Start() {
 
   return (
     <Screen
-      style={{ paddingTop: space.xxl, gap: space.xl }}
+      style={{ flexGrow: 1, justifyContent: 'center' }}
       footer={
         <>
           <Button title="Zaczynamy" onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'signup' } })} />
@@ -33,16 +38,22 @@ export default function Start() {
         </>
       }
     >
-      <T accessibilityRole="header" style={{ fontFamily: font.thin, fontSize: 62, letterSpacing: 9, color: colors.accent, textAlign: 'center' }}>
-        RANDKI
-      </T>
-      <Logo size={360} />
-      <View style={{ gap: space.md }}>
-        <T style={{ fontFamily: font.bold, fontSize: 40, lineHeight: 46, letterSpacing: -1, color: colors.text }}>
-          Ktoś, kto ma{'\n'}
-          <T style={{ fontFamily: font.bold, fontSize: 40, lineHeight: 46, letterSpacing: -1, color: colors.accent }}>podobnie.</T>
+      <View style={{ alignItems: 'center', gap: space.xl }}>
+        <T
+          accessibilityRole="header"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1}
+          style={{ fontFamily: font.black, fontSize: randki, lineHeight: Math.round(randki * 1.2), letterSpacing: randki * 0.14, color: colors.text, textAlign: 'center', maxWidth: content }}
+        >
+          RANDKI
         </T>
-        <T variant="muted" style={{ fontSize: 17 }}>Nexo szuka za Ciebie. Ty tylko zatwierdzasz.</T>
+        <Logo size={Math.min(132, Math.floor(content * 0.4))} />
+        <T maxFontSizeMultiplier={1.2} style={{ fontFamily: font.bold, fontSize: headline, lineHeight: headline * 1.2, color: colors.text, textAlign: 'center', maxWidth: content }}>
+          Ktoś, kto ma podobnie.
+        </T>
+        <T variant="muted" maxFontSizeMultiplier={1.3} style={{ textAlign: 'center', maxWidth: Math.min(320, content) }}>
+          Podobne wartości, poczucie humoru i tempo poznawania się. Za darmo, bez ocen, bez płatnych funkcji.
+        </T>
       </View>
     </Screen>
   );
