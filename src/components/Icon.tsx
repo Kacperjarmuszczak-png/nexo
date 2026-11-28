@@ -1,0 +1,36 @@
+import { View } from 'react-native';
+import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import { colors } from '../theme/tokens';
+
+export type IconName =
+  | 'card' | 'chat' | 'list' | 'person' | 'star' | 'shield' | 'settings' | 'sun' | 'heart' | 'x'
+  | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'chevron-left' | 'send' | 'more' | 'spark';
+
+/** Proste, cienkie ikony liniowe (SVG), spójne z konturowym logo. */
+export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.8 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
+  const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+  // Owijka View (position: relative) – na webie inaczej szklane tło (absolute) przykrywa ikonę.
+  return (
+    <View style={{ width: size, height: size }} pointerEvents="none">
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
+      {name === 'card' && (<><Rect x="5" y="3" width="14" height="18" rx="2.5" {...p} /><Line x1="9" y1="12" x2="15" y2="12" {...p} /><Line x1="9" y1="16" x2="13" y2="16" {...p} /></>)}
+      {name === 'chat' && <Path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" {...p} />}
+      {name === 'list' && (<><Line x1="4" y1="7" x2="20" y2="7" {...p} /><Line x1="4" y1="12" x2="16" y2="12" {...p} /><Line x1="4" y1="17" x2="12" y2="17" {...p} /></>)}
+      {name === 'person' && (<><Circle cx="12" cy="8" r="4" {...p} /><Path d="M4.5 21c.6-4 3.8-6.5 7.5-6.5s6.9 2.5 7.5 6.5" {...p} /></>)}
+      {name === 'star' && <Path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" {...p} />}
+      {name === 'shield' && (<><Path d="M12 3l7.5 3v5.5c0 4.6-3.2 8-7.5 9.5-4.3-1.5-7.5-4.9-7.5-9.5V6z" {...p} /><Path d="M8.8 12l2.2 2.2 4.2-4.4" {...p} /></>)}
+      {name === 'settings' && (<><Circle cx="12" cy="12" r="3.2" {...p} />{[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const r = (a * Math.PI) / 180; return <Line key={a} x1={12 + Math.cos(r) * 6} y1={12 + Math.sin(r) * 6} x2={12 + Math.cos(r) * 8.6} y2={12 + Math.sin(r) * 8.6} {...p} />; })}</>)}
+      {name === 'sun' && (<><Circle cx="12" cy="12" r="4.2" fill={color} stroke="none" />{[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const r = (a * Math.PI) / 180; return <Line key={a} x1={12 + Math.cos(r) * 6.6} y1={12 + Math.sin(r) * 6.6} x2={12 + Math.cos(r) * 9.4} y2={12 + Math.sin(r) * 9.4} {...p} />; })}</>)}
+      {name === 'heart' && <Path d="M12 20s-7.5-4.6-9-9.6C2 6.9 4.4 4.5 7.2 4.5c2 0 3.6 1.2 4.8 3 1.2-1.8 2.8-3 4.8-3 2.8 0 5.2 2.4 4.2 5.9-1.5 5-9 9.6-9 9.6z" {...p} />}
+      {name === 'x' && (<><Line x1="6.5" y1="6.5" x2="17.5" y2="17.5" {...p} /><Line x1="17.5" y1="6.5" x2="6.5" y2="17.5" {...p} /></>)}
+      {name === 'chevron-down' && <Path d="M7 10l5 5 5-5" {...p} />}
+      {name === 'chevron-up' && <Path d="M7 14l5-5 5 5" {...p} />}
+      {name === 'chevron-right' && <Path d="M10 7l5 5-5 5" {...p} />}
+      {name === 'chevron-left' && <Path d="M14 7l-5 5 5 5" {...p} />}
+      {name === 'send' && <Path d="M4 12l16-7-6 16-2.5-6.5z" {...p} />}
+      {name === 'more' && (<><Circle cx="6" cy="12" r="1.3" fill={color} stroke="none" /><Circle cx="12" cy="12" r="1.3" fill={color} stroke="none" /><Circle cx="18" cy="12" r="1.3" fill={color} stroke="none" /></>)}
+      {name === 'spark' && <Path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18" {...p} />}
+    </Svg>
+    </View>
+  );
+}

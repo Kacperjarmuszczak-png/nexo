@@ -1,0 +1,72 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Eyebrow, RoundButton } from '../../components/bits';
+import { GlassCard } from '../../components/GlassCard';
+import { Icon } from '../../components/Icon';
+import { Portrait } from '../../components/Portrait';
+import { T } from '../../components/Text';
+import { ErrorText, Row, Screen } from '../../components/ui';
+import { api, toNexoError, type Card } from '../../lib/api';
+import { colors, font, radius, space } from '../../theme/tokens';
+
+/** 6. Oczekujące – propozycje znalezione automatycznie, raz dziennie. */
+export default function Pending() {
+  const router = useRouter();
+  const [cards, setCards] = useState<Card[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      api.getPending().then(setCards).catch((e) => setError(toNexoError(e).message));
+    }, []),
+  );
+
+  const decide = async (c: Card, decision: 'approve' | 'reject') => {
+    setCards((all) => all?.filter((x) => x.id !== c.id) ?? null);
+    try {
+      const { matchId } = await api.decide(c.id, decision);
+      setInfo(matchId ? `To iskra z ${c.name}! Zajrzyj do rozmów.` : decision === 'approve' ? `Zatwierdzone. Iskra pojawi się, gdy ${c.name} też zatwierdzi.` : null);
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
+
+  const n = cards?.length ?? 0;
+  return (
+    <Screen header="Oczekujące" tabBar>
+      <GlassCard padded={false} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.pill }}>
+        <Icon name="sun" size={30} color={colors.sun} />
+        <T style={{ fontFamily: font.bold, fontSize: 17, flex: 1 }}>Do zatwierdzenia</T>
+        <T variant="small" style={{ color: colors.textMuted, maxWidth: 130 }}>{n ? `${n} ${n === 1 ? 'nowa' : n < 5 ? 'nowe' : 'nowych'} · znalazł Nexo` : 'Nic nowego'}</T>
+      </GlassCard>
+      {info ? <T style={{ color: colors.accent }} accessibilityLiveRegion="polite">{info}</T> : null}
+      <ErrorText>{error}</ErrorText>
+      <Eyebrow>Pasują do Twojego typu</Eyebrow>
+      {(cards ?? []).map((c) => (
+        <GlassCard key={c.id} padded={false} style={{ padding: space.md }}>
+          <Row>
+            <Pressable
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}
+              accessibilityRole="button"
+              accessibilityLabel={`${c.name}, ${c.age}${c.city ? `, ${c.city}` : ''}, ${c.score} procent. Zobacz podobieństwo`}
+              onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } })}
+            >
+              <Portrait uri={c.photoUrl} hue={c.hue} style={{ width: 58, height: 58, borderRadius: radius.md }} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <T style={{ fontFamily: font.bold, fontSize: 19 }}>{c.name}, {c.age}</T>
+                <T variant="small" style={{ fontSize: 15 }}>
+                  {c.city ? `${c.city} · ` : ''}<T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 15 }}>{c.score}%</T>
+                </T>
+              </View>
+            </Pressable>
+            <RoundButton icon="x" label={`Odrzuć: ${c.name}`} onPress={() => decide(c, 'reject')} />
+            <RoundButton icon="heart" label={`Zatwierdź: ${c.name}`} variant="accent" onPress={() => decide(c, 'approve')} />
+          </Row>
+        </GlassCard>
+      ))}
+      <T variant="muted">{cards && cards.length === 0 ? 'Na dziś to wszystko. ' : ''}Nexo szuka dalej. Nowe propozycje raz dziennie.</T>
+    </Screen>
+  );
+}

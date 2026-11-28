@@ -1,0 +1,134 @@
+import type { ConversationRules, DisplayDimension, Gender, ProfileStatus } from '../matching';
+
+export type OnboardingStep = 'age' | 'profile' | 'quiz' | 'how' | 'training' | 'done';
+
+export interface Me {
+  id: string;
+  email?: string;
+  displayName: string | null;
+  bio: string | null;
+  city: string | null;
+  photoUrl: string | null;
+  status: ProfileStatus;
+  onboardingStep: OnboardingStep;
+  birthdate: string | null;
+  minAge: number;
+  maxAge: number;
+  gender: Gender | null;
+  seeking: Gender[];
+  answers: number[] | null;
+  tags: string[];
+  /** Wyuczony wektor „kogo szukam” (null przed treningiem). */
+  target: number[] | null;
+  likedTags: string[];
+  /** 0..1 – postęp poznawania typu. */
+  confidence: number;
+  samples: number;
+  /** Liczba przesunięć na profilach przykładowych. */
+  trainingCount: number;
+}
+
+export interface Card {
+  id: string;
+  name: string;
+  age: number;
+  bio: string | null;
+  city: string | null;
+  photoUrl: string | null;
+  /** Do rysowania portretu zastępczego, gdy brak zdjęcia. */
+  hue: number;
+  score: number;
+  breakdown: Record<DisplayDimension, number>;
+  sharedTags: string[];
+}
+
+export interface Spark {
+  matchId: string;
+  otherId: string;
+  name: string;
+  photoUrl: string | null;
+  hue: number;
+  status: 'rules_pending' | 'active' | 'closed';
+  myRulesSet: boolean;
+  rules: ConversationRules | null;
+  score: number | null;
+  /** Kto zaproponował „Znaleźliśmy się” (null = nikt). */
+  foundRequestBy: string | null;
+}
+
+export interface Message {
+  id: string;
+  matchId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface Consent {
+  kind: 'terms' | 'privacy' | 'special_category' | 'age_declaration' | 'push';
+  version: string;
+  grantedAt: string;
+}
+
+export type ReportReason = 'obrazliwe_tresci' | 'nekanie' | 'grozby' | 'tresci_seksualne_bez_zgody' | 'falszywy_profil' | 'osoba_niepelnoletnia' | 'inne';
+
+export interface ProfileInput {
+  displayName: string;
+  bio: string;
+  city: string;
+  gender: Gender;
+  seeking: Gender[];
+  minAge: number;
+  maxAge: number;
+  photoUri?: string | null;
+}
+
+/** Błąd z kodem z bazy (NEXO_*) przetłumaczonym na polski komunikat. */
+export class NexoError extends Error {
+  constructor(public code: string, message: string) {
+    super(message);
+  }
+}
+
+export interface NexoApi {
+  readonly demo: boolean;
+  sendCode(email: string): Promise<void>;
+  verifyCode(email: string, code: string): Promise<void>;
+  signOut(): Promise<void>;
+  hasSession(): Promise<boolean>;
+  onAuthChange(cb: () => void): () => void;
+
+  getMe(): Promise<Me | null>;
+  submitAgeAndConsents(input: { birthdate: string; specialCategory: boolean; ageDeclaration: boolean }): Promise<void>;
+  saveProfile(input: ProfileInput): Promise<void>;
+  saveQuiz(answers: number[], tags: string[]): Promise<void>;
+  markHowItWorksSeen(): Promise<void>;
+  /** Zapisuje przesunięcia (także kolejne rundy treningu po rejestracji) i przelicza model. */
+  saveTraining(swipes: { profileId: string; liked: boolean }[]): Promise<{ confidence: number }>;
+  /** Id profili przykładowych, które już oceniono. */
+  getTrainedIds(): Promise<string[]>;
+  completeOnboarding(): Promise<void>;
+  updateAgeRange(minAge: number, maxAge: number): Promise<void>;
+
+  getDiscover(): Promise<Card[]>;
+  getPending(): Promise<Card[]>;
+  getCard(userId: string): Promise<Card | null>;
+  decide(userId: string, decision: 'approve' | 'reject'): Promise<{ matchId: string | null }>;
+
+  listSparks(): Promise<Spark[]>;
+  setRules(matchId: string, rules: ConversationRules): Promise<'rules_pending' | 'active' | 'closed'>;
+  listMessages(matchId: string): Promise<Message[]>;
+  sendMessage(matchId: string, body: string): Promise<void>;
+  subscribeMessages(matchId: string, cb: (m: Message) => void): () => void;
+
+  report(userId: string, matchId: string | null, reason: ReportReason, details: string): Promise<void>;
+  block(userId: string): Promise<void>;
+  requestFoundEachOther(matchId: string): Promise<void>;
+  cancelFoundEachOther(matchId: string): Promise<void>;
+  confirmFoundEachOther(matchId: string): Promise<void>;
+
+  getConsents(): Promise<Consent[]>;
+  withdrawConsent(kind: Consent['kind']): Promise<void>;
+  setPushEnabled(token: string | null): Promise<void>;
+  deleteAccount(): Promise<void>;
+}

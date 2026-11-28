@@ -1,0 +1,354 @@
+/**
+ * Tryb demo – cała aplikacja działa w pamięci, bez Supabase. Służy do oglądania UI i testów ręcznych.
+ * Osoby w Odkrywaj/Oczekujących to te same FIKCYJNE profile co w treningu (oznaczone jako demo).
+ * Logika (filtry, iskra, uczenie, zasady, moderacja) to ten sam kod co na serwerze.
+ */
+import {
+  GENDERS,
+  TRAINING_PROFILES,
+  ageFromBirthdate,
+  canSendMessage,
+  detectAbuse,
+  learnPreferences,
+  mergeRules,
+  neutralModel,
+  rankCandidates,
+  seedFromString,
+  toVector,
+  trainingProfileById,
+  type ConversationRules,
+  type Gender,
+  type LearningSignal,
+  type MatchPerson,
+  type PreferenceModel,
+} from '../matching';
+import { NexoError } from './types';
+import type { Card, Consent, Me, Message, NexoApi, Spark } from './types';
+import { toNexoError } from './errors';
+
+export const DEMO_CODE = '123456';
+const DEMO_TERMS = ['kurw', 'chuj', 'jeban', 'pierdol', 'spierdalaj', 'cwel', 'zabije cie', 'zgwalc', 'zdechnij'];
+
+interface DemoPerson { person: MatchPerson; model: PreferenceModel; bio: string; city: string; hue: number; name: string; approvesBack: boolean }
+
+/** Każdej fikcyjnej osobie przypisujemy deterministycznie, kogo szuka – tak, by filtr orientacji działał jak naprawdę. */
+function seekingFor(id: string, gender: Gender): Gender[] {
+  const options: Gender[][] = gender === 'kobieta'
+    ? [['mezczyzna'], ['kobieta'], ['kobieta', 'mezczyzna'], ['kobieta', 'niebinarna']]
+    : gender === 'mezczyzna'
+      ? [['kobieta'], ['mezczyzna'], ['kobieta', 'mezczyzna'], ['mezczyzna', 'niebinarna']]
+      : [['kobieta', 'niebinarna'], ['mezczyzna', 'niebinarna'], [...GENDERS], ['niebinarna', 'inna']];
+  return options[seedFromString(id) % options.length];
+}
+
+const PEOPLE: DemoPerson[] = TRAINING_PROFILES.map((p) => ({
+  person: {
+    id: `demo-${p.id}`, status: 'active', gender: p.gender, seeking: seekingFor(p.id, p.gender),
+    age: p.age, minAge: 18, maxAge: 99, answers: p.answers, tags: p.tags,
+  },
+  model: neutralModel(toVector(p.answers)),
+  bio: p.bio,
+  city: p.city,
+  hue: p.hue,
+  name: p.name,
+  approvesBack: seedFromString(p.id) % 3 !== 0,
+}));
+
+const byId = new Map(PEOPLE.map((p) => [p.person.id, p]));
+
+const REPLIES = [
+  'Cześć! Miło, że się udało 😊',
+  'Też tak mam! Opowiesz coś więcej?',
+  'Haha, dobre. Jak minął Ci dzień?',
+  'Lubię nasze tempo. Bez pośpiechu.',
+];
+
+interface State {
+  email: string | null;
+  signedIn: boolean;
+  me: Me;
+  swipes: { profileId: string; liked: boolean }[];
+  decisions: Map<string, 'approve' | 'reject'>;
+  suggestions: Map<string, { kind: 'daily' | 'discover'; status: 'pending' | 'approved' | 'rejected'; card: Card }>;
+  sparks: Map<string, Spark>;
+  myRules: Map<string, ConversationRules>;
+  messages: Map<string, Message[]>;
+  listeners: Map<string, Set<(m: Message) => void>>;
+  consents: Consent[];
+  blocked: Set<string>;
+  authListeners: Set<() => void>;
+}
+
+function freshMe(): Me {
+  return {
+    id: 'demo-me', displayName: null, bio: null, city: null, photoUrl: null, status: 'onboarding', onboardingStep: 'age', birthdate: null,
+    minAge: 18, maxAge: 99, gender: null, seeking: [], answers: null, tags: [], target: null, likedTags: [], confidence: 0, samples: 0, trainingCount: 0,
+  };
+}
+
+const s: State = {
+  email: null, signedIn: false, me: freshMe(), swipes: [], decisions: new Map(), suggestions: new Map(), sparks: new Map(),
+  myRules: new Map(), messages: new Map(), listeners: new Map(), consents: [], blocked: new Set(), authListeners: new Set(),
+};
+
+const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
+const now = () => new Date().toISOString();
+const fail = (code: string) => { throw toNexoError(new Error(code)); };
+
+function mePerson(): MatchPerson {
+  const m = s.me;
+  return {
+    id: m.id, status: m.status, gender: m.gender ?? 'inna', seeking: m.seeking, age: m.birthdate ? ageFromBirthdate(m.birthdate) : 0,
+    minAge: m.minAge, maxAge: m.maxAge, answers: m.answers ?? Array(10).fill(2), tags: m.tags,
+  };
+}
+
+function myModel(): PreferenceModel {
+  const signals: LearningSignal[] = [];
+  for (const sw of s.swipes) {
+    const p = trainingProfileById(sw.profileId);
+    if (p) signals.push({ vector: toVector(p.answers), tags: p.tags, liked: sw.liked });
+  }
+  for (const [id, d] of s.decisions) {
+    const p = byId.get(id);
+    if (p) signals.push({ vector: toVector(p.person.answers), tags: p.person.tags, liked: d === 'approve' });
+  }
+  return learnPreferences(toVector(mePerson().answers), signals);
+}
+
+function ensureActive() {
+  if (s.me.status !== 'active') fail('NEXO_ACCOUNT_NOT_ACTIVE');
+}
+
+function rank(kind: 'daily' | 'discover', limit: number, minScore = 0): Card[] {
+  const excluded = new Set<string>([...s.decisions.keys(), ...s.blocked, ...s.suggestions.keys()]);
+  const ranked = rankCandidates(mePerson(), myModel(), PEOPLE, { excluded, limit, minScore });
+  const cards = ranked.map((r) => {
+    const p = byId.get(r.id)!;
+    const card: Card = { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags };
+    s.suggestions.set(r.id, { kind, status: 'pending', card });
+    return card;
+  });
+  return cards;
+}
+
+function pendingOf(kind: 'daily' | 'discover'): Card[] {
+  return [...s.suggestions.values()].filter((x) => x.kind === kind && x.status === 'pending').map((x) => x.card).sort((a, b) => b.score - a.score);
+}
+
+function emit(matchId: string, m: Message) {
+  s.messages.set(matchId, [...(s.messages.get(matchId) ?? []), m]);
+  s.listeners.get(matchId)?.forEach((cb) => cb(m));
+}
+
+function moderate(body: string) {
+  if (detectAbuse(body, DEMO_TERMS).flagged) {
+    s.me = { ...s.me, status: 'suspended' };
+    throw new NexoError('NEXO_SUSPENDED', 'Wiadomość została zatrzymana, a konto zawieszone do czasu weryfikacji przez moderatora.');
+  }
+}
+
+export const demoApi: NexoApi = {
+  demo: true,
+
+  async sendCode(email) {
+    await wait();
+    if (!/^\S+@\S+\.\S+$/.test(email)) fail('NEXO_INVALID_EMAIL');
+    s.email = email;
+  },
+  async verifyCode(email, code) {
+    await wait();
+    if (code.trim() !== DEMO_CODE) throw new NexoError('NEXO_INVALID_CODE', `Nieprawidłowy kod. W trybie demo wpisz ${DEMO_CODE}.`);
+    s.email = email;
+    s.signedIn = true;
+    s.me = { ...s.me, email };
+    s.authListeners.forEach((cb) => cb());
+  },
+  async signOut() {
+    s.signedIn = false;
+    s.authListeners.forEach((cb) => cb());
+  },
+  async hasSession() {
+    return s.signedIn;
+  },
+  onAuthChange(cb) {
+    s.authListeners.add(cb);
+    return () => s.authListeners.delete(cb);
+  },
+
+  async getMe() {
+    await wait(50);
+    if (!s.signedIn) return null;
+    if (!s.me.answers) return { ...s.me };
+    const model = myModel();
+    return { ...s.me, target: model.target, likedTags: model.likedTags, confidence: model.confidence, samples: model.samples, trainingCount: s.swipes.length };
+  },
+  async submitAgeAndConsents({ birthdate, specialCategory, ageDeclaration }) {
+    await wait();
+    let age: number;
+    try { age = ageFromBirthdate(birthdate); } catch { return fail('NEXO_INVALID_BIRTHDATE'); }
+    if (age < 18) fail('NEXO_UNDERAGE');
+    if (!specialCategory || !ageDeclaration) fail('NEXO_CONSENT_REQUIRED');
+    s.consents = (['terms', 'privacy', 'special_category', 'age_declaration'] as const).map((kind) => ({ kind, version: 'szkic-2026-11', grantedAt: now() }));
+    s.me = { ...s.me, birthdate, onboardingStep: 'profile' };
+  },
+  async saveProfile(input) {
+    await wait();
+    if (input.seeking.length === 0) fail('NEXO_INVALID_SEEKING');
+    s.me = {
+      ...s.me, displayName: input.displayName, bio: input.bio, city: input.city || null, gender: input.gender, seeking: input.seeking,
+      minAge: input.minAge, maxAge: input.maxAge, photoUrl: input.photoUri ?? s.me.photoUrl,
+      onboardingStep: s.me.onboardingStep === 'profile' ? 'quiz' : s.me.onboardingStep,
+    };
+    if (s.me.status === 'paused' && s.consents.some((c) => c.kind === 'special_category')) s.me = { ...s.me, status: 'active' };
+  },
+  async saveQuiz(answers, tags) {
+    await wait();
+    toVector(answers);
+    s.me = { ...s.me, answers, tags, onboardingStep: s.me.onboardingStep === 'quiz' ? 'how' : s.me.onboardingStep };
+  },
+  async markHowItWorksSeen() {
+    s.me = { ...s.me, onboardingStep: s.me.onboardingStep === 'how' ? 'training' : s.me.onboardingStep };
+  },
+  async saveTraining(swipes) {
+    await wait(400);
+    const ids = new Set(swipes.map((x) => x.profileId));
+    s.swipes = [...s.swipes.filter((x) => !ids.has(x.profileId)), ...swipes];
+    return { confidence: myModel().confidence };
+  },
+  async getTrainedIds() {
+    return s.swipes.map((x) => x.profileId);
+  },
+  async completeOnboarding() {
+    if (s.swipes.length < 15) fail('NEXO_TRAINING_REQUIRED');
+    s.me = { ...s.me, status: 'active', onboardingStep: 'done' };
+    rank('daily', 5, 40); // pierwsza dzienna porcja propozycji
+  },
+  async updateAgeRange(minAge, maxAge) {
+    if (minAge < 18 || maxAge < minAge) fail('NEXO_INVALID_AGE_RANGE');
+    s.me = { ...s.me, minAge, maxAge };
+  },
+
+  async getDiscover() {
+    await wait();
+    ensureActive();
+    const existing = pendingOf('discover');
+    return existing.length >= 3 ? existing : [...existing, ...rank('discover', 10 - existing.length)];
+  },
+  async getPending() {
+    await wait();
+    ensureActive();
+    return pendingOf('daily');
+  },
+  async getCard(userId) {
+    return s.suggestions.get(userId)?.card ?? null;
+  },
+  async decide(userId, decision) {
+    await wait();
+    ensureActive();
+    const sug = s.suggestions.get(userId);
+    if (!sug) fail('NEXO_NOT_SUGGESTED');
+    s.decisions.set(userId, decision);
+    sug!.status = decision === 'approve' ? 'approved' : 'rejected';
+    const p = byId.get(userId)!;
+    if (decision === 'approve' && p.approvesBack) {
+      const matchId = `match-${userId}`;
+      s.sparks.set(matchId, {
+        matchId, otherId: userId, name: p.name, photoUrl: null, hue: p.hue, status: 'rules_pending', myRulesSet: false, rules: null,
+        score: sug!.card.score, foundRequestBy: null,
+      });
+      return { matchId };
+    }
+    return { matchId: null };
+  },
+
+  async listSparks() {
+    await wait(100);
+    return [...s.sparks.values()].filter((x) => x.status !== 'closed');
+  },
+  async setRules(matchId, rules) {
+    await wait();
+    const sp = s.sparks.get(matchId);
+    if (!sp) return fail('NEXO_NOT_MEMBER');
+    s.myRules.set(matchId, rules);
+    // Druga (fikcyjna) osoba zawsze wybiera „swobodnie”, zdjęcia tak, wideo nie.
+    const theirs: ConversationRules = { tempo: 'swobodnie', photos: true, video: false };
+    const updated: Spark = { ...sp, myRulesSet: true, status: 'active', rules: mergeRules(rules, theirs) };
+    s.sparks.set(matchId, updated);
+    return 'active';
+  },
+  async listMessages(matchId) {
+    return s.messages.get(matchId) ?? [];
+  },
+  async sendMessage(matchId, body) {
+    await wait(100);
+    ensureActive();
+    const sp = s.sparks.get(matchId);
+    if (!sp || sp.status !== 'active' || !sp.rules) return fail('NEXO_RULES_PENDING');
+    const sentToday = (s.messages.get(matchId) ?? []).filter((m) => m.senderId === s.me.id).length;
+    if (!canSendMessage(sp.rules, sentToday)) fail('NEXO_TEMPO_LIMIT');
+    moderate(body);
+    emit(matchId, { id: `${Date.now()}`, matchId, senderId: s.me.id, body, createdAt: now() });
+    const n = (s.messages.get(matchId) ?? []).length;
+    setTimeout(() => emit(matchId, { id: `${Date.now()}r`, matchId, senderId: sp.otherId, body: REPLIES[n % REPLIES.length], createdAt: now() }), 1200);
+  },
+  subscribeMessages(matchId, cb) {
+    const set = s.listeners.get(matchId) ?? new Set();
+    set.add(cb);
+    s.listeners.set(matchId, set);
+    return () => set.delete(cb);
+  },
+
+  async report(userId) {
+    await wait();
+    s.blocked.add(userId);
+    for (const [id, sp] of s.sparks) if (sp.otherId === userId) s.sparks.set(id, { ...sp, status: 'closed' });
+  },
+  async block(userId) {
+    s.blocked.add(userId);
+    for (const [id, sp] of s.sparks) if (sp.otherId === userId) s.sparks.set(id, { ...sp, status: 'closed' });
+  },
+  async requestFoundEachOther(matchId) {
+    const sp = s.sparks.get(matchId);
+    if (sp) s.sparks.set(matchId, { ...sp, foundRequestBy: s.me.id });
+    // W demo druga osoba od razu odpowiada propozycją – aby pokazać ekran potwierdzenia.
+    setTimeout(() => {
+      const cur = s.sparks.get(matchId);
+      if (cur && cur.foundRequestBy === s.me.id) s.sparks.set(matchId, { ...cur, foundRequestBy: cur.otherId });
+    }, 1500);
+  },
+  async cancelFoundEachOther(matchId) {
+    const sp = s.sparks.get(matchId);
+    if (sp) s.sparks.set(matchId, { ...sp, foundRequestBy: null });
+  },
+  async confirmFoundEachOther() {
+    await this.deleteAccount();
+  },
+
+  async getConsents() {
+    return s.consents;
+  },
+  async withdrawConsent(kind) {
+    s.consents = s.consents.filter((c) => c.kind !== kind);
+    if (kind === 'special_category') s.me = { ...s.me, gender: null, seeking: [], status: 'paused', onboardingStep: 'profile' };
+    if (kind === 'terms' || kind === 'privacy') s.me = { ...s.me, status: 'paused' };
+  },
+  async setPushEnabled(token) {
+    s.consents = s.consents.filter((c) => c.kind !== 'push');
+    if (token) s.consents.push({ kind: 'push', version: 'szkic-2026-11', grantedAt: now() });
+  },
+  async deleteAccount() {
+    await wait();
+    s.me = freshMe();
+    s.swipes = [];
+    s.decisions.clear();
+    s.suggestions.clear();
+    s.sparks.clear();
+    s.myRules.clear();
+    s.messages.clear();
+    s.consents = [];
+    s.blocked.clear();
+    s.signedIn = false;
+    s.authListeners.forEach((cb) => cb());
+  },
+};

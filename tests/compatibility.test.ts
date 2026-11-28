@@ -1,0 +1,100 @@
+import {
+  GENDERS,
+  ageFromBirthdate,
+  incompatibilityReason,
+  isAdult,
+  orientationCompatible,
+  type Gender,
+} from '../supabase/functions/_shared/matching/index.ts';
+import { G, person } from './helpers';
+
+describe('orientacja: kim jestem + kogo szukam', () => {
+  test('para hetero: kobieta szukająca mężczyzn i mężczyzna szukający kobiet', () => {
+    expect(orientationCompatible({ gender: 'kobieta', seeking: G('mezczyzna') }, { gender: 'mezczyzna', seeking: G('kobieta') })).toBe(true);
+  });
+
+  test('para lesbijek i para gejów', () => {
+    expect(orientationCompatible({ gender: 'kobieta', seeking: G('kobieta') }, { gender: 'kobieta', seeking: G('kobieta') })).toBe(true);
+    expect(orientationCompatible({ gender: 'mezczyzna', seeking: G('mezczyzna') }, { gender: 'mezczyzna', seeking: G('mezczyzna') })).toBe(true);
+  });
+
+  test('gej nie trafia do mężczyzny hetero (i odwrotnie)', () => {
+    const gay = { gender: 'mezczyzna' as Gender, seeking: G('mezczyzna') };
+    const hetero = { gender: 'mezczyzna' as Gender, seeking: G('kobieta') };
+    expect(orientationCompatible(gay, hetero)).toBe(false);
+    expect(orientationCompatible(hetero, gay)).toBe(false);
+  });
+
+  test('lesbijka nie trafia do mężczyzny, nawet jeśli on szuka kobiet', () => {
+    expect(orientationCompatible({ gender: 'kobieta', seeking: G('kobieta') }, { gender: 'mezczyzna', seeking: G('kobieta') })).toBe(false);
+  });
+
+  test('osoba bi pasuje do każdej osoby, która szuka jej płci', () => {
+    const bi = { gender: 'kobieta' as Gender, seeking: G('kobieta', 'mezczyzna') };
+    expect(orientationCompatible(bi, { gender: 'mezczyzna', seeking: G('kobieta') })).toBe(true);
+    expect(orientationCompatible(bi, { gender: 'kobieta', seeking: G('kobieta') })).toBe(true);
+    expect(orientationCompatible(bi, { gender: 'kobieta', seeking: G('mezczyzna') })).toBe(false);
+  });
+
+  test('osoby niebinarne i „inne” trafiają tylko do tych, którzy ich szukają', () => {
+    const nb = { gender: 'niebinarna' as Gender, seeking: G('kobieta', 'niebinarna') };
+    expect(orientationCompatible(nb, { gender: 'kobieta', seeking: G('niebinarna') })).toBe(true);
+    expect(orientationCompatible(nb, { gender: 'kobieta', seeking: G('mezczyzna') })).toBe(false);
+    expect(orientationCompatible({ gender: 'inna', seeking: G('inna') }, { gender: 'inna', seeking: G('inna') })).toBe(true);
+    expect(orientationCompatible({ gender: 'inna', seeking: G('kobieta') }, { gender: 'kobieta', seeking: G('niebinarna') })).toBe(false);
+  });
+
+  test('pełna macierz: zgodność jest symetryczna i równoważna obustronnemu „szukam”', () => {
+    const seekSets: Gender[][] = [];
+    for (let mask = 1; mask < 1 << GENDERS.length; mask++) seekSets.push(GENDERS.filter((_, i) => mask & (1 << i)));
+    for (const ga of GENDERS) for (const sa of seekSets) for (const gb of GENDERS) for (const sb of seekSets) {
+      const a = { gender: ga, seeking: sa };
+      const b = { gender: gb, seeking: sb };
+      const r = orientationCompatible(a, b);
+      expect(r).toBe(orientationCompatible(b, a));
+      expect(r).toBe(sa.includes(gb) && sb.includes(ga));
+    }
+  });
+});
+
+describe('wiek', () => {
+  const today = new Date(Date.UTC(2027, 3, 1)); // 1 kwietnia 2027
+  test('liczy pełne lata z uwzględnieniem urodzin', () => {
+    expect(ageFromBirthdate('2009-04-01', today)).toBe(18);
+    expect(ageFromBirthdate('2009-04-02', today)).toBe(17);
+    expect(ageFromBirthdate('1990-12-31', today)).toBe(36);
+  });
+  test('18+ dokładnie w dniu urodzin', () => {
+    expect(isAdult('2009-04-01', today)).toBe(true);
+    expect(isAdult('2009-04-02', today)).toBe(false);
+  });
+  test('odrzuca nieistniejące daty', () => {
+    expect(() => ageFromBirthdate('2001-02-30', today)).toThrow();
+    expect(() => ageFromBirthdate('01.02.2001', today)).toThrow();
+  });
+});
+
+describe('filtry twarde', () => {
+  const a = person({ gender: 'kobieta', seeking: G('mezczyzna'), age: 30, minAge: 28, maxAge: 40 });
+  const b = person({ gender: 'mezczyzna', seeking: G('kobieta'), age: 35, minAge: 25, maxAge: 35 });
+
+  test('para spełniająca wszystkie warunki', () => {
+    expect(incompatibilityReason(a, b)).toBeNull();
+  });
+  test('ta sama osoba', () => expect(incompatibilityReason(a, a)).toBe('self'));
+  test('konto zawieszone lub w trakcie rejestracji', () => {
+    expect(incompatibilityReason(a, { ...b, status: 'suspended' })).toBe('inactive');
+    expect(incompatibilityReason(a, { ...b, status: 'onboarding' })).toBe('inactive');
+    expect(incompatibilityReason({ ...a, status: 'banned' }, b)).toBe('inactive');
+  });
+  test('osoba niepełnoletnia nigdy nie trafia do puli', () => {
+    expect(incompatibilityReason(a, { ...b, age: 17, minAge: 18 })).toBe('underage');
+  });
+  test('przedział wieku musi pasować w obie strony', () => {
+    expect(incompatibilityReason(a, { ...b, age: 41 })).toBe('age_range');
+    expect(incompatibilityReason(a, { ...b, minAge: 31 })).toBe('age_range');
+  });
+  test('wykluczenia (decyzje, blokady, zgłoszenia, istniejące pary)', () => {
+    expect(incompatibilityReason(a, b, new Set([b.id]))).toBe('excluded');
+  });
+});

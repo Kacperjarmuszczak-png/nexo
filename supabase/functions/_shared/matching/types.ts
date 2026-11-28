@@ -1,0 +1,62 @@
+/**
+ * Wspólne typy algorytmu dopasowania Nexo.
+ * Ten katalog to CZYSTY TypeScript bez zależności – używa go aplikacja (Expo),
+ * Edge Functions (Deno) i testy (Jest). Importy z rozszerzeniem .ts dla zgodności z Deno.
+ */
+
+/** Płeć – zapisujemy tylko to i to, kogo ktoś szuka. Bez etykiety orientacji (minimalizacja danych). */
+export type Gender = 'kobieta' | 'mezczyzna' | 'niebinarna' | 'inna';
+export const GENDERS: readonly Gender[] = ['kobieta', 'mezczyzna', 'niebinarna', 'inna'];
+
+export type Dimension = 'tempo' | 'humor' | 'rozmowa' | 'granice' | 'styl' | 'wartosci';
+/** Wymiary pokazywane na ekranie „Podobieństwo”. */
+export const DISPLAY_DIMENSIONS = ['tempo', 'humor', 'rozmowa', 'granice'] as const;
+export type DisplayDimension = (typeof DISPLAY_DIMENSIONS)[number];
+
+export type ProfileStatus = 'onboarding' | 'active' | 'paused' | 'suspended' | 'banned';
+
+/** Osoba widziana przez algorytm (po stronie serwera, dane z puli dopasowań). */
+export interface MatchPerson {
+  id: string;
+  status: ProfileStatus;
+  gender: Gender;
+  seeking: Gender[];
+  age: number;
+  minAge: number;
+  maxAge: number;
+  /** Surowe odpowiedzi quizu: indeksy 0..4 dla każdego z 10 pytań. */
+  answers: number[];
+  tags: string[];
+}
+
+export interface PreferenceModel {
+  /** Wektor docelowy w [0,1]^10 – „kogo szukam”. */
+  target: number[];
+  /** Waga każdego pytania (0.5–1.5). */
+  weights: number[];
+  likedTags: string[];
+  /** 0..1 – jak dobrze Nexo zna już typ użytkownika. */
+  confidence: number;
+  samples: number;
+}
+
+/** Pojedynczy sygnał uczący: przesunięcie w treningu albo decyzja w Odkrywaj/Oczekujące. */
+export interface LearningSignal {
+  vector: number[];
+  tags: string[];
+  liked: boolean;
+}
+
+export interface SparkResult {
+  /** 0..100 */
+  score: number;
+  breakdown: Record<DisplayDimension, number>;
+  sharedTags: string[];
+}
+
+export type Tempo = 'powoli' | 'swobodnie' | 'szybko';
+export interface ConversationRules {
+  tempo: Tempo;
+  photos: boolean;
+  video: boolean;
+}

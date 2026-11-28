@@ -1,0 +1,52 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Eyebrow } from '../../components/bits';
+import { GlassCard } from '../../components/GlassCard';
+import { Icon } from '../../components/Icon';
+import { Portrait } from '../../components/Portrait';
+import { T } from '../../components/Text';
+import { Row, Screen } from '../../components/ui';
+import { api } from '../../lib/api';
+import { colors, font, radius, space } from '../../theme/tokens';
+
+interface Item { id: string; name: string; photoUrl: string | null; hue: number; score: number | null; note: string }
+
+/** Menu → Podobieństwo: wyniki z Waszych dopasowań (iskry i dzisiejsze propozycje). */
+export default function Results() {
+  const router = useRouter();
+  const [items, setItems] = useState<Item[]>([]);
+
+  useFocusEffect(
+    useCallback(() => {
+      Promise.all([api.listSparks(), api.getPending()]).then(([sparks, pending]) => {
+        setItems([
+          ...sparks.map((s) => ({ id: s.otherId, name: s.name, photoUrl: s.photoUrl, hue: s.hue, score: s.score, note: 'Iskra' })),
+          ...pending.map((c) => ({ id: c.id, name: c.name, photoUrl: c.photoUrl, hue: c.hue, score: c.score, note: 'Oczekuje' })),
+        ]);
+      }).catch(() => setItems([]));
+    }, []),
+  );
+
+  return (
+    <Screen header="Podobieństwo" tabBar>
+      <Eyebrow>Wyniki z Waszych dopasowań</Eyebrow>
+      {items.length === 0 ? <GlassCard><T variant="muted">Tu pojawią się wyniki, gdy Nexo znajdzie dla Ciebie osoby.</T></GlassCard> : null}
+      {items.map((i) => (
+        <Pressable key={i.id} accessibilityRole="button" accessibilityLabel={`${i.name}, ${i.score ?? '—'} procent`} onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: i.id } })}>
+          <GlassCard padded={false} style={{ padding: space.md }}>
+            <Row>
+              <Portrait uri={i.photoUrl} hue={i.hue} style={{ width: 48, height: 48, borderRadius: radius.md }} />
+              <View style={{ flex: 1 }}>
+                <T style={{ fontFamily: font.bold, fontSize: 17 }}>{i.name}</T>
+                <T variant="small">{i.note}</T>
+              </View>
+              <T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 18 }}>{i.score ?? '—'}%</T>
+              <Icon name="chevron-right" size={20} color={colors.textMuted} />
+            </Row>
+          </GlassCard>
+        </Pressable>
+      ))}
+    </Screen>
+  );
+}
