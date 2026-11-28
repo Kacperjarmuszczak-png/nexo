@@ -1,0 +1,83 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, Platform } from 'react-native';
+import { Button } from '../../components/Button';
+import { GlassCard } from '../../components/GlassCard';
+import { T } from '../../components/Text';
+import { ErrorText, Footer, Screen, ToggleRow } from '../../components/ui';
+import { api, toNexoError } from '../../lib/api';
+import { requestPushToken } from '../../lib/push';
+import { useSession } from '../../lib/session';
+import { space } from '../../theme/tokens';
+
+function ask(title: string, message: string, ok: string, onOk: () => void) {
+  if (Platform.OS === 'web') {
+    if (globalThis.confirm?.(`${title}\n\n${message}`)) onOk();
+    return;
+  }
+  Alert.alert(title, message, [{ text: 'Anuluj', style: 'cancel' }, { text: ok, style: 'destructive', onPress: onOk }]);
+}
+
+/** Menu → Ustawienia. */
+export default function Settings() {
+  const router = useRouter();
+  const { me, refresh } = useSession();
+  const [push, setPush] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useFocusEffect(useCallback(() => { api.getConsents().then((c) => setPush(c.some((x) => x.kind === 'push'))).catch(() => undefined); }, []));
+
+  const togglePush = async (on: boolean) => {
+    setError(null);
+    try {
+      if (on) {
+        const token = await requestPushToken();
+        if (!token && !api.demo) {
+          setError('Nie udało się włączyć powiadomień (wymagane fizyczne urządzenie i zgoda systemu).');
+          return;
+        }
+        await api.setPushEnabled(token ?? 'demo-token');
+      } else {
+        await api.setPushEnabled(null);
+      }
+      setPush(on);
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
+
+  const deleteAccount = () =>
+    ask('Usunąć konto na zawsze?', 'Usuniemy profil, zdjęcia, odpowiedzi, rozmowy i zgody. Tej operacji nie można cofnąć.', 'Usuń konto', async () => {
+      try {
+        await api.deleteAccount();
+        await refresh();
+        router.replace('/');
+      } catch (e) {
+        setError(toNexoError(e).message);
+      }
+    });
+
+  return (
+    <Screen>
+      <T variant="title" accessibilityRole="header">Ustawienia</T>
+      <GlassCard style={{ gap: space.xs }}>
+        <T variant="label">Konto</T>
+        <T>{me?.displayName ?? '—'}</T>
+        <T variant="small">{me?.email ?? ''}</T>
+      </GlassCard>
+      <GlassCard>
+        <ToggleRow label="Powiadomienia" description="Nowe propozycje raz dziennie i nowe Iskry. Bez reklam." value={push} onChange={togglePush} />
+      </GlassCard>
+      <GlassCard style={{ gap: space.sm }}>
+        <T variant="label">Nexo</T>
+        <T variant="muted">Nexo jest darmowe i nie ma płatnych funkcji. Nie sprzedajemy danych i nie wyświetlamy reklam. Startujemy 1 kwietnia 2027.</T>
+      </GlassCard>
+      <ErrorText>{error}</ErrorText>
+      <Button title="Wyloguj" variant="secondary" onPress={async () => { await api.signOut(); await refresh(); router.replace('/'); }} />
+      <Button title="Usuń konto na zawsze" variant="danger" onPress={deleteAccount} />
+      <T variant="small">Jeśli znaleźliście się w Nexo, możecie usunąć konta razem – w rozmowie wybierz ⋯ → „Znaleźliśmy się”.</T>
+      <Button title="Wróć" variant="ghost" onPress={() => router.back()} />
+      <Footer />
+    </Screen>
+  );
+}

@@ -1,0 +1,119 @@
+import type { Gender } from './types.ts';
+
+/**
+ * FIKCYJNE profile treningowe. Nie przedstawiają prawdziwych osób.
+ * Zamiast zdjęć aplikacja rysuje abstrakcyjny portret z parametru `hue`
+ * (do podmiany na licencjonowane ilustracje przed startem).
+ */
+export interface TrainingProfile {
+  id: string;
+  name: string;
+  age: number;
+  gender: Exclude<Gender, 'inna'>;
+  answers: number[];
+  tags: string[];
+  bio: string;
+  hue: number;
+}
+
+export const TRAINING_ROUND_SIZE = 15;
+
+export const TRAINING_PROFILES: readonly TrainingProfile[] = [
+  { id: "t-k01", name: "Ania", age: 42, gender: "kobieta", answers: [0, 1, 0, 0, 3, 4, 1, 1, 0, 0], tags: ["gotowanie", "koty", "seriale", "ogród"], bio: "Wieczory z książką i herbatą. Szukam kogoś, z kim cisza też jest rozmową.", hue: 312 },
+  { id: "t-k02", name: "Kasia", age: 33, gender: "kobieta", answers: [3, 3, 3, 1, 1, 1, 3, 3, 4, 4], tags: ["fotografia", "góry", "rower", "morze"], bio: "Plecak zawsze spakowany. Najlepsze rozmowy prowadzę w pociągu.", hue: 83 },
+  { id: "t-k03", name: "Ola", age: 23, gender: "kobieta", answers: [2, 1, 2, 0, 4, 3, 1, 2, 1, 1], tags: ["książki", "kawa", "muzyka na żywo", "nauka języków"], bio: "Lubię długie rozmowy o wszystkim i niczym. Ironia mile widziana.", hue: 90 },
+  { id: "t-k04", name: "Magda", age: 21, gender: "kobieta", answers: [3, 3, 3, 4, 0, 1, 3, 4, 2, 2], tags: ["kino", "podróże", "taniec", "kawa"], bio: "Parkiet, karaoke i długie kolacje ze znajomymi. Śmiech to mój język.", hue: 299 },
+  { id: "t-k05", name: "Zosia", age: 35, gender: "kobieta", answers: [0, 2, 2, 3, 1, 2, 1, 1, 1, 1], tags: ["ogród", "joga", "gotowanie", "bieganie"], bio: "Poranne bieganie z psem, wieczorem gotowanie. Cenię spokój i szczerość.", hue: 105 },
+  { id: "t-k06", name: "Julia", age: 23, gender: "kobieta", answers: [3, 2, 3, 4, 2, 3, 0, 3, 1, 3], tags: ["technologia", "gry planszowe", "koty", "gry wideo"], bio: "Gry planszowe, memy i dobre seriale. Szukam drużyny do życia.", hue: 159 },
+  { id: "t-k07", name: "Marta", age: 37, gender: "kobieta", answers: [1, 1, 1, 0, 4, 3, 1, 1, 0, 0], tags: ["koty", "gotowanie", "kawa", "seriale"], bio: "Wieczory z książką i herbatą. Szukam kogoś, z kim cisza też jest rozmową.", hue: 13 },
+  { id: "t-k08", name: "Ewa", age: 33, gender: "kobieta", answers: [4, 4, 3, 2, 1, 1, 3, 3, 4, 4], tags: ["fotografia", "morze", "góry", "nauka języków"], bio: "Plecak zawsze spakowany. Najlepsze rozmowy prowadzę w pociągu.", hue: 130 },
+  { id: "t-k09", name: "Natalia", age: 33, gender: "kobieta", answers: [1, 1, 2, 0, 3, 4, 1, 2, 0, 1], tags: ["kawa", "teatr", "sztuka", "muzyka na żywo"], bio: "Lubię długie rozmowy o wszystkim i niczym. Ironia mile widziana.", hue: 341 },
+  { id: "t-k10", name: "Basia", age: 27, gender: "kobieta", answers: [3, 4, 4, 4, 0, 0, 4, 4, 2, 3], tags: ["gry planszowe", "podróże", "kino", "kawa"], bio: "Parkiet, karaoke i długie kolacje ze znajomymi. Śmiech to mój język.", hue: 74 },
+  { id: "t-k11", name: "Iga", age: 26, gender: "kobieta", answers: [0, 2, 2, 3, 3, 2, 1, 2, 0, 2], tags: ["wolontariat", "ogród", "joga", "psy"], bio: "Poranne bieganie z psem, wieczorem gotowanie. Cenię spokój i szczerość.", hue: 146 },
+  { id: "t-k12", name: "Weronika", age: 37, gender: "kobieta", answers: [1, 1, 4, 4, 2, 2, 1, 2, 0, 3], tags: ["seriale", "kino", "technologia", "gry planszowe"], bio: "Gry planszowe, memy i dobre seriale. Szukam drużyny do życia.", hue: 65 },
+  { id: "t-k13", name: "Hania", age: 39, gender: "kobieta", answers: [1, 0, 2, 0, 2, 4, 1, 0, 1, 1], tags: ["koty", "książki", "ogród", "seriale"], bio: "Wieczory z książką i herbatą. Szukam kogoś, z kim cisza też jest rozmową.", hue: 333 },
+  { id: "t-k14", name: "Ula", age: 26, gender: "kobieta", answers: [4, 2, 3, 2, 2, 0, 2, 4, 4, 4], tags: ["podróże", "góry", "rower", "fotografia"], bio: "Plecak zawsze spakowany. Najlepsze rozmowy prowadzę w pociągu.", hue: 290 },
+  { id: "t-k15", name: "Joanna", age: 26, gender: "kobieta", answers: [1, 1, 1, 0, 3, 4, 1, 1, 1, 3], tags: ["nauka języków", "kawa", "książki", "teatr"], bio: "Lubię długie rozmowy o wszystkim i niczym. Ironia mile widziana.", hue: 75 },
+  { id: "t-m01", name: "Kuba", age: 41, gender: "mezczyzna", answers: [0, 0, 0, 0, 2, 3, 1, 1, 0, 1], tags: ["seriale", "gotowanie", "koty", "kawa"], bio: "Wieczory z książką i herbatą. Szukam kogoś, z kim cisza też jest rozmową.", hue: 93 },
+  { id: "t-m02", name: "Piotr", age: 45, gender: "mezczyzna", answers: [4, 4, 3, 1, 0, 1, 2, 4, 4, 4], tags: ["podróże", "fotografia", "góry", "rower"], bio: "Plecak zawsze spakowany. Najlepsze rozmowy prowadzę w pociągu.", hue: 256 },
+  { id: "t-m03", name: "Tomek", age: 24, gender: "mezczyzna", answers: [1, 2, 3, 0, 4, 4, 1, 1, 1, 1], tags: ["nauka języków", "teatr", "muzyka na żywo", "kawa"], bio: "Lubię długie rozmowy o wszystkim i niczym. Ironia mile widziana.", hue: 225 },
+  { id: "t-m04", name: "Michał", age: 23, gender: "mezczyzna", answers: [4, 3, 4, 4, 2, 0, 2, 4, 3, 3], tags: ["gry planszowe", "kino", "podróże", "muzyka na żywo"], bio: "Parkiet, karaoke i długie kolacje ze znajomymi. Śmiech to mój język.", hue: 187 },
+  { id: "t-m05", name: "Bartek", age: 42, gender: "mezczyzna", answers: [2, 2, 3, 3, 2, 1, 2, 3, 1, 0], tags: ["joga", "ogród", "psy", "wolontariat"], bio: "Poranne bieganie z psem, wieczorem gotowanie. Cenię spokój i szczerość.", hue: 223 },
+  { id: "t-m06", name: "Adam", age: 21, gender: "mezczyzna", answers: [2, 0, 2, 3, 2, 3, 1, 3, 0, 4], tags: ["kino", "gry wideo", "gry planszowe", "seriale"], bio: "Gry planszowe, memy i dobre seriale. Szukam drużyny do życia.", hue: 195 },
+  { id: "t-m07", name: "Marek", age: 24, gender: "mezczyzna", answers: [0, 1, 1, 0, 4, 3, 1, 1, 0, 1], tags: ["koty", "gotowanie", "kawa", "seriale"], bio: "Wieczory z książką i herbatą. Szukam kogoś, z kim cisza też jest rozmową.", hue: 15 },
+  { id: "t-m08", name: "Paweł", age: 26, gender: "mezczyzna", answers: [4, 4, 3, 3, 2, 2, 3, 4, 4, 4], tags: ["podróże", "morze", "nauka języków", "rower"], bio: "Plecak zawsze spakowany. Najlepsze rozmowy prowadzę w pociągu.", hue: 325 },
+  { id: "t-m09", name: "Szymon", age: 39, gender: "mezczyzna", answers: [2, 1, 2, 0, 4, 4, 2, 2, 2, 1], tags: ["muzyka na żywo", "nauka języków", "teatr", "sztuka"], bio: "Lubię długie rozmowy o wszystkim i niczym. Ironia mile widziana.", hue: 304 },
+  { id: "t-m10", name: "Wojtek", age: 30, gender: "mezczyzna", answers: [3, 3, 3, 4, 0, 0, 3, 4, 3, 3], tags: ["kino", "muzyka na żywo", "podróże", "gry planszowe"], bio: "Parkiet, karaoke i długie kolacje ze znajomymi. Śmiech to mój język.", hue: 287 },
+  { id: "t-m11", name: "Kamil", age: 30, gender: "mezczyzna", answers: [0, 2, 2, 2, 1, 2, 2, 1, 2, 2], tags: ["joga", "wolontariat", "gotowanie", "ogród"], bio: "Poranne bieganie z psem, wieczorem gotowanie. Cenię spokój i szczerość.", hue: 162 },
+  { id: "t-m12", name: "Antek", age: 30, gender: "mezczyzna", answers: [3, 1, 4, 4, 3, 3, 0, 3, 2, 3], tags: ["seriale", "technologia", "kino", "koty"], bio: "Gry planszowe, memy i dobre seriale. Szukam drużyny do życia.", hue: 71 },
+  { id: "t-m13", name: "Filip", age: 23, gender: "mezczyzna", answers: [0, 0, 1, 0, 3, 3, 0, 0, 0, 0], tags: ["seriale", "książki", "gotowanie", "koty"], bio: "Wieczory z książką i herbatą. Szukam kogoś, z kim cisza też jest rozmową.", hue: 28 },
+  { id: "t-m14", name: "Igor", age: 36, gender: "mezczyzna", answers: [4, 4, 4, 2, 1, 1, 2, 4, 4, 3], tags: ["fotografia", "podróże", "nauka języków", "góry"], bio: "Plecak zawsze spakowany. Najlepsze rozmowy prowadzę w pociągu.", hue: 124 },
+  { id: "t-m15", name: "Jan", age: 39, gender: "mezczyzna", answers: [2, 1, 2, 0, 4, 4, 0, 2, 1, 3], tags: ["teatr", "kawa", "sztuka", "książki"], bio: "Lubię długie rozmowy o wszystkim i niczym. Ironia mile widziana.", hue: 320 },
+  { id: "t-n01", name: "Alex", age: 37, gender: "niebinarna", answers: [1, 1, 1, 0, 3, 2, 0, 0, 0, 0], tags: ["koty", "kawa", "ogród", "seriale"], bio: "Wieczory z książką i herbatą. Szukam kogoś, z kim cisza też jest rozmową.", hue: 37 },
+  { id: "t-n02", name: "Sasza", age: 42, gender: "niebinarna", answers: [3, 4, 3, 1, 1, 1, 1, 2, 4, 4], tags: ["rower", "fotografia", "góry", "nauka języków"], bio: "Plecak zawsze spakowany. Najlepsze rozmowy prowadzę w pociągu.", hue: 138 },
+  { id: "t-n03", name: "Robin", age: 28, gender: "niebinarna", answers: [1, 2, 2, 1, 3, 4, 1, 0, 1, 2], tags: ["nauka języków", "kawa", "książki", "muzyka na żywo"], bio: "Lubię długie rozmowy o wszystkim i niczym. Ironia mile widziana.", hue: 269 },
+  { id: "t-n04", name: "Nikola", age: 23, gender: "niebinarna", answers: [3, 4, 4, 3, 1, 1, 2, 4, 2, 3], tags: ["gry planszowe", "kino", "muzyka na żywo", "taniec"], bio: "Parkiet, karaoke i długie kolacje ze znajomymi. Śmiech to mój język.", hue: 266 },
+  { id: "t-n05", name: "Kim", age: 40, gender: "niebinarna", answers: [1, 1, 3, 3, 2, 2, 3, 3, 1, 2], tags: ["ogród", "wolontariat", "psy", "bieganie"], bio: "Poranne bieganie z psem, wieczorem gotowanie. Cenię spokój i szczerość.", hue: 245 },
+  { id: "t-n06", name: "Ari", age: 22, gender: "niebinarna", answers: [2, 1, 2, 3, 1, 2, 1, 2, 1, 4], tags: ["koty", "gry planszowe", "seriale", "kino"], bio: "Gry planszowe, memy i dobre seriale. Szukam drużyny do życia.", hue: 109 },
+  { id: "t-n07", name: "Jo", age: 39, gender: "niebinarna", answers: [0, 0, 2, 0, 3, 4, 2, 0, 1, 0], tags: ["ogród", "gotowanie", "koty", "seriale"], bio: "Wieczory z książką i herbatą. Szukam kogoś, z kim cisza też jest rozmową.", hue: 290 },
+  { id: "t-n08", name: "Eli", age: 26, gender: "niebinarna", answers: [4, 3, 3, 2, 1, 1, 2, 3, 4, 4], tags: ["podróże", "góry", "rower", "morze"], bio: "Plecak zawsze spakowany. Najlepsze rozmowy prowadzę w pociągu.", hue: 230 },
+  { id: "t-n09", name: "Noa", age: 28, gender: "niebinarna", answers: [2, 1, 2, 0, 4, 4, 1, 1, 0, 3], tags: ["muzyka na żywo", "teatr", "kawa", "nauka języków"], bio: "Lubię długie rozmowy o wszystkim i niczym. Ironia mile widziana.", hue: 333 },
+  { id: "t-n10", name: "Charlie", age: 29, gender: "niebinarna", answers: [3, 4, 3, 2, 1, 0, 2, 4, 2, 4], tags: ["kino", "podróże", "kawa", "muzyka na żywo"], bio: "Parkiet, karaoke i długie kolacje ze znajomymi. Śmiech to mój język.", hue: 319 },
+  { id: "t-n11", name: "Sam", age: 23, gender: "niebinarna", answers: [1, 3, 2, 3, 2, 2, 2, 3, 1, 1], tags: ["joga", "ogród", "gotowanie", "psy"], bio: "Poranne bieganie z psem, wieczorem gotowanie. Cenię spokój i szczerość.", hue: 63 },
+  { id: "t-n12", name: "Kris", age: 21, gender: "niebinarna", answers: [3, 1, 2, 3, 2, 3, 1, 2, 1, 4], tags: ["seriale", "kino", "technologia", "gry planszowe"], bio: "Gry planszowe, memy i dobre seriale. Szukam drużyny do życia.", hue: 120 },
+  { id: "t-n13", name: "Toni", age: 40, gender: "niebinarna", answers: [0, 0, 1, 0, 3, 3, 2, 0, 0, 0], tags: ["książki", "seriale", "ogród", "gotowanie"], bio: "Wieczory z książką i herbatą. Szukam kogoś, z kim cisza też jest rozmową.", hue: 98 },
+  { id: "t-n14", name: "Mika", age: 30, gender: "niebinarna", answers: [3, 3, 3, 2, 2, 1, 1, 2, 4, 4], tags: ["rower", "góry", "nauka języków", "fotografia"], bio: "Plecak zawsze spakowany. Najlepsze rozmowy prowadzę w pociągu.", hue: 16 },
+  { id: "t-n15", name: "Luka", age: 35, gender: "niebinarna", answers: [1, 1, 2, 0, 4, 4, 0, 2, 1, 3], tags: ["kawa", "sztuka", "nauka języków", "muzyka na żywo"], bio: "Lubię długie rozmowy o wszystkim i niczym. Ironia mile widziana.", hue: 350 },
+];
+
+/** Płeć „inna” nie ma osobnej puli – pokazujemy jej profile niebinarne. */
+function poolGender(g: Gender): TrainingProfile['gender'] {
+  return g === 'inna' ? 'niebinarna' : g;
+}
+
+/** Prosty deterministyczny generator (mulberry32) – ten sam zestaw dla tego samego ziarna. */
+function rng(seed: number): () => number {
+  let t = seed >>> 0;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function seedFromString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/**
+ * Wybiera 15 profili treningowych tylko spośród płci, których użytkownik szuka
+ * (po równo, na zmianę), w losowej, ale powtarzalnej kolejności.
+ */
+export function pickTrainingSet(seeking: readonly Gender[], seed: number, size: number = TRAINING_ROUND_SIZE): TrainingProfile[] {
+  const genders = [...new Set(seeking.map(poolGender))];
+  if (genders.length === 0) return [];
+  const random = rng(seed);
+  const shuffled = (g: TrainingProfile['gender']) => {
+    const arr = TRAINING_PROFILES.filter((p) => p.gender === g).slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
+  const queues = genders.map(shuffled);
+  const out: TrainingProfile[] = [];
+  for (let i = 0; out.length < size && queues.some((q) => q.length > 0); i++) {
+    const q = queues[i % queues.length];
+    const next = q.shift();
+    if (next) out.push(next);
+  }
+  return out;
+}
+
+export function trainingProfileById(id: string): TrainingProfile | undefined {
+  return TRAINING_PROFILES.find((p) => p.id === id);
+}

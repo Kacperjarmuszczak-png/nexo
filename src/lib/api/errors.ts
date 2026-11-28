@@ -1,0 +1,26 @@
+import { NexoError } from './types';
+
+const MESSAGES: Record<string, string> = {
+  NEXO_UNDERAGE: 'Nexo jest tylko dla osób pełnoletnich (18+).',
+  NEXO_INVALID_BIRTHDATE: 'Sprawdź datę urodzenia.',
+  NEXO_CONSENT_REQUIRED: 'Bez tej zgody nie możemy dobierać osób – zaznacz wymagane zgody.',
+  NEXO_INVALID_GENDER: 'Wybierz, kim jesteś.',
+  NEXO_INVALID_SEEKING: 'Wybierz, kogo szukasz.',
+  NEXO_INVALID_AGE_RANGE: 'Przedział wieku musi zaczynać się od 18 lat.',
+  NEXO_TRAINING_REQUIRED: 'Dokończ trening – 15 przesunięć.',
+  NEXO_ACCOUNT_NOT_ACTIVE: 'Twoje konto nie jest teraz aktywne.',
+  NEXO_NOT_SUGGESTED: 'Ta osoba nie jest już dostępna.',
+  NEXO_RULES_PENDING: 'Czat ruszy, gdy obie osoby ustalą zasady rozmowy.',
+  NEXO_TEMPO_LIMIT: 'Ustaliliście spokojne tempo – na dziś to już wszystkie wiadomości.',
+  NEXO_BLOCKED: 'Ta rozmowa jest zamknięta.',
+  NEXO_REPORT_LIMIT: 'Osiągnięto limit zgłoszeń. Jeśli dzieje się coś złego, napisz do nas.',
+  NEXO_INVALID_REPORT: 'Nie można wysłać tego zgłoszenia.',
+  NEXO_NOT_MEMBER: 'Nie masz dostępu do tej rozmowy.',
+};
+
+export function toNexoError(e: unknown): NexoError {
+  if (e instanceof NexoError) return e;
+  const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e);
+  const code = /NEXO_[A-Z_]+/.exec(msg)?.[0] ?? 'UNKNOWN';
+  return new NexoError(code, MESSAGES[code] ?? 'Coś poszło nie tak. Spróbuj ponownie za chwilę.');
+}
