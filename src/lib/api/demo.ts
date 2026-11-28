@@ -271,7 +271,7 @@ const rawDemoApi: NexoApi = {
   async completeOnboarding() {
     if (s.swipes.length < 15) fail('NEXO_TRAINING_REQUIRED');
     s.me = { ...s.me, status: 'active', onboardingStep: 'done' };
-    rank('daily', 5, 40); // pierwsza dzienna porcja propozycji
+    rank('daily', 5, 40); // pierwsze propozycje od razu po rejestracji
   },
   async updateAgeRange(minAge, maxAge) {
     if (minAge < 18 || maxAge < minAge) fail('NEXO_INVALID_AGE_RANGE');
@@ -287,6 +287,9 @@ const rawDemoApi: NexoApi = {
   async getPending() {
     await wait();
     ensureActive();
+    // Na bieżąco: przy każdym otwarciu uzupełniamy Oczekujące do 5 osób.
+    const missing = 5 - pendingOf('daily').length;
+    if (missing > 0) rank('daily', missing, 40);
     return pendingOf('daily');
   },
   async getCard(userId) {

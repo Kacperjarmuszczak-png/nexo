@@ -51,5 +51,6 @@ email_sent = 10
 enabled = true
 policy = "per_worker"
 
-[functions.daily-suggestions]
+[functions.suggestions]
+# Funkcja sama sprawdza x-cron-secret (pg_cron) albo JWT użytkownika.
 verify_jwt = false

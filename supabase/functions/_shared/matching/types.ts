@@ -22,6 +22,8 @@ export interface MatchPerson {
   gender: Gender;
   seeking: Gender[];
   age: number;
+  /** Kiedy założono konto (ISO). Brak = konto starsze niż okres karencji. */
+  createdAt?: string;
   minAge: number;
   maxAge: number;
   /** Surowe odpowiedzi quizu: indeksy 0..4 dla każdego z 10 pytań. */

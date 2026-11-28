@@ -17,7 +17,7 @@ grant execute on function pg_temp.expect_error(text, text) to authenticated;
 -- service_role: pula i propozycje
 set role service_role;
 select count(*) as pool_size from public.matching_pool();
-select id, gender, seeking from public.matching_pool() where id = :'OLA';
+select id, gender, seeking, created_at is not null as has_created_at from public.matching_pool() where id = :'OLA';
 insert into public.suggestions (user_id, candidate_id, kind, score) values (:'OLA', :'EWA', 'daily', 80), (:'EWA', :'OLA', 'daily', 80);
 reset role;
 

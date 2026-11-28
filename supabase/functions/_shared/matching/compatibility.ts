@@ -39,11 +39,33 @@ export function ageRangeCompatible(a: Pick<MatchPerson, 'age' | 'minAge' | 'maxA
   return b.age >= a.minAge && b.age <= a.maxAge && a.age >= b.minAge && a.age <= b.maxAge;
 }
 
-export type IncompatibilityReason = 'self' | 'inactive' | 'underage' | 'orientation' | 'age_range' | 'excluded';
+/**
+ * Karencja nowego konta: przez pierwszą godzinę od założenia Nexo nikomu tej osoby nie proponuje,
+ * żeby zdążyła spokojnie uzupełnić profil. Sama osoba może w tym czasie już przeglądać propozycje.
+ * Ta sama wartość jest w SQL (funkcja matching_pool, kolumna visible_as_candidate).
+ */
+export const NEW_ACCOUNT_GRACE_MS = 60 * 60 * 1000;
 
-/** Zwraca null, gdy para jest możliwa, albo powód odrzucenia (przydatne w testach i logach bez danych osobowych). */
-export function incompatibilityReason(a: MatchPerson, b: MatchPerson, excluded: ReadonlySet<string> = new Set()): IncompatibilityReason | null {
+export function isVisibleAsCandidate(p: Pick<MatchPerson, 'createdAt'>, now: Date = new Date()): boolean {
+  if (!p.createdAt) return true;
+  const created = Date.parse(p.createdAt);
+  return Number.isNaN(created) || now.getTime() - created >= NEW_ACCOUNT_GRACE_MS;
+}
+
+export type IncompatibilityReason = 'self' | 'too_new' | 'inactive' | 'underage' | 'orientation' | 'age_range' | 'excluded';
+
+/**
+ * Zwraca null, gdy B można zaproponować osobie A, albo powód odrzucenia
+ * (przydatne w testach i logach bez danych osobowych).
+ */
+export function incompatibilityReason(
+  a: MatchPerson,
+  b: MatchPerson,
+  excluded: ReadonlySet<string> = new Set(),
+  now: Date = new Date(),
+): IncompatibilityReason | null {
   if (a.id === b.id) return 'self';
+  if (!isVisibleAsCandidate(b, now)) return 'too_new';
   if (a.status !== 'active' || b.status !== 'active') return 'inactive';
   if (a.age < MIN_AGE || b.age < MIN_AGE) return 'underage';
   if (!orientationCompatible(a, b)) return 'orientation';
@@ -52,6 +74,6 @@ export function incompatibilityReason(a: MatchPerson, b: MatchPerson, excluded: 
   return null;
 }
 
-export function isMutuallyCompatible(a: MatchPerson, b: MatchPerson, excluded?: ReadonlySet<string>): boolean {
-  return incompatibilityReason(a, b, excluded) === null;
+export function isMutuallyCompatible(a: MatchPerson, b: MatchPerson, excluded?: ReadonlySet<string>, now?: Date): boolean {
+  return incompatibilityReason(a, b, excluded, now) === null;
 }

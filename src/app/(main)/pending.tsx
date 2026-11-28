@@ -10,7 +10,7 @@ import { ErrorText, Row, Screen } from '../../components/ui';
 import { api, toNexoError, type Card } from '../../lib/api';
 import { colors, font, radius, space } from '../../theme/tokens';
 
-/** 6. Oczekujące – propozycje znalezione automatycznie, raz dziennie. */
+/** 6. Oczekujące – propozycje, które Nexo znajduje na bieżąco w tle. */
 export default function Pending() {
   const router = useRouter();
   const [cards, setCards] = useState<Card[] | null>(null);
@@ -66,7 +66,7 @@ export default function Pending() {
           </Row>
         </GlassCard>
       ))}
-      <T variant="muted">{cards && cards.length === 0 ? 'Na dziś to wszystko. ' : ''}Nexo szuka dalej. Nowe propozycje raz dziennie.</T>
+      <T variant="muted">{cards && cards.length === 0 ? 'Na razie nikogo nowego. ' : ''}Nexo szuka na bieżąco – nowe osoby pojawią się tu same. Nowe konta pokazujemy po godzinie, gdy profil jest gotowy.</T>
     </Screen>
   );
 }

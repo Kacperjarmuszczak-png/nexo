@@ -188,3 +188,14 @@ describe('kolejne rundy treningu', () => {
     expect(second.some((p) => first.some((f) => f.id === p.id))).toBe(false);
   });
 });
+
+describe('ranking a karencja nowych kont', () => {
+  test('rankCandidates pomija konta młodsze niż godzina', () => {
+    const now = new Date('2027-04-01T12:00:00Z');
+    const me = person({ gender: 'kobieta', seeking: G('kobieta'), answers: mid });
+    const old = person({ gender: 'kobieta', seeking: G('kobieta'), answers: mid, createdAt: '2027-04-01T10:00:00Z' });
+    const fresh = person({ gender: 'kobieta', seeking: G('kobieta'), answers: mid, createdAt: '2027-04-01T11:30:00Z' });
+    const pool = [old, fresh].map((p) => ({ person: p, model: neutralModel(toVector(p.answers)) }));
+    expect(rankCandidates(me, neutralModel(toVector(mid)), pool, { now }).map((r) => r.id)).toEqual([old.id]);
+  });
+});

@@ -74,7 +74,7 @@ function MenuPanel({ open, onClose, current }: { open: boolean; onClose: () => v
                 <Icon name="chevron-up" size={16} color={colors.textMuted} />
               </View>
             </Pressable>
-            <IconRow icon="card" title="Odkrywaj" subtitle="Nowe propozycje na dziś" active={current === 'Odkrywaj'} onPress={() => go('/discover')} />
+            <IconRow icon="card" title="Odkrywaj" subtitle="Osoby, które mają podobnie" active={current === 'Odkrywaj'} onPress={() => go('/discover')} />
             <IconRow icon="chat" title="Trening" subtitle={`Ucz Nexo swojego typu · ${trained}/${TRAINING_ROUND_SIZE}`} active={current === 'Trening'} onPress={() => go('/train')} />
             <IconRow icon="list" title="Oczekujące" subtitle="Do zatwierdzenia" badge={pending || undefined} active={current === 'Oczekujące'} onPress={() => go('/pending')} />
             <IconRow icon="star" title="Podobieństwo" subtitle="Wyniki z Waszych dopasowań" active={current === 'Podobieństwo'} onPress={() => go('/results')} />

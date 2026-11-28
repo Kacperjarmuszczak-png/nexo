@@ -186,6 +186,8 @@ export const remoteApi: NexoApi = {
     return cardsFor(rows ?? []);
   },
   async getPending() {
+    // Szukamy od razu (oprócz wyszukiwania w tle co 5 minut).
+    await invoke('suggestions').catch(() => undefined);
     const id = await uid();
     const rows = await call(
       supabase.from('suggestions').select('candidate_id, score, breakdown, shared_tags').eq('user_id', id).eq('kind', 'daily').eq('status', 'pending').order('score', { ascending: false }),

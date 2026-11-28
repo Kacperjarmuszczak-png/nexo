@@ -22,7 +22,7 @@ export const TEMPO_LABELS: Record<Tempo, { title: string; description: string }>
 
 export const HOW_IT_WORKS = [
   { title: 'Pokaż swój typ', body: 'Przesuń 15 osób. To profile przykładowe.' },
-  { title: 'Nexo szuka w tle', body: 'Znajduje osoby podobne do Ciebie, raz dziennie.' },
+  { title: 'Nexo szuka w tle', body: 'Na bieżąco znajduje osoby podobne do Ciebie.' },
   { title: 'Zatwierdzasz', body: 'Piszecie, gdy obie strony się zgodzą.' },
 ];
 
