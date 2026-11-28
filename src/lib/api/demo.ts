@@ -29,7 +29,7 @@ import { toNexoError } from './errors';
 export const DEMO_CODE = '123456';
 const DEMO_TERMS = ['kurw', 'chuj', 'jeban', 'pierdol', 'spierdalaj', 'cwel', 'zabije cie', 'zgwalc', 'zdechnij'];
 
-interface DemoPerson { person: MatchPerson; model: PreferenceModel; bio: string; hue: number; name: string; approvesBack: boolean }
+interface DemoPerson { person: MatchPerson; model: PreferenceModel; bio: string; city: string; hue: number; name: string; approvesBack: boolean }
 
 /** Każdej fikcyjnej osobie przypisujemy deterministycznie, kogo szuka – tak, by filtr orientacji działał jak naprawdę. */
 function seekingFor(id: string, gender: Gender): Gender[] {
@@ -48,6 +48,7 @@ const PEOPLE: DemoPerson[] = TRAINING_PROFILES.map((p) => ({
   },
   model: neutralModel(toVector(p.answers)),
   bio: p.bio,
+  city: p.city,
   hue: p.hue,
   name: p.name,
   approvesBack: seedFromString(p.id) % 3 !== 0,
@@ -80,8 +81,8 @@ interface State {
 
 function freshMe(): Me {
   return {
-    id: 'demo-me', displayName: null, bio: null, photoUrl: null, status: 'onboarding', onboardingStep: 'age', birthdate: null,
-    minAge: 18, maxAge: 99, gender: null, seeking: [], answers: null, tags: [], confidence: 0, samples: 0,
+    id: 'demo-me', displayName: null, bio: null, city: null, photoUrl: null, status: 'onboarding', onboardingStep: 'age', birthdate: null,
+    minAge: 18, maxAge: 99, gender: null, seeking: [], answers: null, tags: [], target: null, likedTags: [], confidence: 0, samples: 0, trainingCount: 0,
   };
 }
 
@@ -124,7 +125,7 @@ function rank(kind: 'daily' | 'discover', limit: number, minScore = 0): Card[] {
   const ranked = rankCandidates(mePerson(), myModel(), PEOPLE, { excluded, limit, minScore });
   const cards = ranked.map((r) => {
     const p = byId.get(r.id)!;
-    const card: Card = { id: r.id, name: p.name, age: p.person.age, bio: p.bio, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags };
+    const card: Card = { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags };
     s.suggestions.set(r.id, { kind, status: 'pending', card });
     return card;
   });
@@ -177,7 +178,10 @@ export const demoApi: NexoApi = {
 
   async getMe() {
     await wait(50);
-    return s.signedIn ? { ...s.me, confidence: s.swipes.length ? myModel().confidence : 0, samples: s.swipes.length + s.decisions.size } : null;
+    if (!s.signedIn) return null;
+    if (!s.me.answers) return { ...s.me };
+    const model = myModel();
+    return { ...s.me, target: model.target, likedTags: model.likedTags, confidence: model.confidence, samples: model.samples, trainingCount: s.swipes.length };
   },
   async submitAgeAndConsents({ birthdate, specialCategory, ageDeclaration }) {
     await wait();
@@ -192,7 +196,7 @@ export const demoApi: NexoApi = {
     await wait();
     if (input.seeking.length === 0) fail('NEXO_INVALID_SEEKING');
     s.me = {
-      ...s.me, displayName: input.displayName, bio: input.bio, gender: input.gender, seeking: input.seeking,
+      ...s.me, displayName: input.displayName, bio: input.bio, city: input.city || null, gender: input.gender, seeking: input.seeking,
       minAge: input.minAge, maxAge: input.maxAge, photoUrl: input.photoUri ?? s.me.photoUrl,
       onboardingStep: s.me.onboardingStep === 'profile' ? 'quiz' : s.me.onboardingStep,
     };
@@ -208,8 +212,12 @@ export const demoApi: NexoApi = {
   },
   async saveTraining(swipes) {
     await wait(400);
-    s.swipes = swipes;
+    const ids = new Set(swipes.map((x) => x.profileId));
+    s.swipes = [...s.swipes.filter((x) => !ids.has(x.profileId)), ...swipes];
     return { confidence: myModel().confidence };
+  },
+  async getTrainedIds() {
+    return s.swipes.map((x) => x.profileId);
   },
   async completeOnboarding() {
     if (s.swipes.length < 15) fail('NEXO_TRAINING_REQUIRED');

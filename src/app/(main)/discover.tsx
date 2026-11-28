@@ -2,19 +2,20 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Button } from '../../components/Button';
-import { TAB_BAR_SPACE } from '../../components/FloatingTabBar';
+import { Eyebrow, ProgressRow, SparkBar } from '../../components/bits';
 import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
 import { T } from '../../components/Text';
-import { ErrorText, Row, Screen } from '../../components/ui';
+import { ErrorText, Screen } from '../../components/ui';
 import { api, toNexoError, type Card } from '../../lib/api';
 import { useSession } from '../../lib/session';
-import { colors, font, space } from '../../theme/tokens';
+import { colors, font, radius, space } from '../../theme/tokens';
 
 /** 5. Odkrywaj – karta osoby z procentem iskry. */
 export default function Discover() {
   const router = useRouter();
   const { refresh } = useSession();
   const [cards, setCards] = useState<Card[] | null>(null);
+  const [seen, setSeen] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -22,6 +23,7 @@ export default function Discover() {
     setError(null);
     try {
       setCards(await api.getDiscover());
+      setSeen(0);
     } catch (e) {
       setError(toNexoError(e).message);
       setCards([]);
@@ -32,14 +34,15 @@ export default function Discover() {
     void load();
   }, [load]);
 
-  const card = cards?.[0];
+  const card = cards?.[seen];
+  const total = cards?.length ?? 0;
 
   const decide = async (dir: SwipeDirection) => {
     if (!card) return;
-    setCards((c) => c?.slice(1) ?? null);
+    setSeen((n) => n + 1);
     try {
       const { matchId } = await api.decide(card.id, dir === 'right' ? 'approve' : 'reject');
-      if (matchId) setToast(`Iskra z ${card.name}! Ustalcie zasady rozmowy w zakładce Iskry.`);
+      if (matchId) setToast(`To iskra z ${card.name}! Zajrzyj do rozmów.`);
       void refresh();
     } catch (e) {
       setError(toNexoError(e).message);
@@ -47,14 +50,16 @@ export default function Discover() {
   };
 
   return (
-    <Screen scroll={false} style={{ paddingTop: 64 }} bottomInset={TAB_BAR_SPACE}>
+    <Screen header="Odkrywaj" scroll={false} tabBar>
+      {total ? <ProgressRow value={(seen + (card ? 1 : 0)) / total} label={card ? `Karta ${seen + 1} z ${total} · nowe` : `${total} z ${total}`} /> : null}
+      <Eyebrow>Nexo · propozycja dnia</Eyebrow>
       {toast ? (
-        <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.accent2, padding: space.md, borderRadius: 16 }}>
-          <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }} onPress={() => setToast(null)}>{toast}</T>
+        <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.accent, padding: space.md, borderRadius: radius.md }}>
+          <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }} onPress={() => router.push('/sparks')}>{toast}</T>
         </View>
       ) : null}
       <ErrorText>{error}</ErrorText>
-      <View style={{ flex: 1, minHeight: 340 }}>
+      <View style={{ flex: 1, minHeight: 360 }}>
         {cards === null ? (
           <ActivityIndicator color={colors.accent} style={{ marginTop: 80 }} />
         ) : card ? (
@@ -63,31 +68,23 @@ export default function Discover() {
             photoUrl={card.photoUrl}
             hue={card.hue}
             title={`${card.name}, ${card.age}`}
-            subtitle={card.bio ?? undefined}
-            badge={`iskra ${card.score}%`}
-            leftLabel="nie teraz"
-            rightLabel="zatwierdź"
+            subtitle={card.city ?? undefined}
+            leftLabel="Nie teraz"
+            rightLabel="Zatwierdź"
             onSwipe={decide}
+            onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: card.id } })}
+            pressLabel="Zobacz podobieństwo"
           >
-            {card.sharedTags.length ? <T variant="small" style={{ color: colors.text }}>Wspólne: {card.sharedTags.join(' · ')}</T> : null}
+            <SparkBar score={card.score} />
           </SwipeCard>
         ) : (
-          <View style={{ gap: space.md, marginTop: 60 }}>
-            <T variant="heading">Na razie to wszyscy</T>
-            <T variant="muted">Nexo szuka w tle osób, które mają podobnie. Zajrzyj do Oczekujących – nowe propozycje pojawiają się raz dziennie.</T>
-            <Button title="Odśwież" variant="secondary" onPress={load} />
+          <View style={{ gap: space.md, marginTop: space.xxl }}>
+            <T variant="heading">Na dziś to wszyscy.</T>
+            <T variant="muted">Nexo szuka dalej w tle. Nowe propozycje pojawiają się raz dziennie w Oczekujących.</T>
+            <Button title="Sprawdź jeszcze raz" variant="secondary" onPress={load} />
           </View>
         )}
       </View>
-      {card ? (
-        <>
-          <Button title={`Dlaczego ${card.score}%? Zobacz podobieństwo`} variant="ghost" onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: card.id } })} />
-          <Row>
-            <Button title="Nie teraz" variant="danger" style={{ flex: 1 }} onPress={() => decide('left')} />
-            <Button title="Zatwierdź" style={{ flex: 1 }} onPress={() => decide('right')} />
-          </Row>
-        </>
-      ) : null}
     </Screen>
   );
 }

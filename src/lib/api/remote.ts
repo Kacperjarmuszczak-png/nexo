@@ -41,7 +41,7 @@ interface SuggestionRow {
 async function cardsFor(rows: SuggestionRow[]): Promise<Card[]> {
   if (rows.length === 0) return [];
   const profiles = await call(
-    supabase.from('profile_cards').select('id, display_name, age, bio, photo_path').in('id', rows.map((r) => r.candidate_id)),
+    supabase.from('profile_cards').select('id, display_name, age, bio, photo_path, city').in('id', rows.map((r) => r.candidate_id)),
   );
   const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
   const cards: Card[] = [];
@@ -53,6 +53,7 @@ async function cardsFor(rows: SuggestionRow[]): Promise<Card[]> {
       name: p.display_name ?? '—',
       age: p.age,
       bio: p.bio,
+      city: p.city ?? null,
       photoUrl: await signedUrl(p.photo_path),
       hue: hueOf(p.id),
       score: r.score,
@@ -94,6 +95,7 @@ export const remoteApi: NexoApi = {
       email: auth.user.email,
       displayName: p.display_name,
       bio: p.bio,
+      city: p.city ?? null,
       photoUrl: await signedUrl(p.photo_path),
       status: p.status,
       onboardingStep: p.onboarding_step,
@@ -104,8 +106,11 @@ export const remoteApi: NexoApi = {
       seeking: (p.seeking ?? []) as Gender[],
       answers: p.answers,
       tags: p.tags ?? [],
+      target: p.target ?? null,
+      likedTags: p.liked_tags ?? [],
       confidence: p.confidence ?? 0,
       samples: p.samples ?? 0,
+      trainingCount: Number(p.training_count ?? 0),
     };
     return me;
   },
@@ -143,6 +148,7 @@ export const remoteApi: NexoApi = {
         p_seeking: input.seeking,
         p_min_age: input.minAge,
         p_max_age: input.maxAge,
+        p_city: input.city,
       }),
     );
   },
@@ -157,6 +163,11 @@ export const remoteApi: NexoApi = {
     const id = await uid();
     await call(supabase.from('training_swipes').upsert(swipes.map((s) => ({ user_id: id, profile_id: s.profileId, liked: s.liked }))));
     return invoke<{ confidence: number }>('learn');
+  },
+  async getTrainedIds() {
+    const id = await uid();
+    const rows = await call(supabase.from('training_swipes').select('profile_id').eq('user_id', id));
+    return (rows ?? []).map((r) => r.profile_id as string);
   },
   async completeOnboarding() {
     await call(supabase.rpc('complete_onboarding'));

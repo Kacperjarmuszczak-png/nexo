@@ -85,7 +85,7 @@ select pg_temp.expect_error('select public.submit_age_and_consents(''1990-01-01'
 select pg_temp.expect_error('select public.save_profile(''Nowa'', '''', ''kobieta'', array[''kobieta''], 18::smallint, 40::smallint)', 'NEXO_CONSENT_REQUIRED');
 select public.submit_age_and_consents('1990-01-01', 'v1', 'v1', true, true);
 select pg_temp.expect_error('select public.save_profile(''Nowa'', '''', ''kot'', array[''kobieta''], 18::smallint, 40::smallint)', 'NEXO_INVALID_GENDER');
-select public.save_profile('Nowa', 'Lubię góry', 'kobieta', array['kobieta','niebinarna'], 25::smallint, 40::smallint);
+select public.save_profile('Nowa', 'Lubię góry', 'kobieta', array['kobieta','niebinarna'], 25::smallint, 40::smallint, 'Gdańsk');
 select public.save_quiz(array[1,1,2,0,4,3,1,1,1,2]::smallint[], array['góry']);
 select pg_temp.expect_error('select public.save_quiz(array[1,1,2]::smallint[], array[]::text[])', 'check constraint');
 select public.mark_how_it_works_seen();
@@ -95,7 +95,7 @@ reset role;
 insert into public.preference_models (user_id, target, weights) values ('00000000-0000-4000-8000-0000000000aa', array_fill(0.5::real, array[10]), array_fill(1::real, array[10]));
 set role authenticated;
 select public.complete_onboarding();
-select get_my_profile()->>'status' as status, get_my_profile()->>'onboarding_step' as step, get_my_profile()->'seeking' as seeking;
+select get_my_profile()->>'status' as status, get_my_profile()->>'onboarding_step' as step, get_my_profile()->'seeking' as seeking, get_my_profile()->>'city' as city, get_my_profile()->>'training_count' as trained;
 select public.withdraw_consent('special_category');
 select get_my_profile()->>'status' as status_after_withdraw, get_my_profile() ? 'gender' as still_has_gender;
 reset role;

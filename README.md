@@ -23,6 +23,8 @@ npm install
 npm run web          # albo: npm start → aplikacja Expo Go na telefonie
 ```
 
+Wersję demo w przeglądarce, do pokazania innym, buduje `npm run build:demo` (wynik: `dist-demo/nexo.html` + pliki obok; działa pod dowolną ścieżką).
+
 Bez zmiennych `EXPO_PUBLIC_SUPABASE_*` aplikacja startuje w **trybie demo**: wszystko działa w pamięci, z tym samym algorytmem co serwer. Kod logowania w demo to `123456`. Osoby w Odkrywaj/Oczekujących to fikcyjne profile przykładowe.
 
 ## Uruchomienie z lokalnym Supabase

@@ -29,7 +29,7 @@ begin
   insert into auth.identities (id, user_id, provider_id, identity_data, provider, created_at, updated_at, last_sign_in_at)
   values (gen_random_uuid(), p_id, p_id::text, jsonb_build_object('sub', p_id::text, 'email', p_email), 'email', now(), now(), now());
 
-  update public.profiles set display_name = p_name, bio = 'Konto demo Nexo.', status = 'active', onboarding_step = 'done' where id = p_id;
+  update public.profiles set display_name = p_name, bio = 'Konto demo Nexo.', city = (array['Warszawa','Kraków','Wrocław','Gdańsk'])[1 + abs(hashtext(p_email)) % 4], status = 'active', onboarding_step = 'done' where id = p_id;
   insert into public.profile_private (user_id, birthdate, min_age, max_age) values (p_id, p_birthdate, 18, 60);
   insert into public.consents (user_id, kind, version) values
     (p_id, 'terms', 'szkic-2026-11'), (p_id, 'privacy', 'szkic-2026-11'),

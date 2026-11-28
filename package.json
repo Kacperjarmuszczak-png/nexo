@@ -14,7 +14,8 @@
     "check:functions": "deno check supabase/functions/*/index.ts",
     "export:web": "expo export --platform web",
     "db:start": "supabase start",
-    "db:reset": "supabase db reset"
+    "db:reset": "supabase db reset",
+    "build:demo": "expo export --platform web --output-dir dist && python3 scripts/build-web-demo.py dist dist-demo"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

@@ -1,0 +1,231 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { RoundButton } from '../../components/bits';
+import { Button } from '../../components/Button';
+import { GlassCard } from '../../components/GlassCard';
+import { T } from '../../components/Text';
+import { Chip, ErrorText, Field, Screen } from '../../components/ui';
+import { REPORT_REASONS, TEMPO_LABELS } from '../../content/copy';
+import { api, toNexoError, type Message, type ReportReason, type Spark } from '../../lib/api';
+import type { ConversationRules, Tempo } from '../../lib/matching';
+import { useSession } from '../../lib/session';
+import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
+
+function confirm(title: string, message: string, ok: string, onOk: () => void) {
+  if (Platform.OS === 'web') {
+    if (globalThis.confirm?.(`${title}\n\n${message}`)) onOk();
+    return;
+  }
+  Alert.alert(title, message, [{ text: 'Anuluj', style: 'cancel' }, { text: ok, style: 'destructive', onPress: onOk }]);
+}
+
+const ruleChips = (r: ConversationRules) => [
+  `Tempo: ${TEMPO_LABELS[r.tempo].title.toLowerCase()}`,
+  r.photos ? 'Zdjęcia od razu' : 'Bez zdjęć na start',
+  r.video ? 'Wideo od razu' : 'Wideo później',
+];
+
+/** 8. Iskra – para ustala zasady rozmowy (tempo, zdjęcia, wideo), potem czat. */
+export default function SparkScreen() {
+  const { matchId } = useLocalSearchParams<{ matchId: string }>();
+  const router = useRouter();
+  const { me, refresh } = useSession();
+  const [spark, setSpark] = useState<Spark | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [rules, setRules] = useState<ConversationRules>({ tempo: 'powoli', photos: false, video: false });
+  const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reason, setReason] = useState<ReportReason>('obrazliwe_tresci');
+  const [details, setDetails] = useState('');
+  const scroll = useRef<ScrollViewInstance>(null);
+
+  const loadSpark = useCallback(async () => {
+    const all = await api.listSparks();
+    setSpark(all.find((s) => s.matchId === matchId) ?? null);
+  }, [matchId]);
+
+  useEffect(() => {
+    void loadSpark();
+    api.listMessages(matchId).then(setMessages);
+    return api.subscribeMessages(matchId, (m) => setMessages((all) => (all.some((x) => x.id === m.id) ? all : [...all, m])));
+  }, [matchId, loadSpark]);
+
+  const saveRules = async () => {
+    setError(null);
+    try {
+      await api.setRules(matchId, rules);
+      setEditing(false);
+      await loadSpark();
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
+
+  const send = async () => {
+    const body = text.trim();
+    if (!body) return;
+    setError(null);
+    try {
+      await api.sendMessage(matchId, body);
+      setText('');
+      if (!api.demo) setMessages(await api.listMessages(matchId));
+    } catch (e) {
+      const err = toNexoError(e);
+      setError(err.message);
+    }
+    const updated = await refresh();
+    if (updated?.status === 'suspended') router.replace('/discover');
+  };
+
+  const submitReport = async () => {
+    if (!spark) return;
+    try {
+      await api.report(spark.otherId, matchId, reason, details);
+      setReporting(false);
+      router.replace('/sparks');
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
+
+  const foundEachOther = () => {
+    if (!spark || !me) return;
+    setMenu(false);
+    if (spark.foundRequestBy && spark.foundRequestBy !== me.id) {
+      confirm('Znaleźliśmy się', `${spark.name} proponuje, żebyście razem usunęli konta. Potwierdzenie trwale usunie oba konta i wszystkie dane.`, 'Usuń oba konta', async () => {
+        await api.confirmFoundEachOther(matchId);
+        await refresh();
+        router.replace('/');
+      });
+    } else if (spark.foundRequestBy === me.id) {
+      confirm('Cofnąć propozycję?', 'Propozycja wspólnego usunięcia kont zostanie wycofana.', 'Cofnij', async () => {
+        await api.cancelFoundEachOther(matchId);
+        await loadSpark();
+      });
+    } else {
+      confirm('Znaleźliśmy się?', `Zaproponujesz ${spark.name} wspólne usunięcie kont. Konta znikną dopiero, gdy druga osoba potwierdzi.`, 'Zaproponuj', async () => {
+        await api.requestFoundEachOther(matchId);
+        await loadSpark();
+        setTimeout(loadSpark, 1600);
+      });
+    }
+  };
+
+  const active = spark?.status === 'active' && !!spark.rules;
+  const choosing = !!spark && (!spark.myRulesSet || editing);
+  const partnerProposed = !!spark?.foundRequestBy && spark.foundRequestBy !== me?.id;
+
+  const input = active ? (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        placeholder="Napisz wiadomość"
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel="Treść wiadomości"
+        maxLength={2000}
+        multiline
+        onSubmitEditing={send}
+        style={{ flex: 1, minHeight: MIN_TOUCH + 12, maxHeight: 120, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.xl, paddingTop: 16, paddingBottom: 14, fontFamily: font.regular, fontSize: 17 }}
+      />
+      {text.trim() ? <RoundButton icon="send" label="Wyślij" variant="accent" size={MIN_TOUCH + 12} onPress={send} /> : null}
+    </View>
+  ) : undefined;
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bgTop }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen header="Iskra" scroll={false} footer={<><ErrorText>{error}</ErrorText>{input}</>}>
+        <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+          <View style={{ alignItems: 'center', gap: space.sm }}>
+            <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 48, lineHeight: 56, letterSpacing: -1.2, color: colors.accent }}>To iskra.</T>
+            <T variant="muted">Ty i {spark?.name ?? '…'}. Ustalcie zasady rozmowy.</T>
+          </View>
+
+          {choosing ? (
+            <GlassCard style={{ gap: space.md }}>
+              <T variant="label">Tempo</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                {(Object.keys(TEMPO_LABELS) as Tempo[]).map((t) => <Chip key={t} label={TEMPO_LABELS[t].title} selected={rules.tempo === t} onPress={() => setRules({ ...rules, tempo: t })} />)}
+              </View>
+              <T variant="small">{TEMPO_LABELS[rules.tempo].description}</T>
+              <T variant="label">Zdjęcia</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                <Chip label="Bez zdjęć na start" selected={!rules.photos} onPress={() => setRules({ ...rules, photos: false })} />
+                <Chip label="Zdjęcia od razu" selected={rules.photos} onPress={() => setRules({ ...rules, photos: true })} />
+              </View>
+              <T variant="label">Wideo</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                <Chip label="Wideo później" selected={!rules.video} onPress={() => setRules({ ...rules, video: false })} />
+                <Chip label="Wideo od razu" selected={rules.video} onPress={() => setRules({ ...rules, video: true })} />
+              </View>
+              <T variant="small">Obowiązują ostrożniejsze ustawienia z Waszych dwóch wyborów.</T>
+              <Button title="Zapisz zasady" onPress={saveRules} />
+            </GlassCard>
+          ) : spark ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm }}>
+              {ruleChips(spark.rules ?? rules).map((c) => <Chip key={c} label={c} selected={false} />)}
+            </View>
+          ) : null}
+
+          {spark && spark.myRulesSet && !active && !editing ? (
+            <View style={{ alignItems: 'center', gap: space.sm }}>
+              <T variant="muted" style={{ textAlign: 'center' }}>Twoje zasady są zapisane. Czat ruszy, gdy {spark.name} też je ustali.</T>
+              <Button title="Zmień swoje zasady" variant="ghost" onPress={() => setEditing(true)} />
+            </View>
+          ) : null}
+
+          {partnerProposed ? (
+            <Pressable onPress={foundEachOther} accessibilityRole="button" style={{ backgroundColor: colors.accent2, borderRadius: radius.md, padding: space.md }}>
+              <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }}>{spark?.name} proponuje „Znaleźliśmy się”. Dotknij, aby odpowiedzieć.</T>
+            </Pressable>
+          ) : null}
+
+          {active ? messages.map((m) => {
+            const mine = m.senderId === me?.id;
+            return (
+              <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%', backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderWidth: mine ? 0 : 1, borderColor: colors.glassBorder }}>
+                <T style={{ color: mine ? colors.textOnAccent : colors.text, fontFamily: mine ? font.semibold : font.regular }}>{m.body}</T>
+              </View>
+            );
+          }) : null}
+
+          {active ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Opcje rozmowy: zgłoś, zablokuj, znaleźliśmy się" onPress={() => setMenu(true)} style={{ alignSelf: 'center', minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: space.lg }}>
+              <T variant="small">Opcje rozmowy ⋯</T>
+            </Pressable>
+          ) : null}
+        </ScrollView>
+      </Screen>
+
+      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(10,2,5,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setMenu(false)}>
+          <GlassCard style={{ gap: space.sm, backgroundColor: 'rgba(40,14,24,0.95)' }}>
+            <Button title={spark?.foundRequestBy === me?.id ? 'Cofnij „Znaleźliśmy się”' : 'Znaleźliśmy się'} variant="secondary" onPress={foundEachOther} />
+            <Button title="Zgłoś" variant="danger" onPress={() => { setMenu(false); setReporting(true); }} />
+            <Button title="Zablokuj" variant="danger" onPress={() => spark && confirm('Zablokować?', `${spark.name} nie będzie mogła/mógł do Ciebie pisać ani Cię zobaczyć.`, 'Zablokuj', async () => { setMenu(false); await api.block(spark.otherId); router.replace('/sparks'); })} />
+            <Button title="Zamknij" variant="ghost" onPress={() => setMenu(false)} />
+          </GlassCard>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={reporting} transparent animationType="slide" onRequestClose={() => setReporting(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(10,2,5,0.85)', justifyContent: 'flex-end', padding: space.lg }}>
+          <GlassCard style={{ gap: space.md, backgroundColor: 'rgba(40,14,24,0.95)' }}>
+            <T variant="heading">Zgłoś: {spark?.name}</T>
+            <T variant="small">Zgłoszona osoba zostaje od razu zawieszona do czasu weryfikacji przez moderatora. Rozmowa zostanie zamknięta, a osoba zablokowana.</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              {REPORT_REASONS.map((r) => <Chip key={r.id} label={r.label} selected={reason === r.id} onPress={() => setReason(r.id)} />)}
+            </View>
+            <Field label="Szczegóły (opcjonalnie)" value={details} onChangeText={setDetails} multiline maxLength={1000} />
+            <Button title="Wyślij zgłoszenie" variant="danger" onPress={submitReport} />
+            <Button title="Anuluj" variant="ghost" onPress={() => setReporting(false)} />
+          </GlassCard>
+        </View>
+      </Modal>
+    </KeyboardAvoidingView>
+  );
+}

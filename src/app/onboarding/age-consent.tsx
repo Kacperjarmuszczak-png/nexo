@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
 import { T } from '../../components/Text';
+import { Eyebrow, ProgressRow } from '../../components/bits';
 import { Checkbox, ErrorText, Field, Row, Screen } from '../../components/ui';
 import { ageVerification } from '../../lib/ageVerification';
 import { api, toNexoError } from '../../lib/api';
@@ -51,9 +52,10 @@ export default function AgeConsent() {
   };
 
   return (
-    <Screen>
-      <T variant="label">Krok 1 z 5</T>
-      <T variant="title" accessibilityRole="header">Tylko dla dorosłych</T>
+    <Screen header="Zgody" footer={<><ErrorText>{error}</ErrorText><Button title="Dalej" onPress={submit} loading={busy} disabled={!ready} /></>}>
+      <ProgressRow value={1 / 5} label="Krok 1 z 5" />
+      <Eyebrow>Tylko 18+</Eyebrow>
+      <T variant="title" accessibilityRole="header">Zanim zaczniemy.</T>
       <T variant="muted">Data urodzenia służy wyłącznie do sprawdzenia wieku i dopasowania przedziału wieku. Innym pokazujemy tylko liczbę lat.</T>
       <Row style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}><Field label="Dzień" value={day} onChangeText={(v) => setDay(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={2} placeholder="DD" /></View>
@@ -77,8 +79,8 @@ export default function AgeConsent() {
         </Row>
       </GlassCard>
 
-      <GlassCard style={{ gap: space.md, borderColor: colors.accent2 }}>
-        <T variant="label">Wyraźna zgoda – RODO art. 9</T>
+      <GlassCard style={{ gap: space.md, borderColor: colors.accent }}>
+        <T variant="label" style={{ color: colors.accent }}>Wyraźna zgoda · RODO art. 9</T>
         <T variant="muted">
           Nexo zapyta, kim jesteś i kogo szukasz. To może ujawniać orientację seksualną. Dane są szyfrowane, nikomu ich nie pokazujemy i używamy tylko do dopasowania. Zgodę możesz wycofać w każdej chwili.
         </T>
@@ -88,8 +90,6 @@ export default function AgeConsent() {
         </Checkbox>
       </GlassCard>
 
-      <ErrorText>{error}</ErrorText>
-      <Button title="Dalej" onPress={submit} loading={busy} disabled={!ready} />
     </Screen>
   );
 }

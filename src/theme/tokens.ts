@@ -10,10 +10,16 @@ export const colors = {
   textOnAccent: '#120408',
   /** Szkło: 6% bieli na bordowym tle. Do kontrastu liczymy kolor wynikowy z zapasem na różową poświatę (glassSolid). */
   glass: 'rgba(255,255,255,0.06)',
+  glassStrong: 'rgba(255,255,255,0.12)',
   glassSolid: '#3A1A28',
-  glassBorder: 'rgba(255,125,176,0.28)',
+  glassBorder: 'rgba(255,190,214,0.2)',
+  track: 'rgba(255,255,255,0.14)',
   danger: '#FF6B6B',
   success: '#5EE6A0',
+  /** Narożniki karty: lewy „nie mój typ”, prawy „mój typ”. */
+  cornerNo: '#F2546A',
+  cornerYes: '#3FD07F',
+  sun: '#FFC15E',
   tabBar: 'rgba(29,8,16,0.82)',
 } as const;
 
@@ -22,6 +28,7 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const MIN_TOUCH = 44;
 
 export const font = {
+  thin: 'Inter_200ExtraLight',
   regular: 'Inter_400Regular',
   medium: 'Inter_500Medium',
   semibold: 'Inter_600SemiBold',

@@ -21,25 +21,26 @@ export default function HowItWorks() {
     await api.markHowItWorksSeen();
     router.replace(routeFor(await refresh()));
   };
+  const big = { fontFamily: font.bold, fontSize: 36, lineHeight: 42, letterSpacing: -0.8 } as const;
   return (
-    <Screen>
-      <T variant="label">Krok 4 z 5</T>
-      <T variant="title" accessibilityRole="header">Jak to działa</T>
+    <Screen header="Jak to działa" footer={<Button title="Zacznij naukę" onPress={next} loading={busy} />}>
+      <T accessibilityRole="header" style={[big, { color: colors.text }]}>
+        Szukamy za Was. <T style={[big, { color: colors.accent }]}>Wy zatwierdzacie.</T>
+      </T>
       {HOW_IT_WORKS.map((s, i) => (
-        <GlassCard key={s.title}>
-          <Row style={{ alignItems: 'flex-start' }}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <GlassCard key={s.title} style={{ paddingVertical: space.lg }}>
+          <Row style={{ gap: space.lg }}>
+            <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
               <T style={{ color: colors.textOnAccent, fontFamily: font.bold, fontSize: 18 }}>{i + 1}</T>
             </View>
-            <View style={{ flex: 1, gap: space.xs }}>
-              <T variant="heading">{s.title}</T>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T style={{ fontFamily: font.bold, fontSize: 18 }}>{s.title}</T>
               <T variant="muted">{s.body}</T>
             </View>
           </Row>
         </GlassCard>
       ))}
-      <T variant="small">Nexo nikogo nie ocenia. „Nie mój typ” oznacza tylko, że szukasz czegoś innego – druga osoba nigdy się o tym nie dowie.</T>
-      <Button title="Przejdź do treningu" onPress={next} loading={busy} />
+      <T variant="small">Nexo nikogo nie ocenia. „Nie mój typ” znaczy tylko, że szukasz kogoś innego – druga osoba nigdy się o tym nie dowie.</T>
     </Screen>
   );
 }

@@ -7,6 +7,7 @@ export interface Me {
   email?: string;
   displayName: string | null;
   bio: string | null;
+  city: string | null;
   photoUrl: string | null;
   status: ProfileStatus;
   onboardingStep: OnboardingStep;
@@ -17,9 +18,14 @@ export interface Me {
   seeking: Gender[];
   answers: number[] | null;
   tags: string[];
+  /** Wyuczony wektor „kogo szukam” (null przed treningiem). */
+  target: number[] | null;
+  likedTags: string[];
   /** 0..1 – postęp poznawania typu. */
   confidence: number;
   samples: number;
+  /** Liczba przesunięć na profilach przykładowych. */
+  trainingCount: number;
 }
 
 export interface Card {
@@ -27,6 +33,7 @@ export interface Card {
   name: string;
   age: number;
   bio: string | null;
+  city: string | null;
   photoUrl: string | null;
   /** Do rysowania portretu zastępczego, gdy brak zdjęcia. */
   hue: number;
@@ -68,6 +75,7 @@ export type ReportReason = 'obrazliwe_tresci' | 'nekanie' | 'grozby' | 'tresci_s
 export interface ProfileInput {
   displayName: string;
   bio: string;
+  city: string;
   gender: Gender;
   seeking: Gender[];
   minAge: number;
@@ -95,7 +103,10 @@ export interface NexoApi {
   saveProfile(input: ProfileInput): Promise<void>;
   saveQuiz(answers: number[], tags: string[]): Promise<void>;
   markHowItWorksSeen(): Promise<void>;
+  /** Zapisuje przesunięcia (także kolejne rundy treningu po rejestracji) i przelicza model. */
   saveTraining(swipes: { profileId: string; liked: boolean }[]): Promise<{ confidence: number }>;
+  /** Id profili przykładowych, które już oceniono. */
+  getTrainedIds(): Promise<string[]>;
   completeOnboarding(): Promise<void>;
   updateAgeRange(minAge: number, maxAge: number): Promise<void>;
 

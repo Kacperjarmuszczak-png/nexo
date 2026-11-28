@@ -35,7 +35,12 @@
       "bundler": "metro"
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "asyncRoutes": false
+        }
+      ],
       "expo-status-bar",
       "expo-font",
       "expo-secure-store",

@@ -167,3 +167,24 @@ describe('zestaw treningowy', () => {
     for (const p of TRAINING_PROFILES) expect(() => toVector(p.answers)).not.toThrow();
   });
 });
+
+describe('opis typu (chipy w menu)', () => {
+  const { describeType } = require('../supabase/functions/_shared/matching/index.ts');
+  test('spokojny, powolny typ + lubiane tagi', () => {
+    const t = describeType({ target: toVector([0, 0, 2, 2, 2, 2, 2, 2, 0, 1]), likedTags: ['spacery', 'góry'] });
+    expect(t).toEqual(['Spokojny', 'Powoli', 'Stabilność', 'Spacery']);
+  });
+  test('neutralny wektor daje tylko tagi, max 4 pozycje', () => {
+    expect(describeType({ target: toVector(mid), likedTags: [] })).toEqual([]);
+    expect(describeType({ target: toVector(mid), likedTags: ['a', 'b', 'c', 'd', 'e'] })).toHaveLength(4);
+  });
+});
+
+describe('kolejne rundy treningu', () => {
+  test('pomija profile już ocenione', () => {
+    const first = pickTrainingSet(['kobieta', 'mezczyzna'], 3);
+    const second = pickTrainingSet(['kobieta', 'mezczyzna'], 4, TRAINING_ROUND_SIZE, new Set(first.map((p) => p.id)));
+    expect(second.length).toBe(TRAINING_ROUND_SIZE);
+    expect(second.some((p) => first.some((f) => f.id === p.id))).toBe(false);
+  });
+});

@@ -58,8 +58,8 @@ export default function Settings() {
     });
 
   return (
-    <Screen>
-      <T variant="title" accessibilityRole="header">Ustawienia</T>
+    <Screen header="Ustawienia">
+      <T variant="title" accessibilityRole="header">Ustawienia.</T>
       <GlassCard style={{ gap: space.xs }}>
         <T variant="label">Konto</T>
         <T>{me?.displayName ?? '—'}</T>

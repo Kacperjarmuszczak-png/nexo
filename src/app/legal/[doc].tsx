@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { GlassCard } from '../../components/GlassCard';
 import { Button } from '../../components/Button';
+import { GlassCard } from '../../components/GlassCard';
 import { T } from '../../components/Text';
 import { Footer, Screen } from '../../components/ui';
 import { LEGAL_SUMMARIES } from '../../content/copy';
@@ -10,14 +10,13 @@ export default function Legal() {
   const router = useRouter();
   const d = LEGAL_SUMMARIES[doc] ?? LEGAL_SUMMARIES.regulamin;
   return (
-    <Screen>
+    <Screen header="Dokumenty" menu={false} footer={<Button title="Zamknij" variant="secondary" onPress={() => router.back()} />}>
       <T variant="title" accessibilityRole="header">{d.title}</T>
       <GlassCard style={{ gap: 12 }}>
         {d.paragraphs.map((p, i) => (
           <T key={i} variant={i === 0 && p.startsWith('SZKIC') ? 'label' : 'body'}>{p}</T>
         ))}
       </GlassCard>
-      <Button title="Zamknij" variant="secondary" onPress={() => router.back()} />
       <Footer />
     </Screen>
   );

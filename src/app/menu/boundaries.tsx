@@ -2,9 +2,10 @@ import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import { Button } from '../../components/Button';
+import { ProgressRow } from '../../components/bits';
 import { GlassCard } from '../../components/GlassCard';
 import { T } from '../../components/Text';
-import { ErrorText, Footer, ProgressCounter, Row, Screen, Stepper } from '../../components/ui';
+import { ErrorText, Footer, Row, Screen, Stepper } from '../../components/ui';
 import { GENDER_LABELS, SEEKING_LABELS } from '../../content/copy';
 import { api, toNexoError, type Consent } from '../../lib/api';
 import { useSession } from '../../lib/session';
@@ -59,12 +60,12 @@ export default function Boundaries() {
     });
 
   return (
-    <Screen>
-      <T variant="title" accessibilityRole="header">Granice i zgoda</T>
+    <Screen header="Granice i zgoda" footer={<Button title="Wróć" variant="secondary" onPress={() => router.back()} />}>
+      <T variant="title" accessibilityRole="header">Twoje granice.</T>
 
       <GlassCard style={{ gap: space.sm }}>
         <T variant="label">Postęp poznawania Twojego typu</T>
-        <ProgressCounter current={Math.round((me?.confidence ?? 0) * 100)} total={100} label="Nexo zna Twój typ (%)" />
+        <ProgressRow value={me?.confidence ?? 0} label={`${Math.round((me?.confidence ?? 0) * 100)}%`} />
         <T variant="small">Na podstawie {me?.samples ?? 0} wyborów. Algorytm uczy się z treningu i decyzji w Odkrywaj oraz Oczekujących.</T>
       </GlassCard>
 
@@ -100,7 +101,6 @@ export default function Boundaries() {
         <Link href="/legal/zgoda" style={{ color: colors.accent }}>Treść zgody art. 9</Link>
       </View>
       <ErrorText>{error}</ErrorText>
-      <Button title="Wróć" variant="secondary" onPress={() => router.back()} />
       <Footer />
     </Screen>
   );

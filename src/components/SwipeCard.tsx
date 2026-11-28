@@ -1,10 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { colors, radius, space } from '../theme/tokens';
+import { colors, font, radius, space } from '../theme/tokens';
 import { Portrait } from './Portrait';
 import { T } from './Text';
 
@@ -15,18 +15,24 @@ interface Props {
   hue: number;
   title: string;
   subtitle?: string;
-  badge?: string;
+  /** Etykiety narożników dla czytników ekranu. */
   leftLabel?: string;
   rightLabel?: string;
   onSwipe: (dir: SwipeDirection) => void;
+  /** Dotknięcie środka karty (np. ekran Podobieństwo). */
+  onPress?: () => void;
+  pressLabel?: string;
   children?: React.ReactNode;
 }
 
+const CORNER = 104;
+const STROKE = 5;
+
 /**
  * Karta z dużym zdjęciem. Lewy dolny róg – czerwone obramowanie („nie mój typ”),
- * prawy dolny – zielone („mój typ”). Przesunięcie w bok albo przyciski pod kartą.
+ * prawy dolny – zielone („mój typ”). Przesuń kartę albo dotknij narożnika.
  */
-export function SwipeCard({ photoUrl, hue, title, subtitle, badge, leftLabel = 'nie mój typ', rightLabel = 'mój typ', onSwipe, children }: Props) {
+export function SwipeCard({ photoUrl, hue, title, subtitle, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children }: Props) {
   const { width } = useWindowDimensions();
   const x = useSharedValue(0);
   const threshold = Math.min(width, 480) * 0.28;
@@ -55,45 +61,47 @@ export function SwipeCard({ photoUrl, hue, title, subtitle, badge, leftLabel = '
   });
 
   const cardStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value }, { rotate: `${interpolate(x.value, [-width, width], [-12, 12])}deg` }],
+    transform: [{ translateX: x.value }, { rotate: `${interpolate(x.value, [-width, width], [-10, 10])}deg` }],
   }));
-  const leftGlow = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [-threshold, 0], [1, 0.55], 'clamp') }));
-  const rightGlow = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [0, threshold], [0.55, 1], 'clamp') }));
+  const leftGlow = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [-threshold, 0], [1, 0.85], 'clamp'), transform: [{ scale: interpolate(x.value, [-threshold, 0], [1.06, 1], 'clamp') }] }));
+  const rightGlow = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [0, threshold], [0.85, 1], 'clamp'), transform: [{ scale: interpolate(x.value, [0, threshold], [1, 1.06], 'clamp') }] }));
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.card, cardStyle]} accessible accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}`}>
-        <Portrait uri={photoUrl} hue={hue} style={StyleSheet.absoluteFill} />
-        <LinearGradient colors={['rgba(18,4,8,0)', 'rgba(18,4,8,0.55)', 'rgba(18,4,8,0.9)']} locations={[0, 0.55, 1]} style={styles.shade} pointerEvents="none" />
-        {badge ? (
-          <View style={styles.badge}>
-            <T variant="small" style={{ color: colors.textOnAccent, fontWeight: '700' }}>{badge}</T>
+      <Animated.View style={[styles.card, cardStyle]}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onPress}
+          disabled={!onPress}
+          accessibilityRole={onPress ? 'button' : undefined}
+          accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}${pressLabel ? `. ${pressLabel}` : ''}`}
+        >
+          <Portrait uri={photoUrl} hue={hue} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={['rgba(18,4,8,0)', 'rgba(18,4,8,0.35)', 'rgba(18,4,8,0.75)']} locations={[0, 0.55, 1]} style={styles.shade} pointerEvents="none" />
+          <View style={styles.info} pointerEvents="none">
+            <T style={styles.name}>{title}</T>
+            {subtitle ? <T variant="muted" style={{ textAlign: 'center' }}>{subtitle}</T> : null}
+            {children}
           </View>
-        ) : null}
-        <View style={styles.info}>
-          <T variant="title">{title}</T>
-          {subtitle ? <T variant="body" style={{ color: colors.text }}>{subtitle}</T> : null}
-          {children}
-        </View>
-        <Animated.View style={[styles.corner, styles.cornerLeft, leftGlow]}>
-          <T variant="small" style={[styles.cornerText, { color: colors.danger }]}>← {leftLabel}</T>
+        </Pressable>
+        <Animated.View style={[styles.cornerWrap, { left: 0 }, leftGlow]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={leftLabel} onPress={() => onSwipe('left')} style={[styles.corner, styles.cornerLeft]} />
         </Animated.View>
-        <Animated.View style={[styles.corner, styles.cornerRight, rightGlow]}>
-          <T variant="small" style={[styles.cornerText, { color: colors.success }]}>{rightLabel} →</T>
+        <Animated.View style={[styles.cornerWrap, { right: 0 }, rightGlow]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={rightLabel} onPress={() => onSwipe('right')} style={[styles.corner, styles.cornerRight]} />
         </Animated.View>
       </Animated.View>
     </GestureDetector>
   );
 }
 
-const CORNER = 96;
 const styles = StyleSheet.create({
-  card: { flex: 1, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassSolid },
-  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, top: '35%' },
-  info: { position: 'absolute', left: space.lg, right: space.lg, bottom: CORNER * 0.5 + space.xl, gap: space.xs },
-  badge: { position: 'absolute', top: space.lg, right: space.lg, backgroundColor: colors.accent2, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.pill },
-  corner: { position: 'absolute', bottom: 0, width: CORNER * 1.6, height: CORNER, justifyContent: 'flex-end', padding: space.md },
-  cornerLeft: { left: 0, borderLeftWidth: 4, borderBottomWidth: 4, borderColor: colors.danger, borderBottomLeftRadius: radius.lg },
-  cornerRight: { right: 0, alignItems: 'flex-end', borderRightWidth: 4, borderBottomWidth: 4, borderColor: colors.success, borderBottomRightRadius: radius.lg },
-  cornerText: { fontWeight: '700', backgroundColor: 'rgba(18,4,8,0.75)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
+  card: { flex: 1, borderRadius: radius.lg + 6, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassSolid },
+  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, top: '40%' },
+  info: { position: 'absolute', left: space.xl, right: space.xl, bottom: CORNER * 0.42, alignItems: 'center', gap: space.sm },
+  name: { fontFamily: font.bold, fontSize: 36, lineHeight: 42, letterSpacing: -0.8, color: colors.text, textAlign: 'center' },
+  cornerWrap: { position: 'absolute', bottom: 0, width: CORNER, height: CORNER },
+  corner: { width: CORNER, height: CORNER },
+  cornerLeft: { borderLeftWidth: STROKE, borderBottomWidth: STROKE, borderColor: colors.cornerNo, borderBottomLeftRadius: radius.lg + 6 },
+  cornerRight: { borderRightWidth: STROKE, borderBottomWidth: STROKE, borderColor: colors.cornerYes, borderBottomRightRadius: radius.lg + 6 },
 });

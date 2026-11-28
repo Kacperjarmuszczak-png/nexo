@@ -21,9 +21,9 @@ export const TEMPO_LABELS: Record<Tempo, { title: string; description: string }>
 };
 
 export const HOW_IT_WORKS = [
-  { title: 'Poznajemy Twój typ', body: '15 przesunięć na przykładowych profilach. W prawo – mój typ, w lewo – nie mój typ. Nikt tych profili nie ocenia, bo to postacie fikcyjne.' },
-  { title: 'Szukamy w tle', body: 'Nexo porównuje odpowiedzi z quizu i Twoje wybory. Raz dziennie znajdziesz w Oczekujących osoby, które mają podobnie i szukają kogoś takiego jak Ty.' },
-  { title: 'Iskra i Wasze zasady', body: 'Rozmowa zaczyna się dopiero, gdy obie osoby się zatwierdzą i razem ustalą zasady: tempo, zdjęcia, wideo.' },
+  { title: 'Pokaż swój typ', body: 'Przesuń 15 osób. To profile przykładowe.' },
+  { title: 'Nexo szuka w tle', body: 'Znajduje osoby podobne do Ciebie, raz dziennie.' },
+  { title: 'Zatwierdzasz', body: 'Piszecie, gdy obie strony się zgodzą.' },
 ];
 
 export const REPORT_REASONS = [

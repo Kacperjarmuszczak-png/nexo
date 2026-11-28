@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { Eyebrow } from '../../components/bits';
 import { T } from '../../components/Text';
 import { ErrorText, Field, Screen } from '../../components/ui';
 import { api, toNexoError } from '../../lib/api';
@@ -31,14 +32,15 @@ export default function Verify() {
   };
 
   return (
-    <Screen>
-      <T variant="title" accessibilityRole="header">Wpisz kod</T>
-      <T variant="muted">Wysłaliśmy 6-cyfrowy kod na {email}.</T>
-      {api.demo ? <T variant="small">Tryb demo: wpisz {DEMO_CODE}.</T> : null}
-      <Field label="Kod" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} placeholder="000000" />
+    <Screen
+      header="Logowanie"
+      footer={<><Button title="Dalej" onPress={submit} loading={busy} disabled={code.trim().length !== 6} /><Button title="Wyślij kod ponownie" variant="ghost" onPress={() => api.sendCode(email).catch(() => undefined)} /></>}
+    >
+      <Eyebrow>Sprawdź skrzynkę</Eyebrow>
+      <T variant="title" accessibilityRole="header">Wpisz kod.</T>
+      <T variant="muted">Wysłaliśmy 6 cyfr na {email}.{api.demo ? ` W wersji demo wpisz ${DEMO_CODE}.` : ''}</T>
+      <Field label="Kod" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} placeholder="000000" onSubmitEditing={() => code.trim().length === 6 && submit()} />
       <ErrorText>{error}</ErrorText>
-      <Button title="Dalej" onPress={submit} loading={busy} disabled={code.trim().length !== 6} />
-      <Button title="Wyślij kod ponownie" variant="ghost" onPress={() => api.sendCode(email).catch(() => undefined)} />
     </Screen>
   );
 }
