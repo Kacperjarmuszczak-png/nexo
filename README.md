@@ -23,7 +23,7 @@ npm install
 npm run web          # albo: npm start → aplikacja Expo Go na telefonie
 ```
 
-**Strona demo:** https://kacperjarmuszczak-png.github.io/nexo/ – publikuje ją automatycznie `.github/workflows/pages.yml` po każdej zmianie na `main` (jednorazowo: Settings → Pages → Source: „GitHub Actions”; dla prywatnego repozytorium Pages wymaga płatnego planu GitHub albo repozytorium publicznego).
+**Strona demo:** https://kacperjarmuszczak-png.github.io/nexo/ – publikuje ją automatycznie `.github/workflows/pages.yml` po każdej zmianie na `master` (jednorazowo: Settings → Pages → Source: „GitHub Actions”; dla prywatnego repozytorium Pages wymaga płatnego planu GitHub albo repozytorium publicznego).
 
 Paczkę do hostingu pod dowolną ścieżką buduje też `npm run build:demo` (wynik: `dist-demo/nexo.html` + pliki obok; działa pod dowolną ścieżką).
 
