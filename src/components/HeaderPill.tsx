@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
   pill: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.lg, minWidth: 236, maxWidth: 320, minHeight: MIN_TOUCH + 12,
-    paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.05)',
+    paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: 'rgba(40,14,24,0.55)',
   },
   brand: { fontFamily: font.bold, fontSize: 21, color: colors.text },
   right: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },

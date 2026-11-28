@@ -12,8 +12,17 @@ export const TABS: { href: Href; path: string; label: string; icon: IconName }[]
   { href: '/me', path: '/me', label: 'Ty', icon: 'person' },
 ];
 
-/** Wysokość, którą treść ekranu musi zostawić wolną nad pływającym paskiem. */
-export const TAB_BAR_SPACE = 104;
+const BAR_HEIGHT = 66;
+
+/** Odstęp paska od dołu ekranu: tuż nad paskiem „home” iPhone'a, a nie cały margines bezpieczeństwa wyżej. */
+export function bottomOffset(insetBottom: number): number {
+  return Math.max(insetBottom - 16, space.sm);
+}
+
+/** Ile miejsca treść ekranu musi zostawić wolnego nad pływającym paskiem. */
+export function tabBarSpace(insetBottom: number): number {
+  return bottomOffset(insetBottom) + BAR_HEIGHT + space.md;
+}
 
 /** Pływający, szklany pasek zakładek z samymi ikonami (etykiety dla czytników ekranu). */
 export function TabBar() {
@@ -21,7 +30,7 @@ export function TabBar() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, space.md) + space.xs }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset(insets.bottom) }]}>
       <GlassCard padded={false} style={styles.bar} accessibilityRole="tablist">
         {TABS.map((t) => {
           const active = pathname === t.path || (t.path === '/discover' && pathname === '/train');
