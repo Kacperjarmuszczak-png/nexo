@@ -91,6 +91,54 @@ const s: State = {
   myRules: new Map(), messages: new Map(), listeners: new Map(), consents: [], blocked: new Set(), authListeners: new Set(),
 };
 
+/**
+ * Zapamiętywanie stanu demo w przeglądarce (localStorage), żeby wersja dodana do ekranu
+ * początkowego nie zaczynała od zera przy każdym uruchomieniu. Dane nie opuszczają urządzenia.
+ * Gdy magazyn jest niedostępny (tryb prywatny, aplikacja natywna), demo działa jak dotąd – w pamięci.
+ */
+const STORAGE_KEY = 'nexo-demo-v1';
+
+function storage(): Storage | null {
+  try {
+    return (globalThis as { localStorage?: Storage }).localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function persist() {
+  const st = storage();
+  if (!st) return;
+  try {
+    st.setItem(STORAGE_KEY, JSON.stringify({
+      email: s.email, signedIn: s.signedIn, me: s.me, swipes: s.swipes, consents: s.consents,
+      decisions: [...s.decisions], suggestions: [...s.suggestions], sparks: [...s.sparks],
+      myRules: [...s.myRules], messages: [...s.messages], blocked: [...s.blocked],
+    }));
+  } catch {
+    // brak miejsca lub zablokowany magazyn – demo działa dalej w pamięci
+  }
+}
+
+function restore() {
+  const st = storage();
+  if (!st) return;
+  try {
+    const raw = st.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    Object.assign(s, {
+      email: d.email ?? null, signedIn: !!d.signedIn, me: { ...freshMe(), ...d.me }, swipes: d.swipes ?? [], consents: d.consents ?? [],
+      decisions: new Map(d.decisions ?? []), suggestions: new Map(d.suggestions ?? []), sparks: new Map(d.sparks ?? []),
+      myRules: new Map(d.myRules ?? []), messages: new Map(d.messages ?? []), blocked: new Set(d.blocked ?? []),
+    });
+  } catch {
+    // uszkodzony zapis – zaczynamy od nowa
+  }
+}
+
+restore();
+
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
 const fail = (code: string) => { throw toNexoError(new Error(code)); };
@@ -138,6 +186,7 @@ function pendingOf(kind: 'daily' | 'discover'): Card[] {
 
 function emit(matchId: string, m: Message) {
   s.messages.set(matchId, [...(s.messages.get(matchId) ?? []), m]);
+  persist();
   s.listeners.get(matchId)?.forEach((cb) => cb(m));
 }
 
@@ -148,7 +197,7 @@ function moderate(body: string) {
   }
 }
 
-export const demoApi: NexoApi = {
+const rawDemoApi: NexoApi = {
   demo: true,
 
   async sendCode(email) {
@@ -315,6 +364,7 @@ export const demoApi: NexoApi = {
     setTimeout(() => {
       const cur = s.sparks.get(matchId);
       if (cur && cur.foundRequestBy === s.me.id) s.sparks.set(matchId, { ...cur, foundRequestBy: cur.otherId });
+      persist();
     }, 1500);
   },
   async cancelFoundEachOther(matchId) {
@@ -352,3 +402,18 @@ export const demoApi: NexoApi = {
     s.authListeners.forEach((cb) => cb());
   },
 };
+
+/** Każda operacja demo zapisuje stan po zakończeniu. */
+export const demoApi: NexoApi = Object.fromEntries(
+  Object.entries(rawDemoApi).map(([key, value]) => [
+    key,
+    typeof value === 'function'
+      ? (...args: unknown[]) => {
+          const result = value.apply(rawDemoApi, args);
+          if (result instanceof Promise) return result.finally(persist);
+          persist();
+          return result;
+        }
+      : value,
+  ]),
+) as unknown as NexoApi;

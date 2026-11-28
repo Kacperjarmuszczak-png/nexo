@@ -4,13 +4,38 @@
 Użycie: python3 scripts/prepare-pages.py dist /nexo
 - język, tytuł, kolor motywu i tło strony,
 - 404.html = index.html, żeby odświeżenie podstrony (np. /nexo/discover) otwierało aplikację,
-- .nojekyll, bo Jekyll pomija katalogi zaczynające się od „_” (np. _expo).
+- .nojekyll, bo Jekyll pomija katalogi zaczynające się od „_” (np. _expo),
+- ikony i manifest, żeby stronę można było dodać do ekranu początkowego
+  (Safari: Udostępnij → Do ekranu początkowego) i uruchamiać jak aplikację.
 """
+import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
 out, base = Path(sys.argv[1]), sys.argv[2].rstrip('/')
+icons_src = Path(__file__).resolve().parent.parent / 'assets' / 'web'
+for icon in icons_src.glob('*.png'):
+    shutil.copy(icon, out / icon.name)
+manifest = {
+    'name': 'Nexo – Ktoś, kto ma podobnie.',
+    'short_name': 'Nexo',
+    'description': 'Darmowa aplikacja randkowa (wersja demo).',
+    'lang': 'pl',
+    'start_url': f'{base}/',
+    'scope': f'{base}/',
+    'display': 'standalone',
+    'orientation': 'portrait',
+    'background_color': '#120408',
+    'theme_color': '#120408',
+    'icons': [
+        {'src': f'{base}/icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
+        {'src': f'{base}/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
+        {'src': f'{base}/icon-maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'},
+    ],
+}
+(out / 'manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
 index = out / 'index.html'
 html = index.read_text(encoding='utf-8')
 html = html.replace('<html lang="en">', '<html lang="pl">')
@@ -21,8 +46,12 @@ extra = (
     '<meta name="theme-color" content="#120408" />\n'
     '    <meta name="description" content="Nexo – darmowa aplikacja randkowa (wersja demo). Ktoś, kto ma podobnie." />\n'
     '    <meta name="apple-mobile-web-app-capable" content="yes" />\n'
+    '    <meta name="mobile-web-app-capable" content="yes" />\n'
+    '    <meta name="apple-mobile-web-app-title" content="Nexo" />\n'
+    f'    <link rel="apple-touch-icon" href="{base}/apple-touch-icon.png" />\n'
+    f'    <link rel="manifest" href="{base}/manifest.webmanifest" />\n'
     '    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />\n'
-    '    <style>html, body { background: #120408; }</style>\n'
+    '    <style>html, body { background: #120408; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }</style>\n'
     '  </head>'
 )
 html = html.replace('</head>', extra, 1)
