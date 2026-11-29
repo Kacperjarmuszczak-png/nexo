@@ -42,7 +42,7 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
           disabled={!enabled}
           onPress={openMenu}
         >
-          <GlassCard padded={false} style={styles.pill}>
+          <GlassCard padded={false} {...ISLAND_GLASS} style={styles.pill}>
             <Wordmark size={24} />
             <View style={styles.right}>
               <T style={styles.section} numberOfLines={1}>{title}</T>
@@ -55,6 +55,12 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
     </View>
   );
 }
+
+/**
+ * Jedno szkło dla zamkniętej pigułki i otwartej wyspy – otwieranie wygląda jak rozrastanie się
+ * tego samego elementu (bez przeskoku koloru), a napisy są czytelne także nad jasnym zdjęciem.
+ */
+const ISLAND_GLASS = { blur: 40, tint: 'rgba(24,20,22,0.5)' };
 
 /** Kolor podpisów na szklanej wyspie – jasny, czytelny nad zdjęciem. */
 const ON_GLASS = 'rgba(255,255,255,0.86)';
@@ -116,8 +122,7 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="Zamknij menu" />
       </Animated.View>
       <Animated.View style={[styles.island, island]}>
-        {/* Szkło jak pigułka, ale z ciemniejszym, neutralnym odcieniem – tekst nie zlewa się z jasnym zdjęciem. */}
-        <GlassFill blur={40} tint="rgba(24,20,22,0.58)" />
+        <GlassFill {...ISLAND_GLASS} />
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h }]}>
           <Wordmark size={24} />
           <View>
