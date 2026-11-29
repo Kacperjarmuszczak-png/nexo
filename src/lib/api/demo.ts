@@ -537,6 +537,13 @@ const rawDemoApi: NexoApi = {
     },
     async unlock() {},
     async setRegistrationOpen() {},
+    async createAccessCode() {
+      return 'DOST-DEMO-0000';
+    },
+    async listAccessCodes() {
+      return [];
+    },
+    async revokeAccessCode() {},
     async deleteAllAccounts() {
       return 0;
     },

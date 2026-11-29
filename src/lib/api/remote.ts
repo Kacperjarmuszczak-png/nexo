@@ -8,7 +8,7 @@ import { API_URL, LEGAL_VERSION } from '../config';
 import { seedFromString } from '../matching';
 import { secureStorage } from '../secureStorage';
 import { toNexoError } from './errors';
-import type { AdminStats, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
+import type { AccessCode, AdminStats, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -75,8 +75,8 @@ export const remoteApi: NexoApi = {
   async registrationOpen() {
     return (await get<{ open: boolean }>('/api/rejestracja')).open;
   },
-  async createAccount() {
-    const r = await post<{ code: string; token: string }>('/api/konto/nowe');
+  async createAccount(access) {
+    const r = await post<{ code: string; token: string }>('/api/konto/nowe', { access });
     await setToken(r.token);
     return r.code;
   },
@@ -263,6 +263,15 @@ export const remoteApi: NexoApi = {
     },
     async setRegistrationOpen(open) {
       await admin('POST', 'rejestracja', { open });
+    },
+    async createAccessCode(note) {
+      return (await admin<{ code: string }>('POST', 'kody', { note })).code;
+    },
+    async listAccessCodes() {
+      return admin<AccessCode[]>('GET', 'kody');
+    },
+    async revokeAccessCode(id) {
+      await admin('POST', 'kody/uniewaznij', { id });
     },
     async deleteAllAccounts(confirm) {
       return (await admin<{ deleted: number }>('POST', 'usun-wszystkie-konta', { confirm })).deleted;

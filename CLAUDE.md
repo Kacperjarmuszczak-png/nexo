@@ -21,8 +21,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - Sekrety w Cloudflare (Settings → Variables and Secrets): `CODE_PEPPER` (skróty kodów kont i sesji), `ATTR_KEY`
   (szyfrowanie płci i tego, kogo ktoś szuka – RODO art. 9), `ADMIN_KEY` (hasło panelu). Zmiana `CODE_PEPPER`
   unieważnia wszystkie kody kont, zmiana `ATTR_KEY` – zaszyfrowane dane. Nie zmieniać po starcie.
-- **Zamknięte testy (29.11.2026):** rejestracja domyślnie zamknięta – nikt nie założy nowego konta; otwiera ją przełącznik
-  w panelu → Testerzy (ustawienie `rejestracja` w tabeli `ustawienia`). Nabór bez e-maila (tabela `testers`, wymagane imię i urządzenie).
+- **Zamknięte testy (29.11.2026):** rejestracja domyślnie zamknięta – nowe konto tylko z jednorazowym kodem dostępu
+  `DOST-XXXX-XXXX` (panel → Testerzy → Kody dostępu; tabela `access_codes`, HMAC + ostatnie 4 znaki). Przełącznik otwiera rejestrację
+  dla wszystkich. Nabór bez e-maila (tabela `testers`, wymagane imię i urządzenie).
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
   na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.

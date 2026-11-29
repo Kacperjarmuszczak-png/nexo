@@ -24,7 +24,7 @@ import {
 import { ensureSchema, USER_TABLES } from './db';
 import {
   ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
-  randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
+  newAccessCode, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
 } from './lib';
 import type { Ctx, D1Database, Env } from './types';
 
@@ -298,7 +298,7 @@ const routes: [string, RegExp, Handler][] = [];
 const route = (method: string, path: string, h: Handler) => routes.push([method, new RegExp(`^${path.replace(/:\w+/g, '([^/]+)')}$`), h]);
 
 // Nowe konto: osobisty kod (pokazany raz) + sesja. 5 kont na godzinę z jednego adresu.
-/** Rejestracja: domyślnie zamknięta (testy); otwiera ją przełącznik w panelu. */
+/** Rejestracja: domyślnie zamknięta (testy – konto tylko z kodem dostępu); otwiera ją przełącznik w panelu. */
 async function registrationOpen(db: D1Database): Promise<boolean> {
   return (await setting(db, 'rejestracja')) === 'otwarta';
 }
@@ -307,14 +307,29 @@ route('GET', '/api/rejestracja', async (ctx) => json({ open: await registrationO
 route('POST', '/api/konto/nowe', async (ctx) => {
   const db = ctx.env.DB;
   const ip = clientIp(ctx.request);
-  // Zamknięte testy: przy zamkniętej rejestracji nikt nie założy konta (przełącznik w panelu → Testerzy).
-  if (!(await registrationOpen(db))) fail('NEXO_REGISTRATION_CLOSED', 403);
   if (await tooMany(db, ip, 'nowe-konto', 5, 3600, ctx.now)) fail('NEXO_LIMIT', 429);
+  // Zamknięte testy: przy zamkniętej rejestracji konto tylko z jednorazowym kodem dostępu z panelu.
+  let accessId: number | null = null;
+  if (!(await registrationOpen(db))) {
+    if (await tooMany(db, ip, 'kod-dostepu', 8, 900, ctx.now)) fail('NEXO_LIMIT', 429);
+    const norm = normalizeAccessCode(String((await body<{ access?: string }>(ctx.request)).access ?? ''));
+    if (!norm) fail('NEXO_ACCESS_REQUIRED', 403);
+    const row = await db.prepare('SELECT id FROM access_codes WHERE code_hash = ? AND used_at IS NULL AND revoked_at IS NULL')
+      .bind(await hmac(ctx.env.CODE_PEPPER, `d:${norm}`)).first<{ id: number }>();
+    if (!row) {
+      await recordAttempt(db, ip, 'kod-dostepu', ctx.now);
+      fail('NEXO_ACCESS_INVALID', 403);
+    }
+    accessId = row!.id;
+  }
   await recordAttempt(db, ip, 'nowe-konto', ctx.now);
   const id = crypto.randomUUID();
   const code = newAccountCode();
   const t = ctx.now.toISOString();
-  await db.prepare('INSERT INTO profiles (id, code_hash, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(id, await codeHash(ctx, code), t, t).run();
+  await db.batch([
+    db.prepare('INSERT INTO profiles (id, code_hash, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(id, await codeHash(ctx, code), t, t),
+    ...(accessId !== null ? [db.prepare('UPDATE access_codes SET used_at = ? WHERE id = ? AND used_at IS NULL').bind(t, accessId)] : []),
+  ]);
   return json({ code, token: await newSession(ctx, id) });
 });
 
@@ -985,6 +1000,28 @@ route('POST', '/api/panel/rejestracja', async (ctx) => {
   const { open } = await body<{ open?: boolean }>(ctx.request);
   await setSetting(ctx.env.DB, 'rejestracja', open ? 'otwarta' : 'zamknieta');
   return json({ open: !!open });
+});
+
+// Kody dostępu do założenia konta (zamknięte testy). Pełny kod widać tylko raz – przy wygenerowaniu.
+route('POST', '/api/panel/kody', async (ctx) => {
+  await requireAdmin(ctx);
+  const note = String((await body<{ note?: string }>(ctx.request)).note ?? '').trim().slice(0, 80) || null;
+  const code = newAccessCode();
+  await ctx.env.DB.prepare('INSERT INTO access_codes (code_hash, hint, note, created_at) VALUES (?, ?, ?, ?)')
+    .bind(await hmac(ctx.env.CODE_PEPPER, `d:${code}`), code.slice(-4), note, ctx.now.toISOString()).run();
+  return json({ code });
+});
+route('GET', '/api/panel/kody', async (ctx) => {
+  await requireAdmin(ctx);
+  const { results } = await ctx.env.DB.prepare('SELECT id, hint, note, created_at, used_at, revoked_at FROM access_codes ORDER BY id DESC LIMIT 200')
+    .all<{ id: number; hint: string; note: string | null; created_at: string; used_at: string | null; revoked_at: string | null }>();
+  return json(results.map((r) => ({ id: r.id, hint: r.hint, note: r.note, createdAt: r.created_at, usedAt: r.used_at, revoked: !!r.revoked_at })));
+});
+route('POST', '/api/panel/kody/uniewaznij', async (ctx) => {
+  await requireAdmin(ctx);
+  const { id } = await body<{ id?: number }>(ctx.request);
+  await ctx.env.DB.prepare('UPDATE access_codes SET revoked_at = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL').bind(ctx.now.toISOString(), Number(id)).run();
+  return json({ ok: true });
 });
 
 // Statystyki do panelu (bez danych osobowych).

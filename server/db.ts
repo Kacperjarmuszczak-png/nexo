@@ -60,6 +60,11 @@ const SCHEMA = [
 ];
 
 
+// 29.11.2026: kody dostępu z panelu – przy zamkniętej rejestracji konto tylko z kodem (jednorazowy; w bazie HMAC
+// i ostatnie 4 znaki do rozpoznania na liście). Inna nazwa niż dawne „invites”, które są usuwane przy starcie.
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS access_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, code_hash TEXT UNIQUE NOT NULL, hint TEXT NOT NULL,
+  note TEXT, created_at TEXT NOT NULL, used_at TEXT, revoked_at TEXT)`);
+
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
   // 29.11.2026: zrzuty ekranu w zgłoszeniach problemów (klucze plików w R2, JSON)

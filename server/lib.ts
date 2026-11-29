@@ -64,6 +64,16 @@ export function newAccountCode(): string {
   }
   return `NEXO-${groups.join('-')}`;
 }
+/** Kod dostępu do założenia konta: DOST-XXXX-XXXX (ok. 40 bitów; jednorazowy, z limitem prób). */
+export function newAccessCode(): string {
+  const part = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+  return `DOST-${part()}-${part()}`;
+}
+export function normalizeAccessCode(input: string): string {
+  const raw = input.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^DOST/, '');
+  return raw.length === 8 ? `DOST-${raw.slice(0, 4)}-${raw.slice(4)}` : '';
+}
+
 /** Wpisany kod → postać kanoniczna (wielkie litery, bez spacji; myślniki dowolnie). */
 export function normalizeCode(input: string): string {
   const raw = input.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^NEXO/, '');

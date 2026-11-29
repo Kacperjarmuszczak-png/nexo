@@ -7,7 +7,7 @@ import { T } from '../components/Text';
 import { Checkbox, Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow } from '../components/ui';
 import { REPORT_REASONS } from '../content/copy';
 import {
-  api, toNexoError, type AdminStats, type FeedbackItem, type FeedbackStatus, type ModerationItem, type TesterSignup, type TesterStatus,
+  api, toNexoError, type AccessCode, type AdminStats, type FeedbackItem, type FeedbackStatus, type ModerationItem, type TesterSignup, type TesterStatus,
 } from '../lib/api';
 import { useOwnManifest } from '../lib/webManifest';
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, TESTER_STATUSES, testersCsv, timeAgo } from '../lib/feedback';
@@ -319,18 +319,64 @@ async function exportCsv(rows: TesterSignup[]) {
 /** Zamknięte testy: czy można zakładać konta. */
 function Registration({ run }: { run: Run }) {
   const [open, setOpen] = useState<boolean | null>(null);
-  useFocusEffect(useCallback(() => { api.registrationOpen().then(setOpen).catch(() => undefined); }, []));
+  const [codes, setCodes] = useState<AccessCode[]>([]);
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const reload = useCallback(() => {
+    api.registrationOpen().then(setOpen).catch(() => undefined);
+    api.admin.listAccessCodes().then(setCodes).catch(() => undefined);
+  }, []);
+  useFocusEffect(reload);
+  const generate = () => run(async () => {
+    setFresh(await api.admin.createAccessCode(note));
+    setNote('');
+    setCodes(await api.admin.listAccessCodes());
+  });
+  const unused = codes.filter((c) => !c.usedAt && !c.revoked).length;
   return (
     <GlassCard style={{ gap: space.sm }}>
       <T variant="label">Rejestracja</T>
       <ToggleRow
-        label={open ? 'Otwarta' : 'Zamknięta'}
-        description={open ? 'Każdy może założyć konto.' : 'Nikt nie założy nowego konta (zamknięte testy). Istniejące konta działają normalnie.'}
+        label={open ? 'Otwarta' : 'Tylko z kodem dostępu'}
+        description={open ? 'Każdy może założyć konto.' : 'Nowe konto założy tylko osoba z kodem dostępu (zamknięte testy). Istniejące konta działają normalnie.'}
         value={!!open}
         disabled={open === null}
         onChange={(v) => run(async () => { await api.admin.setRegistrationOpen(v); setOpen(v); })}
       />
+      <T variant="label" style={{ marginTop: space.sm }}>Kody dostępu</T>
+      <T variant="small">Jednorazowy kod do założenia konta. Pełny kod widać tylko teraz – skopiuj i wyślij (np. Messengerem).</T>
+      <Field label="Dla kogo (opcjonalnie, tylko dla Ciebie)" value={note} onChangeText={setNote} maxLength={80} />
+      <Button title="Wygeneruj kod" onPress={generate} />
+      {fresh ? <AccessCodeBox code={fresh} /> : null}
+      {codes.length ? <T variant="small">{`Niewykorzystane: ${unused} · wszystkie: ${codes.length}`}</T> : null}
+      {codes.slice(0, 30).map((c) => (
+        <Row key={c.id} style={{ justifyContent: 'space-between', gap: space.sm }}>
+          <View style={{ flex: 1 }}>
+            <T style={{ fontFamily: font.semibold }}>{`…${c.hint}${c.note ? ` · ${c.note}` : ''}`}</T>
+            <Meta>{c.usedAt ? `użyty ${timeAgo(c.usedAt)}` : c.revoked ? 'unieważniony' : `wolny · ${timeAgo(c.createdAt)}`}</Meta>
+          </View>
+          {!c.usedAt && !c.revoked ? (
+            <Button title="Unieważnij" variant="ghost" style={{ minHeight: 36, paddingHorizontal: space.sm }} onPress={() => run(async () => { await api.admin.revokeAccessCode(c.id); setCodes(await api.admin.listAccessCodes()); })} />
+          ) : null}
+        </Row>
+      ))}
     </GlassCard>
+  );
+}
+
+/** Świeżo wygenerowany kod + gotowa wiadomość do skopiowania. */
+function AccessCodeBox({ code }: { code: string }) {
+  const site = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://nexo-1sr.pages.dev';
+  const message = `Twój kod dostępu do testów Nexo: ${code}\nZałóż konto (kod wpisze się sam): ${site}/auth/login?mode=signup&kod=${encodeURIComponent(code)}\nKod działa jeden raz.`;
+  const copy = async () => {
+    if (Platform.OS === 'web' && globalThis.navigator?.clipboard) await globalThis.navigator.clipboard.writeText(message).catch(() => undefined);
+    else await Share.share({ message }).catch(() => undefined);
+  };
+  return (
+    <View style={{ gap: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.accent, padding: space.md }}>
+      <T selectable style={{ fontFamily: font.bold, fontSize: 18, color: colors.accent, textAlign: 'center', letterSpacing: 1 }}>{code}</T>
+      <Button title="Kopiuj wiadomość z linkiem" variant="secondary" onPress={copy} />
+    </View>
   );
 }
 

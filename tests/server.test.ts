@@ -250,14 +250,28 @@ describe('dopasowania, iskra, czat, moderacja', () => {
   });
 });
 
-describe('zamknięte testy: przełącznik rejestracji', () => {
-  it('przy zamkniętej rejestracji nikt nie założy konta; logowanie działa; po otwarciu można', async () => {
+describe('zamknięte testy: konto tylko z kodem dostępu', () => {
+  it('bez kodu nie da się założyć konta; kod z panelu działa raz; unieważniony nie działa; po otwarciu bez kodu', async () => {
     const { data } = await call('POST', '/api/konto/nowe');
     await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: false } });
     expect((await call('GET', '/api/rejestracja')).data).toEqual({ open: false });
-    expect((await call('POST', '/api/konto/nowe')).data.blad).toBe('NEXO_REGISTRATION_CLOSED');
-    // przełączyć może tylko panel
-    expect((await call('POST', '/api/panel/rejestracja', { admin: 'zle', body: { open: true } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    expect((await call('POST', '/api/konto/nowe')).data.blad).toBe('NEXO_ACCESS_REQUIRED');
+    expect((await call('POST', '/api/konto/nowe', { body: { access: 'DOST-AAAA-BBBB' } })).data.blad).toBe('NEXO_ACCESS_INVALID');
+    expect((await call('POST', '/api/panel/kody', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    const { code } = (await call('POST', '/api/panel/kody', { admin: 'haslo-panelu', body: { note: 'Kolega Bartek' } })).data;
+    expect(code).toMatch(/^DOST-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    const list = (await call('GET', '/api/panel/kody', { admin: 'haslo-panelu' })).data;
+    expect(list[0]).toMatchObject({ hint: code.slice(-4), note: 'Kolega Bartek', usedAt: null, revoked: false });
+    expect(JSON.stringify(list)).not.toContain(code);
+    // kod można wpisać małymi literami i bez myślników
+    expect((await call('POST', '/api/konto/nowe', { body: { access: code.toLowerCase().replace(/-/g, ' ') } })).data.code).toMatch(/^NEXO-/);
+    expect((await call('POST', '/api/konto/nowe', { body: { access: code } })).data.blad).toBe('NEXO_ACCESS_INVALID');
+    expect((await call('GET', '/api/panel/kody', { admin: 'haslo-panelu' })).data[0].usedAt).toBeTruthy();
+    // unieważniony kod nie działa
+    const second = (await call('POST', '/api/panel/kody', { admin: 'haslo-panelu' })).data.code;
+    const id = (await call('GET', '/api/panel/kody', { admin: 'haslo-panelu' })).data[0].id;
+    await call('POST', '/api/panel/kody/uniewaznij', { admin: 'haslo-panelu', body: { id } });
+    expect((await call('POST', '/api/konto/nowe', { body: { access: second } })).data.blad).toBe('NEXO_ACCESS_INVALID');
     // istniejące konto loguje się normalnie
     expect((await call('POST', '/api/konto/wejdz', { body: { code: data.code } })).status).toBe(200);
     await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: true } });

@@ -121,6 +121,9 @@ export interface ModerationItem {
   matchedTerms: string[] | null; message: string | null;
 }
 
+/** Kod dostępu na liście w panelu: tylko ostatnie 4 znaki. */
+export interface AccessCode { id: number; hint: string; note: string | null; createdAt: string; usedAt: string | null; revoked: boolean }
+
 export interface AdminStats { konta: number; aktywne: number; iskry: number; wiadomosci: number; usuniete: number }
 
 /** Panel moderatora (tylko dla osób z tabeli moderators). */
@@ -136,6 +139,10 @@ export interface AdminApi {
   deleteAllAccounts(confirm: string): Promise<number>;
   /** Otwiera / zamyka zakładanie kont. */
   setRegistrationOpen(open: boolean): Promise<void>;
+  /** Nowy jednorazowy kod dostępu (pełny kod tylko teraz). */
+  createAccessCode(note?: string): Promise<string>;
+  listAccessCodes(): Promise<AccessCode[]>;
+  revokeAccessCode(id: number): Promise<void>;
   listModeration(): Promise<ModerationItem[]>;
   resolveModeration(id: number, decision: 'cleared' | 'banned', notes: string, flagReporter: boolean): Promise<void>;
   listFeedback(): Promise<FeedbackItem[]>;
@@ -155,8 +162,8 @@ export interface NexoApi {
   readonly demo: boolean;
   /** Czy można zakładać konta (w czasie zamkniętych testów: nie). */
   registrationOpen(): Promise<boolean>;
-  /** Nowe konto: zwraca osobisty kod (pokazywany tylko raz) i od razu loguje. Przy zamkniętej rejestracji – błąd. */
-  createAccount(): Promise<string>;
+  /** Nowe konto: zwraca osobisty kod (pokazywany tylko raz) i od razu loguje. Przy zamkniętej rejestracji wymaga kodu dostępu. */
+  createAccount(access?: string): Promise<string>;
   /** Logowanie osobistym kodem konta (NEXO-XXXX-XXXX-XXXX). */
   signInWithCode(code: string): Promise<void>;
   /** Nowy kod konta – stary przestaje działać, inne urządzenia są wylogowane. */
