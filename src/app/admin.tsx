@@ -111,6 +111,7 @@ function AdminInner() {
         <Button title={loading ? '…' : 'Odśwież'} variant="secondary" onPress={load} style={{ minHeight: 40, paddingHorizontal: space.lg }} />
       </Row>
       {api.demo ? <T variant="small" style={{ color: colors.accent2 }}>Wersja demo · przykładowe wpisy, zmiany tylko na tym urządzeniu.</T> : null}
+      <SiteSwitch run={run} />
       {stats ? <T variant="small">{`Konta: ${stats.konta} (aktywne ${stats.aktywne}) · iskry: ${stats.iskry} · wiadomości: ${stats.wiadomosci} · usunięte: ${stats.usuniete}`}</T> : null}
       <Row style={{ gap: space.sm }}>
         <Stat label="Sprawy" value={openCases} active={tab === 'moderacja'} onPress={() => setTab('moderacja')} />
@@ -320,6 +321,26 @@ async function exportCsv(rows: TesterSignup[]) {
     return;
   }
   await Share.share({ message: csv, title: 'Testerzy Nexo' });
+}
+
+/** Wyłączenie całej strony przez programistę (ekran „Do zobaczenia!”); panel działa dalej. */
+function SiteSwitch({ run }: { run: Run }) {
+  const [offline, setOffline] = useState<boolean | null>(null);
+  useFocusEffect(useCallback(() => { api.siteOffline().then(setOffline).catch(() => undefined); }, []));
+  return (
+    <GlassCard style={{ gap: space.sm }}>
+      <T variant="label">Strona</T>
+      <ToggleRow
+        label={offline ? 'Wyłączona' : 'Włączona'}
+        description={offline
+          ? 'Wszyscy widzą ekran „Do zobaczenia!” – aplikacja, zapisy do testów i czat testera nie działają. Panel działa. Przełącz, żeby włączyć.'
+          : 'Aplikacja działa normalnie. Przełącz, żeby ją wyłączyć: zamiast niej pojawi się ekran „Do zobaczenia!” (konta i dane zostają).'}
+        value={offline === false}
+        disabled={offline === null}
+        onChange={(on) => run(async () => { await api.admin.setSiteOffline(!on); setOffline(!on); })}
+      />
+    </GlassCard>
+  );
 }
 
 /** Zamknięte testy: czy można zakładać konta. */

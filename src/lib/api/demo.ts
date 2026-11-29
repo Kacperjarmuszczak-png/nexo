@@ -26,6 +26,7 @@ import {
   type MatchPerson,
   type PreferenceModel,
 } from '../matching';
+import { reportSiteOffline } from '../siteStatus';
 import { NexoError } from './types';
 import type { Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
 import { toNexoError } from './errors';
@@ -270,6 +271,25 @@ function demoCode(): string {
   return `NEXO-${part()}-${part()}-${part()}`;
 }
 
+/** Podgląd wyłączonej strony w demo: pamiętany tylko w tej karcie przeglądarki (sessionStorage). */
+const OFFLINE_KEY = 'nexo-demo-wylaczona';
+function readDemoOffline(): boolean {
+  try {
+    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(OFFLINE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeDemoOffline(offline: boolean) {
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(OFFLINE_KEY, offline ? '1' : '0');
+  } catch {
+    // bez pamięci przeglądarki podgląd działa do przeładowania
+  }
+  demoOffline = offline;
+}
+let demoOffline = readDemoOffline();
+
 const rawDemoApi: NexoApi = {
   demo: true,
 
@@ -277,6 +297,10 @@ const rawDemoApi: NexoApi = {
   // W demo rejestracja jest zawsze otwarta.
   async registrationOpen() {
     return true;
+  },
+  // W demo wyłączenie strony działa tylko w tej karcie przeglądarki (podgląd ekranu pożegnania).
+  async siteOffline() {
+    return demoOffline;
   },
   async createAccount() {
     await wait();
@@ -548,6 +572,10 @@ const rawDemoApi: NexoApi = {
     },
     async unlock() {},
     async setRegistrationOpen() {},
+    async setSiteOffline(offline) {
+      writeDemoOffline(offline);
+      reportSiteOffline(offline);
+    },
     async createAccessCode() {
       return 'DOST-DEMO-0000';
     },

@@ -440,3 +440,24 @@ describe('zgłoszenia, testerzy, panel', () => {
     expect(await res.json()).toEqual({ blad: 'NEXO_BACKEND_OFF', brak: ['DB', 'CODE_PEPPER', 'ATTR_KEY'] });
   });
 });
+
+describe('wyłączenie strony przez programistę', () => {
+  it('przy wyłączonej stronie działa tylko panel i stan; po włączeniu wszystko wraca', async () => {
+    const anna = await register('Anna', 'kobieta', ['mezczyzna']);
+    expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: false });
+    // bez hasła panelu nie da się wyłączyć
+    expect((await call('POST', '/api/panel/strona', { admin: 'zle', body: { offline: true } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: false });
+    await call('POST', '/api/panel/strona', { admin: 'haslo-panelu', body: { offline: true } });
+    expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: true });
+    // aplikacja, nowe konta i nabór testerów są wyłączone
+    expect(await call('GET', '/api/ja', { token: anna.token })).toEqual({ status: 503, data: { blad: 'NEXO_OFFLINE' } });
+    expect((await call('POST', '/api/konto/nowe')).data.blad).toBe('NEXO_OFFLINE');
+    expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: 'iPhone', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_OFFLINE');
+    // panel działa
+    expect((await call('GET', '/api/panel/statystyki', { admin: 'haslo-panelu' })).data.konta).toBe(1);
+    await call('POST', '/api/panel/strona', { admin: 'haslo-panelu', body: { offline: false } });
+    expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: false });
+    expect((await call('GET', '/api/ja', { token: anna.token })).status).toBe(200);
+  });
+});

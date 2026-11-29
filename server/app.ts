@@ -304,6 +304,16 @@ async function registrationOpen(db: D1Database): Promise<boolean> {
 }
 route('GET', '/api/rejestracja', async (ctx) => json({ open: await registrationOpen(ctx.env.DB) }));
 
+/** Strona wyłączona przez programistę (przełącznik w panelu): działa tylko panel i ten adres. */
+async function siteOffline(db: D1Database): Promise<boolean> {
+  return (await setting(db, 'strona')) === 'wylaczona';
+}
+/** Co działa przy wyłączonej stronie: panel (z podglądem zdjęć przez podpisane adresy), stan strony i rejestracji. */
+const offlineAllowed = (method: string, path: string) =>
+  path.startsWith('/api/panel/') || path === '/api/status' ||
+  (method === 'GET' && (path === '/api/rejestracja' || path.startsWith('/api/zdjecie/') || path === '/api/zgloszenie-zdjecie'));
+route('GET', '/api/status', async (ctx) => json({ wylaczona: await siteOffline(ctx.env.DB) }));
+
 route('POST', '/api/konto/nowe', async (ctx) => {
   const db = ctx.env.DB;
   const ip = clientIp(ctx.request);
@@ -1095,6 +1105,14 @@ route('POST', '/api/panel/rejestracja', async (ctx) => {
   return json({ open: !!open });
 });
 
+// Wyłączenie strony: aplikacja, nabór i API dla użytkowników odpowiadają NEXO_OFFLINE; panel działa dalej.
+route('POST', '/api/panel/strona', async (ctx) => {
+  await requireAdmin(ctx);
+  const { offline } = await body<{ offline?: boolean }>(ctx.request);
+  await setSetting(ctx.env.DB, 'strona', offline ? 'wylaczona' : 'wlaczona');
+  return json({ offline: !!offline });
+});
+
 // Kody dostępu do założenia konta (zamknięte testy). Pełny kod widać tylko raz – przy wygenerowaniu.
 route('POST', '/api/panel/kody', async (ctx) => {
   await requireAdmin(ctx);
@@ -1174,6 +1192,9 @@ export async function handle(request: Request, env: Env, waitUntil: (p: Promise<
   const ctx: Ctx = { request, env: env as Ctx['env'], url, waitUntil, now };
   try {
     await ensureSchema(env.DB!);
+    if (!offlineAllowed(request.method, url.pathname) && (await siteOffline(env.DB!))) {
+      return json({ blad: 'NEXO_OFFLINE' }, 503);
+    }
     for (const [method, re, h] of routes) {
       const m = re.exec(url.pathname);
       if (m && method === request.method) {

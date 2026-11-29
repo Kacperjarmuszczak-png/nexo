@@ -151,6 +151,8 @@ export interface AdminApi {
   deleteAllAccounts(confirm: string): Promise<number>;
   /** Otwiera / zamyka zakładanie kont. */
   setRegistrationOpen(open: boolean): Promise<void>;
+  /** Wyłącza / włącza stronę dla użytkowników (panel działa zawsze). */
+  setSiteOffline(offline: boolean): Promise<void>;
   /** Nowy jednorazowy kod dostępu (pełny kod tylko teraz). */
   createAccessCode(note?: string, testerId?: number): Promise<string>;
   listAccessCodes(): Promise<AccessCode[]>;
@@ -177,6 +179,8 @@ export interface NexoApi {
   readonly demo: boolean;
   /** Czy można zakładać konta (w czasie zamkniętych testów: nie). */
   registrationOpen(): Promise<boolean>;
+  /** Czy programista wyłączył stronę (wtedy działa tylko panel). */
+  siteOffline(): Promise<boolean>;
   /** Nowe konto: zwraca osobisty kod (pokazywany tylko raz) i od razu loguje. Przy zamkniętej rejestracji wymaga kodu dostępu. */
   createAccount(access?: string): Promise<string>;
   /** Logowanie osobistym kodem konta (NEXO-XXXX-XXXX-XXXX). */

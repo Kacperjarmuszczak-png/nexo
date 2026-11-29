@@ -7,6 +7,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { API_URL, LEGAL_VERSION } from '../config';
 import { seedFromString } from '../matching';
 import { secureStorage } from '../secureStorage';
+import { reportSiteOffline } from '../siteStatus';
 import { toNexoError } from './errors';
 import type { AccessCode, AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
 
@@ -55,6 +56,7 @@ async function request<T>(method: string, path: string, data?: unknown, extra: R
   if (!res.ok) {
     // wygasła lub unieważniona sesja (np. nowy kod na innym urządzeniu) – wylogowanie
     if (res.status === 401 && out?.blad === 'NEXO_AUTH_REQUIRED' && t) await setToken(null);
+    if (out?.blad === 'NEXO_OFFLINE') reportSiteOffline(true);
     throw toNexoError(new Error(out?.blad ?? 'NEXO_SERVER'));
   }
   return out as T;
@@ -76,6 +78,9 @@ export const remoteApi: NexoApi = {
 
   async registrationOpen() {
     return (await get<{ open: boolean }>('/api/rejestracja')).open;
+  },
+  async siteOffline() {
+    return (await get<{ wylaczona: boolean }>('/api/status')).wylaczona;
   },
   async createAccount(access) {
     const r = await post<{ code: string; token: string }>('/api/konto/nowe', { access });
@@ -299,6 +304,10 @@ export const remoteApi: NexoApi = {
     },
     async setRegistrationOpen(open) {
       await admin('POST', 'rejestracja', { open });
+    },
+    async setSiteOffline(offline) {
+      await admin('POST', 'strona', { offline });
+      reportSiteOffline(offline);
     },
     async createAccessCode(note, testerId) {
       return (await admin<{ code: string }>('POST', 'kody', { note, testerId })).code;

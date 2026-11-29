@@ -28,6 +28,7 @@ const MESSAGES: Record<string, string> = {
   NEXO_AUTH_REQUIRED: 'Zaloguj się ponownie.',
   NEXO_ADMIN_PASSWORD: 'Nieprawidłowe hasło panelu.',
   NEXO_PANEL_OFF: 'Panel nie ma jeszcze ustawionego hasła (ADMIN_KEY w Cloudflare).',
+  NEXO_OFFLINE: 'Nexo jest chwilowo wyłączone przez programistę. Zajrzyj tu za jakiś czas.',
   NEXO_BACKEND_OFF: 'Serwer Nexo nie jest jeszcze skonfigurowany. Spróbuj później.',
   NEXO_INVALID_PHOTO: 'Nie udało się wysłać zdjęcia – wybierz inne (JPEG, do 3 MB).',
   NEXO_PHOTOS_OFF: 'Zdjęcia są chwilowo niedostępne.',
