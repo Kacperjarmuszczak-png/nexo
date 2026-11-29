@@ -28,6 +28,9 @@ const ruleChips = (r: ConversationRules) => [
 ];
 
 /** 8. Czat – para ustala zasady rozmowy (tempo, zdjęcia, wideo), potem rozmowa. Opcje rozmowy są w wyspie. */
+/** Przeglądarka z myszką i fizyczną klawiaturą (komputer), a nie telefon z klawiaturą ekranową. */
+const DESKTOP_KEYBOARD = Platform.OS === 'web' && typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches;
+
 export default function SparkScreen() {
   const { matchId } = useLocalSearchParams<{ matchId: string }>();
   const router = useRouter();
@@ -135,6 +138,14 @@ export default function SparkScreen() {
         multiline
         numberOfLines={1}
         onSubmitEditing={send}
+        onKeyPress={(e) => {
+          // Komputer (#11): Enter wysyła, Shift+Enter = nowa linia. Na telefonie Enter dalej robi nową linię.
+          const ev = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+          if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && DESKTOP_KEYBOARD) {
+            (e as unknown as { preventDefault?: () => void }).preventDefault?.();
+            send();
+          }
+        }}
         style={{ flex: 1, minHeight: MIN_TOUCH, height: inputHeight, maxHeight: 112, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingVertical: 10, fontFamily: font.regular, fontSize: 16, lineHeight: 22 }}
         onContentSizeChange={(e) => {
           // Tolerancja kilku pikseli: na webie (Safari) wysokość treści zaokrągla się w górę, a każda zmiana
