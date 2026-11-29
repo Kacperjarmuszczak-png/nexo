@@ -87,6 +87,8 @@ const BUBBLE_GAP = 8;
 /** Pierścień w bańce i w nagłówku otwartej wyspy. */
 const BUBBLE_RING = 46;
 const HEAD_RING = 40;
+/** Część animacji (0–1), w której pigułka zlewa się z bańką, zanim zacznie rosnąć w wyspę. */
+const MERGE = 0.22;
 
 /** Kolor podpisów na szklanej wyspie – jasny, czytelny nad zdjęciem. */
 const ON_GLASS = 'rgba(255,255,255,0.86)';
@@ -120,15 +122,21 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
     });
   };
 
+  // Dwie fazy: 1) pigułka zlewa się z bańką w jedną kapsułę (prawa krawędź dochodzi do bańki, szkło
+  // bańki rozpływa się w tym samym czasie – bez nachodzenia warstw), 2) kapsuła rośnie w wyspę.
+  const groupW = rect.w + BUBBLE_GAP + BUBBLE;
   const island = useAnimatedStyle(() => {
     const k = p.value;
-    const w = rect.w + (targetW - rect.w) * k;
+    const merge = Math.min(Math.max(k / MERGE, 0), 1);
+    const grow = (k - MERGE) / (1 - MERGE);
+    const w = k < MERGE ? rect.w + (groupW - rect.w) * merge : groupW + (targetW - groupW) * grow;
+    const g = Math.max(grow, 0);
     return {
       top: rect.y,
-      left: rect.x + (targetX - rect.x) * k,
+      left: rect.x + (targetX - rect.x) * Math.max(grow, 0),
       width: w,
-      height: Math.max(rect.h, rect.h + (targetH - rect.h) * k),
-      borderRadius: rect.h / 2 + (PANEL_RADIUS - rect.h / 2) * Math.min(k, 1),
+      height: rect.h + (targetH - rect.h) * g,
+      borderRadius: rect.h / 2 + (PANEL_RADIUS - rect.h / 2) * Math.min(g, 1),
     };
   });
   const backdrop = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
@@ -139,21 +147,22 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
   // Napis z nazwą widoku przesuwa się z prawej strony pigułki na środek nagłówka, strzałka obraca się w górę.
   const titleFrom = rect.w - space.xl - rect.titleW;
   const titleTo = (targetW - rect.titleW) / 2;
-  const titleMove = useAnimatedStyle(() => ({ left: titleFrom + (titleTo - titleFrom) * p.value }));
+  const titleMove = useAnimatedStyle(() => ({ left: titleFrom + (titleTo - titleFrom) * Math.max((p.value - MERGE) / (1 - MERGE), 0) }));
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${interpolate(p.value, [0, 1], [0, 180], Extrapolation.CLAMP)}deg` }] }));
   // Pierścień wylatuje z bańki (obok pigułki) i wlatuje w prawy róg nagłówka wyspy, lekko się zmniejszając;
   // szkło bańki rozpływa się po drodze.
   const ringFrom = { x: rect.x + rect.w + BUBBLE_GAP + BUBBLE / 2, y: rect.y + rect.h / 2 };
   const ringTo = { x: targetX + targetW - space.lg - HEAD_RING / 2, y: rect.y + rect.h / 2 };
   const ringMove = useAnimatedStyle(() => {
-    const k = p.value;
+    const k = Math.max((p.value - MERGE) / (1 - MERGE), 0);
     return {
       left: ringFrom.x + (ringTo.x - ringFrom.x) * k - BUBBLE / 2,
       top: ringFrom.y + (ringTo.y - ringFrom.y) * k - BUBBLE / 2,
-      transform: [{ scale: 1 + (HEAD_RING / BUBBLE_RING - 1) * Math.min(Math.max(k, 0), 1) }],
+      transform: [{ scale: 1 + (HEAD_RING / BUBBLE_RING - 1) * Math.min(k, 1) }],
     };
   });
-  const bubbleGlass = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.6], [1, 0], Extrapolation.CLAMP) }));
+  // Szkło bańki rozpływa się dokładnie wtedy, gdy pigułka do niej dochodzi.
+  const bubbleGlass = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, MERGE], [1, 0], Extrapolation.CLAMP) }));
 
   const traits = me?.target ? describeType({ target: me.target, likedTags: me.likedTags }) : [];
 
