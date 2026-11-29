@@ -46,7 +46,7 @@ export function Portrait({ uri, hue, seed, style, large }: { uri: string | null;
         <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : face ? (
         <>
-          <Image source={face} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI" />
+          <Image source={face} style={styles.fill} resizeMode="cover" accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI" />
           {/* Na dużej karcie etykietę pokazuje SwipeCard (nad imieniem); tu tylko na miniaturach. */}
           {large ? null : <View style={styles.badge} pointerEvents="none"><T style={styles.badgeText}>AI</T></View>}
         </>
@@ -73,6 +73,8 @@ const styles = StyleSheet.create({
   wrap: { overflow: 'hidden', backgroundColor: '#2a1a20' },
   // Na dużej karcie postać stoi u dołu, jak na zdjęciu portretowym.
   large: { top: '12%', left: '-10%', right: '-10%', bottom: '26%' },
+  // Pełny rozmiar wprost: na webie obraz z require() inaczej przyjmuje swoje naturalne wymiary (640 px).
+  fill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   badge: { position: 'absolute', right: 3, bottom: 3, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, backgroundColor: 'rgba(18,4,8,0.7)' },
   badgeText: { fontSize: 9, lineHeight: 12, fontWeight: '700', color: '#fff4f7' },
   small: { top: '8%', left: '4%', right: '4%', bottom: 0 },

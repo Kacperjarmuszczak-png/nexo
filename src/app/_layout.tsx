@@ -1,4 +1,6 @@
-import { Inter_200ExtraLight, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_900Black, useFonts } from '@expo-google-fonts/inter';
+import {
+  PlusJakartaSans_200ExtraLight, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, useFonts,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { Stack, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
@@ -19,7 +21,9 @@ export default function RootLayout() {
   useEffect(() => {
     if (typeof window !== 'undefined' && window.scrollY) window.scrollTo(0, 0);
   }, [pathname]);
-  const [fontsLoaded] = useFonts({ Inter_200ExtraLight, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_900Black });
+  const [fontsLoaded] = useFonts({
+    PlusJakartaSans_200ExtraLight, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold,
+  });
   if (!fontsLoaded) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bgTop }}>

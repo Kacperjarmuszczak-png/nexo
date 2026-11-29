@@ -1,23 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { api, toNexoError } from '../lib/api';
-import { describeType, nextPracticeProfiles, seedFromString, toVector, TRAINING_ROUND_SIZE, type TrainingProfile } from '../lib/matching';
+import { nextPracticeProfiles, seedFromString, TRAINING_ROUND_SIZE } from '../lib/matching';
 import { useSession } from '../lib/session';
 import { space } from '../theme/tokens';
 import { Button } from './Button';
 import { ACTION_BAR_HEIGHT, ActionBar } from './ActionBar';
 import { bottomOffset, tabBarSpace } from './TabBar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CardChip } from './CardChip';
 import { ProgressRow } from './bits';
 import { SwipeCard, type SwipeDirection } from './SwipeCard';
 import { T } from './Text';
 import { ErrorText, headerSpace } from './ui';
-
-export function subtitleOf(p: TrainingProfile): string {
-  const trait = describeType({ target: toVector(p.answers), likedTags: [] }, 1)[0];
-  return [p.city, trait?.toLowerCase()].filter(Boolean).join(' · ');
-}
 
 /**
  * Runda treningu: 15 przesunięć na FIKCYJNYCH profilach przykładowych.
@@ -87,14 +81,12 @@ export function TrainingDeck({ round, onDone, withTabBar = false }: { round: num
           seed={current.id}
           name={current.name}
           age={current.age}
-          subtitle={subtitleOf(current)}
+          eyebrow={`${current.city} · ${current.age}`}
+          subtitle={current.bio}
+          leftLabel="Nie mój typ"
+          rightLabel="Mój typ"
           onSwipe={onSwipe}
-        >
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: 4 }}>
-            <CardChip label="Profil przykładowy" />
-            <CardChip label={`Twój typ · krok ${round}`} accent />
-          </View>
-        </SwipeCard>
+        />
       ) : (
         <T variant="muted" style={{ marginTop: 240, textAlign: 'center' }}>{busy ? 'Uczymy się Twojego typu…' : ''}</T>
       )}
@@ -105,7 +97,7 @@ export function TrainingDeck({ round, onDone, withTabBar = false }: { round: num
       </View>
       {current ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: actionsBottom }}>
-          <ActionBar onNo={() => onSwipe('left')} onYes={() => onSwipe('right')} />
+          <ActionBar noLabel="Nie mój typ" yesLabel="Mój typ" onNo={() => onSwipe('left')} onYes={() => onSwipe('right')} />
         </View>
       ) : null}
     </>

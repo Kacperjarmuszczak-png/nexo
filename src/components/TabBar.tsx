@@ -1,7 +1,9 @@
 import { usePathname, useRouter, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
+import { colors, font, MIN_TOUCH, space } from '../theme/tokens';
+import { api } from '../lib/api';
 import { GlassCard } from './GlassCard';
 import { Icon, type IconName } from './Icon';
 import { T } from './Text';
@@ -25,11 +27,24 @@ export function tabBarSpace(insetBottom: number): number {
   return bottomOffset(insetBottom) + BAR_HEIGHT + space.sm;
 }
 
-/** Pływający, szklany pasek zakładek: ikona + podpis, aktywna zakładka w jaśniejszej kapsułce. */
+/**
+ * Pływający, szklany pasek zakładek: ikona + podpis. Aktywna zakładka – różowa ikona i podpis
+ * w delikatnej kapsułce; kropka przy „Iskry”, gdy jakaś iskra czeka na Twój ruch (ustalenie zasad).
+ */
 export function TabBar() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [sparkDot, setSparkDot] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.listSparks()
+      .then((list) => alive && setSparkDot(list.some((s) => s.status === 'rules_pending' && !s.myRulesSet)))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [pathname]);
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset(insets.bottom) }]}>
       <GlassCard padded={false} style={styles.bar} accessibilityRole="tablist">
@@ -44,8 +59,11 @@ export function TabBar() {
               onPress={() => router.replace(t.href)}
               style={[styles.tab, active && styles.tabActive]}
             >
-              <Icon name={t.icon} size={22} color={active ? colors.accent : colors.text} strokeWidth={active ? 2.2 : 1.8} />
-              <T style={[styles.label, active && { color: colors.text, fontFamily: font.bold }]} numberOfLines={1}>{t.label}</T>
+              <View>
+                <Icon name={t.icon} size={22} color={active ? colors.accent : colors.text} strokeWidth={active ? 2.2 : 1.8} />
+                {t.path === '/sparks' && sparkDot ? <View style={styles.dot} accessibilityLabel="Nowa iskra" /> : null}
+              </View>
+              <T style={[styles.label, active && styles.labelActive]} numberOfLines={1}>{t.label}</T>
             </Pressable>
           );
         })}
@@ -57,8 +75,10 @@ export function TabBar() {
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space.md, right: space.md, alignItems: 'center' },
   // Przezroczysty: lekkie rozmycie i delikatna ramka – zdjęcie karty widać pod paskiem.
-  bar: { flexDirection: 'row', padding: 5, gap: 2, backgroundColor: 'rgba(18,4,8,0.22)', borderColor: 'rgba(255,244,247,0.18)', borderRadius: radius.pill, width: '100%', maxWidth: 440 },
-  tab: { flex: 1, minHeight: BAR_HEIGHT - 10, minWidth: MIN_TOUCH, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tabActive: { backgroundColor: 'rgba(255,244,247,0.16)', borderWidth: 1, borderColor: 'rgba(255,244,247,0.22)' },
+  bar: { flexDirection: 'row', padding: 5, gap: 2, backgroundColor: 'rgba(26,10,16,0.62)', borderColor: 'rgba(255,244,247,0.16)', borderRadius: 30, width: '100%', maxWidth: 440 },
+  tab: { flex: 1, minHeight: BAR_HEIGHT - 10, minWidth: MIN_TOUCH, borderRadius: 24, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tabActive: { backgroundColor: 'rgba(255,244,247,0.1)' },
   label: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
+  labelActive: { color: colors.accent, fontFamily: font.bold },
+  dot: { position: 'absolute', top: -3, right: -5, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent, borderWidth: 1.5, borderColor: 'rgba(18,4,8,0.9)' },
 });

@@ -1,56 +1,74 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, space } from '../theme/tokens';
-import { Icon, type IconName } from './Icon';
+import { colors, font, radius, space } from '../theme/tokens';
+import { Icon } from './Icon';
+import { T } from './Text';
 
 interface Props {
   onNo: () => void;
   onYes: () => void;
+  /** Cofnięcie ostatniej decyzji (tylko profile przykładowe) – mały okrągły przycisk z lewej. */
   onUndo?: () => void;
-  onInfo?: () => void;
   noLabel?: string;
   yesLabel?: string;
 }
 
-/** Wysokość rzędu przycisków (największy przycisk + odstępy) – do układania opisu nad nim. */
-export const ACTION_BAR_HEIGHT = 66 + 8;
+const BUTTON_HEIGHT = 58;
 
-/** Rząd okrągłych przycisków pod kartą: cofnij · nie · podobieństwo · tak. */
-export function ActionBar({ onNo, onYes, onUndo, onInfo, noLabel = 'Nie mój typ', yesLabel = 'Mój typ' }: Props) {
+/** Wysokość rzędu przycisków (z odstępami) – do układania opisu nad nim. */
+export const ACTION_BAR_HEIGHT = BUTTON_HEIGHT + 8;
+
+/** Dwa szerokie przyciski pod kartą (styl edytorialny): „✕ Pomiń” (szkło) i „♥ Iskra” (różowo-brzoskwiniowy). */
+export function ActionBar({ onNo, onYes, onUndo, noLabel = 'Pomiń', yesLabel = 'Iskra' }: Props) {
   return (
     <View style={styles.row}>
-      <Round icon="undo" label="Cofnij" size={48} onPress={onUndo} color={colors.accent2} />
-      <Round icon="x" label={noLabel} size={66} onPress={onNo} color={colors.text} big />
-      <Round icon="star" label="Zobacz podobieństwo" size={48} onPress={onInfo} color={colors.accent2} />
-      <Round icon="heart" label={yesLabel} size={66} onPress={onYes} color={colors.accent} big filled />
+      {onUndo ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cofnij"
+          onPress={onUndo}
+          hitSlop={4}
+          style={({ pressed }) => [styles.undo, pressed && styles.pressed]}
+        >
+          <Icon name="undo" size={20} color={colors.text} strokeWidth={2} />
+        </Pressable>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={noLabel}
+        onPress={onNo}
+        style={({ pressed }) => [styles.button, styles.no, pressed && styles.pressed]}
+      >
+        <Icon name="x" size={20} color={colors.text} strokeWidth={2.2} />
+        <T style={styles.noText} numberOfLines={1}>{noLabel}</T>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={yesLabel}
+        onPress={onYes}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      >
+        <LinearGradient colors={[colors.accent, colors.accent2]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[StyleSheet.absoluteFill, styles.gradient]} />
+        <Icon name="heart" size={20} color={colors.textOnAccent} strokeWidth={2.2} filled />
+        <T style={styles.yesText} numberOfLines={1}>{yesLabel}</T>
+      </Pressable>
     </View>
   );
 }
 
-function Round({ icon, label, size, onPress, color, big, filled }: { icon: IconName; label: string; size: number; onPress?: () => void; color: string; big?: boolean; filled?: boolean }) {
-  const disabled = !onPress;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={4}
-      style={({ pressed }) => [
-        styles.round,
-        { width: size, height: size, borderRadius: size / 2 },
-        big && styles.big,
-        disabled && { opacity: 0.35 },
-        pressed && { transform: [{ scale: 0.92 }] },
-      ]}
-    >
-      <Icon name={icon} size={size * (big ? 0.42 : 0.4)} color={color} strokeWidth={big ? 2.6 : 2} filled={filled} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg, paddingVertical: space.xs },
-  round: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(40,14,24,0.75)', borderWidth: 1, borderColor: colors.glassBorder },
-  big: { backgroundColor: 'rgba(40,14,24,0.9)', borderColor: 'rgba(255,190,214,0.32)' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.xs, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  button: {
+    flex: 1, height: BUTTON_HEIGHT, borderRadius: radius.md, overflow: 'hidden',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm,
+  },
+  gradient: { borderRadius: radius.md },
+  no: { backgroundColor: 'rgba(40,18,26,0.72)', borderWidth: 1, borderColor: 'rgba(255,244,247,0.28)' },
+  undo: {
+    width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(40,18,26,0.72)', borderWidth: 1, borderColor: 'rgba(255,244,247,0.22)',
+  },
+  pressed: { transform: [{ scale: 0.97 }], opacity: 0.92 },
+  noText: { fontFamily: font.bold, fontSize: 17, color: colors.text },
+  yesText: { fontFamily: font.bold, fontSize: 17, color: colors.textOnAccent },
 });

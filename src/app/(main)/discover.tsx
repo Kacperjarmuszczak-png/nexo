@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { ACTION_BAR_HEIGHT, ActionBar } from '../../components/ActionBar';
 import { CardChip } from '../../components/CardChip';
+import { Segments } from '../../components/Segments';
 import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
 import { T } from '../../components/Text';
-import { subtitleOf } from '../../components/TrainingDeck';
 import { ErrorText, Screen, headerSpace } from '../../components/ui';
 import { tabBarSpace } from '../../components/TabBar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,8 @@ import { colors, font, radius, space } from '../../theme/tokens';
 /** Co ile przesunięć na profilach przykładowych zapisujemy naukę i sprawdzamy, czy są nowe prawdziwe osoby. */
 const PRACTICE_FLUSH = 5;
 const PRACTICE_BATCH = 10;
+/** Paski postępu pod pigułką: osoby liczone piątkami. */
+const SEGMENTS = 5;
 
 /**
  * 5. Odkrywaj – karta osoby z procentem iskry. Gdy prawdziwe osoby się skończą, Nexo dalej podsuwa
@@ -34,6 +36,7 @@ export default function Discover() {
   const pending = useRef<{ profileId: string; liked: boolean }[]>([]);
   const practiceRound = useRef(0);
   const [history, setHistory] = useState<TrainingProfile[]>([]);
+  const [practiceSeen, setPracticeSeen] = useState(0);
   const insets = useSafeAreaInsets();
 
   const loadPractice = useCallback(async () => {
@@ -76,7 +79,6 @@ export default function Discover() {
   const card = cards?.[seen];
   const total = cards?.length ?? 0;
   const practiceCard = !card && cards !== null ? practice[0] : undefined;
-  const pct = Math.round((me?.confidence ?? 0) * 100);
 
   const decide = async (dir: SwipeDirection) => {
     if (!card) return;
@@ -96,6 +98,7 @@ export default function Discover() {
     trained.current?.add(practiceCard.id);
     pending.current = [...pending.current.filter((x) => x.profileId !== practiceCard.id), { profileId: practiceCard.id, liked: dir === 'right' }];
     setHistory((h) => [practiceCard, ...h].slice(0, 20));
+    setPracticeSeen((n) => n + 1);
     const rest = practice.slice(1);
     setPractice(rest);
     if (pending.current.length >= PRACTICE_FLUSH) {
@@ -117,6 +120,7 @@ export default function Discover() {
     if (!last) return;
     pending.current = pending.current.filter((x) => x.profileId !== last.id);
     setHistory(older);
+    setPracticeSeen((n) => Math.max(0, n - 1));
     setPractice((p) => [last, ...p]);
   };
 
@@ -139,18 +143,14 @@ export default function Discover() {
           seed={card.id}
           name={card.name}
           age={card.age}
-          subtitle={[card.city, card.bio].filter(Boolean).join(' · ') || undefined}
-          leftLabel="Nie teraz"
-          rightLabel="Zatwierdź"
+          eyebrow={[card.city, card.age, `${card.score}% iskry`].filter(Boolean).join(' · ')}
+          subtitle={card.bio || undefined}
+          leftLabel="Pomiń"
+          rightLabel="Iskra"
           onSwipe={decide}
           onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: card.id } })}
           pressLabel="Zobacz podobieństwo"
-        >
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: 4 }}>
-            <CardChip label={`${card.score}% iskry`} accent />
-            {card.sharedTags.slice(0, 2).map((t) => <CardChip key={t} label={t} />)}
-          </View>
-        </SwipeCard>
+        />
       ) : practiceCard ? (
         <SwipeCard
           key={practiceCard.id}
@@ -160,33 +160,26 @@ export default function Discover() {
           seed={practiceCard.id}
           name={practiceCard.name}
           age={practiceCard.age}
-          subtitle={subtitleOf(practiceCard)}
+          eyebrow={`${practiceCard.city} · ${practiceCard.age}`}
+          subtitle={practiceCard.bio}
+          leftLabel="Nie mój typ"
+          rightLabel="Mój typ"
           onSwipe={practiceSwipe}
-        >
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: 4 }}>
-            <CardChip label="Profil przykładowy" />
-            <CardChip label={`Nexo zna Twój typ w ${pct}%`} accent />
-          </View>
-        </SwipeCard>
+        />
       ) : (
         <ActivityIndicator color={colors.accent} style={{ marginTop: 200 }} />
       )}
 
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: actionsBottom }}>
         {card ? (
-          <ActionBar
-            noLabel="Nie teraz"
-            yesLabel="Zatwierdź"
-            onNo={() => decide('left')}
-            onYes={() => decide('right')}
-            onInfo={() => router.push({ pathname: '/similarity/[userId]', params: { userId: card.id } })}
-          />
+          <ActionBar onNo={() => decide('left')} onYes={() => decide('right')} />
         ) : practiceCard ? (
-          <ActionBar onNo={() => practiceSwipe('left')} onYes={() => practiceSwipe('right')} onUndo={history.length ? undo : undefined} />
+          <ActionBar noLabel="Nie mój typ" yesLabel="Mój typ" onNo={() => practiceSwipe('left')} onYes={() => practiceSwipe('right')} onUndo={history.length ? undo : undefined} />
         ) : null}
       </View>
 
       <View pointerEvents="box-none" style={{ position: 'absolute', left: space.lg, right: space.lg, top: headerSpace(insets.top) - space.sm, gap: space.sm }}>
+        {card || practiceCard ? <Segments count={SEGMENTS} index={(card ? seen : practiceSeen) % SEGMENTS} /> : null}
         {toast ? (
           <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.accent, padding: space.md, borderRadius: radius.md }}>
             <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }} onPress={() => router.push('/sparks')}>{toast}</T>

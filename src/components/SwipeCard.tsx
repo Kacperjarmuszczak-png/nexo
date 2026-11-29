@@ -19,6 +19,8 @@ interface Props {
   name: string;
   age?: number;
   subtitle?: string;
+  /** Różowy nagłówek nad imieniem, np. „Szczecin · 30” (wtedy wiek nie stoi przy imieniu). */
+  eyebrow?: string;
   /** Etykiety narożników dla czytników ekranu. */
   leftLabel?: string;
   rightLabel?: string;
@@ -42,7 +44,7 @@ const STROKE = 4;
  * Karta z dużym zdjęciem. Lewy dolny róg – czerwone obramowanie („nie mój typ”),
  * prawy dolny – zielone („mój typ”). Przesuń kartę albo dotknij narożnika.
  */
-export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0 }: Props) {
+export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0 }: Props) {
   const title = age ? `${name}, ${age}` : name;
   const { width } = useWindowDimensions();
   const x = useSharedValue(0);
@@ -95,23 +97,29 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, leftLabel 
           <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }]} pointerEvents="none">
             {!photoUrl && aiFaceFor(seed) ? (
               <View style={styles.aiLabel} accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI. Ta osoba nie istnieje.">
-                <T style={styles.aiLabelText}>Zdjęcie poglądowe · AI</T>
+                <T style={styles.aiLabelText}>Profil przykładowy · zdjęcie AI</T>
               </View>
             ) : null}
-            <T style={styles.name} numberOfLines={1}>
+            {eyebrow ? <T style={styles.eyebrow} numberOfLines={1}>{eyebrow}</T> : null}
+            <T style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
               {name}
-              {age ? <T style={styles.age}>  {age}</T> : null}
+              {age && !eyebrow ? <T style={styles.age}>  {age}</T> : null}
             </T>
             {subtitle ? <T style={styles.subtitle} numberOfLines={2}>{subtitle}</T> : null}
             {children}
           </View>
         </Pressable>
-        <Animated.View style={[styles.cornerWrap, { left: 0, bottom: cornerBottom }, leftGlow]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={leftLabel} onPress={() => onSwipe('left')} style={[styles.corner, styles.cornerLeft]} />
-        </Animated.View>
-        <Animated.View style={[styles.cornerWrap, { right: 0, bottom: cornerBottom }, rightGlow]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={rightLabel} onPress={() => onSwipe('right')} style={[styles.corner, styles.cornerRight]} />
-        </Animated.View>
+        {/* Na pełnym ekranie zamiast narożników są szerokie przyciski „Pomiń” / „Iskra” (ActionBar). */}
+        {fullBleed ? null : (
+          <>
+            <Animated.View style={[styles.cornerWrap, { left: 0, bottom: cornerBottom }, leftGlow]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={leftLabel} onPress={() => onSwipe('left')} style={[styles.corner, styles.cornerLeft]} />
+            </Animated.View>
+            <Animated.View style={[styles.cornerWrap, { right: 0, bottom: cornerBottom }, rightGlow]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={rightLabel} onPress={() => onSwipe('right')} style={[styles.corner, styles.cornerRight]} />
+            </Animated.View>
+          </>
+        )}
       </Animated.View>
     </GestureDetector>
   );
@@ -125,9 +133,10 @@ const styles = StyleSheet.create({
   info: { position: 'absolute', left: space.xl, right: space.xl, bottom: space.xl, gap: 6 },
   aiLabel: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: 'rgba(18,4,8,0.55)', borderWidth: 1, borderColor: 'rgba(255,244,247,0.25)' },
   aiLabelText: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
-  name: { fontFamily: font.bold, fontSize: 34, lineHeight: 40, letterSpacing: -0.6, color: colors.text },
-  age: { fontFamily: font.regular, fontSize: 30, color: colors.text },
-  subtitle: { fontFamily: font.medium, fontSize: 16, lineHeight: 22, color: colors.text },
+  eyebrow: { fontFamily: font.bold, fontSize: 14, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent },
+  name: { fontFamily: font.black, fontSize: 60, lineHeight: 66, letterSpacing: -1.8, color: colors.text },
+  age: { fontFamily: font.regular, fontSize: 40, letterSpacing: -1, color: colors.text },
+  subtitle: { fontFamily: font.medium, fontSize: 16, lineHeight: 23, color: colors.text, opacity: 0.92 },
   cornerWrap: { position: 'absolute', bottom: 0, width: CORNER, height: CORNER },
   corner: { width: CORNER, height: CORNER },
   cornerLeft: { borderLeftWidth: STROKE, borderBottomWidth: STROKE, borderColor: colors.cornerNo, borderBottomLeftRadius: radius.lg + 6 },

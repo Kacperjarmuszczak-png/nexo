@@ -8,7 +8,7 @@ web, art = sys.argv[1], sys.argv[2]
 shutil.rmtree(art, ignore_errors=True); os.makedirs(art)
 js=open(glob.glob(f'{web}/_expo/static/js/web/entry-*.js')[0]).read()
 refs=sorted(set(re.findall(r'"/assets/([^"]+)"', js)))
-WEIGHTS=['200ExtraLight/','400Regular/','500Medium/','600SemiBold/','700Bold/','900Black/']
+WEIGHTS=['200ExtraLight/','400Regular/','500Medium/','600SemiBold/','700Bold/','800ExtraBold/','900Black/']
 copied=0
 for u in refs:
     if 'expo-google-fonts' in u and not any(w in u for w in WEIGHTS):

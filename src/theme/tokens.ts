@@ -27,13 +27,14 @@ export const radius = { sm: 12, md: 18, lg: 26, pill: 999 } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const MIN_TOUCH = 44;
 
+/** Krój „edytorialny”: Plus Jakarta Sans (najgrubszy wariant to ExtraBold 800). */
 export const font = {
-  thin: 'Inter_200ExtraLight',
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
-  black: 'Inter_900Black',
+  thin: 'PlusJakartaSans_200ExtraLight',
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semibold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
+  black: 'PlusJakartaSans_800ExtraBold',
 } as const;
 
 /** Pary (tekst, tło), które występują w UI. */
