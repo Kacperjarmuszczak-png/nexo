@@ -62,6 +62,8 @@ const SCHEMA = [
 
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
+  // 29.11.2026: zrzuty ekranu w zgłoszeniach problemów (klucze plików w R2, JSON)
+  'ALTER TABLE feedback ADD COLUMN photos TEXT',
   // 29.11.2026: kody zaproszeń usunięte (wystarcza przełącznik rejestracji)
   'DROP TABLE IF EXISTS invites',
   // 29.11.2026: stare zapisy testerów przenosimy z tymi samymi numerami, bez adresów e-mail;

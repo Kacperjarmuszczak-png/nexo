@@ -314,6 +314,26 @@ describe('zgłoszenia, testerzy, panel', () => {
     expect(await env.DB.prepare("SELECT name FROM sqlite_master WHERE name = 'tester_signups'").first()).toBeNull();
   });
 
+  it('zgłoszenie ze zrzutami ekranu: do 3, tylko z przepustką, podgląd w panelu', async () => {
+    const r = (await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: 'Przycisk nie działa' } })).data;
+    expect(r).toMatchObject({ ok: true });
+    const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
+    expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=zly`, { raw: jpeg.buffer })).status).toBe(404);
+    expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=${r.uploadToken}`, { raw: new Uint8Array(200).buffer })).data.blad).toBe('NEXO_INVALID_PHOTO');
+    for (let i = 0; i < 3; i++) expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=${r.uploadToken}`, { raw: jpeg.buffer })).status).toBe(200);
+    expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=${r.uploadToken}`, { raw: jpeg.buffer })).data.blad).toBe('NEXO_TOO_MANY_PHOTOS');
+    const [fb] = (await call('GET', '/api/panel/problemy', { admin: 'haslo-panelu' })).data;
+    expect(fb.photos).toHaveLength(3);
+    const img = await handle(new Request(`https://nexo.test${fb.photos[0]}`), env, () => undefined, now);
+    expect(img.status).toBe(200);
+    expect((await handle(new Request(`https://nexo.test${fb.photos[0].replace(/s=\w+/, 's=zly')}`), env, () => undefined, now)).status).toBe(403);
+    // po godzinie nie da się już dokładać zdjęć
+    now = new Date(now.getTime() + 2 * 3600e3);
+    const r2 = (await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: 'Drugie' } })).data;
+    now = new Date(now.getTime() + 2 * 3600e3);
+    expect((await call('POST', `/api/zgloszenie/${r2.id}/zdjecie?t=${r2.uploadToken}`, { raw: jpeg.buffer })).status).toBe(404);
+  });
+
   it('5 błędnych haseł panelu = blokada', async () => {
     for (let i = 0; i < 5; i++) await call('GET', '/api/panel/sprawdz', { admin: 'zle', ip: '7.7.7.7' });
     expect((await call('GET', '/api/panel/sprawdz', { admin: 'haslo-panelu', ip: '7.7.7.7' })).data.blad).toBe('NEXO_LIMIT');

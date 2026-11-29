@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '../components/Button';
@@ -12,6 +12,9 @@ import { colors, space } from '../theme/tokens';
 
 /** Nabór testerów – publiczny formularz, bez zakładania konta. */
 export default function Testers() {
+  const router = useRouter();
+  // Zgłoszenie problemu (z zrzutami ekranu) – jedyne przejście z naboru; „Wróć” w zgłoszeniu wraca tutaj.
+  const report = <Button title="Zgłoś problem lub pomysł" variant="secondary" onPress={() => router.push('/menu/feedback')} />;
   useOwnManifest('testy', 'Nexo Testy');
   const [name, setName] = useState('');
   const [platform, setPlatform] = useState<TesterPlatform | null>(null);
@@ -45,6 +48,8 @@ export default function Testers() {
       <Screen header="Testy" menu={false} footer={<Footer />}>
         <T variant="title" accessibilityRole="header">Jesteś na liście.</T>
         <T variant="muted">Dzięki! Informację o kolejnej turze testów dostaniesz tam, gdzie zobaczyłeś/aś ten nabór.</T>
+        <T variant="muted">Coś nie działa albo masz pomysł? Napisz – możesz dołączyć zrzuty ekranu.</T>
+        {report}
       </Screen>
     );
   }
@@ -54,7 +59,7 @@ export default function Testers() {
       header="Testy"
       menu={false}
       // Nabór to osobna strona: bez menu i bez przycisku powrotu do aplikacji (zamknięte testy).
-      footer={<><Button title="Zapisz mnie" loading={busy} disabled={!ready} onPress={send} /><Footer /></>}
+      footer={<><Button title="Zapisz mnie" loading={busy} disabled={!ready} onPress={send} />{report}<Footer /></>}
     >
       <T variant="title" accessibilityRole="header">Zostań testerem.</T>
       <T variant="muted">Przed startem (1 kwietnia 2027) szukamy osób 18–35, które sprawdzą Nexo na swoim telefonie i powiedzą szczerze, co działa, a co nie.</T>

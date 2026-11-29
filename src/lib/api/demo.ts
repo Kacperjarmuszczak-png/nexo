@@ -508,13 +508,13 @@ const rawDemoApi: NexoApi = {
     s.authListeners.forEach((cb) => cb());
   },
 
-  async submitFeedback(f) {
+  async submitFeedback(f, photoUris = []) {
     await wait();
     if (f.message.trim().length < 3) fail('NEXO_FEEDBACK_EMPTY');
     const id = Math.max(0, ...s.feedback.map((x) => x.id)) + 1;
     s.feedback.unshift({
       id, kind: f.kind, message: f.message.trim(), contactEmail: f.contactEmail.trim().toLowerCase() || null, platform: f.platform || null,
-      appVersion: f.appVersion || null, fromUser: s.signedIn, status: 'nowe', notes: null, createdAt: now(),
+      appVersion: f.appVersion || null, fromUser: s.signedIn, status: 'nowe', notes: null, createdAt: now(), photos: photoUris.slice(0, 3),
     });
   },
   async signupTester(x) {

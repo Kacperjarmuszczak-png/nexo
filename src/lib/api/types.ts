@@ -105,6 +105,8 @@ export interface FeedbackItem {
   /** Czy zgłoszenie wysłała zalogowana osoba. */
   fromUser: boolean;
   status: FeedbackStatus; notes: string | null; createdAt: string;
+  /** Zrzuty ekranu (adresy do podglądu). */
+  photos?: string[];
 }
 
 export interface TesterSignup {
@@ -200,7 +202,8 @@ export interface NexoApi {
   deleteAccount(): Promise<void>;
 
   /** Zgłoszenie problemu / pomysłu – działa też bez logowania. */
-  submitFeedback(input: FeedbackInput): Promise<void>;
+  /** photoUris: do 3 zrzutów ekranu z urządzenia (zmniejszane, bez metadanych). */
+  submitFeedback(input: FeedbackInput, photoUris?: string[]): Promise<void>;
   /** Zapis do naboru testerów – bez logowania. */
   signupTester(input: TesterInput): Promise<void>;
   admin: AdminApi;

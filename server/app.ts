@@ -806,9 +806,46 @@ route('POST', '/api/zgloszenie', async (ctx) => {
   const contact = String(b.contactEmail ?? '').trim().toLowerCase();
   if (contact && !EMAIL_RE.test(contact)) fail('NEXO_INVALID_EMAIL');
   await recordAttempt(db, ip, 'zgloszenie', ctx.now);
-  await db.prepare('INSERT INTO feedback (user_id, kind, message, contact_email, platform, app_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  const res = await db.prepare('INSERT INTO feedback (user_id, kind, message, contact_email, platform, app_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(uid, kind, message.slice(0, 2000), contact.slice(0, 200) || null, String(b.platform ?? '').slice(0, 40) || null, String(b.appVersion ?? '').slice(0, 40) || null, ctx.now.toISOString()).run();
+  const id = res.meta?.last_row_id ?? 0;
+  // przepustka do dołączenia zrzutów ekranu do tego zgłoszenia (bez logowania)
+  return json({ ok: true, id, uploadToken: (await hmac(ctx.env.CODE_PEPPER, `f:${id}`)).slice(0, 32) });
+});
+
+/** Zrzut ekranu do zgłoszenia: sam JPEG w treści, najwyżej 3 na zgłoszenie, do godziny od wysłania. */
+const FEEDBACK_PHOTOS = 3;
+route('POST', '/api/zgloszenie/:id/zdjecie', async (ctx, [rawId]) => {
+  const db = ctx.env.DB;
+  const id = Number(rawId);
+  if (!ctx.env.ZDJECIA) fail('NEXO_PHOTOS_OFF', 503);
+  if (ctx.url.searchParams.get('t') !== (await hmac(ctx.env.CODE_PEPPER, `f:${id}`)).slice(0, 32)) fail('NEXO_NOT_FOUND', 404);
+  const fb = await db.prepare('SELECT photos, created_at FROM feedback WHERE id = ?').bind(id).first<{ photos: string | null; created_at: string }>();
+  if (!fb || ctx.now.getTime() - Date.parse(fb.created_at) > 3600e3) fail('NEXO_NOT_FOUND', 404);
+  const photos = parseJson<string[]>(fb!.photos, []);
+  if (photos.length >= FEEDBACK_PHOTOS) fail('NEXO_TOO_MANY_PHOTOS');
+  const data = await ctx.request.arrayBuffer();
+  const bytes = new Uint8Array(data);
+  if (data.byteLength < 100 || data.byteLength > 3 * 1024 * 1024 || bytes[0] !== 0xff || bytes[1] !== 0xd8) fail('NEXO_INVALID_PHOTO');
+  const key = `f/${id}/${randomToken().slice(0, 12)}.jpg`;
+  await ctx.env.ZDJECIA!.put(key, data, { httpMetadata: { contentType: 'image/jpeg' } });
+  await db.prepare('UPDATE feedback SET photos = ? WHERE id = ?').bind(JSON.stringify([...photos, key]), id).run();
   return json({ ok: true });
+});
+
+/** Podpisany adres pliku zgłoszenia (do podglądu w panelu; ważny 1–2 godziny). */
+async function feedbackPhotoUrl(ctx: Ctx, key: string): Promise<string> {
+  const exp = Math.ceil(ctx.now.getTime() / 3600000) * 3600 + 3600;
+  const sig = (await hmac(ctx.env.CODE_PEPPER, `fz:${key}|${exp}`)).slice(0, 32);
+  return `/api/zgloszenie-zdjecie?k=${encodeURIComponent(key)}&e=${exp}&s=${sig}`;
+}
+route('GET', '/api/zgloszenie-zdjecie', async (ctx) => {
+  const k = ctx.url.searchParams.get('k') ?? '', e = Number(ctx.url.searchParams.get('e')), s = ctx.url.searchParams.get('s') ?? '';
+  if (!ctx.env.ZDJECIA || !k.startsWith('f/') || !(e * 1000 > ctx.now.getTime())) return new Response('', { status: 404 });
+  if ((await hmac(ctx.env.CODE_PEPPER, `fz:${k}|${e}`)).slice(0, 32) !== s) return new Response('', { status: 403 });
+  const obj = await ctx.env.ZDJECIA.get(k);
+  if (!obj) return new Response('', { status: 404 });
+  return new Response(obj.body as BodyInit, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' } });
 });
 
 route('POST', '/api/testy', async (ctx) => {
@@ -887,10 +924,16 @@ route('POST', '/api/panel/moderacja', async (ctx) => {
 route('GET', '/api/panel/problemy', async (ctx) => {
   await requireAdmin(ctx);
   const { results } = await ctx.env.DB.prepare('SELECT * FROM feedback ORDER BY created_at DESC LIMIT 500').all<Record<string, string | number | null>>();
-  return json(results.map((r) => ({
-    id: r.id, kind: r.kind, message: r.message, contactEmail: r.contact_email, platform: r.platform, appVersion: r.app_version,
-    fromUser: !!r.user_id, status: r.status, notes: r.admin_notes, createdAt: r.created_at,
-  })));
+  const out = [];
+  for (const r of results) {
+    const keys = parseJson<string[]>(r.photos as string | null, []);
+    out.push({
+      id: r.id, kind: r.kind, message: r.message, contactEmail: r.contact_email, platform: r.platform, appVersion: r.app_version,
+      fromUser: !!r.user_id, status: r.status, notes: r.admin_notes, createdAt: r.created_at,
+      photos: await Promise.all(keys.map((k) => feedbackPhotoUrl(ctx, k))),
+    });
+  }
+  return json(out);
 });
 route('POST', '/api/panel/problemy', async (ctx) => {
   await requireAdmin(ctx);
@@ -973,7 +1016,7 @@ export async function handle(request: Request, env: Env, waitUntil: (p: Promise<
       const m = re.exec(url.pathname);
       if (m && method === request.method) {
         const res = await h(ctx, m.slice(1));
-        if (!url.pathname.startsWith('/api/zdjecie/')) waitUntil(sweep(ctx).catch(() => undefined));
+        if (!url.pathname.startsWith('/api/zdjecie/') && !url.pathname.startsWith('/api/zgloszenie-zdjecie')) waitUntil(sweep(ctx).catch(() => undefined));
         return res;
       }
     }

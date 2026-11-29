@@ -228,9 +228,15 @@ export const remoteApi: NexoApi = {
     await setToken(null);
   },
 
-  async submitFeedback(f) {
-    await post('/api/zgloszenie', f);
+  async submitFeedback(f, photoUris = []) {
+    const r = await post<{ id: number; uploadToken: string }>('/api/zgloszenie', f);
+    for (const uri of photoUris.slice(0, 3)) {
+      // Ponowne kodowanie do JPEG usuwa metadane (m.in. lokalizację) i zmniejsza plik.
+      const img = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1280 } }], { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG });
+      await post(`/api/zgloszenie/${r.id}/zdjecie?t=${encodeURIComponent(r.uploadToken)}`, await (await fetch(img.uri)).arrayBuffer());
+    }
   },
+
   async signupTester(x) {
     await post('/api/testy', x);
   },
@@ -268,7 +274,7 @@ export const remoteApi: NexoApi = {
       await admin('POST', 'moderacja', { id, decision, notes, flagReporter });
     },
     async listFeedback() {
-      return admin<FeedbackItem[]>('GET', 'problemy');
+      return (await admin<FeedbackItem[]>('GET', 'problemy')).map((f) => ({ ...f, photos: (f.photos ?? []).map((u) => abs(u) ?? u) }));
     },
     async setFeedbackStatus(id, status, notes) {
       await admin('POST', 'problemy', { id, status, notes });

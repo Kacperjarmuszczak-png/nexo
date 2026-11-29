@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { Image, Pressable, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
 import { T } from '../../components/Text';
@@ -20,12 +21,18 @@ export default function Feedback() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [photos, setPhotos] = useState<string[]>([]);
+
+  const addPhoto = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, exif: false, allowsMultipleSelection: true, selectionLimit: 3 - photos.length });
+    if (!res.canceled) setPhotos((p) => [...p, ...res.assets.map((a) => a.uri)].slice(0, 3));
+  };
 
   const send = async () => {
     setError(null);
     setBusy(true);
     try {
-      await api.submitFeedback({ kind, message, contactEmail: contact, platform: PLATFORM, appVersion: APP_VERSION });
+      await api.submitFeedback({ kind, message, contactEmail: contact, platform: PLATFORM, appVersion: APP_VERSION }, photos);
       setSent(true);
     } catch (e) {
       setError(toNexoError(e).message);
@@ -39,7 +46,7 @@ export default function Feedback() {
       <Screen header="Zgłoś problem" footer={<><Button title="Wróć" onPress={() => router.back()} /><Footer /></>}>
         <T variant="title" accessibilityRole="header">Dzięki.</T>
         <T variant="muted">Zgłoszenie trafiło do nas. Czytamy każde. {contact.trim() ? 'Jeśli będziemy mieć pytania, odezwiemy się mailowo.' : ''}</T>
-        <Button title="Wyślij kolejne" variant="secondary" onPress={() => { setMessage(''); setSent(false); }} />
+        <Button title="Wyślij kolejne" variant="secondary" onPress={() => { setMessage(''); setPhotos([]); setSent(false); }} />
       </Screen>
     );
   }
@@ -57,6 +64,16 @@ export default function Feedback() {
           {FEEDBACK_KINDS.map((k) => <Chip key={k.id} small label={k.label} selected={kind === k.id} onPress={() => setKind(k.id)} />)}
         </View>
         <Field label="Opis" multiline maxLength={2000} value={message} onChangeText={setMessage} placeholder="Co się stało? Na którym ekranie? Co robisz, żeby to powtórzyć?" />
+        <T variant="label">Zdjęcia / zrzuty ekranu (opcjonalnie, do 3)</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          {photos.map((uri) => (
+            <Pressable key={uri} accessibilityRole="button" accessibilityLabel="Usuń zdjęcie" onPress={() => setPhotos((p) => p.filter((x) => x !== uri))}>
+              <Image source={{ uri }} style={{ width: 84, height: 112, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder }} />
+              <T variant="small" style={{ textAlign: 'center' }}>Usuń</T>
+            </Pressable>
+          ))}
+          {photos.length < 3 ? <Button title="+ Dodaj" variant="secondary" onPress={addPhoto} style={{ minHeight: 112, width: 112, paddingHorizontal: space.sm, borderRadius: 12 }} /> : null}
+        </View>
         <Field label="E-mail do odpowiedzi (opcjonalnie)" autoCapitalize="none" keyboardType="email-address" autoComplete="email" maxLength={200} value={contact} onChangeText={setContact} />
         <T variant="small">Dołączymy też: {PLATFORM}{APP_VERSION ? `, wersja ${APP_VERSION}` : ''}. Nic więcej.</T>
       </GlassCard>

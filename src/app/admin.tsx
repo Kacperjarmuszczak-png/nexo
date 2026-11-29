@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Platform, Pressable, Share, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, Share, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
@@ -279,6 +279,15 @@ function FeedbackCard({ item, run }: { item: FeedbackItem; run: Run }) {
         <Meta>{timeAgo(item.createdAt)}</Meta>
       </Row>
       <T>{item.message}</T>
+      {item.photos?.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          {item.photos.map((uri, i) => (
+            <Pressable key={uri} accessibilityRole="imagebutton" accessibilityLabel={`Zdjęcie ${i + 1} – otwórz`} onPress={() => Linking.openURL(uri)}>
+              <Image source={{ uri }} style={{ width: 84, height: 112, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder }} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <Meta>{[`#${item.id}`, item.contactEmail ?? 'bez e-maila', item.platform, item.appVersion && `v${item.appVersion}`, item.fromUser ? 'zalogowana osoba' : 'bez logowania'].filter(Boolean).join(' · ')}</Meta>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {FEEDBACK_STATUSES.map((s) => (
