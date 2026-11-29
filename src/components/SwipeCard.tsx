@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { colors, font, radius, space } from '../theme/tokens';
-import { aiFaceFor, realPhotosFor } from './faces';
+import { realPhotosFor } from './faces';
 import { Segments } from './Segments';
 import { Portrait } from './Portrait';
 import { T } from './Text';
@@ -90,11 +90,7 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
         ) : null}
         <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)', 'rgba(0,0,0,0.86)']} locations={[0, 0.5, 1]} style={styles.shade} pointerEvents="none" />
         <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }]} pointerEvents="none">
-          {!photoUrl && aiFaceFor(seed) ? (
-            <View style={styles.aiLabel} accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI. Ta osoba nie istnieje.">
-              <T style={styles.aiLabelText}>Profil przykładowy · zdjęcie AI</T>
-            </View>
-          ) : gallery ? (
+          {gallery ? (
             <View style={styles.aiLabel}>
               <T style={styles.aiLabelText}>Profil przykładowy</T>
             </View>

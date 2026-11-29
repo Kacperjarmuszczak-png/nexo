@@ -66,7 +66,7 @@ export default function Boundaries() {
       <GlassCard style={{ gap: space.sm }}>
         <T variant="label">Postęp poznawania Twojego typu</T>
         <ProgressRow value={me?.confidence ?? 0} label={`${Math.round((me?.confidence ?? 0) * 100)}%`} />
-        <T variant="small">Na podstawie {me?.samples ?? 0} wyborów. Algorytm uczy się z treningu i decyzji w Odkrywaj oraz Oczekujących.</T>
+        <T variant="small">Na podstawie {me?.samples ?? 0} wyborów. Algorytm uczy się z Twojego quizu i decyzji w Odkrywaj oraz Oczekujących.</T>
       </GlassCard>
 
       <GlassCard style={{ gap: space.md }}>

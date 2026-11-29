@@ -36,7 +36,6 @@ export default function Me() {
       <Eyebrow>Twoje miejsce</Eyebrow>
       <View style={{ gap: space.xs }}>
         <IconRow icon="person" title="Edytuj profil" subtitle="Imię, zdjęcie, miasto, kogo szukasz" onPress={() => router.push('/onboarding/profile')} />
-        <IconRow icon="chat" title="Trening" subtitle="Ucz Nexo swojego typu" onPress={() => router.push('/train')} />
         <IconRow icon="star" title="Podobieństwo" subtitle="Wyniki z Waszych dopasowań" onPress={() => router.push('/results')} />
         <IconRow icon="shield" title="Granice i zgoda" subtitle="Zasady rozmowy" onPress={() => router.push('/menu/boundaries')} />
         <IconRow icon="settings" title="Ustawienia" subtitle="Konto i powiadomienia" onPress={() => router.push('/menu/settings')} />

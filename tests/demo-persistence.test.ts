@@ -52,4 +52,19 @@ describe('pamięć wersji demo', () => {
     await api.verifyCode('a@b.pl', '123456');
     expect(await api.hasSession()).toBe(true);
   });
+
+  test('bez treningu: po „Jak to działa” konto jest aktywne, a w Odkrywaj jest tylko Szymon', async () => {
+    const api = loadDemo();
+    await api.verifyCode('ola@przyklad.pl', '123456');
+    await api.submitAgeAndConsents({ birthdate: '1998-05-12', specialCategory: true, ageDeclaration: true });
+    await api.saveProfile({ displayName: 'Ola', bio: '', city: '', gender: 'kobieta', seeking: ['mezczyzna'], minAge: 18, maxAge: 35 });
+    await api.saveQuiz([2, 2, 2, 2, 2, 2, 2, 2, 2, 2], ['kawa']);
+    await api.markHowItWorksSeen();
+    const me = await api.getMe();
+    expect(me?.status).toBe('active');
+    expect(me?.onboardingStep).toBe('done');
+    const names = [...(await api.getDiscover()), ...(await api.getPending())].map((c) => c.name);
+    expect(names.length).toBeGreaterThan(0);
+    expect(new Set(names)).toEqual(new Set(['Szymon']));
+  });
 });

@@ -5,7 +5,7 @@ import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useShar
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
-import { describeType, TRAINING_ROUND_SIZE } from '../lib/matching';
+import { describeType } from '../lib/matching';
 import { useSession } from '../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { IconRow, ProgressRow } from './bits';
@@ -15,7 +15,7 @@ import { T } from './Text';
 import { Wordmark } from './Wordmark';
 import { Chip } from './ui-chip';
 
-export type Section = 'Odkrywaj' | 'Trening' | 'Oczekujące' | 'Podobieństwo' | 'Iskry' | 'Iskra' | 'Ty' | 'Granice i zgoda' | 'Ustawienia';
+export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Iskry' | 'Iskra' | 'Ty' | 'Granice i zgoda' | 'Ustawienia';
 
 /** Pozycja pigułki na ekranie – punkt startowy animacji „wyspy”. */
 interface Rect { x: number; y: number; w: number; h: number }
@@ -106,7 +106,6 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
 
   const pct = Math.round((me?.confidence ?? 0) * 100);
   const traits = me?.target ? describeType({ target: me.target, likedTags: me.likedTags }) : [];
-  const trained = (me?.trainingCount ?? 0) % TRAINING_ROUND_SIZE || (me?.trainingCount ? TRAINING_ROUND_SIZE : 0);
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={() => close()}>
@@ -133,7 +132,6 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
           <ScrollView contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: space.md }} showsVerticalScrollIndicator={false}>
             <View onLayout={(e) => setBodyH(e.nativeEvent.layout.height + space.md)} style={{ gap: space.xs }}>
               <IconRow icon="card" title="Odkrywaj" subtitle="Osoby, które mają podobnie" active={title === 'Odkrywaj'} onPress={() => close('/discover')} />
-              <IconRow icon="chat" title="Trening" subtitle={`Ucz Nexo swojego typu · ${trained}/${TRAINING_ROUND_SIZE}`} active={title === 'Trening'} onPress={() => close('/train')} />
               <IconRow icon="list" title="Oczekujące" subtitle="Do zatwierdzenia" badge={pending || undefined} active={title === 'Oczekujące'} onPress={() => close('/pending')} />
               <IconRow icon="star" title="Podobieństwo" subtitle="Wyniki z Waszych dopasowań" active={title === 'Podobieństwo'} onPress={() => close('/results')} />
               <View style={styles.divider} />
@@ -145,7 +143,7 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
                     {traits.map((t) => <Chip key={t} label={t} selected={false} small />)}
                   </View>
                 ) : (
-                  <T variant="small">Zrób trening, a Nexo opisze, kogo szukasz.</T>
+                  <T variant="small">Wybieraj w Odkrywaj i Oczekujących, a Nexo opisze, kogo szukasz.</T>
                 )}
               </View>
               <View style={styles.divider} />

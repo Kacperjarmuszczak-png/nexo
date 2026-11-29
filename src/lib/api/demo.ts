@@ -1,6 +1,6 @@
 /**
  * Tryb demo – cała aplikacja działa w pamięci, bez Supabase. Służy do oglądania UI i testów ręcznych.
- * Osoby w Odkrywaj/Oczekujących to te same FIKCYJNE profile co w treningu (oznaczone jako demo).
+ * Jedyna osoba w Odkrywaj/Oczekujących to profil przykładowy „Szymon” (zdjęcia udostępnione za zgodą).
  * Logika (filtry, iskra, uczenie, zasady, moderacja) to ten sam kod co na serwerze.
  */
 import {
@@ -31,19 +31,13 @@ const DEMO_TERMS = ['kurw', 'chuj', 'jeban', 'pierdol', 'spierdalaj', 'cwel', 'z
 
 interface DemoPerson { person: MatchPerson; model: PreferenceModel; bio: string; city: string; hue: number; name: string; approvesBack: boolean }
 
-/** Każdej fikcyjnej osobie przypisujemy deterministycznie, kogo szuka – tak, by filtr orientacji działał jak naprawdę. */
-function seekingFor(id: string, gender: Gender): Gender[] {
-  const options: Gender[][] = gender === 'kobieta'
-    ? [['mezczyzna'], ['kobieta'], ['kobieta', 'mezczyzna'], ['kobieta', 'niebinarna']]
-    : gender === 'mezczyzna'
-      ? [['kobieta'], ['mezczyzna'], ['kobieta', 'mezczyzna'], ['mezczyzna', 'niebinarna']]
-      : [['kobieta', 'niebinarna'], ['mezczyzna', 'niebinarna'], [...GENDERS], ['niebinarna', 'inna']];
-  return options[seedFromString(id) % options.length];
-}
+/** Profile przykładowe pokazywane w demo – został tylko jeden. */
+const SAMPLE_IDS = new Set(['t-m09']);
 
-const PEOPLE: DemoPerson[] = TRAINING_PROFILES.map((p) => ({
+const PEOPLE: DemoPerson[] = TRAINING_PROFILES.filter((p) => SAMPLE_IDS.has(p.id)).map((p) => ({
   person: {
-    id: `demo-${p.id}`, status: 'active', gender: p.gender, seeking: seekingFor(p.id, p.gender),
+    // Szuka wszystkich – jedyny profil ma być widoczny dla każdego, kto szuka mężczyzn.
+    id: `demo-${p.id}`, status: 'active', gender: p.gender, seeking: [...GENDERS],
     age: p.age, minAge: 18, maxAge: 35, answers: p.answers, tags: p.tags,
   },
   model: neutralModel(toVector(p.answers)),
@@ -51,7 +45,7 @@ const PEOPLE: DemoPerson[] = TRAINING_PROFILES.map((p) => ({
   city: p.city,
   hue: p.hue,
   name: p.name,
-  approvesBack: seedFromString(p.id) % 3 !== 0,
+  approvesBack: true,
 }));
 
 const byId = new Map(PEOPLE.map((p) => [p.person.id, p]));
@@ -132,6 +126,10 @@ function restore() {
       decisions: new Map(d.decisions ?? []), suggestions: new Map(d.suggestions ?? []), sparks: new Map(d.sparks ?? []),
       myRules: new Map(d.myRules ?? []), messages: new Map(d.messages ?? []), blocked: new Set(d.blocked ?? []),
     });
+    // Zapis sprzed usunięcia treningu: konto na kroku „training” kończy rejestrację.
+    if (s.me.onboardingStep === 'training') s.me = { ...s.me, status: 'active', onboardingStep: 'done' };
+    // Zostawiamy tylko propozycje osób, które nadal istnieją w demo.
+    s.suggestions = new Map([...s.suggestions].filter(([id]) => byId.has(id)));
   } catch {
     // uszkodzony zapis – zaczynamy od nowa
   }
@@ -257,8 +255,12 @@ const rawDemoApi: NexoApi = {
     toVector(answers);
     s.me = { ...s.me, answers, tags, onboardingStep: s.me.onboardingStep === 'quiz' ? 'how' : s.me.onboardingStep };
   },
+  // Bez treningu: po „Jak to działa” konto od razu się aktywuje.
   async markHowItWorksSeen() {
-    s.me = { ...s.me, onboardingStep: s.me.onboardingStep === 'how' ? 'training' : s.me.onboardingStep };
+    if (s.me.onboardingStep === 'how' || s.me.onboardingStep === 'training') {
+      s.me = { ...s.me, status: 'active', onboardingStep: 'done' };
+      rank('daily', 5, 40); // pierwsze propozycje od razu po rejestracji
+    }
   },
   async saveTraining(swipes) {
     await wait(400);
@@ -270,7 +272,6 @@ const rawDemoApi: NexoApi = {
     return s.swipes.map((x) => x.profileId);
   },
   async completeOnboarding() {
-    if (s.swipes.length < 15) fail('NEXO_TRAINING_REQUIRED');
     s.me = { ...s.me, status: 'active', onboardingStep: 'done' };
     rank('daily', 5, 40); // pierwsze propozycje od razu po rejestracji
   },

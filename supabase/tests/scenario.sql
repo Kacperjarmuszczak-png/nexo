@@ -90,14 +90,13 @@ select pg_temp.expect_error('select public.save_profile(''Nowa'', '''', ''kobiet
 select public.save_profile('Nowa', 'Lubię góry', 'kobieta', array['kobieta','niebinarna'], 25::smallint, 35::smallint, 'Gdańsk');
 select public.save_quiz(array[1,1,2,0,4,3,1,1,1,2]::smallint[], array['góry']);
 select pg_temp.expect_error('select public.save_quiz(array[1,1,2]::smallint[], array[]::text[])', 'check constraint');
+-- Bez treningu: „Jak to działa” od razu aktywuje konto.
 select public.mark_how_it_works_seen();
-insert into public.training_swipes (user_id, profile_id, liked) select auth.uid(), 't-k' || lpad(g::text, 2, '0'), g % 2 = 0 from generate_series(1, 15) g;
-select pg_temp.expect_error('select public.complete_onboarding()', 'NEXO_TRAINING_REQUIRED');
-insert into public.training_swipes (user_id, profile_id, liked) values (auth.uid(), 'g-k123', true);
-select pg_temp.expect_error('insert into public.training_swipes (user_id, profile_id, liked) values (auth.uid(), ''x-1'', true)', 'check constraint');
-reset role;
-insert into public.preference_models (user_id, target, weights) values ('00000000-0000-4000-8000-0000000000aa', array_fill(0.5::real, array[10]), array_fill(1::real, array[10]));
-set role authenticated;
+do $$ begin
+  if public.get_my_profile()->>'status' <> 'active' or public.get_my_profile()->>'onboarding_step' <> 'done' then
+    raise exception 'konto po „Jak to działa” powinno być aktywne';
+  end if;
+end $$;
 select public.complete_onboarding();
 select get_my_profile()->>'status' as status, get_my_profile()->>'onboarding_step' as step, get_my_profile()->'seeking' as seeking, get_my_profile()->>'city' as city, get_my_profile()->>'training_count' as trained;
 select public.withdraw_consent('special_category');

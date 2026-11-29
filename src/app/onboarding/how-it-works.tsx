@@ -23,7 +23,7 @@ export default function HowItWorks() {
   };
   const big = { fontFamily: font.bold, fontSize: 36, lineHeight: 42, letterSpacing: -0.8 } as const;
   return (
-    <Screen header="Jak to działa" footer={<Button title="Zacznij naukę" onPress={next} loading={busy} />}>
+    <Screen header="Jak to działa" footer={<Button title="Zaczynamy" onPress={next} loading={busy} />}>
       <T accessibilityRole="header" style={[big, { color: colors.text }]}>
         Szukamy za Was. <T style={[big, { color: colors.accent }]}>Wy zatwierdzacie.</T>
       </T>

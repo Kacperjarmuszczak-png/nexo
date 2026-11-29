@@ -9,7 +9,8 @@ export function routeFor(me: Me | null): Href {
     case 'profile': return '/onboarding/profile';
     case 'quiz': return '/onboarding/quiz';
     case 'how': return '/onboarding/how-it-works';
-    case 'training': return '/onboarding/training';
+    // Treningu już nie ma – konta zatrzymane na tym kroku kończą rejestrację na „Jak to działa”.
+    case 'training': return '/onboarding/how-it-works';
     default: return '/discover';
   }
 }

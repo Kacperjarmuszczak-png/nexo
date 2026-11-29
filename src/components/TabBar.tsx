@@ -35,7 +35,7 @@ const PAD = 5;
 const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 
 function activeIndex(pathname: string): number {
-  const i = TABS.findIndex((t) => pathname === t.path || (t.path === '/discover' && pathname === '/train'));
+  const i = TABS.findIndex((t) => pathname === t.path);
   return i < 0 ? 0 : i;
 }
 
