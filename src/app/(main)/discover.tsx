@@ -90,7 +90,7 @@ export default function Discover() {
       name={c.name}
       age={c.age}
       eyebrow={[c.city, c.age, `${c.score}% iskry`].filter(Boolean).join(' · ')}
-      subtitle={c.bio || undefined}
+      subtitle={[c.bio, c.looksMatched?.length ? `W Twoim guście: ${c.looksMatched.join(', ')}` : null].filter(Boolean).join('\n') || undefined}
       leftLabel="Pomiń"
       rightLabel="Iskra"
       onSwipe={top ? decide : () => undefined}

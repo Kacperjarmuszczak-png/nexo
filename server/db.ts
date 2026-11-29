@@ -54,6 +54,15 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS proby (ip TEXT NOT NULL, rodzaj TEXT NOT NULL, czas INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS ix_proby ON proby (ip, rodzaj, czas)`,
   `CREATE TABLE IF NOT EXISTS ustawienia (klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL)`,
+  // 29.11.2026: gust – wygląd i styl życia (własne cechy i co się podoba), opcjonalnie
+  `CREATE TABLE IF NOT EXISTS looks (user_id TEXT PRIMARY KEY, own TEXT NOT NULL, likes TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+];
+
+/** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
+const COLUMNS = [
+  // 29.11.2026: cechy z gustu pasujące na karcie, nowe zasady rozmowy (głosówki, social media, noc…)
+  'ALTER TABLE suggestions ADD COLUMN looks_matched TEXT',
+  'ALTER TABLE match_rules ADD COLUMN extra TEXT',
 ];
 
 let ready = false;
@@ -61,6 +70,13 @@ let ready = false;
 export async function ensureSchema(db: D1Database): Promise<void> {
   if (ready) return;
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
+  for (const q of COLUMNS) {
+    try {
+      await db.prepare(q).run();
+    } catch {
+      // kolumna już jest
+    }
+  }
   ready = true;
 }
 
@@ -75,5 +91,5 @@ export const USER_TABLES: [string, string][] = [
   ['quiz_responses', 'user_id'], ['training_swipes', 'user_id'], ['preference_models', 'user_id'],
   ['suggestions', 'user_id'], ['suggestions', 'candidate_id'], ['decisions', 'actor_id'], ['decisions', 'target_id'],
   ['match_rules', 'user_id'], ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
-  ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'],
+  ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'], ['looks', 'user_id'],
 ];

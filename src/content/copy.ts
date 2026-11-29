@@ -15,9 +15,9 @@ export const SEEKING_LABELS: Record<Gender, string> = {
 };
 
 export const TEMPO_LABELS: Record<Tempo, { title: string; description: string }> = {
-  powoli: { title: 'Powoli', description: 'Do 15 wiadomości dziennie na osobę. Bez presji odpowiadania od razu.' },
-  swobodnie: { title: 'Swobodnie', description: 'Do 60 wiadomości dziennie. Piszemy, kiedy mamy ochotę.' },
-  szybko: { title: 'Szybko', description: 'Bez limitu. Lubimy rozmawiać na bieżąco.' },
+  powoli: { title: 'Powoli', description: 'Bez presji odpowiadania od razu. Piszemy, kiedy mamy czas.' },
+  swobodnie: { title: 'Swobodnie', description: 'Piszemy, kiedy mamy ochotę – bez umawiania się na tempo.' },
+  szybko: { title: 'Szybko', description: 'Lubimy rozmawiać na bieżąco i odpisywać od razu.' },
 };
 
 export const HOW_IT_WORKS = [

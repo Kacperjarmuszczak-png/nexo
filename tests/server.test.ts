@@ -152,20 +152,28 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     expect((await call('POST', '/api/decyzja', { token: ewa.token, body: { userId: ola.id, decision: 'approve' } })).data.blad).toBe('NEXO_NOT_SUGGESTED');
     // czat rusza po zasadach obu osób; obowiązuje wolniejsze tempo
     expect((await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: 'Hej' } })).data.blad).toBe('NEXO_RULES_PENDING');
-    expect((await call('POST', '/api/zasady', { token: ola.token, body: { matchId, tempo: 'powoli', photos: true, video: false } })).data.status).toBe('rules_pending');
-    expect((await call('POST', '/api/zasady', { token: kuba.token, body: { matchId, tempo: 'szybko', photos: true, video: true } })).data.status).toBe('active');
+    expect((await call('POST', '/api/zasady', { token: ola.token, body: { matchId, tempo: 'powoli', photos: true, video: false, voice: true, night: false, meet: 'szybko' } })).data.status).toBe('rules_pending');
+    // przed zasadami drugiej osoby: widać tylko moje, wspólnych jeszcze nie ma
+    expect((await call('GET', '/api/iskry', { token: ola.token })).data[0]).toMatchObject({ myRules: { tempo: 'powoli', voice: true }, theirRules: null, rules: null });
+    expect((await call('POST', '/api/zasady', { token: kuba.token, body: { matchId, tempo: 'szybko', photos: true, video: true, voice: true, night: true, meet: 'po_rozmowie' } })).data.status).toBe('active');
     const sparks = (await call('GET', '/api/iskry', { token: kuba.token })).data;
-    expect(sparks[0]).toMatchObject({ name: 'Ola', status: 'active', myRulesSet: true, rules: { tempo: 'powoli', photos: true, video: false } });
+    // każdy widzi, co zaznaczyła druga osoba, i wspólne (ostrożniejsze) zasady
+    expect(sparks[0]).toMatchObject({
+      name: 'Ola', status: 'active', myRulesSet: true,
+      rules: { tempo: 'powoli', photos: true, video: false, voice: true, night: false, meet: 'po_rozmowie', socials: false },
+      myRules: { tempo: 'szybko', night: true, meet: 'po_rozmowie' },
+      theirRules: { tempo: 'powoli', night: false, meet: 'szybko' },
+    });
     expect((await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: 'Cześć! Też lubisz góry?' } })).status).toBe(200);
-    for (let i = 0; i < 14; i++) await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: `msg ${i}` } });
-    expect((await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: '16' } })).data.blad).toBe('NEXO_TEMPO_LIMIT');
+    // bez limitu wiadomości, także przy tempie „powoli”
+    for (let i = 0; i < 30; i++) await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: `msg ${i}` } });
     const msgs = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: kuba.token })).data;
-    expect(msgs).toHaveLength(15);
-    expect((await call('GET', `/api/wiadomosci?match=${matchId}&po=${msgs[13].id}`, { token: kuba.token })).data).toHaveLength(1);
+    expect(msgs).toHaveLength(31);
+    expect((await call('GET', `/api/wiadomosci?match=${matchId}&po=${msgs[29].id}`, { token: kuba.token })).data).toHaveLength(1);
     expect((await call('GET', `/api/wiadomosci?match=${matchId}`, { token: ewa.token })).data.blad).toBe('NEXO_NOT_MEMBER');
     // obraźliwa wiadomość: ukryta, konto zawieszone, sprawa w panelu
     await call('POST', '/api/wiadomosci', { token: kuba.token, body: { matchId, body: 's p i e r d a l a j' } });
-    expect((await call('GET', `/api/wiadomosci?match=${matchId}`, { token: ola.token })).data).toHaveLength(15);
+    expect((await call('GET', `/api/wiadomosci?match=${matchId}`, { token: ola.token })).data).toHaveLength(31);
     expect((await call('GET', '/api/ja', { token: kuba.token })).data.status).toBe('suspended');
     const queue = (await call('GET', '/api/panel/moderacja', { admin: 'haslo-panelu' })).data;
     expect(queue[0]).toMatchObject({ source: 'auto', status: 'open', userName: 'Kuba', matchedTerms: ['spierdalaj'] });
@@ -187,6 +195,17 @@ describe('dopasowania, iskra, czat, moderacja', () => {
       const n = await env.DB!.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${t === 'matches' ? "user_a = ? OR user_b = ?" : t === 'messages' ? 'sender_id = ? OR sender_id = ?' : 'user_id = ? OR user_id = ?'}`).bind(ola.id, ola.id).first<{ n: number }>();
       expect([t, n!.n]).toEqual([t, 0]);
     }
+  });
+
+  it('gust: zapis, walidacja, wpływ na wynik i lista pasujących cech na karcie', async () => {
+    const ola = await register('Ola', 'kobieta', ['mezczyzna']);
+    const kuba = await register('Kuba', 'mezczyzna', ['kobieta']);
+    await call('POST', '/api/gust', { token: kuba.token, body: { looks: { oczy: 'zielone', zarost: 'broda', nieznane: 'x', wzrost: 'olbrzym' }, lookPrefs: {} } });
+    await call('POST', '/api/gust', { token: ola.token, body: { looks: { oczy: 'piwne' }, lookPrefs: { oczy: ['zielone', 'niebieskie'], zarost: ['broda'], wzrost: ['wysoki'] } } });
+    expect((await call('GET', '/api/ja', { token: kuba.token })).data.looks).toEqual({ oczy: 'zielone', zarost: 'broda' });
+    expect((await call('GET', '/api/ja', { token: ola.token })).data.lookPrefs).toEqual({ oczy: ['zielone', 'niebieskie'], zarost: ['broda'], wzrost: ['wysoki'] });
+    const card = (await call('GET', '/api/odkrywaj', { token: ola.token })).data[0] ?? (await call('GET', '/api/oczekujace', { token: ola.token })).data[0];
+    expect(card).toMatchObject({ name: 'Kuba', looksMatched: ['Oczy', 'Zarost'] });
   });
 
   it('„Znaleźliśmy się” usuwa oba konta po potwierdzeniu drugiej osoby', async () => {

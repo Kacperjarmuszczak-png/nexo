@@ -1,0 +1,83 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { Button } from '../../components/Button';
+import { GlassCard } from '../../components/GlassCard';
+import { T } from '../../components/Text';
+import { Chip, ErrorText, Footer, Screen } from '../../components/ui';
+import { api, toNexoError } from '../../lib/api';
+import { LOOK_TRAITS, type LookPrefs, type Looks } from '../../lib/matching';
+import { useSession } from '../../lib/session';
+import { colors, space } from '../../theme/tokens';
+
+/** Menu → Twój gust: wygląd i styl życia – kim jesteś i co Ci się podoba. Wszystko opcjonalne. */
+export default function Gust() {
+  const router = useRouter();
+  const { me, refresh } = useSession();
+  const [looks, setLooks] = useState<Looks>(me?.looks ?? {});
+  const [prefs, setPrefs] = useState<LookPrefs>(me?.lookPrefs ?? {});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  const toggleOwn = (trait: string, option: string) => {
+    setSaved(false);
+    setLooks((l) => {
+      const next = { ...l };
+      if (next[trait] === option) delete next[trait];
+      else next[trait] = option;
+      return next;
+    });
+  };
+  const toggleLike = (trait: string, option: string) => {
+    setSaved(false);
+    setPrefs((p) => {
+      const cur = p[trait] ?? [];
+      const list = cur.includes(option) ? cur.filter((x) => x !== option) : [...cur, option];
+      const next = { ...p };
+      if (list.length) next[trait] = list;
+      else delete next[trait];
+      return next;
+    });
+  };
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.saveLooks(looks, prefs);
+      await refresh();
+      setSaved(true);
+    } catch (e) {
+      setError(toNexoError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen
+      header="Twój gust"
+      footer={<><Button title={saved ? 'Zapisano ✓' : 'Zapisz'} loading={busy} onPress={save} /><Button title="Wróć" variant="ghost" onPress={() => router.back()} /></>}
+    >
+      <T variant="title" accessibilityRole="header">Twój gust.</T>
+      <T variant="muted">Wygląd i styl życia: kim jesteś i co Ci się podoba. Wszystko opcjonalne – pomiń, co chcesz. To nie filtr: osoby pasujące do Twojego gustu dostają wyższy wynik, a na karcie zobaczysz, w czym pasują.</T>
+      {LOOK_TRAITS.map((t) => (
+        <GlassCard key={t.id} style={{ gap: space.sm }}>
+          <T variant="label">{t.label}</T>
+          <T variant="small">{t.own}</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {t.options.map((o) => <Chip key={o.id} small label={o.label} selected={looks[t.id] === o.id} onPress={() => toggleOwn(t.id, o.id)} />)}
+          </View>
+          <T variant="small" style={{ marginTop: space.xs }}>{t.likes}</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {t.options.map((o) => <Chip key={o.id} small label={o.label} selected={!!prefs[t.id]?.includes(o.id)} onPress={() => toggleLike(t.id, o.id)} />)}
+          </View>
+          {!prefs[t.id]?.length ? <T variant="small" style={{ color: colors.textMuted }}>Bez znaczenia</T> : null}
+        </GlassCard>
+      ))}
+      <ErrorText>{error}</ErrorText>
+      <Footer />
+    </Screen>
+  );
+}

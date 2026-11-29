@@ -8,3 +8,4 @@ export * from './rules.ts';
 export * from './moderation.ts';
 export * from './training.ts';
 export * from './type.ts';
+export * from './looks.ts';

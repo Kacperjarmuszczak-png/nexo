@@ -67,6 +67,14 @@ export default function Similarity() {
               </View>
             </>
           ) : null}
+          {card.looksMatched?.length ? (
+            <>
+              <Eyebrow>Pasuje do Twojego gustu</Eyebrow>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                {card.looksMatched.map((t) => <Chip key={t} label={t} selected small />)}
+              </View>
+            </>
+          ) : null}
           {approved ? <T style={{ color: colors.accent }}>Zatwierdzone. Iskra pojawi się, gdy {card.name} też zatwierdzi.</T> : null}
           <T variant="small">Iskra liczy dopasowanie w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.</T>
         </>

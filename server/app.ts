@@ -10,6 +10,9 @@ import {
   rankCandidates,
   toVector,
   trainingProfileById,
+  cleanLookPrefs,
+  cleanLooks,
+  normalizeRules,
   type ConversationRules,
   type Gender,
   type LearningSignal,
@@ -111,15 +114,17 @@ interface PoolEntry { person: MatchPerson; model: PreferenceModel }
 
 async function loadPool(ctx: Ctx): Promise<PoolEntry[]> {
   const { results } = await ctx.env.DB.prepare(
-    `SELECT p.id, p.status, p.created_at, s.gender_enc, s.seeking_enc, pp.birthdate, pp.min_age, pp.max_age, q.answers, q.tags, pm.model
+    `SELECT p.id, p.status, p.created_at, s.gender_enc, s.seeking_enc, pp.birthdate, pp.min_age, pp.max_age, q.answers, q.tags, pm.model,
+       l.own AS looks, l.likes AS look_prefs
      FROM profiles p
      JOIN profile_private pp ON pp.user_id = p.id
      JOIN sensitive_attributes s ON s.user_id = p.id
      JOIN quiz_responses q ON q.user_id = p.id
      JOIN preference_models pm ON pm.user_id = p.id
+     LEFT JOIN looks l ON l.user_id = p.id
      WHERE p.status = 'active'
        AND EXISTS (SELECT 1 FROM consents c WHERE c.user_id = p.id AND c.kind = 'special_category' AND c.withdrawn_at IS NULL)`,
-  ).all<{ id: string; status: MatchPerson['status']; created_at: string; gender_enc: string; seeking_enc: string; birthdate: string; min_age: number; max_age: number; answers: string; tags: string; model: string }>();
+  ).all<{ id: string; status: MatchPerson['status']; created_at: string; gender_enc: string; seeking_enc: string; birthdate: string; min_age: number; max_age: number; answers: string; tags: string; model: string; looks: string | null; look_prefs: string | null }>();
   const out: PoolEntry[] = [];
   for (const r of results) {
     const age = ageOn(r.birthdate, ctx.now);
@@ -128,7 +133,8 @@ async function loadPool(ctx: Ctx): Promise<PoolEntry[]> {
     if (!isGender(gender)) continue;
     const seeking = (await decrypt(ctx.env.ATTR_KEY, r.seeking_enc)).split(',').filter(isGender) as Gender[];
     out.push({
-      person: { id: r.id, status: r.status, gender, seeking, age, createdAt: r.created_at, minAge: r.min_age, maxAge: r.max_age, answers: JSON.parse(r.answers), tags: JSON.parse(r.tags) },
+      person: { id: r.id, status: r.status, gender, seeking, age, createdAt: r.created_at, minAge: r.min_age, maxAge: r.max_age, answers: JSON.parse(r.answers), tags: JSON.parse(r.tags),
+        looks: parseJson(r.looks, {}), lookPrefs: parseJson(r.look_prefs, {}) },
       model: JSON.parse(r.model),
     });
   }
@@ -178,9 +184,9 @@ async function insertSuggestions(ctx: Ctx, uid: string, kind: 'daily' | 'discove
   if (!ranked.length) return;
   const date = warsawDate(ctx.now);
   await ctx.env.DB.batch(ranked.map((r) => ctx.env.DB.prepare(
-    `INSERT INTO suggestions (user_id, candidate_id, kind, score, breakdown, shared_tags, batch_date, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, candidate_id) DO NOTHING`,
-  ).bind(uid, r.id, kind, r.score, JSON.stringify(r.breakdown), JSON.stringify(r.sharedTags), date, ctx.now.toISOString())));
+    `INSERT INTO suggestions (user_id, candidate_id, kind, score, breakdown, shared_tags, looks_matched, batch_date, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, candidate_id) DO NOTHING`,
+  ).bind(uid, r.id, kind, r.score, JSON.stringify(r.breakdown), JSON.stringify(r.sharedTags), JSON.stringify(r.looksMatched ?? []), date, ctx.now.toISOString())));
 }
 
 /** Uzupełnia „Oczekujące” osoby do PENDING_CAP. Zwraca liczbę nowych propozycji. */
@@ -241,7 +247,7 @@ export async function sweep(ctx: Ctx, force = false): Promise<{ users: number; w
 // Karty osób
 // ---------------------------------------------------------------------------
 
-interface SuggestionRow { candidate_id: string; score: number; breakdown: string; shared_tags: string }
+interface SuggestionRow { candidate_id: string; score: number; breakdown: string; shared_tags: string; looks_matched?: string | null }
 
 async function cardsFor(ctx: Ctx, rows: SuggestionRow[]) {
   const cards = [];
@@ -251,14 +257,14 @@ async function cardsFor(ctx: Ctx, rows: SuggestionRow[]) {
     if (!p) continue;
     cards.push({
       id: p.id, name: p.display_name ?? '—', age: ageOn(p.birthdate, ctx.now), bio: p.bio, city: p.city,
-      photoUrl: await photoUrl(ctx, p.id, p.photo_key), score: r.score, breakdown: JSON.parse(r.breakdown), sharedTags: JSON.parse(r.shared_tags),
+      photoUrl: await photoUrl(ctx, p.id, p.photo_key), score: r.score, breakdown: JSON.parse(r.breakdown), sharedTags: JSON.parse(r.shared_tags), looksMatched: parseJson<string[]>(r.looks_matched, []),
     });
   }
   return cards;
 }
 async function suggestionCards(ctx: Ctx, uid: string, kind: 'daily' | 'discover') {
   const { results } = await ctx.env.DB.prepare(
-    `SELECT s.candidate_id, s.score, s.breakdown, s.shared_tags FROM suggestions s
+    `SELECT s.candidate_id, s.score, s.breakdown, s.shared_tags, s.looks_matched FROM suggestions s
      WHERE s.user_id = ? AND s.kind = ? AND s.status = 'pending'
        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = s.user_id AND b.blocked_id = s.candidate_id) OR (b.blocker_id = s.candidate_id AND b.blocked_id = s.user_id))
      ORDER BY s.score DESC`,
@@ -354,7 +360,9 @@ route('GET', '/api/ja', async (ctx) => {
   if (!p) fail('NEXO_AUTH_REQUIRED', 401);
   const s = await db.prepare('SELECT gender_enc, seeking_enc FROM sensitive_attributes WHERE user_id = ?').bind(uid).first<{ gender_enc: string; seeking_enc: string }>();
   const model = parseJson<PreferenceModel | null>(p!.model as string | null, null);
+  const lk = await db.prepare('SELECT own, likes FROM looks WHERE user_id = ?').bind(uid).first<{ own: string; likes: string }>();
   return json({
+    looks: parseJson(lk?.own, {}), lookPrefs: parseJson(lk?.likes, {}),
     id: uid,
     displayName: p!.display_name, bio: p!.bio, city: p!.city, photoUrl: await photoUrl(ctx, uid, p!.photo_key as string | null),
     status: p!.status, onboardingStep: p!.onboarding_step, birthdate: p!.birthdate ?? null,
@@ -454,6 +462,17 @@ route('POST', '/api/quiz', async (ctx) => {
   return json({ ok: true });
 });
 
+// Gust: wygląd i styl życia (własne cechy i co się podoba). Wszystko opcjonalne.
+route('POST', '/api/gust', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const b = await body<{ looks?: unknown; lookPrefs?: unknown }>(ctx.request);
+  const own = cleanLooks(b.looks), likes = cleanLookPrefs(b.lookPrefs);
+  await ctx.env.DB.prepare('INSERT INTO looks (user_id, own, likes, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET own = excluded.own, likes = excluded.likes, updated_at = excluded.updated_at')
+    .bind(uid, JSON.stringify(own), JSON.stringify(likes), ctx.now.toISOString()).run();
+  // nowe propozycje policzą się już z gustem; stare (jeszcze niezdecydowane) przeliczą się przy kolejnych
+  return json({ ok: true });
+});
+
 async function completeOnboarding(ctx: Ctx, uid: string) {
   const db = ctx.env.DB;
   const pp = await db.prepare('SELECT birthdate FROM profile_private WHERE user_id = ?').bind(uid).first<{ birthdate: string }>();
@@ -533,7 +552,7 @@ route('GET', '/api/karta/:id', async (ctx, [id]) => {
   const uid = await requireUser(ctx);
   const target = decodeURIComponent(id);
   if (await isBlockedBetween(ctx.env.DB, uid, target)) return json(null);
-  const { results } = await ctx.env.DB.prepare('SELECT candidate_id, score, breakdown, shared_tags FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, target).all<SuggestionRow>();
+  const { results } = await ctx.env.DB.prepare('SELECT candidate_id, score, breakdown, shared_tags, looks_matched FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, target).all<SuggestionRow>();
   return json((await cardsFor(ctx, results))[0] ?? null);
 });
 
@@ -567,11 +586,23 @@ route('POST', '/api/decyzja', async (ctx) => {
 // Iskry i czat
 // ---------------------------------------------------------------------------
 
+type RuleRow = { user_id: string; tempo: Tempo; photos: number; video: number; extra: string | null };
+const rowToRules = (r: RuleRow): ConversationRules => normalizeRules({ ...parseJson<Partial<ConversationRules>>(r.extra, {}), tempo: r.tempo, photos: !!r.photos, video: !!r.video });
+
+/** Zasady każdej osoby z pary i wspólne (ostrożniejsze z obu). */
+async function rulesOf(db: D1Database, matchId: string, uid: string) {
+  const { results } = await db.prepare('SELECT user_id, tempo, photos, video, extra FROM match_rules WHERE match_id = ?').bind(matchId).all<RuleRow>();
+  const mine = results.find((r) => r.user_id === uid);
+  const theirs = results.find((r) => r.user_id !== uid);
+  return {
+    myRules: mine ? rowToRules(mine) : null,
+    theirRules: theirs ? rowToRules(theirs) : null,
+    rules: mine && theirs ? mergeRules(rowToRules(mine), rowToRules(theirs)) : null,
+  };
+}
 async function effectiveRules(db: D1Database, matchId: string): Promise<ConversationRules | null> {
-  const { results } = await db.prepare('SELECT tempo, photos, video FROM match_rules WHERE match_id = ?').bind(matchId).all<{ tempo: Tempo; photos: number; video: number }>();
-  if (results.length < 2) return null;
-  const [x, y] = results.map((r) => ({ tempo: r.tempo, photos: !!r.photos, video: !!r.video }));
-  return mergeRules(x, y);
+  const { results } = await db.prepare('SELECT user_id, tempo, photos, video, extra FROM match_rules WHERE match_id = ?').bind(matchId).all<RuleRow>();
+  return results.length < 2 ? null : mergeRules(rowToRules(results[0]), rowToRules(results[1]));
 }
 
 route('GET', '/api/iskry', async (ctx) => {
@@ -583,11 +614,11 @@ route('GET', '/api/iskry', async (ctx) => {
   for (const m of results) {
     const other = m.user_a === uid ? m.user_b : m.user_a;
     const p = await db.prepare('SELECT display_name, photo_key FROM profiles WHERE id = ?').bind(other).first<{ display_name: string | null; photo_key: string | null }>();
-    const mine = await db.prepare('SELECT 1 FROM match_rules WHERE match_id = ? AND user_id = ?').bind(m.id, uid).first();
+    const r = await rulesOf(db, m.id, uid);
     const score = await db.prepare('SELECT score FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, other).first<{ score: number }>();
     out.push({
       matchId: m.id, otherId: other, name: p?.display_name ?? '—', photoUrl: await photoUrl(ctx, other, p?.photo_key ?? null),
-      status: m.status, myRulesSet: !!mine, rules: await effectiveRules(db, m.id), score: score?.score ?? null, foundRequestBy: m.found_request_by,
+      status: m.status, myRulesSet: !!r.myRules, rules: r.rules, myRules: r.myRules, theirRules: r.theirRules, score: score?.score ?? null, foundRequestBy: m.found_request_by,
     });
   }
   return json(out);
@@ -596,11 +627,14 @@ route('GET', '/api/iskry', async (ctx) => {
 route('POST', '/api/zasady', async (ctx) => {
   const uid = await requireUser(ctx);
   const db = ctx.env.DB;
-  const b = await body<{ matchId?: string; tempo?: Tempo; photos?: boolean; video?: boolean }>(ctx.request);
+  const b = await body<ConversationRules & { matchId?: string }>(ctx.request);
   const m = await matchOf(ctx, uid, b.matchId);
   if (!TEMPOS.includes(b.tempo as Tempo)) fail('NEXO_INVALID_RULES');
-  await db.prepare('INSERT INTO match_rules (match_id, user_id, tempo, photos, video, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (match_id, user_id) DO UPDATE SET tempo = excluded.tempo, photos = excluded.photos, video = excluded.video, updated_at = excluded.updated_at')
-    .bind(m.id, uid, b.tempo, b.photos ? 1 : 0, b.video ? 1 : 0, ctx.now.toISOString()).run();
+  const { matchId: _m, ...raw } = b;
+  const r = normalizeRules({ ...raw, meet: ['szybko', 'po_rozmowie', 'bez_presji'].includes(String(raw.meet)) ? raw.meet : undefined });
+  const extra = JSON.stringify({ meet: r.meet, voice: !!r.voice, socials: !!r.socials, night: !!r.night, exes: !!r.exes, heavyTopics: !!r.heavyTopics });
+  await db.prepare('INSERT INTO match_rules (match_id, user_id, tempo, photos, video, extra, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (match_id, user_id) DO UPDATE SET tempo = excluded.tempo, photos = excluded.photos, video = excluded.video, extra = excluded.extra, updated_at = excluded.updated_at')
+    .bind(m.id, uid, r.tempo, r.photos ? 1 : 0, r.video ? 1 : 0, extra, ctx.now.toISOString()).run();
   await db.prepare("UPDATE matches SET status = 'active' WHERE id = ? AND status = 'rules_pending' AND (SELECT COUNT(*) FROM match_rules r WHERE r.match_id = ?) = 2").bind(m.id, m.id).run();
   const st = await db.prepare('SELECT status FROM matches WHERE id = ?').bind(m.id).first<{ status: string }>();
   return json({ status: st?.status });
@@ -884,7 +918,7 @@ route('POST', '/api/panel/usun-wszystkie-konta', async (ctx) => {
   const count = (await db.prepare('SELECT COUNT(*) AS n FROM profiles').first<{ n: number }>())?.n ?? 0;
   await db.batch([
     ...['sessions', 'profile_private', 'sensitive_attributes', 'consents', 'quiz_responses', 'training_swipes', 'preference_models',
-      'suggestions', 'decisions', 'match_rules', 'messages', 'matches', 'blocks', 'reports', 'moderation_queue', 'push_tokens', 'profiles']
+      'suggestions', 'decisions', 'match_rules', 'messages', 'matches', 'blocks', 'reports', 'moderation_queue', 'push_tokens', 'looks', 'profiles']
       .map((tbl) => db.prepare(`DELETE FROM ${tbl}`)),
     db.prepare('UPDATE feedback SET user_id = NULL'),
   ]);

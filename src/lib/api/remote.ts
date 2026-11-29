@@ -116,6 +116,9 @@ export const remoteApi: NexoApi = {
       displayName: input.displayName, bio: input.bio, city: input.city, gender: input.gender, seeking: input.seeking, minAge: input.minAge, maxAge: input.maxAge,
     });
   },
+  async saveLooks(looks, lookPrefs) {
+    await post('/api/gust', { looks, lookPrefs });
+  },
   async saveQuiz(answers, tags) {
     await post('/api/quiz', { answers, tags });
   },

@@ -323,6 +323,7 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
                 )}
               </View>
               <View style={styles.divider} />
+              <IconRow subtitleColor={ON_GLASS} icon="heart" title="Twój gust" subtitle="Wygląd i styl życia" active={title === 'Twój gust'} onPress={() => close('/menu/gust')} />
               <IconRow subtitleColor={ON_GLASS} icon="shield" title="Granice i zgoda" subtitle="Zasady rozmowy" active={title === 'Granice i zgoda'} onPress={() => close('/menu/boundaries')} />
               <IconRow subtitleColor={ON_GLASS} icon="settings" title="Ustawienia" subtitle="Konto i powiadomienia" active={title === 'Ustawienia'} onPress={() => close('/menu/settings')} />
                 </>

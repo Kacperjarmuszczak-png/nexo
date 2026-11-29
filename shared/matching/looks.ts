@@ -1,0 +1,98 @@
+/**
+ * Gust: wygląd i styl życia (dodane 29.11.2026). Każda osoba może (nie musi) podać swoje cechy i to, co jej się
+ * podoba. To nie są filtry – dopasowanie do gustu podnosi albo obniża wynik iskry i pokazuje się na karcie.
+ */
+export interface LookTrait {
+  id: string;
+  /** Krótka nazwa do karty („Oczy”). */
+  label: string;
+  /** Pytanie o siebie. */
+  own: string;
+  /** Pytanie o gust. */
+  likes: string;
+  options: readonly { id: string; label: string }[];
+}
+
+export const LOOK_TRAITS: readonly LookTrait[] = [
+  { id: 'oczy', label: 'Oczy', own: 'Kolor Twoich oczu', likes: 'Jakie oczy Ci się podobają?', options: [
+    { id: 'niebieskie', label: 'Niebieskie' }, { id: 'zielone', label: 'Zielone' }, { id: 'szare', label: 'Szare' },
+    { id: 'piwne', label: 'Piwne' }, { id: 'brazowe', label: 'Brązowe' }] },
+  { id: 'wlosy', label: 'Włosy', own: 'Kolor Twoich włosów', likes: 'Jaki kolor włosów Ci się podoba?', options: [
+    { id: 'blond', label: 'Blond' }, { id: 'rude', label: 'Rude' }, { id: 'brazowe', label: 'Brązowe' },
+    { id: 'czarne', label: 'Czarne' }, { id: 'farbowane', label: 'Kolorowe / farbowane' }] },
+  { id: 'dlugosc', label: 'Długość włosów', own: 'Twoje włosy są…', likes: 'Jakie włosy lubisz?', options: [
+    { id: 'bardzo_krotkie', label: 'Bardzo krótkie / brak' }, { id: 'krotkie', label: 'Krótkie' }, { id: 'srednie', label: 'Średnie' }, { id: 'dlugie', label: 'Długie' }] },
+  { id: 'zarost', label: 'Zarost', own: 'Twój zarost', likes: 'Zarost u drugiej osoby', options: [
+    { id: 'brak', label: 'Gładko' }, { id: 'lekki', label: 'Lekki zarost' }, { id: 'broda', label: 'Broda' }, { id: 'wasy', label: 'Wąsy' }] },
+  { id: 'wzrost', label: 'Wzrost', own: 'Twój wzrost', likes: 'Jaki wzrost Ci się podoba?', options: [
+    { id: 'niski', label: 'Do 165 cm' }, { id: 'sredni', label: '165–180 cm' }, { id: 'wysoki', label: 'Ponad 180 cm' }] },
+  { id: 'sylwetka', label: 'Sylwetka', own: 'Twoja sylwetka', likes: 'Jaka sylwetka Ci się podoba?', options: [
+    { id: 'szczupla', label: 'Szczupła' }, { id: 'wysportowana', label: 'Wysportowana' }, { id: 'przecietna', label: 'Przeciętna' }, { id: 'pelniejsza', label: 'Pełniejsza' }] },
+  { id: 'okulary', label: 'Okulary', own: 'Nosisz okulary?', likes: 'Okulary u drugiej osoby', options: [
+    { id: 'tak', label: 'Tak' }, { id: 'nie', label: 'Nie' }] },
+  { id: 'tatuaze', label: 'Tatuaże', own: 'Masz tatuaże?', likes: 'Tatuaże u drugiej osoby', options: [
+    { id: 'brak', label: 'Brak' }, { id: 'kilka', label: 'Kilka' }, { id: 'duzo', label: 'Dużo' }] },
+  { id: 'kolczyki', label: 'Kolczyki', own: 'Masz kolczyki / piercing?', likes: 'Kolczyki i piercing u drugiej osoby', options: [
+    { id: 'brak', label: 'Brak' }, { id: 'uszy', label: 'Tylko w uszach' }, { id: 'piercing', label: 'Piercing' }] },
+  { id: 'styl', label: 'Styl ubierania', own: 'Twój styl ubierania', likes: 'Jaki styl Ci się podoba?', options: [
+    { id: 'sportowy', label: 'Sportowy' }, { id: 'casual', label: 'Na luzie' }, { id: 'elegancki', label: 'Elegancki' }, { id: 'alternatywny', label: 'Alternatywny' }] },
+  { id: 'palenie', label: 'Palenie', own: 'Palisz?', likes: 'Palenie u drugiej osoby', options: [
+    { id: 'nie', label: 'Nie palę' }, { id: 'okazjonalnie', label: 'Okazjonalnie' }, { id: 'tak', label: 'Palę' }] },
+  { id: 'alkohol', label: 'Alkohol', own: 'Pijesz alkohol?', likes: 'Alkohol u drugiej osoby', options: [
+    { id: 'nie', label: 'Nie' }, { id: 'okazjonalnie', label: 'Okazjonalnie' }, { id: 'czesto', label: 'Często' }] },
+  { id: 'sport', label: 'Sport', own: 'Jak często uprawiasz sport?', likes: 'Sport u drugiej osoby', options: [
+    { id: 'rzadko', label: 'Rzadko' }, { id: 'czasem', label: 'Czasem' }, { id: 'regularnie', label: 'Regularnie' }] },
+  { id: 'dzieci', label: 'Dzieci', own: 'Chcesz mieć dzieci?', likes: 'Druga osoba w sprawie dzieci', options: [
+    { id: 'chce', label: 'Chcę' }, { id: 'nie_chce', label: 'Nie chcę' }, { id: 'nie_wiem', label: 'Jeszcze nie wiem' }] },
+  { id: 'zwierzeta', label: 'Zwierzęta', own: 'Zwierzęta w Twoim życiu', likes: 'Zwierzęta u drugiej osoby', options: [
+    { id: 'mam', label: 'Mam zwierzaka' }, { id: 'lubie', label: 'Nie mam, ale lubię' }, { id: 'nie_przepadam', label: 'Nie przepadam' }] },
+];
+
+/** Moje cechy: id cechy → id odpowiedzi. */
+export type Looks = Record<string, string>;
+/** Mój gust: id cechy → odpowiedzi, które mi się podobają (puste / brak = bez znaczenia). */
+export type LookPrefs = Record<string, string[]>;
+
+/** Jak duży wpływ ma gust na wynik w jedną stronę (gdy jest co porównać). */
+export const LOOKS_WEIGHT = 0.25;
+
+/** Usuwa nieznane cechy i odpowiedzi (dane z aplikacji). */
+export function cleanLooks(raw: unknown): Looks {
+  const out: Looks = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const t of LOOK_TRAITS) {
+    const v = (raw as Record<string, unknown>)[t.id];
+    if (typeof v === 'string' && t.options.some((o) => o.id === v)) out[t.id] = v;
+  }
+  return out;
+}
+export function cleanLookPrefs(raw: unknown): LookPrefs {
+  const out: LookPrefs = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const t of LOOK_TRAITS) {
+    const v = (raw as Record<string, unknown>)[t.id];
+    if (!Array.isArray(v)) continue;
+    const ok = [...new Set(v.filter((x): x is string => typeof x === 'string' && t.options.some((o) => o.id === x)))];
+    // zaznaczenie wszystkich odpowiedzi = bez znaczenia
+    if (ok.length && ok.length < t.options.length) out[t.id] = ok;
+  }
+  return out;
+}
+
+/**
+ * Na ile osoba B pasuje do gustu osoby A: liczymy tylko cechy, przy których A ma gust, a B podała swoją odpowiedź.
+ * fit = null, gdy nie ma czego porównać (wtedy gust nie zmienia wyniku).
+ */
+export function looksFit(prefs: LookPrefs | undefined, looks: Looks | undefined): { fit: number | null; matched: string[] } {
+  if (!prefs || !looks) return { fit: null, matched: [] };
+  let n = 0;
+  const matched: string[] = [];
+  for (const t of LOOK_TRAITS) {
+    const want = prefs[t.id];
+    const has = looks[t.id];
+    if (!want?.length || !has) continue;
+    n++;
+    if (want.includes(has)) matched.push(t.label);
+  }
+  return { fit: n ? matched.length / n : null, matched };
+}

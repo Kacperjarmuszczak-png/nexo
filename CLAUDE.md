@@ -27,6 +27,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - Propozycje w tle: przy ruchu na stronie najwyżej co 5 minut (`sweep`), zamiast crona.
 - Testy backendu: `tests/server.test.ts` (prawdziwy SQLite z Node jako atrapa D1).
 - Algorytm dopasowań: `shared/matching` (wspólny dla aplikacji, demo i serwera).
+- Gust (29.11.2026): `shared/matching/looks.ts` – wygląd i styl życia (oczy, włosy, zarost, wzrost…; własne cechy
+  i co się podoba, opcjonalnie). Nie filtr: zmienia wynik iskry o `LOOKS_WEIGHT`, pasujące cechy na karcie. Ekran `/menu/gust`, tabela `looks`.
+- Zasady rozmowy: `RULE_QUESTIONS` w `shared/matching/rules.ts` (tempo, spotkanie, zdjęcia, wideo, głosówki, profile,
+  noc, byli, polityka/religia); obowiązuje ostrożniejsza odpowiedź, w czacie widać, kto co zaznaczył. Wiadomości bez limitu (29.11.2026).
 
 ## Panel
 

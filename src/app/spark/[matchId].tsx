@@ -9,7 +9,7 @@ import { Chip, ErrorText, Field, Screen, headerSpace } from '../../components/ui
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { REPORT_REASONS, TEMPO_LABELS } from '../../content/copy';
 import { api, toNexoError, type Message, type ReportReason, type Spark } from '../../lib/api';
-import type { ConversationRules, Tempo } from '../../lib/matching';
+import { DEFAULT_RULES, RULE_QUESTIONS, normalizeRules, ruleLabel, type ConversationRules } from '../../lib/matching';
 import { useSession } from '../../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
 
@@ -23,11 +23,41 @@ function confirm(title: string, message: string, ok: string, onOk: () => void) {
 
 const ruleChips = (r: ConversationRules) => [
   `Tempo: ${TEMPO_LABELS[r.tempo].title.toLowerCase()}`,
-  r.photos ? 'Zdjęcia od razu' : 'Bez zdjęć na start',
-  r.video ? 'Wideo od razu' : 'Wideo później',
+  ruleLabel('photos', r),
+  ruleLabel('video', r),
 ];
 
-/** 8. Czat – para ustala zasady rozmowy (tempo, zdjęcia, wideo), potem rozmowa. Opcje rozmowy są w wyspie. */
+/** Wszystkie zasady: co zaznaczyła każda osoba i co obowiązuje (ostrożniejsza odpowiedź). */
+function RulesSummary({ spark }: { spark: Spark }) {
+  if (!spark.myRules && !spark.theirRules) return null;
+  const merged = spark.rules ? normalizeRules(spark.rules) : null;
+  return (
+    <GlassCard style={{ gap: space.sm }}>
+      <T variant="label">Wasze zasady</T>
+      {RULE_QUESTIONS.map((q) => {
+        const mine = spark.myRules ? ruleLabel(q.key, spark.myRules) : '—';
+        const theirs = spark.theirRules ? ruleLabel(q.key, spark.theirRules) : 'jeszcze nie wybrał(a)';
+        const same = spark.myRules && spark.theirRules && mine === theirs;
+        return (
+          <View key={q.key} style={{ gap: 2, paddingVertical: 2 }}>
+            <T style={{ fontFamily: font.semibold }}>{q.title}</T>
+            {same ? (
+              <T variant="small" style={{ color: colors.success }}>{`Oboje: ${mine}`}</T>
+            ) : (
+              <>
+                <T variant="small">{`Ty: ${mine} · ${spark.name}: ${theirs}`}</T>
+                {merged ? <T variant="small" style={{ color: colors.accent }}>{`Obowiązuje: ${ruleLabel(q.key, merged)}`}</T> : null}
+              </>
+            )}
+          </View>
+        );
+      })}
+      <T variant="small">Gdy wybraliście różnie, obowiązuje ostrożniejsza odpowiedź. Wiadomości są bez limitu.</T>
+    </GlassCard>
+  );
+}
+
+/** 8. Czat – para ustala zasady rozmowy (tempo, spotkanie, zdjęcia, głosówki…), potem rozmowa. Opcje rozmowy są w wyspie. */
 /** Przeglądarka z myszką i fizyczną klawiaturą (komputer), a nie telefon z klawiaturą ekranową. */
 const DESKTOP_KEYBOARD = Platform.OS === 'web' && typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches;
 
@@ -39,7 +69,8 @@ export default function SparkScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [rules, setRules] = useState<ConversationRules>({ tempo: 'powoli', photos: false, video: false });
+  const [rules, setRules] = useState<ConversationRules>(DEFAULT_RULES);
+  const [showRules, setShowRules] = useState(false);
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -51,7 +82,9 @@ export default function SparkScreen() {
 
   const loadSpark = useCallback(async () => {
     const all = await api.listSparks();
-    setSpark(all.find((s) => s.matchId === matchId) ?? null);
+    const found = all.find((s) => s.matchId === matchId) ?? null;
+    setSpark(found);
+    if (found?.myRules) setRules(normalizeRules(found.myRules));
   }, [matchId]);
 
   useEffect(() => {
@@ -171,7 +204,7 @@ export default function SparkScreen() {
         count={active ? messages.length : undefined}
         actions={spark ? [
           { icon: 'person', title: `Profil: ${spark.name}`, subtitle: spark.score != null ? `Zdjęcia, opis i podobieństwo ${spark.score}%` : 'Zdjęcia, opis i podobieństwo', onPress: () => router.push({ pathname: '/similarity/[userId]', params: { userId: spark.otherId } }) },
-          { icon: 'shield', title: 'Zasady rozmowy', subtitle: spark.rules ? ruleChips(spark.rules).join(' · ') : 'Tempo, zdjęcia, wideo', onPress: () => setEditing(true) },
+          { icon: 'shield', title: 'Zasady rozmowy', subtitle: spark.rules ? ruleChips(spark.rules).join(' · ') : 'Tempo, spotkanie, zdjęcia, głosówki…', onPress: () => setEditing(true) },
           { icon: 'heart', title: spark.foundRequestBy === me?.id ? 'Cofnij „Znaleźliśmy się”' : 'Znaleźliśmy się', subtitle: 'Zakończcie i usuńcie konta razem', onPress: foundEachOther },
           { icon: 'x', title: 'Zgłoś lub zablokuj', subtitle: 'Natychmiast i bezpiecznie', onPress: () => setMenu(true) },
         ] : undefined}
@@ -186,27 +219,30 @@ export default function SparkScreen() {
 
           {choosing ? (
             <GlassCard style={{ gap: space.md }}>
-              <T variant="label">Tempo</T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                {(Object.keys(TEMPO_LABELS) as Tempo[]).map((t) => <Chip key={t} label={TEMPO_LABELS[t].title} selected={rules.tempo === t} onPress={() => setRules({ ...rules, tempo: t })} />)}
-              </View>
-              <T variant="small">{TEMPO_LABELS[rules.tempo].description}</T>
-              <T variant="label">Zdjęcia</T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                <Chip label="Bez zdjęć na start" selected={!rules.photos} onPress={() => setRules({ ...rules, photos: false })} />
-                <Chip label="Zdjęcia od razu" selected={rules.photos} onPress={() => setRules({ ...rules, photos: true })} />
-              </View>
-              <T variant="label">Wideo</T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                <Chip label="Wideo później" selected={!rules.video} onPress={() => setRules({ ...rules, video: false })} />
-                <Chip label="Wideo od razu" selected={rules.video} onPress={() => setRules({ ...rules, video: true })} />
-              </View>
-              <T variant="small">Obowiązują ostrożniejsze ustawienia z Waszych dwóch wyborów.</T>
+              {RULE_QUESTIONS.map((q) => (
+                <View key={q.key} style={{ gap: space.sm }}>
+                  <T variant="label">{q.title}</T>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                    {q.options.map((o) => (
+                      <Chip key={String(o.value)} small label={o.label} selected={normalizeRules(rules)[q.key] === o.value} onPress={() => setRules({ ...rules, [q.key]: o.value })} />
+                    ))}
+                  </View>
+                  {q.key === 'tempo' ? <T variant="small">{TEMPO_LABELS[rules.tempo].description}</T> : null}
+                  {q.key === 'tempo' && spark?.theirRules ? <T variant="small" style={{ color: colors.accent2 }}>{`${spark.name} wybrał(a): ${ruleLabel('tempo', spark.theirRules)}`}</T> : null}
+                  {q.key !== 'tempo' && spark?.theirRules ? <T variant="small" style={{ color: colors.accent2 }}>{`${spark.name}: ${ruleLabel(q.key, spark.theirRules)}`}</T> : null}
+                </View>
+              ))}
+              <T variant="small">Obowiązują ostrożniejsze ustawienia z Waszych dwóch wyborów. Każde z Was widzi, co zaznaczyła druga osoba.</T>
               <Button title="Zapisz zasady" onPress={saveRules} />
+              {spark?.myRulesSet ? <Button title="Anuluj" variant="ghost" onPress={() => setEditing(false)} /> : null}
             </GlassCard>
           ) : spark ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm }}>
-              {ruleChips(spark.rules ?? rules).map((c) => <Chip key={c} label={c} selected={false} small={active} />)}
+            <View style={{ gap: space.sm }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Pokaż wszystkie zasady" onPress={() => setShowRules((v) => !v)} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm }}>
+                {ruleChips(spark.rules ?? rules).map((c) => <Chip key={c} label={c} selected={false} small={active} />)}
+                <Chip label={showRules ? 'Ukryj zasady' : 'Wszystkie zasady'} selected={showRules} small={active} onPress={() => setShowRules((v) => !v)} />
+              </Pressable>
+              {showRules || !active ? <RulesSummary spark={spark} /> : null}
             </View>
           ) : null}
 

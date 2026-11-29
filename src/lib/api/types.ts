@@ -26,6 +26,9 @@ export interface Me {
   samples: number;
   /** Liczba przesunięć na profilach przykładowych. */
   trainingCount: number;
+  /** Gust: własne cechy wyglądu i stylu życia oraz co się podoba (opcjonalnie). */
+  looks?: Record<string, string>;
+  lookPrefs?: Record<string, string[]>;
 }
 
 export interface Card {
@@ -40,6 +43,8 @@ export interface Card {
   score: number;
   breakdown: Record<DisplayDimension, number>;
   sharedTags: string[];
+  /** Cechy tej osoby pasujące do Twojego gustu (np. „Oczy”, „Zarost”). */
+  looksMatched?: string[];
 }
 
 export interface Spark {
@@ -50,7 +55,11 @@ export interface Spark {
   hue: number;
   status: 'rules_pending' | 'active' | 'closed';
   myRulesSet: boolean;
+  /** Wspólne zasady (ostrożniejsze z obu) – gdy obie osoby je ustaliły. */
   rules: ConversationRules | null;
+  /** Co zaznaczyła każda z osób. */
+  myRules?: ConversationRules | null;
+  theirRules?: ConversationRules | null;
   score: number | null;
   /** Kto zaproponował „Znaleźliśmy się” (null = nikt). */
   foundRequestBy: string | null;
@@ -154,6 +163,8 @@ export interface NexoApi {
   submitAgeAndConsents(input: { birthdate: string; specialCategory: boolean; ageDeclaration: boolean }): Promise<void>;
   saveProfile(input: ProfileInput): Promise<void>;
   saveQuiz(answers: number[], tags: string[]): Promise<void>;
+  /** Gust: wygląd i styl życia (wszystko opcjonalne). */
+  saveLooks(looks: Record<string, string>, lookPrefs: Record<string, string[]>): Promise<void>;
   markHowItWorksSeen(): Promise<void>;
   /** Zapisuje przesunięcia (także kolejne rundy treningu po rejestracji) i przelicza model. */
   saveTraining(swipes: { profileId: string; liked: boolean }[]): Promise<{ confidence: number }>;

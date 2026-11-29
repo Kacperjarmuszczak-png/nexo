@@ -11,6 +11,9 @@ import {
   detectAbuse,
   learnPreferences,
   mergeRules,
+  normalizeRules,
+  cleanLooks,
+  cleanLookPrefs,
   neutralModel,
   rankCandidates,
   seedFromString,
@@ -200,7 +203,7 @@ function mePerson(): MatchPerson {
   const m = s.me;
   return {
     id: m.id, status: m.status, gender: m.gender ?? 'inna', seeking: m.seeking, age: m.birthdate ? ageFromBirthdate(m.birthdate) : 0,
-    minAge: m.minAge, maxAge: m.maxAge, answers: m.answers ?? Array(10).fill(2), tags: m.tags,
+    minAge: m.minAge, maxAge: m.maxAge, answers: m.answers ?? Array(10).fill(2), tags: m.tags, looks: m.looks, lookPrefs: m.lookPrefs,
   };
 }
 
@@ -236,7 +239,7 @@ function rank(kind: 'daily' | 'discover', limit: number, minScore = 0): Card[] {
   }
   const cards = ranked.map((r) => {
     const p = byId.get(r.id)!;
-    const card: Card = { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags };
+    const card: Card = { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags, looksMatched: r.looksMatched };
     s.suggestions.set(r.id, { kind, status: 'pending', card });
     return card;
   });
@@ -330,6 +333,10 @@ const rawDemoApi: NexoApi = {
     };
     if (s.me.status === 'paused' && s.consents.some((c) => c.kind === 'special_category')) s.me = { ...s.me, status: 'active' };
   },
+  async saveLooks(looks, lookPrefs) {
+    await wait();
+    s.me = { ...s.me, looks: cleanLooks(looks), lookPrefs: cleanLookPrefs(lookPrefs) };
+  },
   async saveQuiz(answers, tags) {
     await wait();
     toVector(answers);
@@ -381,7 +388,7 @@ const rawDemoApi: NexoApi = {
     const p = byId.get(userId);
     if (!p || !isSample(userId)) return null;
     const [r] = rankCandidates({ ...mePerson(), seeking: [...GENDERS], minAge: 18, maxAge: 99 }, myModel(), [p], {});
-    return r ? { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags } : null;
+    return r ? { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags, looksMatched: r.looksMatched } : null;
   },
   async decide(userId, decision) {
     await wait();
@@ -413,9 +420,9 @@ const rawDemoApi: NexoApi = {
     const sp = s.sparks.get(matchId);
     if (!sp) return fail('NEXO_NOT_MEMBER');
     s.myRules.set(matchId, rules);
-    // Druga (fikcyjna) osoba zawsze wybiera „swobodnie”, zdjęcia tak, wideo nie.
-    const theirs: ConversationRules = { tempo: 'swobodnie', photos: true, video: false };
-    const updated: Spark = { ...sp, myRulesSet: true, status: 'active', rules: mergeRules(rules, theirs) };
+    // Druga (przykładowa) osoba ma stałe zasady.
+    const theirs: ConversationRules = { tempo: 'swobodnie', photos: true, video: false, voice: true, socials: false, night: true, exes: false, heavyTopics: false, meet: 'po_rozmowie' };
+    const updated: Spark = { ...sp, myRulesSet: true, status: 'active', rules: mergeRules(rules, theirs), myRules: normalizeRules(rules), theirRules: theirs };
     s.sparks.set(matchId, updated);
     return 'active';
   },

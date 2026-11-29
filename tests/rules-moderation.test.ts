@@ -1,23 +1,24 @@
-import { MESSAGE_LIMITS, canSendMessage, detectAbuse, mergeRules, normalizeText } from '../shared/matching/index.ts';
+import { RULE_QUESTIONS, canSendMessage, detectAbuse, mergeRules, normalizeText, ruleLabel } from '../shared/matching/index.ts';
 
 describe('zasady rozmowy', () => {
   test('obowiązuje wolniejsze tempo i zgoda obu stron na zdjęcia/wideo', () => {
-    expect(mergeRules({ tempo: 'szybko', photos: true, video: true }, { tempo: 'powoli', photos: true, video: false })).toEqual({
-      tempo: 'powoli',
-      photos: true,
-      video: false,
+    expect(mergeRules({ tempo: 'szybko', photos: true, video: true }, { tempo: 'powoli', photos: true, video: false })).toMatchObject({
+      tempo: 'powoli', photos: true, video: false,
     });
-    expect(mergeRules({ tempo: 'swobodnie', photos: false, video: true }, { tempo: 'szybko', photos: true, video: true })).toEqual({
-      tempo: 'swobodnie',
-      photos: false,
-      video: true,
+    expect(mergeRules({ tempo: 'swobodnie', photos: false, video: true }, { tempo: 'szybko', photos: true, video: true })).toMatchObject({
+      tempo: 'swobodnie', photos: false, video: true,
     });
   });
-  test('limit wiadomości wynika z tempa', () => {
-    const slow = { tempo: 'powoli' as const, photos: false, video: false };
-    expect(canSendMessage(slow, MESSAGE_LIMITS.powoli! - 1)).toBe(true);
-    expect(canSendMessage(slow, MESSAGE_LIMITS.powoli!)).toBe(false);
-    expect(canSendMessage({ ...slow, tempo: 'szybko' }, 10_000)).toBe(true);
+  test('nowe zasady: ostrożniejsza odpowiedź wygrywa, brak odpowiedzi = ostrożnie', () => {
+    const a = { tempo: 'szybko' as const, photos: true, video: true, voice: true, socials: true, night: true, exes: false, heavyTopics: true, meet: 'szybko' as const };
+    const b = { tempo: 'szybko' as const, photos: true, video: true, voice: true, socials: false, night: true, exes: true, heavyTopics: true, meet: 'po_rozmowie' as const };
+    expect(mergeRules(a, b)).toEqual({ tempo: 'szybko', meet: 'po_rozmowie', photos: true, video: true, voice: true, socials: false, night: true, exes: false, heavyTopics: true });
+    expect(mergeRules(a, { tempo: 'szybko', photos: true, video: true })).toMatchObject({ voice: false, meet: 'bez_presji' });
+    expect(ruleLabel('voice', a)).toBe('Głosówki OK');
+    expect(RULE_QUESTIONS.length).toBeGreaterThanOrEqual(9);
+  });
+  test('wiadomości bez limitu przy każdym tempie', () => {
+    for (const tempo of ['powoli', 'swobodnie', 'szybko'] as const) expect(canSendMessage({ tempo, photos: false, video: false }, 10_000)).toBe(true);
   });
 });
 
