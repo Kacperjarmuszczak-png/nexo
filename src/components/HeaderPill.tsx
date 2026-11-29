@@ -30,6 +30,9 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
   const [rect, setRect] = useState<Rect | null>(null);
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const enabled = menu && me?.onboardingStep === 'done' && me.status === 'active';
+  // Szeroka pigułka: prawie cała szerokość ekranu (24 px marginesu), jak otwarta wyspa.
+  const { width: screenW } = useWindowDimensions();
+  const pillW = Math.min(screenW - space.xl * 2, 440);
   const openMenu = () => {
     ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setRect({ x, y, w, h }));
   };
@@ -42,7 +45,7 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
           disabled={!enabled}
           onPress={openMenu}
         >
-          <GlassCard padded={false} {...ISLAND_GLASS} style={styles.pill}>
+          <GlassCard padded={false} {...ISLAND_GLASS} style={[styles.pill, { width: pillW }]}>
             <Wordmark size={24} />
             <View style={styles.right}>
               <T style={styles.section} numberOfLines={1}>{title}</T>
@@ -168,7 +171,7 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
   pill: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.lg, minWidth: 236, maxWidth: 320, minHeight: MIN_TOUCH + 12,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.lg, minHeight: MIN_TOUCH + 12,
     paddingHorizontal: space.xl, borderRadius: radius.pill,
   },
   right: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
