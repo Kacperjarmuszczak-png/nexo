@@ -7,7 +7,10 @@ import { radius, space } from '../theme/tokens';
  * Warstwy „płynnego szkła” w stylu iOS 26 do włożenia w dowolny kontener z overflow: hidden:
  * rozmycie tła z podbitym nasyceniem, połysk wpadający od góry i delikatne odbicie przy dolnej krawędzi.
  */
-export function GlassFill({ intensity = 40, tint = 'rgba(20,10,14,0.22)', blur }: { intensity?: number; tint?: string; blur?: number }) {
+/** Jasne, przejrzyste szkło (jak w iOS 26): neutralny biały odcień, bez różu i bez cieni. */
+export const LIGHT_TINT = 'rgba(255,255,255,0.09)';
+
+export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = 30 }: { intensity?: number; tint?: string; blur?: number }) {
   return (
     <>
       {Platform.OS === 'web' && blur ? (
@@ -19,7 +22,7 @@ export function GlassFill({ intensity = 40, tint = 'rgba(20,10,14,0.22)', blur }
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.06)']}
+        colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.05)']}
         locations={[0, 0.32, 0.7, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -28,17 +31,17 @@ export function GlassFill({ intensity = 40, tint = 'rgba(20,10,14,0.22)', blur }
 }
 
 function webBlur(px: number) {
-  const filter = `blur(${px}px) saturate(170%) brightness(1.08)`;
+  const filter = `blur(${px}px) saturate(160%) brightness(1.12)`;
   return { backdropFilter: filter, WebkitBackdropFilter: filter } as unknown as ViewStyle;
 }
 
 /** Ramka szkła: jaśniejsza u góry (światło), ciemniejsza po bokach, lekkie odbicie na dole. */
 export const glassRim = {
   borderWidth: 1,
-  borderTopColor: 'rgba(255,255,255,0.38)',
-  borderLeftColor: 'rgba(255,255,255,0.16)',
-  borderRightColor: 'rgba(255,255,255,0.16)',
-  borderBottomColor: 'rgba(255,255,255,0.24)',
+  borderTopColor: 'rgba(255,255,255,0.55)',
+  borderLeftColor: 'rgba(255,255,255,0.28)',
+  borderRightColor: 'rgba(255,255,255,0.28)',
+  borderBottomColor: 'rgba(255,255,255,0.38)',
 } as const;
 
 /** Szklany element w stylu iOS 26: przezroczysty, rozmyty, z połyskiem i jasną krawędzią. */

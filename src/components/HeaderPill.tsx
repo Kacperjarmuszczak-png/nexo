@@ -41,7 +41,7 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
           disabled={!enabled}
           onPress={openMenu}
         >
-          <GlassCard padded={false} blur={30} tint="rgba(150,120,130,0.16)" style={styles.pill}>
+          <GlassCard padded={false} style={styles.pill}>
             <T style={styles.brand}>Nexo</T>
             <View style={styles.right}>
               <T style={styles.section} numberOfLines={1}>{title}</T>
@@ -113,7 +113,8 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="Zamknij menu" />
       </Animated.View>
       <Animated.View style={[styles.island, island]}>
-        <GlassFill blur={34} tint="rgba(40,24,30,0.42)" />
+        {/* Ten sam jasny kolor co zamknięta pigułka. */}
+        <GlassFill />
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h }]}>
           <T style={styles.brand}>Nexo</T>
           <View>
@@ -166,8 +167,8 @@ const styles = StyleSheet.create({
   brand: { fontFamily: font.black, fontSize: 22, letterSpacing: -0.4, color: colors.text },
   right: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   section: { fontFamily: font.semibold, fontSize: 16, color: colors.text, opacity: 0.88 },
-  // Lekkie przyciemnienie – strona pod wyspą zostaje widoczna (szkło jak w iOS 26).
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,2,5,0.38)' },
+  // Bardzo lekkie, neutralne przyciemnienie – strona pod wyspą zostaje widoczna.
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.12)' },
   island: { position: 'absolute', overflow: 'hidden', ...glassRim },
   islandHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.xl },
   headSwap: { position: 'absolute', right: 0, top: 0, bottom: 0 },

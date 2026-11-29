@@ -125,20 +125,19 @@ export function TabBar() {
 
   const lensStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }, { scaleX: 1 + drag.value * 0.14 }, { scaleY: 1 + drag.value * 0.2 }],
-    // Aktywna kapsułka ciemniejsza od paska (jak w iOS 26); przy przeciąganiu robi się przezroczystą soczewką.
-    backgroundColor: `rgba(10,6,8,${0.3 - drag.value * 0.28})`,
-    borderTopColor: `rgba(255,255,255,${0.12 + drag.value * 0.6})`,
-    borderBottomColor: `rgba(255,255,255,${0.06 + drag.value * 0.45})`,
-    borderLeftColor: `rgba(255,255,255,${0.08 + drag.value * 0.45})`,
-    borderRightColor: `rgba(255,255,255,${0.08 + drag.value * 0.45})`,
-    shadowOpacity: drag.value * 0.35,
+    // Aktywna kapsułka: przejrzysta soczewka z jasną krawędzią; przy przeciąganiu jeszcze jaśniejsza krawędź.
+    backgroundColor: `rgba(255,255,255,${0.12 - drag.value * 0.08})`,
+    borderTopColor: `rgba(255,255,255,${0.5 + drag.value * 0.35})`,
+    borderBottomColor: `rgba(255,255,255,${0.32 + drag.value * 0.4})`,
+    borderLeftColor: `rgba(255,255,255,${0.26 + drag.value * 0.4})`,
+    borderRightColor: `rgba(255,255,255,${0.26 + drag.value * 0.4})`,
   }));
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset(insets.bottom) }]}>
       <GestureDetector gesture={pan}>
         <View style={styles.bar} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-          <GlassCard padded={false} blur={30} tint="rgba(150,140,145,0.16)" style={[StyleSheet.absoluteFill, styles.glass]} />
+          <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.glass]} />
           {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, { width: tabW }, lensStyle]} /> : null}
           {TABS.map((t, i) => (
             <TabItem key={t.path} tab={t} index={i} active={i === current} x={x} tabW={tabW} dot={t.path === '/sparks' && sparkDot} onPress={() => tap(i)} />
@@ -181,7 +180,6 @@ const styles = StyleSheet.create({
   glass: { borderRadius: 32 },
   lens: {
     position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 27, borderWidth: 1,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowRadius: 14,
   },
   tab: { flex: 1, minHeight: BAR_HEIGHT - PAD * 2, minWidth: MIN_TOUCH, borderRadius: 24 },
   tabInner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },

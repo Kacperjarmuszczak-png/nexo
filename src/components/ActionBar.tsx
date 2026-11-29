@@ -31,7 +31,7 @@ export function ActionBar({ onNo, onYes, onUndo, noLabel = 'Pomiń', yesLabel = 
           hitSlop={4}
           style={({ pressed }) => [styles.undo, pressed && styles.pressed]}
         >
-          <GlassFill blur={30} tint="rgba(150,140,145,0.14)" />
+          <GlassFill />
           <Icon name="undo" size={20} color={colors.text} strokeWidth={2} />
         </Pressable>
       ) : null}
@@ -41,7 +41,7 @@ export function ActionBar({ onNo, onYes, onUndo, noLabel = 'Pomiń', yesLabel = 
         onPress={onNo}
         style={({ pressed }) => [styles.button, styles.no, pressed && styles.pressed]}
       >
-        <GlassFill blur={30} tint="rgba(150,140,145,0.14)" />
+        <GlassFill />
         <Icon name="x" size={20} color={colors.text} strokeWidth={2.2} />
         <T style={styles.noText} numberOfLines={1}>{noLabel}</T>
       </Pressable>

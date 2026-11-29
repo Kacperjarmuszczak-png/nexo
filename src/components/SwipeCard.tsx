@@ -69,9 +69,9 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
       >
         <Portrait uri={photoUrl} hue={hue} seed={seed} style={StyleSheet.absoluteFill} large />
         {fullBleed ? (
-          <LinearGradient colors={['rgba(18,4,8,0.55)', 'rgba(18,4,8,0)']} style={styles.topShade} pointerEvents="none" />
+          <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} style={styles.topShade} pointerEvents="none" />
         ) : null}
-        <LinearGradient colors={['rgba(18,4,8,0)', 'rgba(18,4,8,0.55)', 'rgba(18,4,8,0.92)']} locations={[0, 0.5, 1]} style={styles.shade} pointerEvents="none" />
+        <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)', 'rgba(0,0,0,0.86)']} locations={[0, 0.5, 1]} style={styles.shade} pointerEvents="none" />
         <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }]} pointerEvents="none">
           {!photoUrl && aiFaceFor(seed) ? (
             <View style={styles.aiLabel} accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI. Ta osoba nie istnieje.">
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0, top: '45%' },
   topShade: { position: 'absolute', left: 0, right: 0, top: 0, height: 140 },
   info: { position: 'absolute', left: space.xl, right: space.xl, bottom: space.xl, gap: 6 },
-  aiLabel: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: 'rgba(18,4,8,0.55)', borderWidth: 1, borderColor: 'rgba(255,244,247,0.25)' },
+  aiLabel: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.4)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   aiLabelText: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
   eyebrow: { fontFamily: font.bold, fontSize: 14, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent },
   name: { fontFamily: font.black, fontSize: 60, lineHeight: 66, letterSpacing: -1.8, color: colors.text },
