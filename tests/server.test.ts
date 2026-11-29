@@ -78,6 +78,10 @@ beforeEach(() => {
   now = new Date('2026-12-01T10:00:00Z');
   env = { DB: fakeD1(), ZDJECIA: fakeR2(), CODE_PEPPER: 'pieprz-testowy', ATTR_KEY: 'klucz-testowy', ADMIN_KEY: 'haslo-panelu' };
 });
+// Większość testów zakłada konta bez zaproszeń – rejestracja otwarta (osobny test sprawdza zamkniętą).
+beforeEach(async () => {
+  await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: true }, ip: '127.0.0.9' });
+});
 
 describe('konto i logowanie kodem', () => {
   it('nowe konto daje kod, którym można się zalogować; zły kod nie wpuszcza', async () => {
@@ -235,7 +239,32 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     expect(url).toMatch(/^\/api\/zdjecie\//);
     const ok = await handle(new Request(`https://nexo.test${url}`), env, () => undefined, now);
     expect(ok.status).toBe(200);
-    expect((await handle(new Request(`https://nexo.test${url.replace(/s=\w/, 's=0')}`), env, () => undefined, now)).status).toBe(403);
+    expect((await handle(new Request(`https://nexo.test${url.replace(/s=\w+/, 's=zly-podpis')}`), env, () => undefined, now)).status).toBe(403);
+  });
+});
+
+describe('zamknięte testy: konto tylko z zaproszeniem', () => {
+  it('bez kodu nie da się założyć konta; kod z panelu działa raz i oznacza testera', async () => {
+    await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: false } });
+    expect((await call('GET', '/api/rejestracja')).data).toEqual({ open: false });
+    expect((await call('POST', '/api/konto/nowe')).data.blad).toBe('NEXO_INVITE_REQUIRED');
+    expect((await call('POST', '/api/konto/nowe', { body: { invite: 'ZAPR-AAAA-BBBB' } })).data.blad).toBe('NEXO_INVITE_INVALID');
+    await call('POST', '/api/testy', { body: { email: 'ala@nexo.pl', name: 'Ala', platform: 'ios', consent: true } });
+    const [tester] = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
+    expect((await call('POST', '/api/panel/zaproszenie', { admin: 'zle', body: { testerId: tester.id } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    const { code } = (await call('POST', '/api/panel/zaproszenie', { admin: 'haslo-panelu', body: { testerId: tester.id } })).data;
+    expect(code).toMatch(/^ZAPR-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'zaproszony', invited: true, joined: false });
+    const ok = await call('POST', '/api/konto/nowe', { body: { invite: code.toLowerCase().replace(/-/g, ' ') } });
+    expect(ok.data.code).toMatch(/^NEXO-/);
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'aktywny', joined: true });
+    // drugi raz ten sam kod nie działa
+    expect((await call('POST', '/api/konto/nowe', { body: { invite: code } })).data.blad).toBe('NEXO_INVITE_INVALID');
+    // logowanie istniejącym kontem działa zawsze
+    expect((await call('POST', '/api/konto/wejdz', { body: { code: ok.data.code } })).status).toBe(200);
+    // po otwarciu rejestracji kod nie jest potrzebny
+    await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: true } });
+    expect((await call('POST', '/api/konto/nowe')).status).toBe(200);
   });
 });
 

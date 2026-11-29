@@ -110,6 +110,9 @@ export interface FeedbackItem {
 export interface TesterSignup {
   id: number; email: string; name: string | null; platform: TesterPlatform; device: string | null; city: string | null; motivation: string | null;
   status: TesterStatus; notes: string | null; createdAt: string;
+  /** Dostał(a) kod zaproszenia / założył(a) już konto. */
+  invited?: boolean;
+  joined?: boolean;
 }
 
 export interface ModerationItem {
@@ -132,6 +135,10 @@ export interface AdminApi {
   stats(): Promise<AdminStats | null>;
   /** Usuwa wszystkie konta (profile, zdjęcia, iskry, wiadomości). Zapisy testerów i zgłoszenia zostają. */
   deleteAllAccounts(confirm: string): Promise<number>;
+  /** Otwiera / zamyka zakładanie kont bez zaproszenia. */
+  setRegistrationOpen(open: boolean): Promise<void>;
+  /** Nowy jednorazowy kod zaproszenia (opcjonalnie dla testera z listy). */
+  createInvite(testerId?: number): Promise<string>;
   listModeration(): Promise<ModerationItem[]>;
   resolveModeration(id: number, decision: 'cleared' | 'banned', notes: string, flagReporter: boolean): Promise<void>;
   listFeedback(): Promise<FeedbackItem[]>;
@@ -149,8 +156,10 @@ export class NexoError extends Error {
 
 export interface NexoApi {
   readonly demo: boolean;
-  /** Nowe konto: zwraca osobisty kod (pokazywany tylko raz) i od razu loguje. */
-  createAccount(): Promise<string>;
+  /** Czy można zakładać konta bez zaproszenia (w czasie zamkniętych testów: nie). */
+  registrationOpen(): Promise<boolean>;
+  /** Nowe konto: zwraca osobisty kod (pokazywany tylko raz) i od razu loguje. W zamkniętych testach wymaga kodu zaproszenia. */
+  createAccount(invite?: string): Promise<string>;
   /** Logowanie osobistym kodem konta (NEXO-XXXX-XXXX-XXXX). */
   signInWithCode(code: string): Promise<void>;
   /** Nowy kod konta – stary przestaje działać, inne urządzenia są wylogowane. */

@@ -35,6 +35,8 @@ const MESSAGES: Record<string, string> = {
   NEXO_SUSPENDED: 'Wiadomość została zatrzymana, a konto zawieszone do czasu weryfikacji przez moderatora.',
   NEXO_NETWORK: 'Brak połączenia z serwerem. Sprawdź internet.',
   NEXO_CONFIRM_REQUIRED: 'Przepisz dokładnie zdanie potwierdzające.',
+  NEXO_INVITE_REQUIRED: 'Nexo jest teraz w zamkniętych testach – konto założysz z kodem zaproszenia.',
+  NEXO_INVITE_INVALID: 'Ten kod zaproszenia nie działa (zły albo już użyty). Sprawdź go albo poproś o nowy.',
   NEXO_QUEUE_ITEM_NOT_OPEN: 'Ta sprawa została już rozpatrzona.',
 };
 

@@ -273,6 +273,10 @@ const rawDemoApi: NexoApi = {
   demo: true,
 
   // W demo kod konta jest zapamiętany tylko w tej przeglądarce (pole „email” w zapisie stanu – zgodność wstecz).
+  // W demo rejestracja jest zawsze otwarta.
+  async registrationOpen() {
+    return true;
+  },
   async createAccount() {
     await wait();
     const code = demoCode();
@@ -531,6 +535,10 @@ const rawDemoApi: NexoApi = {
       return true;
     },
     async unlock() {},
+    async setRegistrationOpen() {},
+    async createInvite() {
+      return 'ZAPR-DEMO-0000';
+    },
     async deleteAllAccounts() {
       return 0;
     },

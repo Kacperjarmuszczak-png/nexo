@@ -64,6 +64,16 @@ export function newAccountCode(): string {
   }
   return `NEXO-${groups.join('-')}`;
 }
+/** Kod zaproszenia: ZAPR-XXXX-XXXX (ok. 40 bitów; jednorazowy, z limitem prób). */
+export function newInviteCode(): string {
+  const part = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+  return `ZAPR-${part()}-${part()}`;
+}
+export function normalizeInvite(input: string): string {
+  const raw = input.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^ZAPR/, '');
+  return raw.length === 8 ? `ZAPR-${raw.slice(0, 4)}-${raw.slice(4)}` : '';
+}
+
 /** Wpisany kod → postać kanoniczna (wielkie litery, bez spacji; myślniki dowolnie). */
 export function normalizeCode(input: string): string {
   const raw = input.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^NEXO/, '');
