@@ -289,7 +289,7 @@ function FeedbackCard({ item, run }: { item: FeedbackItem; run: Run }) {
           ))}
         </View>
       ) : null}
-      <Meta>{[`#${item.id}`, item.contactEmail ?? 'bez e-maila', item.platform, item.appVersion && `v${item.appVersion}`, item.fromUser ? 'zalogowana osoba' : 'bez logowania'].filter(Boolean).join(' · ')}</Meta>
+      <Meta>{[`#${item.id}`, item.contactEmail ?? 'bez e-maila', item.platform, item.appVersion && `v${item.appVersion}`, item.testerName ? `tester: ${item.testerName}` : item.fromUser ? 'zalogowana osoba' : 'bez logowania'].filter(Boolean).join(' · ')}</Meta>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {FEEDBACK_STATUSES.map((s) => (
           <Chip key={s.id} small label={s.label} selected={item.status === s.id} onPress={() => run(() => api.admin.setFeedbackStatus(item.id, s.id, notes))} />

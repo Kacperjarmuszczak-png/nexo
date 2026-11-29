@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { Image, Pressable, View } from 'react-native';
 import { Button } from '../../components/Button';
@@ -22,6 +22,11 @@ export default function Feedback() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
+  // Zgłoszenia tylko od testerów: zalogowane konto albo zapis do testów na tym urządzeniu.
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    api.canReport().then(setAllowed).catch(() => setAllowed(false));
+  }, [me]);
 
   const addPhoto = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, exif: false, allowsMultipleSelection: true, selectionLimit: 3 - photos.length });
@@ -41,6 +46,16 @@ export default function Feedback() {
     }
   };
 
+  if (allowed === false) {
+    return (
+      <Screen header="Zgłoś problem" footer={<><Button title="Zapisz się do testów" onPress={() => router.replace('/testy')} /><Button title="Wróć" variant="ghost" onPress={() => router.back()} /></>}>
+        <T variant="title" accessibilityRole="header">Tylko dla testerów.</T>
+        <T variant="muted">Błędy i pomysły przyjmujemy od osób zapisanych do testów. Zapisz się – zajmie to minutę – a potem wyślij zgłoszenie (także ze zrzutami ekranu).</T>
+        <T variant="small">Masz już konto w Nexo? Zaloguj się, a zgłoszenia będą działać od razu.</T>
+      </Screen>
+    );
+  }
+
   if (sent) {
     return (
       <Screen header="Zgłoś problem" footer={<><Button title="Wróć" onPress={() => router.back()} /><Footer /></>}>
@@ -54,7 +69,7 @@ export default function Feedback() {
   return (
     <Screen
       header="Zgłoś problem"
-      footer={<><Button title="Wyślij" loading={busy} disabled={message.trim().length < 3} onPress={send} /><Button title="Wróć" variant="ghost" onPress={() => router.back()} /></>}
+      footer={<><Button title="Wyślij" loading={busy || allowed === null} disabled={message.trim().length < 3} onPress={send} /><Button title="Wróć" variant="ghost" onPress={() => router.back()} /></>}
     >
       <T variant="title" accessibilityRole="header">Coś nie działa?</T>
       <T variant="muted">Opisz problem, pomysł albo pytanie. Jeśli chodzi o zachowanie konkretnej osoby, użyj „Zgłoś” w rozmowie – wtedy działamy szybciej.</T>

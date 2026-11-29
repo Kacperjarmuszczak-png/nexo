@@ -73,6 +73,8 @@ SCHEMA.push('CREATE INDEX IF NOT EXISTS ix_tester_messages ON tester_messages (t
 
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
+  // 29.11.2026: zgłoszenia tylko od testerów – kto wysłał (osoba z zapisów)
+  'ALTER TABLE feedback ADD COLUMN tester_id INTEGER',
   // 29.11.2026: przepustka testera do czatu (HMAC losowego tokenu z jego urządzenia)
   'ALTER TABLE testers ADD COLUMN token_hash TEXT',
   // 29.11.2026: kod dostępu wysłany konkretnej osobie z zapisów do testów

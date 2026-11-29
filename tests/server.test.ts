@@ -323,10 +323,14 @@ describe('czat z testerem', () => {
 
 describe('zgłoszenia, testerzy, panel', () => {
   it('formularze bez logowania i panel na hasło', async () => {
-    expect((await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: 'Nie działa', contactEmail: 'A@B.pl' } })).status).toBe(200);
-    expect((await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: ' a ' } })).data.blad).toBe('NEXO_FEEDBACK_EMPTY');
+    // zgłoszenia tylko od testerów: bez zapisu i bez konta – odmowa
+    expect((await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: 'Nie działa' } })).data.blad).toBe('NEXO_TESTER_REQUIRED');
+    expect((await call('POST', '/api/zgloszenie', { tester: 'zla', body: { kind: 'blad', message: 'Nie działa' } })).data.blad).toBe('NEXO_TESTER_REQUIRED');
     // e-mail nie jest już zbierany – nawet jeśli ktoś go wyśle, nie zapisujemy go
-    expect((await call('POST', '/api/testy', { body: { name: ' Ala ', email: 'nie@zapisuj.pl', device: 'Pixel', platform: 'android', consent: true } })).status).toBe(200);
+    const signup = await call('POST', '/api/testy', { body: { name: ' Ala ', email: 'nie@zapisuj.pl', device: 'Pixel', platform: 'android', consent: true } });
+    expect(signup.status).toBe(200);
+    expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: 'Nie działa', contactEmail: 'A@B.pl' } })).status).toBe(200);
+    expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: ' a ' } })).data.blad).toBe('NEXO_FEEDBACK_EMPTY');
     expect((await call('POST', '/api/testy', { body: { name: '', device: 'iPhone 13', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_NAME_REQUIRED');
     expect((await call('POST', '/api/testy', { body: { name: 'Ola', device: 'iPhone 13', platform: 'ios', consent: false } })).data.blad).toBe('NEXO_CONSENT_REQUIRED');
     expect((await call('POST', '/api/testy', { body: { name: 'Ola', device: '  ', platform: 'web', consent: true } })).data.blad).toBe('NEXO_DEVICE_REQUIRED');
@@ -338,7 +342,7 @@ describe('zgłoszenia, testerzy, panel', () => {
     await call('POST', '/api/panel/testerzy', { admin: 'haslo-panelu', body: { id: testers[0].id, status: 'zaproszony', notes: 'link wysłany' } });
     expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'zaproszony', notes: 'link wysłany' });
     const fb = (await call('GET', '/api/panel/problemy', { admin: 'haslo-panelu' })).data;
-    expect(fb[0]).toMatchObject({ kind: 'blad', contactEmail: 'a@b.pl', fromUser: false, status: 'nowe' });
+    expect(fb[0]).toMatchObject({ kind: 'blad', contactEmail: 'a@b.pl', fromUser: false, testerName: 'Ala', status: 'nowe' });
   });
 
   it('usunięcie wszystkich kont: tylko z hasłem i zdaniem potwierdzającym; testerzy i zgłoszenia zostają', async () => {
@@ -371,7 +375,8 @@ describe('zgłoszenia, testerzy, panel', () => {
   });
 
   it('zgłoszenie ze zrzutami ekranu: do 3, tylko z przepustką, podgląd w panelu', async () => {
-    const r = (await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: 'Przycisk nie działa' } })).data;
+    const { token: tt } = (await call('POST', '/api/testy', { body: { name: 'Ola', device: 'iPhone', platform: 'ios', consent: true } })).data;
+    const r = (await call('POST', '/api/zgloszenie', { tester: tt, body: { kind: 'blad', message: 'Przycisk nie działa' } })).data;
     expect(r).toMatchObject({ ok: true });
     const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
     expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=zly`, { raw: jpeg.buffer })).status).toBe(404);
@@ -385,7 +390,7 @@ describe('zgłoszenia, testerzy, panel', () => {
     expect((await handle(new Request(`https://nexo.test${fb.photos[0].replace(/s=\w+/, 's=zly')}`), env, () => undefined, now)).status).toBe(403);
     // po godzinie nie da się już dokładać zdjęć
     now = new Date(now.getTime() + 2 * 3600e3);
-    const r2 = (await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: 'Drugie' } })).data;
+    const r2 = (await call('POST', '/api/zgloszenie', { tester: tt, body: { kind: 'blad', message: 'Drugie' } })).data;
     now = new Date(now.getTime() + 2 * 3600e3);
     expect((await call('POST', `/api/zgloszenie/${r2.id}/zdjecie?t=${r2.uploadToken}`, { raw: jpeg.buffer })).status).toBe(404);
   });

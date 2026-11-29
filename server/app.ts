@@ -817,6 +817,12 @@ route('POST', '/api/zgloszenie', async (ctx) => {
   const db = ctx.env.DB;
   const uid = await sessionUser(ctx);
   const ip = clientIp(ctx.request);
+  // Zgłoszenia tylko od testerów: osoba zapisana do testów (przepustka z zapisu) albo zalogowana w aplikacji.
+  const testerToken = ctx.request.headers.get('X-Tester-Token') ?? '';
+  const tester = testerToken
+    ? await db.prepare('SELECT id FROM testers WHERE token_hash = ?').bind(await hmac(ctx.env.CODE_PEPPER, `t:${testerToken}`)).first<{ id: number }>()
+    : null;
+  if (!uid && !tester) fail('NEXO_TESTER_REQUIRED', 403);
   if (await tooMany(db, ip, 'zgloszenie', 10, 86400, ctx.now)) fail('NEXO_FEEDBACK_LIMIT', 429);
   const b = await body<{ kind?: string; message?: string; contactEmail?: string; platform?: string; appVersion?: string }>(ctx.request);
   const message = String(b.message ?? '').trim();
@@ -825,8 +831,8 @@ route('POST', '/api/zgloszenie', async (ctx) => {
   const contact = String(b.contactEmail ?? '').trim().toLowerCase();
   if (contact && !EMAIL_RE.test(contact)) fail('NEXO_INVALID_EMAIL');
   await recordAttempt(db, ip, 'zgloszenie', ctx.now);
-  const res = await db.prepare('INSERT INTO feedback (user_id, kind, message, contact_email, platform, app_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(uid, kind, message.slice(0, 2000), contact.slice(0, 200) || null, String(b.platform ?? '').slice(0, 40) || null, String(b.appVersion ?? '').slice(0, 40) || null, ctx.now.toISOString()).run();
+  const res = await db.prepare('INSERT INTO feedback (user_id, tester_id, kind, message, contact_email, platform, app_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(uid, tester?.id ?? null, kind, message.slice(0, 2000), contact.slice(0, 200) || null, String(b.platform ?? '').slice(0, 40) || null, String(b.appVersion ?? '').slice(0, 40) || null, ctx.now.toISOString()).run();
   const id = res.meta?.last_row_id ?? 0;
   // przepustka do dołączenia zrzutów ekranu do tego zgłoszenia (bez logowania)
   return json({ ok: true, id, uploadToken: (await hmac(ctx.env.CODE_PEPPER, `f:${id}`)).slice(0, 32) });
@@ -982,13 +988,13 @@ route('POST', '/api/panel/moderacja', async (ctx) => {
 
 route('GET', '/api/panel/problemy', async (ctx) => {
   await requireAdmin(ctx);
-  const { results } = await ctx.env.DB.prepare('SELECT * FROM feedback ORDER BY created_at DESC LIMIT 500').all<Record<string, string | number | null>>();
+  const { results } = await ctx.env.DB.prepare('SELECT f.*, t.name AS tester_name FROM feedback f LEFT JOIN testers t ON t.id = f.tester_id ORDER BY f.created_at DESC LIMIT 500').all<Record<string, string | number | null>>();
   const out = [];
   for (const r of results) {
     const keys = parseJson<string[]>(r.photos as string | null, []);
     out.push({
       id: r.id, kind: r.kind, message: r.message, contactEmail: r.contact_email, platform: r.platform, appVersion: r.app_version,
-      fromUser: !!r.user_id, status: r.status, notes: r.admin_notes, createdAt: r.created_at,
+      fromUser: !!r.user_id, testerName: r.tester_name ?? null, status: r.status, notes: r.admin_notes, createdAt: r.created_at,
       photos: await Promise.all(keys.map((k) => feedbackPhotoUrl(ctx, k))),
     });
   }

@@ -14,7 +14,7 @@ import { colors, space } from '../theme/tokens';
 /** Nabór testerów – publiczny formularz, bez zakładania konta. */
 export default function Testers() {
   const router = useRouter();
-  // Zgłoszenie problemu (z zrzutami ekranu) – jedyne przejście z naboru; „Wróć” w zgłoszeniu wraca tutaj.
+  // Zgłoszenie problemu (ze zrzutami ekranu) – tylko po zapisie; jedyne przejście z naboru, „Wróć” wraca tutaj.
   const report = <Button title="Zgłoś problem lub pomysł" variant="secondary" onPress={() => router.push('/menu/feedback')} />;
   useOwnManifest('testy', 'Nexo Testy');
   const [name, setName] = useState('');
@@ -89,7 +89,7 @@ export default function Testers() {
       header="Testy"
       menu={false}
       // Nabór to osobna strona: bez menu i bez przycisku powrotu do aplikacji (zamknięte testy).
-      footer={<><Button title="Zapisz mnie" loading={busy} disabled={!ready} onPress={send} />{report}<Footer /></>}
+      footer={<><Button title="Zapisz mnie" loading={busy} disabled={!ready} onPress={send} /><Footer /></>}
     >
       <T variant="title" accessibilityRole="header">Zostań testerem.</T>
       <T variant="muted">Przed startem (1 kwietnia 2027) szukamy osób 18–35, które sprawdzą Nexo na swoim telefonie i powiedzą szczerze, co działa, a co nie.</T>

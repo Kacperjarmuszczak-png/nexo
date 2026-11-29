@@ -42,5 +42,6 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 
 - `/admin` – panel moderatora na hasło `ADMIN_KEY` (5 błędnych = 15 min blokady): zgłoszenia osób, problemy
   i pomysły, nabór testerów (eksport CSV), statystyki. W demo otwiera się bez hasła (przykładowe wpisy).
-- `/testy` – publiczny zapis do testów (z przyciskiem „Zgłoś problem lub pomysł”), `/menu/feedback` – zgłoszenie problemu
+- `/testy` – publiczny zapis do testów (po zapisie czat i „Zgłoś problem lub pomysł”), `/menu/feedback` – zgłoszenie problemu (tylko testerzy:
+  przepustka z zapisu albo zalogowane konto)
   z maks. 3 zrzutami ekranu (R2 `f/<zgłoszenie>/…`, wysyłka z przepustką `uploadToken`, podgląd w panelu przez podpisany adres).

@@ -517,6 +517,9 @@ const rawDemoApi: NexoApi = {
       appVersion: f.appVersion || null, fromUser: s.signedIn, status: 'nowe', notes: null, createdAt: now(), photos: photoUris.slice(0, 3),
     });
   },
+  async canReport() {
+    return true;
+  },
   // W demo czat z testerem nie działa (bez serwera).
   async testerChat() {
     return null;

@@ -231,7 +231,8 @@ export const remoteApi: NexoApi = {
   },
 
   async submitFeedback(f, photoUris = []) {
-    const r = await post<{ id: number; uploadToken: string }>('/api/zgloszenie', f);
+    const tt = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    const r = await request<{ id: number; uploadToken: string }>('POST', '/api/zgloszenie', f, tt ? { 'X-Tester-Token': tt } : {});
     for (const uri of photoUris.slice(0, 3)) {
       // Ponowne kodowanie do JPEG usuwa metadane (m.in. lokalizację) i zmniejsza plik.
       const img = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1280 } }], { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG });
@@ -242,6 +243,10 @@ export const remoteApi: NexoApi = {
   async signupTester(x) {
     const r = await post<{ token?: string }>('/api/testy', x);
     if (r.token) await secureStorage.setItem(TESTER_KEY, r.token);
+  },
+  async canReport() {
+    if (await getToken()) return true;
+    return !!(await this.testerChat().catch(() => null));
   },
   async testerChat(after = 0) {
     const t = await secureStorage.getItem(TESTER_KEY).catch(() => null);

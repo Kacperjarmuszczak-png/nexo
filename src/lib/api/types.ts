@@ -107,6 +107,8 @@ export interface FeedbackItem {
   status: FeedbackStatus; notes: string | null; createdAt: string;
   /** Zrzuty ekranu (adresy do podglądu). */
   photos?: string[];
+  /** Imię testera, jeśli zgłosiła osoba z zapisów. */
+  testerName?: string | null;
 }
 
 export interface TesterSignup {
@@ -221,7 +223,9 @@ export interface NexoApi {
   setPushEnabled(token: string | null): Promise<void>;
   deleteAccount(): Promise<void>;
 
-  /** Zgłoszenie problemu / pomysłu – działa też bez logowania. */
+  /** Czy na tym urządzeniu można zgłaszać problemy (zalogowane konto albo zapis do testów). */
+  canReport(): Promise<boolean>;
+  /** Zgłoszenie problemu / pomysłu – tylko testerzy (zapis do testów albo konto). */
   /** photoUris: do 3 zrzutów ekranu z urządzenia (zmniejszane, bez metadanych). */
   submitFeedback(input: FeedbackInput, photoUris?: string[]): Promise<void>;
   /** Zapis do naboru testerów – bez logowania. Zapamiętuje na urządzeniu przepustkę do czatu. */
