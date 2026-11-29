@@ -7,7 +7,7 @@ import { TrainingDeck } from '../../components/TrainingDeck';
 import { Screen } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/session';
-import { colors, font } from '../../theme/tokens';
+import { colors, font, space } from '../../theme/tokens';
 
 /** 4. Trening – pierwsza runda przy rejestracji. */
 export default function Training() {
@@ -28,7 +28,7 @@ export default function Training() {
   }
 
   return (
-    <Screen header="Trening" scroll={false}>
+    <Screen header="Trening" scroll={false} style={{ paddingHorizontal: space.sm, gap: space.sm }}>
       <TrainingDeck
         round={1}
         onDone={async (confidence) => {

@@ -44,7 +44,7 @@ export default function Sparks() {
         >
           <GlassCard padded={false} style={{ padding: space.md }}>
             <Row>
-              <Portrait uri={s.photoUrl} hue={s.hue} style={{ width: 58, height: 58, borderRadius: radius.md }} />
+              <Portrait uri={s.photoUrl} hue={s.hue} seed={s.otherId} style={{ width: 58, height: 58, borderRadius: radius.md }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T style={{ fontFamily: font.bold, fontSize: 19 }}>{s.name}</T>
                 <T variant="small" style={{ color: s.status === 'active' ? colors.textMuted : colors.accent }}>{stateLabel(s)}</T>

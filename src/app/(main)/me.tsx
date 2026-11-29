@@ -20,7 +20,7 @@ export default function Me() {
   return (
     <Screen header="Ty" tabBar>
       <Row style={{ gap: space.lg }}>
-        <Portrait uri={me.photoUrl} hue={330} style={{ width: 84, height: 84, borderRadius: radius.lg }} />
+        <Portrait uri={me.photoUrl} hue={330} seed={me.id} style={{ width: 84, height: 84, borderRadius: radius.lg }} />
         <View style={{ flex: 1, gap: 2 }}>
           <T style={{ fontFamily: font.bold, fontSize: 28 }}>{me.displayName}{age ? `, ${age}` : ''}</T>
           <T variant="muted">{me.city ?? 'Bez miasta'}</T>

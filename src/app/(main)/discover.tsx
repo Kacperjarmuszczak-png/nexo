@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { Eyebrow, ProgressRow, SparkBar } from '../../components/bits';
+import { ActionBar } from '../../components/ActionBar';
+import { CardChip } from '../../components/CardChip';
 import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
 import { T } from '../../components/Text';
 import { subtitleOf } from '../../components/TrainingDeck';
@@ -30,6 +31,7 @@ export default function Discover() {
   const trained = useRef<Set<string> | null>(null);
   const pending = useRef<{ profileId: string; liked: boolean }[]>([]);
   const practiceRound = useRef(0);
+  const [history, setHistory] = useState<TrainingProfile[]>([]);
 
   const loadPractice = useCallback(async () => {
     if (!trained.current) trained.current = new Set(await api.getTrainedIds().catch(() => []));
@@ -89,7 +91,8 @@ export default function Discover() {
   const practiceSwipe = async (dir: SwipeDirection) => {
     if (!practiceCard) return;
     trained.current?.add(practiceCard.id);
-    pending.current.push({ profileId: practiceCard.id, liked: dir === 'right' });
+    pending.current = [...pending.current.filter((x) => x.profileId !== practiceCard.id), { profileId: practiceCard.id, liked: dir === 'right' }];
+    setHistory((h) => [practiceCard, ...h].slice(0, 20));
     const rest = practice.slice(1);
     setPractice(rest);
     if (pending.current.length >= PRACTICE_FLUSH) {
@@ -105,22 +108,17 @@ export default function Discover() {
     if (rest.length === 0) await loadPractice();
   };
 
+  // Cofnięcie ostatniego przesunięcia na profilu przykładowym (kolejna decyzja nadpisze poprzednią).
+  const undo = () => {
+    const [last, ...older] = history;
+    if (!last) return;
+    pending.current = pending.current.filter((x) => x.profileId !== last.id);
+    setHistory(older);
+    setPractice((p) => [last, ...p]);
+  };
+
   return (
-    <Screen header="Odkrywaj" scroll={false} tabBar>
-      {card ? (
-        <ProgressRow value={(seen + 1) / total} label={`Karta ${seen + 1} z ${total} · nowe`} />
-      ) : (
-        <ProgressRow value={pct / 100} label={`Nexo zna Twój typ w ${pct}%`} />
-      )}
-      <Eyebrow
-        right={practiceCard ? (
-          <Pressable accessibilityRole="button" onPress={load} hitSlop={12}>
-            <T variant="small" style={{ color: colors.textMuted }}>Nowe osoby? ↻</T>
-          </Pressable>
-        ) : undefined}
-      >
-        {practiceCard ? 'Ucz Nexo dalej · profil przykładowy' : 'Nexo · propozycje dla Ciebie'}
-      </Eyebrow>
+    <Screen header="Odkrywaj" scroll={false} tabBar style={{ paddingHorizontal: space.sm, gap: space.sm, paddingTop: 0 }}>
       {toast ? (
         <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.accent, padding: space.md, borderRadius: radius.md }}>
           <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }} onPress={() => router.push('/sparks')}>{toast}</T>
@@ -135,31 +133,56 @@ export default function Discover() {
             key={card.id}
             photoUrl={card.photoUrl}
             hue={card.hue}
-            title={`${card.name}, ${card.age}`}
-            subtitle={card.city ?? undefined}
+            seed={card.id}
+            name={card.name}
+            age={card.age}
+            subtitle={[card.city, card.bio].filter(Boolean).join(' · ') || undefined}
             leftLabel="Nie teraz"
             rightLabel="Zatwierdź"
             onSwipe={decide}
             onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: card.id } })}
             pressLabel="Zobacz podobieństwo"
           >
-            <SparkBar score={card.score} />
+            <View style={{ flexDirection: 'row', gap: space.sm, marginTop: 4 }}>
+              <CardChip label={`${card.score}% iskry`} accent />
+              {card.sharedTags.slice(0, 2).map((t) => <CardChip key={t} label={t} />)}
+            </View>
           </SwipeCard>
         ) : practiceCard ? (
           <SwipeCard
             key={practiceCard.id}
             photoUrl={null}
             hue={practiceCard.hue}
-            title={`${practiceCard.name}, ${practiceCard.age}`}
+            seed={practiceCard.id}
+            name={practiceCard.name}
+            age={practiceCard.age}
             subtitle={subtitleOf(practiceCard)}
             onSwipe={practiceSwipe}
-          />
+          >
+            <View style={{ flexDirection: 'row', gap: space.sm, marginTop: 4 }}>
+              <CardChip label="Profil przykładowy" />
+              <CardChip label={`Nexo zna Twój typ w ${pct}%`} accent />
+            </View>
+          </SwipeCard>
         ) : (
           <ActivityIndicator color={colors.accent} style={{ marginTop: 80 }} />
         )}
       </View>
+      {card ? (
+        <ActionBar
+          noLabel="Nie teraz"
+          yesLabel="Zatwierdź"
+          onNo={() => decide('left')}
+          onYes={() => decide('right')}
+          onInfo={() => router.push({ pathname: '/similarity/[userId]', params: { userId: card.id } })}
+        />
+      ) : practiceCard ? (
+        <ActionBar onNo={() => practiceSwipe('left')} onYes={() => practiceSwipe('right')} onUndo={history.length ? undo : undefined} />
+      ) : null}
       {practiceCard ? (
-        <T variant="small" style={{ textAlign: 'center' }}>Prawdziwe osoby się skończyły – ucz Nexo dalej. Nowe pojawią się tu same.</T>
+        <Pressable accessibilityRole="button" onPress={load} hitSlop={8} style={{ alignSelf: 'center' }}>
+          <T variant="small">Prawdziwe osoby się skończyły – uczysz Nexo dalej. Sprawdź nowe ↻</T>
+        </Pressable>
       ) : null}
     </Screen>
   );

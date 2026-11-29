@@ -1,14 +1,15 @@
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, MIN_TOUCH, radius, space } from '../theme/tokens';
+import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { GlassCard } from './GlassCard';
 import { Icon, type IconName } from './Icon';
+import { T } from './Text';
 
 export const TABS: { href: Href; path: string; label: string; icon: IconName }[] = [
   { href: '/discover', path: '/discover', label: 'Odkrywaj', icon: 'card' },
-  { href: '/sparks', path: '/sparks', label: 'Iskry i rozmowy', icon: 'chat' },
   { href: '/pending', path: '/pending', label: 'Oczekujące', icon: 'list' },
+  { href: '/sparks', path: '/sparks', label: 'Iskry', icon: 'chat' },
   { href: '/me', path: '/me', label: 'Ty', icon: 'person' },
 ];
 
@@ -21,10 +22,10 @@ export function bottomOffset(insetBottom: number): number {
 
 /** Ile miejsca treść ekranu musi zostawić wolnego nad pływającym paskiem. */
 export function tabBarSpace(insetBottom: number): number {
-  return bottomOffset(insetBottom) + BAR_HEIGHT + space.md;
+  return bottomOffset(insetBottom) + BAR_HEIGHT + space.sm;
 }
 
-/** Pływający, szklany pasek zakładek z samymi ikonami (etykiety dla czytników ekranu). */
+/** Pływający, szklany pasek zakładek: ikona + podpis, aktywna zakładka w jaśniejszej kapsułce. */
 export function TabBar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -43,7 +44,8 @@ export function TabBar() {
               onPress={() => router.replace(t.href)}
               style={[styles.tab, active && styles.tabActive]}
             >
-              <Icon name={t.icon} size={24} color={active ? colors.accent : colors.text} />
+              <Icon name={t.icon} size={22} color={active ? colors.accent : colors.text} strokeWidth={active ? 2.2 : 1.8} />
+              <T style={[styles.label, active && { color: colors.text, fontFamily: font.bold }]} numberOfLines={1}>{t.label}</T>
             </Pressable>
           );
         })}
@@ -53,8 +55,9 @@ export function TabBar() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: space.xxl, right: space.xxl, alignItems: 'center' },
-  bar: { flexDirection: 'row', padding: 6, gap: 4, backgroundColor: 'rgba(29,8,16,0.75)', borderRadius: radius.pill, width: '100%', maxWidth: 340 },
-  tab: { flex: 1, minHeight: MIN_TOUCH + 10, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  tabActive: { backgroundColor: colors.glassStrong, borderWidth: 1, borderColor: colors.glassBorder, flex: 1.5 },
+  wrap: { position: 'absolute', left: space.md, right: space.md, alignItems: 'center' },
+  bar: { flexDirection: 'row', padding: 5, gap: 2, backgroundColor: 'rgba(29,8,16,0.82)', borderRadius: radius.pill, width: '100%', maxWidth: 440 },
+  tab: { flex: 1, minHeight: BAR_HEIGHT - 10, minWidth: MIN_TOUCH, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tabActive: { backgroundColor: colors.glassStrong, borderWidth: 1, borderColor: colors.glassBorder },
+  label: { fontFamily: font.semibold, fontSize: 12, color: colors.textMuted },
 });

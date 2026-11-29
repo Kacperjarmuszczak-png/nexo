@@ -18,6 +18,8 @@
     "build:demo": "expo export --platform web --output-dir dist && python3 scripts/build-web-demo.py dist dist-demo"
   },
   "dependencies": {
+    "@dicebear/core": "9.4.2",
+    "@dicebear/lorelei": "9.4.2",
     "@expo-google-fonts/inter": "^0.4.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.119.2",

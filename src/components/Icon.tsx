@@ -4,11 +4,11 @@ import { colors } from '../theme/tokens';
 
 export type IconName =
   | 'card' | 'chat' | 'list' | 'person' | 'star' | 'shield' | 'settings' | 'sun' | 'heart' | 'x'
-  | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'chevron-left' | 'send' | 'more' | 'spark';
+  | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'chevron-left' | 'send' | 'more' | 'spark' | 'undo';
 
 /** Proste, cienkie ikony liniowe (SVG), spójne z konturowym logo. */
-export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.8 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
-  const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.8, filled }: { name: IconName; size?: number; color?: string; strokeWidth?: number; filled?: boolean }) {
+  const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: filled ? color : 'none' };
   // Owijka View (position: relative) – na webie inaczej szklane tło (absolute) przykrywa ikonę.
   return (
     <View style={{ width: size, height: size }} pointerEvents="none">
@@ -29,6 +29,7 @@ export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.8 }
       {name === 'chevron-left' && <Path d="M14 7l-5 5 5 5" {...p} />}
       {name === 'send' && <Path d="M4 12l16-7-6 16-2.5-6.5z" {...p} />}
       {name === 'more' && (<><Circle cx="6" cy="12" r="1.3" fill={color} stroke="none" /><Circle cx="12" cy="12" r="1.3" fill={color} stroke="none" /><Circle cx="18" cy="12" r="1.3" fill={color} stroke="none" /></>)}
+      {name === 'undo' && (<><Path d="M8 8H4V4" {...p} fill="none" /><Path d="M4.6 8a8 8 0 1 1-.3 7.4" {...p} fill="none" /></>)}
       {name === 'spark' && <Path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18" {...p} />}
     </Svg>
     </View>
