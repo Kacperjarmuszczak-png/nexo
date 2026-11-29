@@ -9,10 +9,15 @@ import { Chip, ErrorText, Field, Footer, Screen } from '../../components/ui';
 import { api, toNexoError, type FeedbackKind } from '../../lib/api';
 import { APP_VERSION, FEEDBACK_KINDS, PLATFORM } from '../../lib/feedback';
 import { useSession } from '../../lib/session';
-import { colors, space } from '../../theme/tokens';
+import { space } from '../../theme/tokens';
+import { GOLD_PALETTE as colors, PaletteProvider } from '../../theme/palette';
 
 /** Menu → Zgłoś problem. Działa też bez logowania (np. z ekranu logowania). */
 export default function Feedback() {
+  return <PaletteProvider value={colors}><FeedbackInner /></PaletteProvider>;
+}
+
+function FeedbackInner() {
   const router = useRouter();
   const { me } = useSession();
   const [kind, setKind] = useState<FeedbackKind>('blad');

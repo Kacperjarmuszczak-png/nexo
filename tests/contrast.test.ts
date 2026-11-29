@@ -12,3 +12,15 @@ describe('dostępność tokenów', () => {
   });
   test('minimalny cel dotyku 44 px', () => expect(MIN_TOUCH).toBeGreaterThanOrEqual(44));
 });
+
+describe('motyw „Grafit i złoto” (nabór, zgłoszenia, panel)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { GOLD_PALETTE: g } = require('../src/theme/palette');
+  const pairs: [string, string][] = [
+    ['text', 'bgTop'], ['text', 'bgBottom'], ['text', 'glassSolid'], ['textMuted', 'bgTop'], ['textMuted', 'glassSolid'],
+    ['accent', 'bgTop'], ['accent', 'glassSolid'], ['textOnAccent', 'accent'], ['danger', 'bgTop'], ['success', 'bgTop'],
+  ];
+  test.each(pairs)('%s na %s ma kontrast ≥ 4,5:1', (fg, bg) => {
+    expect(contrastRatio(g[fg], g[bg])).toBeGreaterThanOrEqual(4.5);
+  });
+});

@@ -9,10 +9,15 @@ import { api, toNexoError, type TesterChat, type TesterPlatform } from '../lib/a
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { DEVICE_FIELD, TESTER_PLATFORMS } from '../lib/feedback';
 import { useOwnManifest } from '../lib/webManifest';
-import { colors, space } from '../theme/tokens';
+import { space } from '../theme/tokens';
+import { GOLD_PALETTE as colors, PaletteProvider } from '../theme/palette';
 
 /** Nabór testerów – publiczny formularz, bez zakładania konta. */
 export default function Testers() {
+  return <PaletteProvider value={colors}><TestersInner /></PaletteProvider>;
+}
+
+function TestersInner() {
   const router = useRouter();
   // Zgłoszenie problemu (ze zrzutami ekranu) – tylko po zapisie; jedyne przejście z naboru, „Wróć” wraca tutaj.
   const report = <Button title="Zgłoś problem lub pomysł" variant="secondary" onPress={() => router.push('/menu/feedback')} />;

@@ -43,6 +43,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 
 ## Panel
 
+- **Wygląd (29.11.2026): styl 6 „Grafit i złoto”** tylko dla naboru (`/testy`), zgłoszeń (`/menu/feedback`), czatu testera i panelu
+  (`/admin`) – `GOLD_PALETTE` w `src/theme/palette.tsx` przez `PaletteProvider`; wspólne elementy biorą kolory z `usePalette()`.
+  Reszta aplikacji (randki) zostaje w bordowo-różowym `DEFAULT_PALETTE`.
+
 - `/admin` – panel moderatora na hasło `ADMIN_KEY` (5 błędnych = 15 min blokady): zgłoszenia osób, problemy
   i pomysły, nabór testerów (eksport CSV), statystyki. W demo otwiera się bez hasła (przykładowe wpisy).
 - `/testy` – publiczny zapis do testów (po zapisie czat i „Zgłoś problem lub pomysł”), `/menu/feedback` – zgłoszenie problemu (tylko testerzy:

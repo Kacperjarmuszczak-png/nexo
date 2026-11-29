@@ -2,6 +2,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Platform, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
 import { radius, space } from '../theme/tokens';
+import { usePalette } from '../theme/palette';
 
 /**
  * Warstwy „płynnego szkła” w stylu iOS 26 do włożenia w dowolny kontener z overflow: hidden:
@@ -46,9 +47,10 @@ export const glassRim = {
 
 /** Szklany element w stylu iOS 26: przezroczysty, rozmyty, z połyskiem i jasną krawędzią. */
 export function GlassCard({ style, children, padded = true, intensity, tint, blur, ...rest }: ViewProps & { padded?: boolean; intensity?: number; tint?: string; blur?: number }) {
+  const p = usePalette();
   return (
-    <View {...rest} style={[styles.card, padded && styles.padded, style]}>
-      <GlassFill intensity={intensity} tint={tint} blur={blur} />
+    <View {...rest} style={[styles.card, { borderColor: p.glassRim }, padded && styles.padded, style]}>
+      <GlassFill intensity={intensity} tint={tint ?? p.glassTint} blur={blur} />
       {children}
     </View>
   );

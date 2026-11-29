@@ -1,10 +1,12 @@
 import { Pressable, StyleSheet } from 'react-native';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { T } from './Text';
+import { usePalette } from '../theme/palette';
 
 /** Pigułka/chip. Z onPress działa jak przełącznik; bez – jako etykieta. */
 export function Chip({ label, selected, onPress, disabled, small }: { label: string; selected: boolean; onPress?: () => void; disabled?: boolean; small?: boolean }) {
   const interactive = !!onPress;
+  const p = usePalette();
   return (
     <Pressable
       accessibilityRole={interactive ? 'checkbox' : 'text'}
@@ -12,9 +14,9 @@ export function Chip({ label, selected, onPress, disabled, small }: { label: str
       accessibilityLabel={label}
       onPress={onPress}
       disabled={disabled || !interactive}
-      style={[styles.chip, small && styles.small, selected && styles.on, disabled && { opacity: 0.45 }]}
+      style={[styles.chip, { borderColor: p.glassBorder, backgroundColor: p.glass }, small && styles.small, selected && styles.on, selected && { borderColor: p.accent, backgroundColor: p.accentSoft }, disabled && { opacity: 0.45 }]}
     >
-      <T style={{ color: colors.text, fontFamily: selected ? font.semibold : font.medium, fontSize: small ? 14 : 15 }}>{label}</T>
+      <T style={{ color: p.text, fontFamily: selected ? font.semibold : font.medium, fontSize: small ? 14 : 15 }}>{label}</T>
     </Pressable>
   );
 }

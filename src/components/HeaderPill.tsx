@@ -15,6 +15,7 @@ import { Portrait } from './Portrait';
 import { T } from './Text';
 import { TypeRing } from './TypeRing';
 import { Wordmark } from './Wordmark';
+import { usePalette } from '../theme/palette';
 import { messagesLabel } from '../content/copy';
 import { BodyPortal } from './portal';
 import { Chip } from './ui-chip';
@@ -37,6 +38,7 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  */
 export function HeaderPill({ title, menu = true, person, actions, count }: { title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number }) {
   const { me } = useSession();
+  const pal = usePalette();
   const [rect, setRect] = useState<Rect | null>(null);
   // Pigułkę chowamy dopiero, gdy wyspa jest już narysowana (inaczej przez klatkę nie ma nic – mrugnięcie).
   const [hidden, setHidden] = useState(false);
@@ -66,7 +68,7 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
           <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: pillW }]}>
             <Wordmark size={24} />
             <View style={styles.right} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
-              <T style={styles.section} numberOfLines={1}>{title}</T>
+              <T style={[styles.section, { color: pal.text }]} numberOfLines={1}>{title}</T>
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
             </View>

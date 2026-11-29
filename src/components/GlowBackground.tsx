@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { colors } from '../theme/tokens';
+import { usePalette } from '../theme/palette';
 
 const BACKGROUND = require('../../assets/backgrounds/nexo-tlo.jpg');
 
@@ -17,6 +17,7 @@ export function isAccountCreation(pathname: string): boolean {
  */
 export function GlowBackground({ logo = false }: { logo?: boolean }) {
   const { width, height } = useWindowDimensions();
+  const colors = usePalette();
   // „cover” liczone ręcznie (1080×1920): wypełnia ekran, nadmiar przycinamy po bokach/na dole równo.
   const scale = Math.max(width / 1080, height / 1920);
   const w = 1080 * scale;
@@ -24,6 +25,7 @@ export function GlowBackground({ logo = false }: { logo?: boolean }) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <LinearGradient colors={[colors.bgBottom, colors.bgTop]} style={StyleSheet.absoluteFill} />
+      {colors.topGlow ? <LinearGradient colors={[colors.topGlow, 'rgba(0,0,0,0)']} locations={[0, 0.45]} style={StyleSheet.absoluteFill} /> : null}
       {logo ? (
         <>
           <Image

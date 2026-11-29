@@ -8,6 +8,7 @@ import { HeaderPill, type IslandAction, type IslandPerson } from './HeaderPill';
 import { bottomOffset, tabBarSpace } from './TabBar';
 export { Chip } from './ui-chip';
 import { T } from './Text';
+import { DEFAULT_PALETTE, usePalette } from '../theme/palette';
 
 export const FOOTER_TEXT = '© 2026 Kacper Jarmuszczak, twórca aplikacji Nexo.';
 
@@ -39,12 +40,13 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
 }) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const pal = usePalette();
   const headerTop = insets.top + space.sm;
   const contentTop = header ? headerSpace(insets.top) : insets.top + space.lg;
   const nearBottom = bottomOffset(insets.bottom);
   const bottom = tabBar ? tabBarSpace(insets.bottom) : 0;
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bgTop }}>
+    <View style={{ flex: 1, backgroundColor: pal.bgTop }}>
       <GlowBackground logo={isAccountCreation(pathname)} />
       {bleed ? (
         <View style={StyleSheet.absoluteFill}>{children}</View>
@@ -70,15 +72,16 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
 }
 
 export function Field({ label, hint, ...rest }: TextInputProps & { label: string; hint?: string }) {
+  const p = usePalette();
   return (
     <View style={{ gap: space.xs }}>
       <T variant="label">{label}</T>
       <TextInput
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={p.textMuted}
         accessibilityLabel={label}
         accessibilityHint={hint}
         {...rest}
-        style={[styles.input, rest.multiline && { minHeight: 96, textAlignVertical: 'top' }, rest.style]}
+        style={[styles.input, { color: p.text, borderColor: p.glassBorder, backgroundColor: p.glass }, rest.multiline && { minHeight: 96, textAlignVertical: 'top' }, rest.style]}
       />
       {hint ? <T variant="small">{hint}</T> : null}
     </View>
@@ -86,15 +89,17 @@ export function Field({ label, hint, ...rest }: TextInputProps & { label: string
 }
 
 export function Checkbox({ checked, onChange, children, label }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; label: string }) {
+  const p = usePalette();
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={label} onPress={() => onChange(!checked)} style={styles.checkRow}>
-      <View style={[styles.box, checked && styles.boxOn]}>{checked ? <T style={{ color: colors.textOnAccent, fontFamily: font.bold }}>✓</T> : null}</View>
+      <View style={[styles.box, { borderColor: p.accent }, checked && { backgroundColor: p.accent }]}>{checked ? <T style={{ color: p.textOnAccent, fontFamily: font.bold }}>✓</T> : null}</View>
       <View style={{ flex: 1 }}>{children}</View>
     </Pressable>
   );
 }
 
 export function ToggleRow({ label, description, value, onChange, disabled }: { label: string; description?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const p = usePalette();
   return (
     <View style={styles.toggleRow}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -106,8 +111,8 @@ export function ToggleRow({ label, description, value, onChange, disabled }: { l
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        trackColor={{ true: colors.accent, false: '#5a3442' }}
-        thumbColor={colors.text}
+        trackColor={{ true: p.accent, false: p === DEFAULT_PALETTE ? '#5a3442' : '#3a3833' }}
+        thumbColor={p.text}
       />
     </View>
   );
@@ -128,8 +133,9 @@ export function ScoreBar({ label, value }: { label: string; value: number }) {
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
+  const p = usePalette();
   if (!children) return null;
-  return <T accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ color: colors.danger }}>{children}</T>;
+  return <T accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ color: p.danger }}>{children}</T>;
 }
 
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {

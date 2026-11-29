@@ -1,5 +1,6 @@
 import { Text as RNText, StyleSheet, type TextProps } from 'react-native';
 import { colors, font } from '../theme/tokens';
+import { usePalette } from '../theme/palette';
 
 type Variant = 'display' | 'title' | 'heading' | 'body' | 'muted' | 'label' | 'small';
 
@@ -13,6 +14,10 @@ const styles = StyleSheet.create({
   small: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: colors.textMuted },
 });
 
+const MUTED: Variant[] = ['muted', 'label', 'small'];
+
 export function T({ variant = 'body', style, ...rest }: TextProps & { variant?: Variant }) {
-  return <RNText {...rest} style={[styles[variant], style]} maxFontSizeMultiplier={1.6} />;
+  const p = usePalette();
+  const themed = { color: MUTED.includes(variant) ? p.textMuted : p.text, ...(p.headingFont && (variant === 'title' || variant === 'display') ? { fontFamily: p.headingFont, fontWeight: '700' as const } : null) };
+  return <RNText {...rest} style={[styles[variant], themed, style]} maxFontSizeMultiplier={1.6} />;
 }

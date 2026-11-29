@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import type { TesterChatMessage } from '../lib/api';
-import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
+import { font, MIN_TOUCH, radius, space } from '../theme/tokens';
+import { GOLD_PALETTE as colors } from '../theme/palette';
 import { Button } from './Button';
 import { T } from './Text';
 

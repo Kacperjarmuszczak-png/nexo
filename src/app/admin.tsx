@@ -12,7 +12,8 @@ import {
 import { useOwnManifest } from '../lib/webManifest';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, TESTER_STATUSES, testersCsv, timeAgo } from '../lib/feedback';
-import { colors, font, radius, space } from '../theme/tokens';
+import { font, radius, space } from '../theme/tokens';
+import { GOLD_PALETTE as colors, PaletteProvider } from '../theme/palette';
 
 type Tab = 'moderacja' | 'problemy' | 'testerzy';
 const REASON_LABEL = Object.fromEntries(REPORT_REASONS.map((r) => [r.id, r.label])) as Record<string, string>;
@@ -21,6 +22,10 @@ const PLATFORM_LABEL = Object.fromEntries(TESTER_PLATFORMS.map((p) => [p.id, p.l
 
 /** Panel moderatora: zgłoszenia osób, problemy i pomysły, nabór testerów. */
 export default function Admin() {
+  return <PaletteProvider value={colors}><AdminInner /></PaletteProvider>;
+}
+
+function AdminInner() {
   useOwnManifest('panel', 'Nexo Panel');
   const router = useRouter();
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -163,7 +168,7 @@ function Stat({ label, value, active, onPress }: { label: string; value: number;
       onPress={onPress}
       style={{
         flex: 1, minHeight: 72, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 2,
-        backgroundColor: active ? 'rgba(255,125,176,0.16)' : colors.glass, borderWidth: active ? 1.5 : 1, borderColor: active ? colors.accent : colors.glassBorder,
+        backgroundColor: active ? colors.accentSoft : colors.glass, borderWidth: active ? 1.5 : 1, borderColor: active ? colors.accent : colors.glassBorder,
       }}
     >
       <T style={{ fontFamily: font.bold, fontSize: 24, color: value ? colors.accent : colors.text }}>{value}</T>
