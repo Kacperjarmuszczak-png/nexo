@@ -61,7 +61,7 @@ export default function Testers() {
       <T variant="title" accessibilityRole="header">Zostań testerem.</T>
       <T variant="muted">Przed startem (1 kwietnia 2027) szukamy osób 18–35, które sprawdzą Nexo na swoim telefonie i powiedzą szczerze, co działa, a co nie.</T>
       <GlassCard style={{ gap: space.md }}>
-        <Field label="E-mail" autoCapitalize="none" keyboardType="email-address" autoComplete="email" maxLength={200} value={email} onChangeText={setEmail} hint="Na ten adres wyślemy zaproszenie (TestFlight / Google Play)." />
+        <Field label="E-mail" autoCapitalize="none" keyboardType="email-address" autoComplete="email" maxLength={200} value={email} onChangeText={setEmail} />
         <Field label="Imię (opcjonalnie)" maxLength={60} value={name} onChangeText={setName} />
         <T variant="label">Na czym testujesz</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
