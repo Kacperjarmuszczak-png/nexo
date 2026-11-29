@@ -24,7 +24,7 @@ import {
 import { ensureSchema, USER_TABLES } from './db';
 import {
   ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
-  newInviteCode, normalizeInvite, randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
+  randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
 } from './lib';
 import type { Ctx, D1Database, Env } from './types';
 
@@ -298,7 +298,7 @@ const routes: [string, RegExp, Handler][] = [];
 const route = (method: string, path: string, h: Handler) => routes.push([method, new RegExp(`^${path.replace(/:\w+/g, '([^/]+)')}$`), h]);
 
 // Nowe konto: osobisty kod (pokazany raz) + sesja. 5 kont na godzinę z jednego adresu.
-/** Rejestracja: domyślnie zamknięta (testy) – nowe konto tylko z kodem zaproszenia z panelu. */
+/** Rejestracja: domyślnie zamknięta (testy); otwiera ją przełącznik w panelu. */
 async function registrationOpen(db: D1Database): Promise<boolean> {
   return (await setting(db, 'rejestracja')) === 'otwarta';
 }
@@ -307,31 +307,14 @@ route('GET', '/api/rejestracja', async (ctx) => json({ open: await registrationO
 route('POST', '/api/konto/nowe', async (ctx) => {
   const db = ctx.env.DB;
   const ip = clientIp(ctx.request);
+  // Zamknięte testy: przy zamkniętej rejestracji nikt nie założy konta (przełącznik w panelu → Testerzy).
+  if (!(await registrationOpen(db))) fail('NEXO_REGISTRATION_CLOSED', 403);
   if (await tooMany(db, ip, 'nowe-konto', 5, 3600, ctx.now)) fail('NEXO_LIMIT', 429);
-  let inviteId: number | null = null;
-  if (!(await registrationOpen(db))) {
-    if (await tooMany(db, ip, 'zaproszenie', 8, 900, ctx.now)) fail('NEXO_LIMIT', 429);
-    const { invite } = await body<{ invite?: string }>(ctx.request);
-    const norm = normalizeInvite(String(invite ?? ''));
-    if (!norm) fail('NEXO_INVITE_REQUIRED', 403);
-    const inv = await db.prepare('SELECT id FROM invites WHERE code_hash = ? AND used_at IS NULL').bind(await hmac(ctx.env.CODE_PEPPER, `z:${norm}`)).first<{ id: number }>();
-    if (!inv) {
-      await recordAttempt(db, ip, 'zaproszenie', ctx.now);
-      fail('NEXO_INVITE_INVALID', 403);
-    }
-    inviteId = inv!.id;
-  }
   await recordAttempt(db, ip, 'nowe-konto', ctx.now);
   const id = crypto.randomUUID();
   const code = newAccountCode();
   const t = ctx.now.toISOString();
   await db.prepare('INSERT INTO profiles (id, code_hash, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(id, await codeHash(ctx, code), t, t).run();
-  if (inviteId !== null) {
-    await db.batch([
-      db.prepare('UPDATE invites SET used_at = ? WHERE id = ?').bind(t, inviteId),
-      db.prepare("UPDATE testers SET status = 'aktywny' WHERE id = (SELECT tester_id FROM invites WHERE id = ?)").bind(inviteId),
-    ]);
-  }
   return json({ code, token: await newSession(ctx, id) });
 });
 
@@ -920,12 +903,10 @@ route('POST', '/api/panel/problemy', async (ctx) => {
 
 route('GET', '/api/panel/testerzy', async (ctx) => {
   await requireAdmin(ctx);
-  const { results } = await ctx.env.DB.prepare(`SELECT t.*, (SELECT COUNT(*) FROM invites i WHERE i.tester_id = t.id) AS invites,
-       (SELECT COUNT(*) FROM invites i WHERE i.tester_id = t.id AND i.used_at IS NOT NULL) AS joined
-     FROM testers t ORDER BY t.created_at DESC LIMIT 2000`).all<Record<string, string | number | null>>();
+  const { results } = await ctx.env.DB.prepare('SELECT * FROM testers ORDER BY created_at DESC LIMIT 2000').all<Record<string, string | number | null>>();
   return json(results.map((r) => ({
     id: r.id, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
-    status: r.status, notes: r.admin_notes, createdAt: r.created_at, invited: Number(r.invites) > 0, joined: Number(r.joined) > 0,
+    status: r.status, notes: r.admin_notes, createdAt: r.created_at,
   })));
 });
 route('POST', '/api/panel/testerzy', async (ctx) => {
@@ -955,22 +936,12 @@ route('POST', '/api/panel/usun-wszystkie-konta', async (ctx) => {
   return json({ deleted: count });
 });
 
-// Zamknięte testy: przełącznik rejestracji i kody zaproszeń dla testerów.
+// Zamknięte testy: przełącznik rejestracji.
 route('POST', '/api/panel/rejestracja', async (ctx) => {
   await requireAdmin(ctx);
   const { open } = await body<{ open?: boolean }>(ctx.request);
   await setSetting(ctx.env.DB, 'rejestracja', open ? 'otwarta' : 'zamknieta');
   return json({ open: !!open });
-});
-route('POST', '/api/panel/zaproszenie', async (ctx) => {
-  await requireAdmin(ctx);
-  const db = ctx.env.DB;
-  const { testerId } = await body<{ testerId?: number }>(ctx.request);
-  const tester = testerId ? await db.prepare('SELECT id FROM testers WHERE id = ?').bind(Number(testerId)).first<{ id: number }>() : null;
-  const code = newInviteCode();
-  await db.prepare('INSERT INTO invites (code_hash, tester_id, created_at) VALUES (?, ?, ?)').bind(await hmac(ctx.env.CODE_PEPPER, `z:${code}`), tester?.id ?? null, ctx.now.toISOString()).run();
-  if (tester) await db.prepare("UPDATE testers SET status = 'zaproszony' WHERE id = ? AND status = 'nowy'").bind(tester.id).run();
-  return json({ code });
 });
 
 // Statystyki do panelu (bez danych osobowych).

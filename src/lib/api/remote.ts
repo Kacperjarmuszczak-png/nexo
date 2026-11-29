@@ -75,8 +75,8 @@ export const remoteApi: NexoApi = {
   async registrationOpen() {
     return (await get<{ open: boolean }>('/api/rejestracja')).open;
   },
-  async createAccount(invite) {
-    const r = await post<{ code: string; token: string }>('/api/konto/nowe', { invite });
+  async createAccount() {
+    const r = await post<{ code: string; token: string }>('/api/konto/nowe');
     await setToken(r.token);
     return r.code;
   },
@@ -257,9 +257,6 @@ export const remoteApi: NexoApi = {
     },
     async setRegistrationOpen(open) {
       await admin('POST', 'rejestracja', { open });
-    },
-    async createInvite(testerId) {
-      return (await admin<{ code: string }>('POST', 'zaproszenie', { testerId })).code;
     },
     async deleteAllAccounts(confirm) {
       return (await admin<{ deleted: number }>('POST', 'usun-wszystkie-konta', { confirm })).deleted;

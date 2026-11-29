@@ -59,13 +59,12 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS looks (user_id TEXT PRIMARY KEY, own TEXT NOT NULL, likes TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 ];
 
-// 29.11.2026: zamknięte testy – nowe konto tylko z kodem zaproszenia (kod w bazie jako HMAC)
-SCHEMA.push(`CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY AUTOINCREMENT, code_hash TEXT UNIQUE NOT NULL, tester_id INTEGER,
-  created_at TEXT NOT NULL, used_at TEXT)`);
 
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
-  // 29.11.2026: stare zapisy testerów przenosimy z tymi samymi numerami (zaproszenia dalej pasują), bez adresów e-mail;
+  // 29.11.2026: kody zaproszeń usunięte (wystarcza przełącznik rejestracji)
+  'DROP TABLE IF EXISTS invites',
+  // 29.11.2026: stare zapisy testerów przenosimy z tymi samymi numerami, bez adresów e-mail;
   // starą tabelę (z e-mailami) usuwamy
   `INSERT OR IGNORE INTO testers (id, name, platform, device, city, motivation, status, admin_notes, created_at)
      SELECT id, COALESCE(name, '(bez imienia)'), platform, device, city, motivation, status, admin_notes, created_at FROM tester_signups`,

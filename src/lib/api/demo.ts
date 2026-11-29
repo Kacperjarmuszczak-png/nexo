@@ -537,9 +537,6 @@ const rawDemoApi: NexoApi = {
     },
     async unlock() {},
     async setRegistrationOpen() {},
-    async createInvite() {
-      return 'ZAPR-DEMO-0000';
-    },
     async deleteAllAccounts() {
       return 0;
     },

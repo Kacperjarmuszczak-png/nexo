@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Linking, Platform, Pressable, Share, View } from 'react-native';
+import { Platform, Pressable, Share, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
@@ -10,7 +10,6 @@ import {
   api, toNexoError, type AdminStats, type FeedbackItem, type FeedbackStatus, type ModerationItem, type TesterSignup, type TesterStatus,
 } from '../lib/api';
 import { useOwnManifest } from '../lib/webManifest';
-import { API_URL } from '../lib/config';
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, TESTER_STATUSES, testersCsv, timeAgo } from '../lib/feedback';
 import { colors, font, radius, space } from '../theme/tokens';
 
@@ -308,54 +307,20 @@ async function exportCsv(rows: TesterSignup[]) {
   await Share.share({ message: csv, title: 'Testerzy Nexo' });
 }
 
-/** Adres strony do linków w zaproszeniach. */
-const siteUrl = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : API_URL || 'https://nexo-1sr.pages.dev');
-
-function inviteText(name: string | null, code: string) {
-  const link = `${siteUrl()}/auth/login?mode=signup&zaproszenie=${encodeURIComponent(code)}`;
-  return {
-    subject: 'Zaproszenie do testów Nexo',
-    body: `Cześć${name ? ` ${name}` : ''}!\n\nDziękujemy za zapis do testów Nexo. Twój kod zaproszenia: ${code}\n\nZałóż konto tutaj (kod wpisze się sam):\n${link}\n\nKod działa jeden raz. Po założeniu konta zapisz osobisty kod konta, który pokaże aplikacja – nim się logujesz.\n\nDaj znać, co działa, a co nie: w aplikacji Menu → Ustawienia → „Zgłoś problem lub pomysł”.\n\nZespół Nexo`,
-  };
-}
-
-async function copy(text: string) {
-  if (Platform.OS === 'web' && globalThis.navigator?.clipboard) await globalThis.navigator.clipboard.writeText(text).catch(() => undefined);
-  else await Share.share({ message: text }).catch(() => undefined);
-}
-
-/** Kod zaproszenia z gotowym mailem (wysyłka z własnej poczty) i kopiowaniem. */
-function InviteBox({ email, name, code }: { email: string | null; name: string | null; code: string }) {
-  const { subject, body } = inviteText(name, code);
-  return (
-    <View style={{ gap: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.accent, padding: space.md }}>
-      <T selectable style={{ fontFamily: font.bold, fontSize: 18, color: colors.accent, textAlign: 'center', letterSpacing: 1 }}>{code}</T>
-      <Row style={{ gap: space.sm }}>
-        {email ? <Button style={{ flex: 1 }} title="Wyślij mail" onPress={() => Linking.openURL(`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`)} /> : null}
-        <Button style={{ flex: 1 }} variant="secondary" title="Kopiuj" onPress={() => copy(body)} />
-      </Row>
-      <Meta>Kod jest jednorazowy. „Kopiuj” kopiuje gotową wiadomość z kodem i linkiem – wyślij ją testerowi (np. Messengerem).</Meta>
-    </View>
-  );
-}
-
-/** Zamknięte testy: czy można zakładać konta bez zaproszenia + kod dla kogoś spoza listy. */
+/** Zamknięte testy: czy można zakładać konta. */
 function Registration({ run }: { run: Run }) {
   const [open, setOpen] = useState<boolean | null>(null);
-  const [code, setCode] = useState<string | null>(null);
   useFocusEffect(useCallback(() => { api.registrationOpen().then(setOpen).catch(() => undefined); }, []));
   return (
     <GlassCard style={{ gap: space.sm }}>
       <T variant="label">Rejestracja</T>
       <ToggleRow
-        label={open ? 'Otwarta dla wszystkich' : 'Tylko z zaproszeniem'}
-        description={open ? 'Każdy może założyć konto.' : 'Nowe konto założy tylko osoba z kodem zaproszenia (zamknięte testy).'}
+        label={open ? 'Otwarta' : 'Zamknięta'}
+        description={open ? 'Każdy może założyć konto.' : 'Nikt nie założy nowego konta (zamknięte testy). Istniejące konta działają normalnie.'}
         value={!!open}
         disabled={open === null}
         onChange={(v) => run(async () => { await api.admin.setRegistrationOpen(v); setOpen(v); })}
       />
-      {!open ? <Button variant="secondary" title="Kod zaproszenia dla kogoś spoza listy" onPress={() => run(async () => setCode(await api.admin.createInvite()))} /> : null}
-      {code ? <InviteBox email={null} name={null} code={code} /> : null}
     </GlassCard>
   );
 }
@@ -396,7 +361,6 @@ function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
 
 function TesterCard({ item, run }: { item: TesterSignup; run: Run }) {
   const [notes, setNotes] = useState(item.notes ?? '');
-  const [code, setCode] = useState<string | null>(null);
   const dirty = notes !== (item.notes ?? '');
   return (
     <GlassCard style={{ gap: space.sm }}>
@@ -406,14 +370,6 @@ function TesterCard({ item, run }: { item: TesterSignup; run: Run }) {
       </Row>
       <Meta>{[item.device, item.city, timeAgo(item.createdAt)].filter(Boolean).join(' · ')}</Meta>
       {item.motivation ? <T variant="muted">„{item.motivation}”</T> : null}
-      {item.joined || item.invited ? <Row>{item.joined ? <Badge label="Ma konto" tone="success" /> : <Badge label="Ma kod zaproszenia" tone="accent" />}</Row> : null}
-      {code ? <InviteBox email={null} name={item.name} code={code} /> : (
-        <Button
-          title={item.invited ? 'Nowy kod zaproszenia' : 'Zaproś (kod do wysłania)'}
-          variant={item.invited ? 'secondary' : 'primary'}
-          onPress={() => run(async () => setCode(await api.admin.createInvite(item.id)))}
-        />
-      )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {TESTER_STATUSES.map((s) => (
           <Chip key={s.id} small label={s.label} selected={item.status === s.id} onPress={() => run(() => api.admin.setTesterStatus(item.id, s.id, notes))} />

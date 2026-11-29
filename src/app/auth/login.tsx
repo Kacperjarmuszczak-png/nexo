@@ -11,20 +11,18 @@ import { openOwnApp } from '../../lib/webManifest';
 
 /** Nowe konto (osobisty kod zamiast maila i hasła) albo logowanie tym kodem. */
 export default function Login() {
-  const { mode, zaproszenie } = useLocalSearchParams<{ mode?: string; zaproszenie?: string }>();
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
   const router = useRouter();
   const { refresh } = useSession();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const login = mode === 'login';
-  // Zamknięte testy: konto tylko z kodem zaproszenia (link z maila wypełnia go sam).
+  // Zamknięte testy: przy zamkniętej rejestracji nie da się założyć konta (przełącznik w panelu).
   const [open, setOpen] = useState<boolean | null>(null);
-  const [invite, setInvite] = useState(zaproszenie ?? '');
   useEffect(() => {
     if (!login) api.registrationOpen().then(setOpen).catch(() => setOpen(false));
   }, [login]);
-  const inviteValid = invite.replace(/[^a-z0-9]/gi, '').replace(/^zapr/i, '').length === 8;
   const valid = code.replace(/[^a-z0-9]/gi, '').replace(/^nexo/i, '').length === 12;
 
   const run = async (fn: () => Promise<void>) => {
@@ -40,7 +38,7 @@ export default function Login() {
   };
 
   const create = () => run(async () => {
-    const newCode = await api.createAccount(open ? undefined : invite.trim());
+    const newCode = await api.createAccount();
     router.replace({ pathname: '/auth/code', params: { code: newCode } });
   });
   const signIn = () => run(async () => {
@@ -53,22 +51,18 @@ export default function Login() {
     return (
       <Screen
         header="Nowe konto"
-        footer={<><Button title="Załóż konto" onPress={create} loading={busy || open === null} disabled={closed && !inviteValid} /><Button title="Mam już konto" variant="ghost" onPress={() => router.replace({ pathname: '/auth/login', params: { mode: 'login' } })} /></>}
+        footer={<>{!closed ? <Button title="Załóż konto" onPress={create} loading={busy || open === null} /> : <Button title="Zapisz się do testów" onPress={() => openOwnApp('/testy', router.push)} />}<Button title="Mam już konto" variant="ghost" onPress={() => router.replace({ pathname: '/auth/login', params: { mode: 'login' } })} /></>}
       >
         <Eyebrow>{closed ? 'Zamknięte testy' : 'Bez maila i hasła'}</Eyebrow>
         <T variant="title" accessibilityRole="header">Zaczynamy.</T>
         {closed ? (
+          <T variant="muted">Nexo jest teraz w zamkniętych testach – zakładanie kont jest wyłączone. Zapisz się do testów, a damy znać, gdy ruszy kolejna tura.</T>
+        ) : (
           <>
-            <T variant="muted">Nexo jest teraz w zamkniętych testach. Konto założysz z kodem zaproszenia – dostaniesz go mailem po zapisie do testów.</T>
-            <Field
-              label="Kod zaproszenia" value={invite} onChangeText={setInvite} autoCapitalize="characters" autoCorrect={false}
-              placeholder="ZAPR-XXXX-XXXX" maxLength={20} onSubmitEditing={() => inviteValid && create()}
-            />
-            <Button title="Nie masz kodu? Zapisz się do testów" variant="secondary" onPress={() => openOwnApp('/testy', router.push)} />
+            <T variant="muted">Konto nie wymaga e-maila ani numeru telefonu. Dostaniesz osobisty kod konta – nim zalogujesz się na innym urządzeniu.</T>
+            <T variant="muted">Kod pokażemy tylko raz. Zapisz go w bezpiecznym miejscu (np. w menedżerze haseł). Bez niego nie odzyskamy konta.</T>
           </>
-        ) : null}
-        <T variant="muted">Konto nie wymaga e-maila ani numeru telefonu. Dostaniesz osobisty kod konta – nim zalogujesz się na innym urządzeniu.</T>
-        <T variant="muted">Kod pokażemy tylko raz. Zapisz go w bezpiecznym miejscu (np. w menedżerze haseł). Bez niego nie odzyskamy konta.</T>
+        )}
         <ErrorText>{error}</ErrorText>
       </Screen>
     );
