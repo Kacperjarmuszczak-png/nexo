@@ -96,10 +96,10 @@ const MERGE = 0.22;
 const ON_GLASS = 'rgba(255,255,255,0.86)';
 
 /** Otwieranie: sprężyste, z lekkim przestrzeleniem (jak Dynamic Island). Zamykanie: szybkie, bez przestrzelenia. */
-// Wolno, żeby było widać zlewanie się i sprężynowanie (otwieranie ok. 1,1 s). Tłumienie przeliczone
+// Wolno, żeby było widać zlewanie się i sprężynowanie (otwieranie ok. 1 s). Tłumienie przeliczone
 // tak, by charakter ruchu został ten sam (to samo przestrzelenie).
-const OPEN = { damping: 7.2, stiffness: 37, mass: 1.1 };
-const CLOSE = { damping: 12.5, stiffness: 66, mass: 0.9, overshootClamping: true };
+const OPEN = { damping: 8, stiffness: 45.7, mass: 1.1 };
+const CLOSE = { damping: 13.9, stiffness: 81.5, mass: 0.9, overshootClamping: true };
 const PANEL_RADIUS = 30;
 
 function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string; pct: number; onClosed: () => void }) {
@@ -131,18 +131,39 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
   // Dwie fazy: 1) pigułka zlewa się z bańką w jedną kapsułę (prawa krawędź dochodzi do bańki, szkło
   // bańki rozpływa się w tym samym czasie – bez nachodzenia warstw), 2) kapsuła rośnie w wyspę.
   const groupW = rect.w + BUBBLE_GAP + BUBBLE;
+  // Zlewanie bez krawędzi: wspólna kapsuła (pigułka + szczelina + bańka) jest od początku pod spodem,
+  // a jej szkło i ramka przenikają się ze szkłem pigułki i bańki – nic nie przesuwa się przez szkło.
   const island = useAnimatedStyle(() => {
     const k = p.value;
-    const merge = Math.min(Math.max(k / MERGE, 0), 1);
-    const grow = (k - MERGE) / (1 - MERGE);
-    const w = k < MERGE ? rect.w + (groupW - rect.w) * merge : groupW + (targetW - groupW) * grow;
-    const g = Math.max(grow, 0);
+    // Ramka wspólnej kapsuły pojawia się dopiero w końcówce zlewania (gdy ramki pigułki i bańki już znikły).
+    const m = Math.min(Math.max((k / MERGE - 0.6) / 0.4, 0), 1);
+    const g = Math.max((k - MERGE) / (1 - MERGE), 0);
     return {
       top: rect.y,
-      left: rect.x + (targetX - rect.x) * Math.max(grow, 0),
-      width: w,
+      left: rect.x + (targetX - rect.x) * g,
+      width: groupW + (targetW - groupW) * g,
       height: rect.h + (targetH - rect.h) * g,
       borderRadius: rect.h / 2 + (PANEL_RADIUS - rect.h / 2) * Math.min(g, 1),
+      borderTopColor: `rgba(255,255,255,${0.55 * m})`,
+      borderBottomColor: `rgba(255,255,255,${0.38 * m})`,
+      borderLeftColor: `rgba(255,255,255,${0.28 * m})`,
+      borderRightColor: `rgba(255,255,255,${0.28 * m})`,
+    };
+  });
+  const islandGlass = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, MERGE], [0, 1], Extrapolation.CLAMP) }));
+  const rimOut = (k: number) => {
+    'worklet';
+    return interpolate(k, [0, MERGE * 0.4], [1, 0], Extrapolation.CLAMP);
+  };
+  // Ramka pigułki znika szybciej niż jej szkło – podczas przenikania nie widać cienkich krawędzi.
+  const pillGhost = useAnimatedStyle(() => {
+    const r = rimOut(p.value);
+    return {
+      opacity: interpolate(p.value, [0, MERGE], [1, 0], Extrapolation.CLAMP),
+      borderTopColor: `rgba(255,255,255,${0.55 * r})`,
+      borderBottomColor: `rgba(255,255,255,${0.38 * r})`,
+      borderLeftColor: `rgba(255,255,255,${0.28 * r})`,
+      borderRightColor: `rgba(255,255,255,${0.28 * r})`,
     };
   });
   const backdrop = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
@@ -170,8 +191,13 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
   // Szkło bańki rozpływa się dokładnie wtedy, gdy pigułka do niej dochodzi.
   const bubbleGlass = useAnimatedStyle(() => {
     const m = interpolate(p.value, [0, MERGE], [0, 1], Extrapolation.CLAMP);
+    const r = rimOut(p.value);
     return {
-      opacity: interpolate(p.value, [MERGE * 0.45, MERGE], [1, 0], Extrapolation.CLAMP),
+      opacity: interpolate(p.value, [0, MERGE], [1, 0], Extrapolation.CLAMP),
+      borderTopColor: `rgba(255,255,255,${0.55 * r})`,
+      borderBottomColor: `rgba(255,255,255,${0.38 * r})`,
+      borderLeftColor: `rgba(255,255,255,${0.28 * r})`,
+      borderRightColor: `rgba(255,255,255,${0.28 * r})`,
       transform: [{ translateX: -(BUBBLE_GAP + 10) * m }, { scaleX: 1 + 0.28 * m }, { scaleY: 1 - 0.08 * m }],
     };
   });
@@ -183,8 +209,14 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
       <Animated.View style={[styles.backdrop, backdrop]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="Zamknij menu" />
       </Animated.View>
-      <Animated.View style={[styles.island, island]}>
+      {/* Szkło zamkniętej pigułki – rozpływa się w szkle wspólnej kapsuły. */}
+      <Animated.View pointerEvents="none" style={[styles.ghost, { left: rect.x, top: rect.y, width: rect.w, height: rect.h, borderRadius: rect.h / 2 }, pillGhost]}>
         <GlassFill {...ISLAND_GLASS} />
+      </Animated.View>
+      <Animated.View style={[styles.island, island]}>
+        <Animated.View style={[StyleSheet.absoluteFill, islandGlass]}>
+          <GlassFill {...ISLAND_GLASS} />
+        </Animated.View>
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h }]}>
           <Wordmark size={24} />
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
@@ -240,7 +272,8 @@ const styles = StyleSheet.create({
   section: { fontFamily: font.semibold, fontSize: 16, color: colors.text, opacity: 0.88 },
   // Bardzo lekkie, neutralne przyciemnienie – strona pod wyspą zostaje widoczna.
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.12)' },
-  island: { position: 'absolute', overflow: 'hidden', ...glassRim },
+  island: { position: 'absolute', overflow: 'hidden', borderWidth: 1 },
+  ghost: { position: 'absolute', overflow: 'hidden', ...glassRim },
   islandHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.xl },
   // Szerokość z treści (bez ucinania) – pozycję liczymy z szerokości zmierzonej w zamkniętej pigułce.
   titleFly: { position: 'absolute', top: 0, bottom: 0, flexShrink: 0 },
