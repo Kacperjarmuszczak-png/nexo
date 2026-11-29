@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Przygotowuje eksport web (z EXPO_BASE_URL=/nexo) do GitHub Pages.
+"""Przygotowuje eksport web do publikacji (Cloudflare Pages; dawniej też GitHub Pages pod /nexo).
 
-Użycie: python3 scripts/prepare-pages.py dist /nexo            (GitHub Pages, wersja demo)
+Użycie: python3 scripts/prepare-pages.py dist /nexo            (podścieżka, np. dawne GitHub Pages)
         python3 scripts/prepare-pages.py dist / cloudflare       (Cloudflare Pages, prawdziwa wersja)
 - język, tytuł, kolor motywu i tło strony,
 - 404.html = index.html, żeby odświeżenie podstrony (np. /nexo/discover) otwierało aplikację,

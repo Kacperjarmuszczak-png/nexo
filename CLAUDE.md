@@ -1,16 +1,17 @@
 # Nexo
 
-Aplikacja randkowa (Expo / React Native). Dwie wersje strony:
-- **prawdziwa** – Cloudflare Pages (strona + API `functions/` → `server/app.ts`, baza D1 `DB`, zdjęcia R2 `ZDJECIA`),
-  buduje się sama z `master` (`npm run build:cloudflare`, katalog `dist`), tak jak strona fotograficzna;
-- **demo** – GitHub Pages (`.github/workflows/pages.yml`, dane tylko w przeglądarce): https://kacperjarmuszczak-png.github.io/nexo/
+Aplikacja randkowa (Expo / React Native). Strona: https://nexo-1sr.pages.dev (panel: /admin, zapis do testów: /testy).
+Cloudflare Pages (strona + API `functions/` → `server/app.ts`, baza D1 `DB`, zdjęcia R2 `ZDJECIA`),
+buduje się sama z `master` (`npm run build:cloudflare`, katalog `dist`), tak jak strona fotograficzna.
+Publiczną wersję demo na GitHub Pages usunięto 29.11.2026. Tryb demo (`EXPO_PUBLIC_DEMO_MODE`, `src/lib/api/demo.ts`)
+został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startuje w demo.
 
 ## Sposób pracy
 
 - Rozmowa **po polsku**. Komentarze i commity po polsku, w konwencji projektu.
 - **Zmiany od razu na `master` (decyzja właściciela 29.11.2026, tak jak na stronie fotograficznej):** gotową
   i sprawdzoną zmianę (`npx tsc --noEmit`, `npx jest`, wygląd w przeglądarce 393 × 852) commituj i wysyłaj na `master`
-  bez pytania – obie strony przebudowują się same w kilka minut.
+  bez pytania – strona przebudowuje się sama w 1–2 minuty.
 - Podagenci do lekkiej pracy: tańszy model (ustawione w `.claude/settings.json`).
 
 ## Backend (Cloudflare)

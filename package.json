@@ -11,7 +11,6 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "export:web": "expo export --platform web",
-    "build:demo": "expo export --platform web --output-dir dist && python3 scripts/build-web-demo.py dist dist-demo",
     "build:cloudflare": "EXPO_PUBLIC_DEMO_MODE=0 expo export --platform web --output-dir dist && python3 scripts/prepare-pages.py dist / cloudflare"
   },
   "dependencies": {

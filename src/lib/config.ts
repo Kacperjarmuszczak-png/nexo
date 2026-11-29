@@ -1,6 +1,6 @@
 /**
  * Tryb pracy aplikacji:
- * - demo (domyślnie, np. GitHub Pages): wszystko w pamięci przeglądarki, bez serwera,
+ * - demo (domyślnie, do pracy lokalnej i testów): wszystko w pamięci przeglądarki, bez serwera,
  * - EXPO_PUBLIC_DEMO_MODE=0: prawdziwe API na Cloudflare (server/app.ts) pod EXPO_PUBLIC_API_URL
  *   (pusty = ta sama domena co strona, tak buduje się wersja na Cloudflare Pages).
  */
