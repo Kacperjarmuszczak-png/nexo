@@ -199,3 +199,30 @@ describe('ranking a karencja nowych kont', () => {
     expect(rankCandidates(me, neutralModel(toVector(mid)), pool, { now }).map((r) => r.id)).toEqual([old.id]);
   });
 });
+
+describe('profile przykładowe bez końca', () => {
+  const { generatedProfile, nextPracticeProfiles, trainingProfileById } = require('../supabase/functions/_shared/matching/index.ts');
+
+  test('wygenerowany profil jest powtarzalny i odtwarzalny z samego id', () => {
+    const p = generatedProfile('kobieta', 7);
+    expect(p.id).toBe('g-k7');
+    expect(generatedProfile('kobieta', 7)).toEqual(p);
+    expect(trainingProfileById('g-k7')).toEqual(p);
+    expect(() => toVector(p.answers)).not.toThrow();
+    expect(p.age).toBeGreaterThanOrEqual(20);
+  });
+
+  test('po wyczerpaniu bazowych profili dalej podsuwa nowe – bez powtórek i tylko szukanej płci', () => {
+    const seen = new Set<string>();
+    for (let round = 0; round < 5; round++) {
+      const batch = nextPracticeProfiles(['mezczyzna'], seen, 15, round);
+      expect(batch).toHaveLength(15);
+      for (const p of batch) {
+        expect(p.gender).toBe('mezczyzna');
+        expect(seen.has(p.id)).toBe(false);
+        seen.add(p.id);
+      }
+    }
+    expect(seen.size).toBe(75);
+  });
+});
