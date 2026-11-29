@@ -40,6 +40,10 @@ manifest = {
     ],
 }
 (out / 'manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
+# Osobna aplikacja panelu (jak „JKF Panel” na stronie fotograficznej): ikona dodana z /admin otwiera od razu panel.
+panel = {**manifest, 'id': f'{base}/admin', 'name': 'Nexo Panel', 'short_name': 'Nexo Panel',
+         'description': 'Panel moderatora Nexo', 'start_url': f'{base}/admin', 'scope': f'{base}/admin'}
+(out / 'manifest-panel.webmanifest').write_text(json.dumps(panel, ensure_ascii=False, indent=2), encoding='utf-8')
 # Expo zapisuje czcionki i ikony w dist/assets/node_modules/..., a Cloudflare Pages przy publikacji POMIJA
 # foldery o nazwie node_modules – bez czcionek aplikacja zostaje na samym tle. Przenosimy je do assets/nm
 # i poprawiamy adresy w plikach strony (na GitHub Pages też działa).
@@ -102,6 +106,13 @@ extra = (
 )
 html = html.replace('</head>', extra, 1)
 index.write_text(html, encoding='utf-8')
+# /admin: ta sama aplikacja, ale z manifestem panelu i nazwą „Nexo Panel” na ekranie początkowym
+# (Cloudflare Pages podaje admin.html pod adresem /admin).
+(out / 'admin.html').write_text(
+    html.replace('manifest.webmanifest', 'manifest-panel.webmanifest')
+        .replace('<meta name="apple-mobile-web-app-title" content="Nexo" />', '<meta name="apple-mobile-web-app-title" content="Nexo Panel" />')
+        .replace('<title>Nexo – Ktoś, kto ma podobnie.</title>', '<title>Nexo Panel</title>'),
+    encoding='utf-8')
 if cloudflare:
     # Cloudflare Pages bez 404.html sam podaje index.html dla nieznanych adresów (np. /admin) – z kodem 200.
     pass

@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, Share, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
@@ -18,7 +18,29 @@ const ACCOUNT_LABEL: Record<string, string> = { onboarding: 'rejestracja', activ
 const PLATFORM_LABEL = Object.fromEntries(TESTER_PLATFORMS.map((p) => [p.id, p.label])) as Record<string, string>;
 
 /** Panel moderatora: zgłoszenia osób, problemy i pomysły, nabór testerów. */
+/**
+ * Na webie: gdy panel otwarto z menu (bez przeładowania strony), podmieniamy manifest i nazwę,
+ * żeby „Do ekranu początkowego” dodało ikonę „Nexo Panel” otwierającą od razu panel.
+ */
+function usePanelManifest() {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    const title = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
+    const before = { href: link?.getAttribute('href'), title: title?.content, doc: document.title };
+    if (link && before.href) link.setAttribute('href', before.href.replace(/manifest(-panel)?\.webmanifest/, 'manifest-panel.webmanifest'));
+    if (title) title.content = 'Nexo Panel';
+    document.title = 'Nexo Panel';
+    return () => {
+      if (link && before.href) link.setAttribute('href', before.href.replace('manifest-panel.webmanifest', 'manifest.webmanifest'));
+      if (title && before.title) title.content = before.title === 'Nexo Panel' ? 'Nexo' : before.title;
+      document.title = before.doc === 'Nexo Panel' ? 'Nexo – Ktoś, kto ma podobnie.' : before.doc;
+    };
+  }, []);
+}
+
 export default function Admin() {
+  usePanelManifest();
   const router = useRouter();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [tab, setTab] = useState<Tab>('moderacja');
