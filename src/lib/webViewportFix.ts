@@ -5,6 +5,33 @@ import { Platform } from 'react-native';
  * żeby zrobić miejsce na klawiaturę – i po jej schowaniu często nie wraca. Wtedy górna pigułka chowa się
  * pod Dynamic Island, a dolny pasek „wisi” za wysoko. Tutaj przywracamy stronę na miejsce.
  */
+export function isStandaloneApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true;
+}
+
+/** Wysokość ekranu w CSS px w bieżącej orientacji (iOS podaje screen zawsze dla pionu). */
+export function screenHeight(): number {
+  const portrait = window.matchMedia?.('(orientation: portrait)').matches ?? window.innerHeight >= window.innerWidth;
+  const { width, height } = window.screen;
+  return portrait ? Math.max(width, height) : Math.min(width, height);
+}
+
+/**
+ * iOS 26: aplikacja z ekranu początkowego dostaje okno niższe o pasek statusu. CSS (100lvh na <html>,
+ * patrz scripts/prepare-pages.py) zwykle to naprawia; gdyby <html> nadal był niższy niż ekran,
+ * a różnica wygląda na ten błąd (do 120 px), ustawiamy wysokość <html> wprost.
+ */
+function stretchStandalone() {
+  if (!isStandaloneApp()) return;
+  const html = document.documentElement;
+  html.style.height = '';
+  const full = screenHeight();
+  const current = html.getBoundingClientRect().height;
+  const gap = full - current;
+  if (gap > 1 && gap <= 120 && full - window.innerHeight > 1) html.style.height = `${full}px`;
+}
+
 export function installWebViewportFix(): () => void {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return () => undefined;
 
@@ -28,6 +55,7 @@ export function installWebViewportFix(): () => void {
       body.bottom = 'auto';
     } else {
       body.top = body.height = body.bottom = '';
+      stretchStandalone();
     }
   };
   // Klawiatura schowana (pole straciło fokus) albo zmiana rozmiaru widoku bez pisania → wracamy na górę.

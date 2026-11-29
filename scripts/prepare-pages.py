@@ -56,12 +56,18 @@ extra = (
     '      /* Strona nie może się przewijać jako całość (iOS podsuwa ją przy klawiaturze i nie wraca). */\n'
     '      html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }\n'
     # iOS 26 (błąd WebKit 301108): aplikacja z ekranu początkowego dostaje okno niższe o pasek statusu
-    # i pod paskiem zakładek zostaje pusty pas. Rozciąganie body skryptem nie pomaga (iOS i tak je ucina),
-    # działa dopiero powiększenie samego <html>; body wypełnia <html>. Limit 100lvh – inne systemy bez zmian.
-    '      @media (display-mode: standalone) {\n'
-    '        html { bottom: auto; height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }\n'
-    '        body { position: absolute; }\n'
-    '      }</style>\n'
+    # (~59 pt) i pod paskiem zakładek zostaje pusty pas. Elementy position: fixed iOS ucina na tej krótkiej
+    # krawędzi – dlatego w trybie aplikacji <html> i <body> NIE są fixed, a <html> ma wysokość 100lvh
+    # (jedyna jednostka liczona od pełnego ekranu), najwyżej o wcięcie u góry więcej niż okno.
+    # Klasę nexo-sa ustawia skrypt niżej (navigator.standalone), gdyby media query nie zadziałało.
+    # Zapasowo src/lib/webViewportFix.ts mierzy wysokość i w razie potrzeby ustawia ją wprost.
+    '      @media (display-mode: standalone), (display-mode: fullscreen) {\n'
+    '        html { position: static; height: 100%; height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }\n'
+    '        body { position: relative; inset: auto; height: 100%; }\n'
+    '      }\n'
+    '      html.nexo-sa { position: static; height: 100%; height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }\n'
+    '      html.nexo-sa body { position: relative; inset: auto; height: 100%; }</style>\n'
+    '    <script>if (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("nexo-sa");</script>\n'
     '  </head>'
 )
 html = html.replace('</head>', extra, 1)

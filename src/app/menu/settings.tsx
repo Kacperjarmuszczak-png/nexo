@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
+import { ScreenDiagnostics } from '../../components/ScreenDiagnostics';
 import { T } from '../../components/Text';
 import { ErrorText, Footer, Screen, ToggleRow } from '../../components/ui';
 import { api, toNexoError } from '../../lib/api';
@@ -77,6 +78,7 @@ export default function Settings() {
       <Button title="Usuń konto na zawsze" variant="danger" onPress={deleteAccount} />
       <T variant="small">Jeśli znaleźliście się w Nexo, możecie usunąć konta razem – w rozmowie wybierz ⋯ → „Znaleźliśmy się”.</T>
       <Button title="Wróć" variant="ghost" onPress={() => router.back()} />
+      <ScreenDiagnostics />
       <Footer />
     </Screen>
   );
