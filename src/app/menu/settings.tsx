@@ -9,6 +9,7 @@ import { ErrorText, Footer, Screen, ToggleRow } from '../../components/ui';
 import { api, toNexoError } from '../../lib/api';
 import { requestPushToken } from '../../lib/push';
 import { useSession } from '../../lib/session';
+import { openOwnApp } from '../../lib/webManifest';
 import { space } from '../../theme/tokens';
 
 function ask(title: string, message: string, ok: string, onOk: () => void) {
@@ -92,8 +93,8 @@ export default function Settings() {
       <GlassCard style={{ gap: space.sm }}>
         <T variant="label">Pomoc i testy</T>
         <Button title="Zgłoś problem lub pomysł" variant="secondary" onPress={() => router.push('/menu/feedback')} />
-        <Button title="Zapisz się do testów" variant="secondary" onPress={() => router.push('/testy')} />
-        {moderator ? <Button title="Panel moderatora" variant="secondary" onPress={() => router.push('/admin')} /> : null}
+        <Button title="Zapisz się do testów" variant="secondary" onPress={() => openOwnApp('/testy', router.push)} />
+        {moderator ? <Button title="Panel moderatora" variant="secondary" onPress={() => openOwnApp('/admin', router.push)} /> : null}
       </GlassCard>
       <ErrorText>{error}</ErrorText>
       <Button title="Wyloguj" variant="secondary" onPress={async () => { await api.signOut(); await refresh(); router.replace('/'); }} />

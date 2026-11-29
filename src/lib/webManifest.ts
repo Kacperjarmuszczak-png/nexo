@@ -22,3 +22,15 @@ export function useOwnManifest(file: 'panel' | 'testy', title: string) {
     };
   }, [file, title]);
 }
+
+/**
+ * Przejście do ekranu z własną ikoną (/testy, /admin). Na webie pełne wczytanie adresu: iPhone czyta manifest
+ * tylko przy wczytaniu strony, więc bez tego „Do ekranu początkowego” dodałoby ikonę głównej aplikacji.
+ */
+export function openOwnApp(path: '/testy' | '/admin', push: (p: '/testy' | '/admin') => void) {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.location.assign(path);
+    return;
+  }
+  push(path);
+}

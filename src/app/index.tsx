@@ -8,6 +8,7 @@ import { Footer, Screen } from '../components/ui';
 import { DEMO_MODE } from '../lib/config';
 import { routeFor } from '../lib/routing';
 import { useSession } from '../lib/session';
+import { openOwnApp } from '../lib/webManifest';
 import { colors, font, space } from '../theme/tokens';
 
 /** 1. Start: RANDKI, monogram 2×2, „Ktoś, kto ma podobnie.” */
@@ -33,7 +34,7 @@ export default function Start() {
         <>
           <Button title="Zaczynamy" onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'signup' } })} />
           <Button title="Mam już konto" variant="secondary" onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'login' } })} />
-          <Button title="Zapisz się do testów" variant="ghost" onPress={() => router.push('/testy')} />
+          <Button title="Zapisz się do testów" variant="ghost" onPress={() => openOwnApp('/testy', router.push)} />
           {DEMO_MODE ? <T variant="small" style={{ textAlign: 'center', color: colors.accent2 }}>Wersja demo · dane tylko na tym urządzeniu</T> : null}
           <Footer />
         </>
