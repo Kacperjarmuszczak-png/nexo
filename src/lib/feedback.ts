@@ -23,6 +23,13 @@ export const TESTER_PLATFORMS: { id: TesterPlatform; label: string }[] = [
   { id: 'web', label: 'Przeglądarka' },
 ];
 
+/** Pole urządzenia zależne od platformy (wymagane przy zapisie do testów). */
+export const DEVICE_FIELD: Record<TesterPlatform, { label: string; placeholder: string }> = {
+  ios: { label: 'Model iPhone’a', placeholder: 'np. iPhone 13' },
+  android: { label: 'Model telefonu', placeholder: 'np. Samsung Galaxy S23' },
+  web: { label: 'Nazwa przeglądarki', placeholder: 'np. Chrome, Safari, Firefox' },
+};
+
 export const TESTER_STATUSES: { id: TesterStatus; label: string }[] = [
   { id: 'nowy', label: 'Nowy' },
   { id: 'zaproszony', label: 'Zaproszony' },

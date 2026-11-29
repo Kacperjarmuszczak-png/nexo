@@ -522,6 +522,7 @@ const rawDemoApi: NexoApi = {
     if (!x.consent) fail('NEXO_CONSENT_REQUIRED');
     const email = x.email.trim().toLowerCase();
     if (!EMAIL_RE.test(email)) fail('NEXO_INVALID_EMAIL');
+    if (!x.device.trim()) fail('NEXO_DEVICE_REQUIRED');
     if (s.testers.some((t) => t.email === email)) return;
     const id = Math.max(0, ...s.testers.map((t) => t.id)) + 1;
     s.testers.unshift({

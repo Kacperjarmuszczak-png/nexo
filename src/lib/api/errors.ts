@@ -37,6 +37,7 @@ const MESSAGES: Record<string, string> = {
   NEXO_CONFIRM_REQUIRED: 'Przepisz dokładnie zdanie potwierdzające.',
   NEXO_INVITE_REQUIRED: 'Nexo jest teraz w zamkniętych testach – konto założysz z kodem zaproszenia.',
   NEXO_INVITE_INVALID: 'Ten kod zaproszenia nie działa (zły albo już użyty). Sprawdź go albo poproś o nowy.',
+  NEXO_DEVICE_REQUIRED: 'Podaj model telefonu albo nazwę przeglądarki.',
   NEXO_QUEUE_ITEM_NOT_OPEN: 'Ta sprawa została już rozpatrzona.',
 };
 

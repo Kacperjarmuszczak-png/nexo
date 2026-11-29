@@ -836,6 +836,8 @@ route('POST', '/api/testy', async (ctx) => {
   const email = String(b.email ?? '').trim().toLowerCase();
   if (!EMAIL_RE.test(email) || email.length > 200) fail('NEXO_INVALID_EMAIL');
   if (!['ios', 'android', 'web'].includes(String(b.platform))) fail('NEXO_INVALID_PLATFORM');
+  // model telefonu (iPhone / Android) albo nazwa przeglądarki – wymagane
+  if (!String(b.device ?? '').trim()) fail('NEXO_DEVICE_REQUIRED');
   if (await tooMany(db, ip, 'testy', 10, 3600, ctx.now)) fail('NEXO_SIGNUP_LIMIT', 429);
   await recordAttempt(db, ip, 'testy', ctx.now);
   const s = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n) || null;

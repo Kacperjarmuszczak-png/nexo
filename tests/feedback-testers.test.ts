@@ -26,7 +26,7 @@ describe('zgłoszenia i testerzy (demo)', () => {
 
   it('zapis testera: bez duplikatów, wymaga zgody i poprawnego e-maila', async () => {
     const api = loadDemo();
-    const base = { name: 'Ala', platform: 'ios' as const, device: '', city: '', motivation: '', consent: true };
+    const base = { name: 'Ala', platform: 'ios' as const, device: 'iPhone 13', city: '', motivation: '', consent: true };
     const before = (await api.admin.listTesters()).length;
     await api.signupTester({ ...base, email: 'Nowa@Example.com' });
     await api.signupTester({ ...base, email: 'nowa@example.com', platform: 'android' });
@@ -35,6 +35,7 @@ describe('zgłoszenia i testerzy (demo)', () => {
     expect(list[0]).toMatchObject({ email: 'nowa@example.com', platform: 'ios', status: 'nowy' });
     await expect(api.signupTester({ ...base, email: 'zly' })).rejects.toMatchObject({ code: 'NEXO_INVALID_EMAIL' });
     await expect(api.signupTester({ ...base, email: 'a@b.pl', consent: false })).rejects.toMatchObject({ code: 'NEXO_CONSENT_REQUIRED' });
+    await expect(api.signupTester({ ...base, email: 'c@d.pl', device: ' ' })).rejects.toMatchObject({ code: 'NEXO_DEVICE_REQUIRED' });
   });
 
   it('rozpatrzona sprawa moderacji nie może być rozpatrzona drugi raz', async () => {

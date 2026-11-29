@@ -6,7 +6,7 @@ import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
 import { Checkbox, Chip, ErrorText, Field, Footer, Screen } from '../components/ui';
 import { api, toNexoError, type TesterPlatform } from '../lib/api';
-import { TESTER_PLATFORMS } from '../lib/feedback';
+import { DEVICE_FIELD, TESTER_PLATFORMS } from '../lib/feedback';
 import { useOwnManifest } from '../lib/webManifest';
 import { colors, space } from '../theme/tokens';
 
@@ -27,7 +27,7 @@ export default function Testers() {
   const [done, setDone] = useState(false);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  const ready = email.includes('@') && platform && adult && consent;
+  const ready = email.includes('@') && platform && device.trim().length > 0 && adult && consent;
 
   const send = async () => {
     if (!platform) return;
@@ -68,7 +68,9 @@ export default function Testers() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {TESTER_PLATFORMS.map((p) => <Chip key={p.id} small label={p.label} selected={platform === p.id} onPress={() => setPlatform(p.id)} />)}
         </View>
-        <Field label="Model telefonu (opcjonalnie)" maxLength={80} value={device} onChangeText={setDevice} placeholder="np. iPhone 13" />
+        {platform ? (
+          <Field label={DEVICE_FIELD[platform].label} maxLength={80} value={device} onChangeText={setDevice} placeholder={DEVICE_FIELD[platform].placeholder} />
+        ) : null}
         <Field label="Miasto (opcjonalnie)" maxLength={60} value={city} onChangeText={setCity} />
         <Field label="Dlaczego chcesz testować? (opcjonalnie)" multiline maxLength={1000} value={motivation} onChangeText={setMotivation} />
       </GlassCard>
