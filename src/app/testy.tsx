@@ -7,10 +7,12 @@ import { T } from '../components/Text';
 import { Checkbox, Chip, ErrorText, Field, Footer, Screen } from '../components/ui';
 import { api, toNexoError, type TesterPlatform } from '../lib/api';
 import { TESTER_PLATFORMS } from '../lib/feedback';
+import { useOwnManifest } from '../lib/webManifest';
 import { colors, space } from '../theme/tokens';
 
 /** Nabór testerów – publiczny formularz, bez zakładania konta. */
 export default function Testers() {
+  useOwnManifest('testy', 'Nexo Testy');
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
