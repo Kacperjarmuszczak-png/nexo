@@ -42,6 +42,9 @@ const MESSAGES: Record<string, string> = {
   NEXO_TOO_MANY_PHOTOS: 'Do zgłoszenia można dołączyć najwyżej 3 zdjęcia.',
   NEXO_TESTER_UNKNOWN: 'Nie znamy tego zapisu na tym urządzeniu. Zapisz się do testów jeszcze raz.',
   NEXO_TESTER_REQUIRED: 'Zgłoszenia przyjmujemy od testerów. Zapisz się do testów, a potem wyślij zgłoszenie.',
+  NEXO_PASSWORD_SHORT: 'Hasło musi mieć co najmniej 6 znaków.',
+  NEXO_TESTER_EXISTS: 'Ktoś o tym imieniu ma już takie hasło – jeśli to Ty, wejdź imieniem i hasłem.',
+  NEXO_TESTER_LOGIN: 'Nie pasuje imię albo hasło.',
   NEXO_QUEUE_ITEM_NOT_OPEN: 'Ta sprawa została już rozpatrzona.',
 };
 

@@ -71,8 +71,13 @@ SCHEMA.push(`CREATE TABLE IF NOT EXISTS tester_messages (id INTEGER PRIMARY KEY 
   body TEXT NOT NULL, access_code TEXT, read_by_admin INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`);
 SCHEMA.push('CREATE INDEX IF NOT EXISTS ix_tester_messages ON tester_messages (tester_id, id)');
 
+// 29.11.2026: sesje testerów (wejście imieniem i hasłem na kolejnych urządzeniach)
+SCHEMA.push('CREATE TABLE IF NOT EXISTS tester_sessions (token_hash TEXT PRIMARY KEY, tester_id INTEGER NOT NULL, created_at TEXT NOT NULL)');
+
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
+  // 29.11.2026: hasło testera (PBKDF2 z solą i pieprzem)
+  'ALTER TABLE testers ADD COLUMN password_hash TEXT',
   // 29.11.2026: zgłoszenia tylko od testerów – kto wysłał (osoba z zapisów)
   'ALTER TABLE feedback ADD COLUMN tester_id INTEGER',
   // 29.11.2026: przepustka testera do czatu (HMAC losowego tokenu z jego urządzenia)

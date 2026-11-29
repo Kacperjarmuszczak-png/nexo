@@ -27,6 +27,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Czat z testerem (29.11.2026):** po zapisie strona `/testy` pokazuje rozmowę z Nexo (przepustka `X-Tester-Token` w pamięci
   urządzenia, w bazie HMAC `testers.token_hash`; tabela `tester_messages`). W panelu przy osobie „Czat” i „Wyślij kod dostępu na czat”
   – tester widzi kartę z kodem i „Załóż konto”. Zapisy sprzed czatu: kod do wysłania np. Messengerem.
+- **Hasło testera (29.11.2026):** wymagane przy zapisie (min. 6 znaków; PBKDF2 10 000 iteracji + sól + pieprz `CODE_PEPPER`,
+  `testers.password_hash`). Imieniem i hasłem wejście do czatu na innym urządzeniu (`/api/tester/wejdz`, tabela `tester_sessions`,
+  8 złych prób = 15 min blokady); w czacie można ustawić/zmienić hasło.
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
   na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.

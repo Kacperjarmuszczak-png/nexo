@@ -525,6 +525,9 @@ const rawDemoApi: NexoApi = {
     return null;
   },
   async testerSend() {},
+  async testerLogin() {},
+  async testerSetPassword() {},
+  async testerLogout() {},
   async signupTester(x) {
     await wait();
     if (!x.consent) fail('NEXO_CONSENT_REQUIRED');

@@ -18,6 +18,10 @@ export default function Testers() {
   const report = <Button title="Zgłoś problem lub pomysł" variant="secondary" onPress={() => router.push('/menu/feedback')} />;
   useOwnManifest('testy', 'Nexo Testy');
   const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  // wejście do istniejącego zapisu (inne urządzenie)
+  const [loginMode, setLoginMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
   const [platform, setPlatform] = useState<TesterPlatform | null>(null);
   const [device, setDevice] = useState('');
   const [city, setCity] = useState('');
@@ -42,14 +46,14 @@ export default function Testers() {
     return () => clearInterval(timer);
   }, [loadChat, done]);
 
-  const ready = name.trim().length > 0 && platform && device.trim().length > 0 && adult && consent;
+  const ready = name.trim().length > 0 && password.length >= 6 && platform && device.trim().length > 0 && adult && consent;
 
   const send = async () => {
     if (!platform) return;
     setError(null);
     setBusy(true);
     try {
-      await api.signupTester({ name, platform, device, city, motivation, consent: consent && adult });
+      await api.signupTester({ name, password, platform, device, city, motivation, consent: consent && adult });
       setDone(true);
       await loadChat();
     } catch (e) {
@@ -70,6 +74,47 @@ export default function Testers() {
           joined={chat.joined}
           onCreateAccount={(code) => router.push({ pathname: '/auth/login', params: { mode: 'signup', kod: code } })}
         />
+        {!chat.hasPassword ? (
+          <GlassCard style={{ gap: space.sm }}>
+            <T variant="label">Ustaw hasło</T>
+            <T variant="small">Z hasłem wejdziesz do tego czatu na innym telefonie (imię + hasło).</T>
+            <Field label="Nowe hasło (min. 6 znaków)" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={newPassword} onChangeText={setNewPassword} />
+            <Button title="Zapisz hasło" variant="secondary" disabled={newPassword.length < 6} onPress={async () => { try { await api.testerSetPassword(newPassword); setNewPassword(''); await loadChat(); } catch (e) { setError(toNexoError(e).message); } }} />
+            <ErrorText>{error}</ErrorText>
+          </GlassCard>
+        ) : null}
+        <Button title="Wyloguj z czatu na tym urządzeniu" variant="ghost" onPress={async () => { await api.testerLogout(); setChat(null); setDone(false); }} />
+      </Screen>
+    );
+  }
+
+  const login = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.testerLogin(name.trim(), password);
+      await loadChat();
+    } catch (e) {
+      setError(toNexoError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!chat && loginMode) {
+    return (
+      <Screen
+        header="Testy"
+        menu={false}
+        footer={<><Button title="Wejdź" loading={busy} disabled={!name.trim() || password.length < 6} onPress={login} /><Button title="Nie mam zapisu – zapisz mnie" variant="ghost" onPress={() => { setLoginMode(false); setError(null); }} /></>}
+      >
+        <T variant="title" accessibilityRole="header">Masz już zapis?</T>
+        <T variant="muted">Wpisz imię i hasło z zapisu do testów – wejdziesz do swojego czatu z kodem dostępu.</T>
+        <GlassCard style={{ gap: space.md }}>
+          <Field label="Imię" maxLength={60} value={name} onChangeText={setName} autoComplete="given-name" />
+          <Field label="Hasło" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" maxLength={100} value={password} onChangeText={setPassword} onSubmitEditing={login} />
+        </GlassCard>
+        <ErrorText>{error}</ErrorText>
       </Screen>
     );
   }
@@ -95,6 +140,7 @@ export default function Testers() {
       <T variant="muted">Przed startem (1 kwietnia 2027) szukamy osób 18–35, które sprawdzą Nexo na swoim telefonie i powiedzą szczerze, co działa, a co nie.</T>
       <GlassCard style={{ gap: space.md }}>
         <Field label="Imię" maxLength={60} value={name} onChangeText={setName} autoComplete="given-name" />
+        <Field label="Hasło (min. 6 znaków)" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={password} onChangeText={setPassword} hint="Imieniem i hasłem wejdziesz do swojego czatu na innym telefonie." />
         <T variant="label">Na czym testujesz</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {TESTER_PLATFORMS.map((p) => <Chip key={p.id} small label={p.label} selected={platform === p.id} onPress={() => setPlatform(p.id)} />)}
@@ -112,6 +158,7 @@ export default function Testers() {
         </Checkbox>
       </GlassCard>
       <ErrorText>{error}</ErrorText>
+      <Button title="Masz już zapis? Wejdź imieniem i hasłem" variant="ghost" onPress={() => { setLoginMode(true); setError(null); }} />
     </Screen>
   );
 }

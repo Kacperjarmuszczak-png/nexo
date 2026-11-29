@@ -24,7 +24,7 @@ import {
 import { ensureSchema, USER_TABLES } from './db';
 import {
   ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
-  newAccessCode, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
+  checkPassword, hashPassword, newAccessCode, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
 } from './lib';
 import type { Ctx, D1Database, Env } from './types';
 
@@ -818,10 +818,8 @@ route('POST', '/api/zgloszenie', async (ctx) => {
   const uid = await sessionUser(ctx);
   const ip = clientIp(ctx.request);
   // Zgłoszenia tylko od testerów: osoba zapisana do testów (przepustka z zapisu) albo zalogowana w aplikacji.
-  const testerToken = ctx.request.headers.get('X-Tester-Token') ?? '';
-  const tester = testerToken
-    ? await db.prepare('SELECT id FROM testers WHERE token_hash = ?').bind(await hmac(ctx.env.CODE_PEPPER, `t:${testerToken}`)).first<{ id: number }>()
-    : null;
+  const testerId = await testerFromToken(ctx);
+  const tester = testerId ? { id: testerId } : null;
   if (!uid && !tester) fail('NEXO_TESTER_REQUIRED', 403);
   if (await tooMany(db, ip, 'zgloszenie', 10, 86400, ctx.now)) fail('NEXO_FEEDBACK_LIMIT', 429);
   const b = await body<{ kind?: string; message?: string; contactEmail?: string; platform?: string; appVersion?: string }>(ctx.request);
@@ -876,21 +874,26 @@ route('GET', '/api/zgloszenie-zdjecie', async (ctx) => {
 route('POST', '/api/testy', async (ctx) => {
   const db = ctx.env.DB;
   const ip = clientIp(ctx.request);
-  const b = await body<{ name?: string; platform?: string; device?: string; city?: string; motivation?: string; consent?: boolean }>(ctx.request);
+  const b = await body<{ name?: string; platform?: string; device?: string; city?: string; motivation?: string; consent?: boolean; password?: string }>(ctx.request);
   if (!b.consent) fail('NEXO_CONSENT_REQUIRED');
   const name = String(b.name ?? '').trim().slice(0, 60);
   if (!name) fail('NEXO_NAME_REQUIRED');
   if (!['ios', 'android', 'web'].includes(String(b.platform))) fail('NEXO_INVALID_PLATFORM');
   // model telefonu (iPhone / Android) albo nazwa przeglądarki – wymagane
   if (!String(b.device ?? '').trim()) fail('NEXO_DEVICE_REQUIRED');
+  // hasło – do wejścia imieniem i hasłem na innym urządzeniu
+  const password = String(b.password ?? '');
+  if (password.length < 6 || password.length > 100) fail('NEXO_PASSWORD_SHORT');
+  const { results: same } = await db.prepare('SELECT password_hash FROM testers WHERE lower(name) = lower(?)').bind(name).all<{ password_hash: string | null }>();
+  for (const x of same) if (await checkPassword(ctx.env.CODE_PEPPER, password, x.password_hash)) fail('NEXO_TESTER_EXISTS');
   // bez e-maila nie wykryjemy powtórek – chroni limit zapisów z jednego adresu
   if (await tooMany(db, ip, 'testy', 5, 3600, ctx.now)) fail('NEXO_SIGNUP_LIMIT', 429);
   await recordAttempt(db, ip, 'testy', ctx.now);
   const s = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n) || null;
   // przepustka do czatu z Tobą (zapamiętana tylko na urządzeniu testera; w bazie HMAC)
   const token = randomToken();
-  const res = await db.prepare('INSERT INTO testers (name, platform, device, city, motivation, token_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(name, b.platform, s(b.device, 80), s(b.city, 60), s(b.motivation, 1000), await hmac(ctx.env.CODE_PEPPER, `t:${token}`), ctx.now.toISOString()).run();
+  const res = await db.prepare('INSERT INTO testers (name, platform, device, city, motivation, token_hash, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(name, b.platform, s(b.device, 80), s(b.city, 60), s(b.motivation, 1000), await hmac(ctx.env.CODE_PEPPER, `t:${token}`), await hashPassword(ctx.env.CODE_PEPPER, password), ctx.now.toISOString()).run();
   const testerId = res.meta?.last_row_id ?? 0;
   await db.prepare("INSERT INTO tester_messages (tester_id, sender, body, read_by_admin, created_at) VALUES (?, 'admin', ?, 1, ?)")
     .bind(testerId, `Cześć ${name}! Dzięki za zapis do testów Nexo. Tutaj dostaniesz kod dostępu, gdy ruszy Twoja tura. Możesz też pisać do nas w sprawie testów.`, ctx.now.toISOString()).run();
@@ -905,10 +908,20 @@ type TesterMsgRow = { id: number; sender: string; body: string; access_code: str
 const msgOut = (r: TesterMsgRow) => ({ id: r.id, from: r.sender, body: r.body, accessCode: r.access_code, createdAt: r.created_at });
 
 async function requireTester(ctx: Ctx) {
-  const token = ctx.request.headers.get('X-Tester-Token') ?? '';
-  const row = token ? await ctx.env.DB.prepare('SELECT id, name, status FROM testers WHERE token_hash = ?').bind(await hmac(ctx.env.CODE_PEPPER, `t:${token}`)).first<{ id: number; name: string; status: string }>() : null;
+  const id = await testerFromToken(ctx);
+  const row = id ? await ctx.env.DB.prepare('SELECT id, name, status, password_hash FROM testers WHERE id = ?').bind(id).first<{ id: number; name: string; status: string; password_hash: string | null }>() : null;
   if (!row) fail('NEXO_TESTER_UNKNOWN', 401);
   return row!;
+}
+/** Tester z przepustki: z zapisu na tym urządzeniu (testers.token_hash) albo z logowania hasłem (tester_sessions). */
+async function testerFromToken(ctx: Ctx): Promise<number | null> {
+  const token = ctx.request.headers.get('X-Tester-Token') ?? '';
+  if (!token) return null;
+  const h = await hmac(ctx.env.CODE_PEPPER, `t:${token}`);
+  const a = await ctx.env.DB.prepare('SELECT id FROM testers WHERE token_hash = ?').bind(h).first<{ id: number }>();
+  if (a) return a.id;
+  const b = await ctx.env.DB.prepare('SELECT tester_id AS id FROM tester_sessions WHERE token_hash = ?').bind(h).first<{ id: number }>();
+  return b?.id ?? null;
 }
 async function testerMessages(db: D1Database, testerId: number, after: number) {
   const { results } = await db.prepare('SELECT id, sender, body, access_code, created_at FROM tester_messages WHERE tester_id = ? AND id > ? ORDER BY id LIMIT 500')
@@ -919,8 +932,34 @@ async function testerMessages(db: D1Database, testerId: number, after: number) {
 route('GET', '/api/tester/czat', async (ctx) => {
   const me = await requireTester(ctx);
   const used = await ctx.env.DB.prepare('SELECT COUNT(*) AS n FROM access_codes WHERE tester_id = ? AND used_at IS NOT NULL').bind(me.id).first<{ n: number }>();
-  return json({ name: me.name, joined: (used?.n ?? 0) > 0, messages: await testerMessages(ctx.env.DB, me.id, Number(ctx.url.searchParams.get('po') ?? 0) || 0) });
+  return json({ name: me.name, hasPassword: !!me.password_hash, joined: (used?.n ?? 0) > 0, messages: await testerMessages(ctx.env.DB, me.id, Number(ctx.url.searchParams.get('po') ?? 0) || 0) });
 });
+// Wejście do czatu imieniem i hasłem (inne urządzenie). 8 błędnych prób z jednego adresu = 15 minut blokady.
+route('POST', '/api/tester/wejdz', async (ctx) => {
+  const db = ctx.env.DB;
+  const ip = clientIp(ctx.request);
+  if (await tooMany(db, ip, 'tester-haslo', 8, 900, ctx.now)) fail('NEXO_LIMIT', 429);
+  const b = await body<{ name?: string; password?: string }>(ctx.request);
+  const { results } = await db.prepare('SELECT id, password_hash FROM testers WHERE lower(name) = lower(?)').bind(String(b.name ?? '').trim()).all<{ id: number; password_hash: string | null }>();
+  let found: number | null = null;
+  for (const r of results) if (await checkPassword(ctx.env.CODE_PEPPER, String(b.password ?? ''), r.password_hash)) found = r.id;
+  if (found === null) {
+    await recordAttempt(db, ip, 'tester-haslo', ctx.now);
+    fail('NEXO_TESTER_LOGIN', 401);
+  }
+  const token = randomToken();
+  await db.prepare('INSERT INTO tester_sessions (token_hash, tester_id, created_at) VALUES (?, ?, ?)').bind(await hmac(ctx.env.CODE_PEPPER, `t:${token}`), found, ctx.now.toISOString()).run();
+  return json({ token });
+});
+// Ustawienie / zmiana hasła z poziomu czatu (np. osoby zapisane przed hasłami).
+route('POST', '/api/tester/haslo', async (ctx) => {
+  const me = await requireTester(ctx);
+  const password = String((await body<{ password?: string }>(ctx.request)).password ?? '');
+  if (password.length < 6 || password.length > 100) fail('NEXO_PASSWORD_SHORT');
+  await ctx.env.DB.prepare('UPDATE testers SET password_hash = ? WHERE id = ?').bind(await hashPassword(ctx.env.CODE_PEPPER, password), me.id).run();
+  return json({ ok: true });
+});
+
 route('POST', '/api/tester/czat', async (ctx) => {
   const me = await requireTester(ctx);
   const db = ctx.env.DB;
@@ -1018,7 +1057,7 @@ route('GET', '/api/panel/testerzy', async (ctx) => {
      FROM testers t ORDER BY t.created_at DESC LIMIT 2000`).all<Record<string, string | number | null>>();
   return json(results.map((r) => ({
     id: r.id, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
-    status: r.status, notes: r.admin_notes, createdAt: r.created_at, hasCode: Number(r.codes) > 0, joined: Number(r.joined) > 0, unread: Number(r.unread), hasChat: !!r.token_hash,
+    status: r.status, notes: r.admin_notes, createdAt: r.created_at, hasCode: Number(r.codes) > 0, joined: Number(r.joined) > 0, unread: Number(r.unread), hasChat: !!r.token_hash || !!r.password_hash,
   })));
 });
 route('POST', '/api/panel/testerzy', async (ctx) => {

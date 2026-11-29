@@ -261,6 +261,17 @@ export const remoteApi: NexoApi = {
       throw e;
     }
   },
+  async testerLogin(name, password) {
+    const r = await post<{ token: string }>('/api/tester/wejdz', { name, password });
+    await secureStorage.setItem(TESTER_KEY, r.token);
+  },
+  async testerSetPassword(password) {
+    const tt = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    await request('POST', '/api/tester/haslo', { password }, { 'X-Tester-Token': tt });
+  },
+  async testerLogout() {
+    await secureStorage.removeItem(TESTER_KEY).catch(() => undefined);
+  },
   async testerSend(text) {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     await request('POST', '/api/tester/czat', { body: text }, { 'X-Tester-Token': t });

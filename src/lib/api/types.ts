@@ -98,7 +98,7 @@ export type TesterPlatform = 'ios' | 'android' | 'web';
 export type TesterStatus = 'nowy' | 'zaproszony' | 'aktywny' | 'odrzucony';
 
 export interface FeedbackInput { kind: FeedbackKind; message: string; contactEmail: string; platform: string; appVersion: string }
-export interface TesterInput { name: string; platform: TesterPlatform; device: string; city: string; motivation: string; consent: boolean }
+export interface TesterInput { name: string; password: string; platform: TesterPlatform; device: string; city: string; motivation: string; consent: boolean }
 
 export interface FeedbackItem {
   id: number; kind: FeedbackKind; message: string; contactEmail: string | null; platform: string | null; appVersion: string | null;
@@ -124,7 +124,7 @@ export interface TesterSignup {
 
 /** Wiadomość na czacie z testerem. accessCode – wiadomość z kodem dostępu (karta „Załóż konto”). */
 export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; body: string; accessCode: string | null; createdAt: string }
-export interface TesterChat { name: string; joined: boolean; messages: TesterChatMessage[] }
+export interface TesterChat { name: string; joined: boolean; hasPassword?: boolean; messages: TesterChatMessage[] }
 
 export interface ModerationItem {
   id: number; source: 'report' | 'auto'; status: 'open' | 'cleared' | 'banned'; createdAt: string; reviewedAt: string | null; notes: string | null;
@@ -233,5 +233,10 @@ export interface NexoApi {
   /** Czat zapisanej osoby z Tobą (null = na tym urządzeniu nikt się nie zapisał). */
   testerChat(after?: number): Promise<TesterChat | null>;
   testerSend(body: string): Promise<void>;
+  /** Wejście do czatu imieniem i hasłem (inne urządzenie). */
+  testerLogin(name: string, password: string): Promise<void>;
+  testerSetPassword(password: string): Promise<void>;
+  /** Zapomnij zapis na tym urządzeniu. */
+  testerLogout(): Promise<void>;
   admin: AdminApi;
 }

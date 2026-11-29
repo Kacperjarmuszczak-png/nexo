@@ -81,6 +81,27 @@ export function normalizeCode(input: string): string {
   return `NEXO-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8)}`;
 }
 
+/**
+ * Hasło testera: PBKDF2-SHA256 z solą i „pieprzem” (CODE_PEPPER – sam wyciek bazy nie wystarczy do łamania).
+ * 10 000 iteracji: mieści się w limicie czasu procesora Cloudflare, pieprz zastępuje resztę.
+ * Zapis: „pbkdf2:<iteracje>:<sól hex>:<skrót hex>”.
+ */
+const PW_ITER = 10000;
+async function pbkdf2(pepper: string, password: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', enc.encode(`${pepper}:${password}`), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256));
+}
+export async function hashPassword(pepper: string, password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return ['pbkdf2', PW_ITER, hex(salt.buffer), await pbkdf2(pepper, password, salt, PW_ITER)].join(':');
+}
+export async function checkPassword(pepper: string, password: string, stored: string | null): Promise<boolean> {
+  const [kind, iter, saltHex, hash] = (stored ?? '').split(':');
+  if (kind !== 'pbkdf2' || !saltHex || !hash) return false;
+  const salt = Uint8Array.from((saltHex.match(/../g) ?? []).map((h) => parseInt(h, 16)));
+  return equal(await pbkdf2(pepper, password, salt, Number(iter)), hash);
+}
+
 /** Szyfrowanie danych wrażliwych (AES-GCM, klucz wyprowadzony z ATTR_KEY). */
 async function aesKey(secret: string): Promise<CryptoKey> {
   const raw = await crypto.subtle.digest('SHA-256', enc.encode(`nexo-attr:${secret}`));

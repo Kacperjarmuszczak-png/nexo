@@ -26,7 +26,7 @@ describe('zgłoszenia i testerzy (demo)', () => {
 
   it('zapis testera: bez e-maila, wymaga imienia, urządzenia i zgody', async () => {
     const api = loadDemo();
-    const base = { name: 'Ala', platform: 'ios' as const, device: 'iPhone 13', city: '', motivation: '', consent: true };
+    const base = { name: 'Ala', password: 'tajne123', platform: 'ios' as const, device: 'iPhone 13', city: '', motivation: '', consent: true };
     const before = (await api.admin.listTesters()).length;
     await api.signupTester(base);
     const list = await api.admin.listTesters();
