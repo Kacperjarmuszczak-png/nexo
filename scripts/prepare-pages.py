@@ -50,13 +50,18 @@ extra = (
     '    <meta name="apple-mobile-web-app-title" content="Nexo" />\n'
     f'    <link rel="apple-touch-icon" href="{base}/apple-touch-icon.png" />\n'
     f'    <link rel="manifest" href="{base}/manifest.webmanifest" />\n'
-    # „black”, nie „black-translucent”: przy przezroczystym pasku iOS daje aplikacji z ekranu głównego
-    # wysokość mniejszą o pasek statusu i ucina jej dół (pasek zakładek). Z „black” aplikacja zaczyna się
-    # pod paskiem statusu i sięga do samego dołu ekranu.
-    '    <meta name="apple-mobile-web-app-status-bar-style" content="black" />\n'
+    # Przezroczysty pasek statusu: zdjęcie sięga pod godzinę i baterię (od krawędzi do krawędzi).
+    '    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />\n'
     '    <style>html, body { background: #120408; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }\n'
     '      /* Strona nie może się przewijać jako całość (iOS podsuwa ją przy klawiaturze i nie wraca). */\n'
-    '      html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }</style>\n'
+    '      html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }\n'
+    # iOS 26 (błąd WebKit 301108): aplikacja z ekranu początkowego dostaje okno niższe o pasek statusu
+    # i pod paskiem zakładek zostaje pusty pas. Rozciąganie body skryptem nie pomaga (iOS i tak je ucina),
+    # działa dopiero powiększenie samego <html>; body wypełnia <html>. Limit 100lvh – inne systemy bez zmian.
+    '      @media (display-mode: standalone) {\n'
+    '        html { bottom: auto; height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }\n'
+    '        body { position: absolute; }\n'
+    '      }</style>\n'
     '  </head>'
 )
 html = html.replace('</head>', extra, 1)
