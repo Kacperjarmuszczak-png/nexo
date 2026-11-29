@@ -55,7 +55,7 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
           // Jak w iPhonie: pod palcem pigułka lekko się wciska.
           style={({ pressed }) => (pressed && enabled ? styles.pressed : null)}
         >
-          <GlassCard padded={false} {...ISLAND_GLASS} style={[styles.pill, { width: pillW }]}>
+          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: pillW }]}>
             <Wordmark size={24} />
             <View style={styles.right} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               <T style={styles.section} numberOfLines={1}>{title}</T>
@@ -66,7 +66,7 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
         </View>
         {enabled ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu} style={({ pressed }) => (pressed ? styles.pressed : null)}>
-            <GlassCard padded={false} {...ISLAND_GLASS} style={styles.bubble}>
+            <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
               <TypeRing pct={pct} size={BUBBLE_RING} />
             </GlassCard>
           </Pressable>
@@ -82,6 +82,11 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
  * tego samego elementu (bez przeskoku koloru), a napisy są czytelne także nad jasnym zdjęciem.
  */
 const ISLAND_GLASS = { blur: 40, tint: 'rgba(24,20,22,0.5)' };
+/**
+ * Zamknięta pigułka i bańka leżą na przyciemnionej górze zdjęcia, więc to samo szkło wychodziło ciemniej
+ * niż otwarta wyspa. Jaśniejszy odcień wyrównuje kolor do otwartej wyspy.
+ */
+const CLOSED_GLASS = { blur: 40, tint: 'rgba(120,104,104,0.3)' };
 
 /** Okrągła bańka obok pigułki (średnica = wysokość pigułki) i odstęp między nimi. */
 const BUBBLE = MIN_TOUCH + 12;
@@ -110,6 +115,7 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
   const [pending, setPending] = useState(0);
   const [bodyH, setBodyH] = useState(0);
   const p = useSharedValue(0);
+  const closing = useSharedValue(0);
 
   const targetW = Math.min(W - space.lg * 2, 480);
   const targetX = (W - targetW) / 2;
@@ -122,6 +128,7 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
   }, [p]);
 
   const close = (after?: Href) => {
+    closing.value = 1;
     if (after) router.push(after);
     p.value = withSpring(0, CLOSE, (done) => {
       if (done) scheduleOnRN(onClosed);
@@ -134,6 +141,8 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
   // Ramka: znika na początku zlewania, wraca po jego końcu.
   const rimAt = (k: number) => {
     'worklet';
+    // Przy zamykaniu ramka zostaje cały czas (bez mrugnięcia na końcu).
+    if (closing.value) return 1;
     return k < MERGE ? interpolate(k, [0, MERGE * 0.25], [1, 0], Extrapolation.CLAMP) : interpolate(k, [MERGE, MERGE * 1.8], [0, 1], Extrapolation.CLAMP);
   };
   const island = useAnimatedStyle(() => {
@@ -153,6 +162,8 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
       borderColor: `rgba(255,255,255,${RIM_ALPHA * rimAt(k)})`,
     };
   });
+  const tintOpen = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [MERGE, 1], [0, 1], Extrapolation.CLAMP) }));
+  const tintClosed = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [MERGE, 1], [1, 0], Extrapolation.CLAMP) }));
   const backdrop = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
   const body = useAnimatedStyle(() => ({
     opacity: interpolate(p.value, [0.45, 1], [0, 1], Extrapolation.CLAMP),
@@ -180,7 +191,7 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
     const m = interpolate(p.value, [0, MERGE], [0, 1], Extrapolation.CLAMP);
     return {
       opacity: interpolate(p.value, [MERGE * 0.45, MERGE], [1, 0], Extrapolation.CLAMP),
-      borderColor: `rgba(255,255,255,${RIM_ALPHA * interpolate(p.value, [0, MERGE * 0.25], [1, 0], Extrapolation.CLAMP)})`,
+      borderColor: `rgba(255,255,255,${RIM_ALPHA * (closing.value ? 1 : interpolate(p.value, [0, MERGE * 0.25], [1, 0], Extrapolation.CLAMP))})`,
       transform: [{ translateX: -(BUBBLE_GAP + 10) * m }, { scaleX: 1 + 0.28 * m }, { scaleY: 1 - 0.08 * m }],
     };
   });
@@ -193,7 +204,10 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="Zamknij menu" />
       </Animated.View>
       <Animated.View style={[styles.island, island]}>
-        <GlassFill {...ISLAND_GLASS} />
+        {/* Odcień przechodzi płynnie z jaśniejszego (zamknięta pigułka) w odcień otwartej wyspy – bez przeskoku. */}
+        <GlassFill blur={ISLAND_GLASS.blur} tint="transparent" />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: CLOSED_GLASS.tint }, tintClosed]} />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ISLAND_GLASS.tint }, tintOpen]} />
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h }]}>
           <Wordmark size={24} />
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
@@ -229,7 +243,7 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
       </Animated.View>
       <Animated.View pointerEvents="none" style={[styles.ringFly, ringMove]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.bubbleGlass, bubbleGlass]}>
-          <GlassFill {...ISLAND_GLASS} />
+          <GlassFill {...CLOSED_GLASS} />
         </Animated.View>
         <TypeRing pct={pct} size={BUBBLE_RING} />
       </Animated.View>
