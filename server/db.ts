@@ -67,6 +67,8 @@ SCHEMA.push(`CREATE TABLE IF NOT EXISTS access_codes (id INTEGER PRIMARY KEY AUT
 
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
+  // 29.11.2026: kod dostępu wysłany konkretnej osobie z zapisów do testów
+  'ALTER TABLE access_codes ADD COLUMN tester_id INTEGER',
   // 29.11.2026: zrzuty ekranu w zgłoszeniach problemów (klucze plików w R2, JSON)
   'ALTER TABLE feedback ADD COLUMN photos TEXT',
   // 29.11.2026: kody zaproszeń usunięte (wystarcza przełącznik rejestracji)

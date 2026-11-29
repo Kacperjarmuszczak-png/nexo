@@ -272,6 +272,15 @@ describe('zamknięte testy: konto tylko z kodem dostępu', () => {
     const id = (await call('GET', '/api/panel/kody', { admin: 'haslo-panelu' })).data[0].id;
     await call('POST', '/api/panel/kody/uniewaznij', { admin: 'haslo-panelu', body: { id } });
     expect((await call('POST', '/api/konto/nowe', { body: { access: second } })).data.blad).toBe('NEXO_ACCESS_INVALID');
+    // kod dla osoby z zapisów: status „zaproszony”, po założeniu konta „aktywny”
+    await call('POST', '/api/testy', { body: { name: 'Marta', device: 'iPhone 15', platform: 'ios', consent: true } });
+    const marta = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0];
+    expect(marta).toMatchObject({ name: 'Marta', hasCode: false, joined: false });
+    const forMarta = (await call('POST', '/api/panel/kody', { admin: 'haslo-panelu', body: { testerId: marta.id } })).data.code;
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'zaproszony', hasCode: true, joined: false });
+    expect((await call('GET', '/api/panel/kody', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ note: 'Marta' });
+    await call('POST', '/api/konto/nowe', { body: { access: forMarta } });
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'aktywny', joined: true });
     // istniejące konto loguje się normalnie
     expect((await call('POST', '/api/konto/wejdz', { body: { code: data.code } })).status).toBe(200);
     await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: true } });

@@ -112,6 +112,9 @@ export interface FeedbackItem {
 export interface TesterSignup {
   id: number; name: string; platform: TesterPlatform; device: string | null; city: string | null; motivation: string | null;
   status: TesterStatus; notes: string | null; createdAt: string;
+  /** Dostał(a) kod dostępu / założył(a) nim konto. */
+  hasCode?: boolean;
+  joined?: boolean;
 }
 
 export interface ModerationItem {
@@ -140,7 +143,7 @@ export interface AdminApi {
   /** Otwiera / zamyka zakładanie kont. */
   setRegistrationOpen(open: boolean): Promise<void>;
   /** Nowy jednorazowy kod dostępu (pełny kod tylko teraz). */
-  createAccessCode(note?: string): Promise<string>;
+  createAccessCode(note?: string, testerId?: number): Promise<string>;
   listAccessCodes(): Promise<AccessCode[]>;
   revokeAccessCode(id: number): Promise<void>;
   listModeration(): Promise<ModerationItem[]>;

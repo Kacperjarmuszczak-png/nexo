@@ -364,18 +364,39 @@ function Registration({ run }: { run: Run }) {
   );
 }
 
-/** Świeżo wygenerowany kod + gotowa wiadomość do skopiowania. */
-function AccessCodeBox({ code }: { code: string }) {
+/** Gotowa wiadomość z kodem dostępu i linkiem, który sam wpisuje kod. */
+function accessMessage(code: string, name?: string | null) {
   const site = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://nexo-1sr.pages.dev';
-  const message = `Twój kod dostępu do testów Nexo: ${code}\nZałóż konto (kod wpisze się sam): ${site}/auth/login?mode=signup&kod=${encodeURIComponent(code)}\nKod działa jeden raz.`;
-  const copy = async () => {
-    if (Platform.OS === 'web' && globalThis.navigator?.clipboard) await globalThis.navigator.clipboard.writeText(message).catch(() => undefined);
-    else await Share.share({ message }).catch(() => undefined);
-  };
+  return `${name ? `Cześć ${name}! ` : ''}Twój kod dostępu do testów Nexo: ${code}\nZałóż konto (kod wpisze się sam): ${site}/auth/login?mode=signup&kod=${encodeURIComponent(code)}\nKod działa jeden raz.`;
+}
+
+/** Udostępnianie (iPhone / Android: Messenger, SMS…), a gdy go nie ma – kopiowanie. Zwraca, co się stało. */
+async function shareText(message: string): Promise<'shared' | 'copied'> {
+  const nav = globalThis.navigator as (Navigator & { share?: (d: { text: string }) => Promise<void> }) | undefined;
+  if (Platform.OS !== 'web') {
+    await Share.share({ message }).catch(() => undefined);
+    return 'shared';
+  }
+  if (nav?.share && typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
+    try {
+      await nav.share({ text: message });
+      return 'shared';
+    } catch {
+      // anulowane – kopiujemy
+    }
+  }
+  await nav?.clipboard?.writeText(message).catch(() => undefined);
+  return 'copied';
+}
+
+/** Świeżo wygenerowany kod + wysłanie wiadomości. */
+function AccessCodeBox({ code, name }: { code: string; name?: string | null }) {
+  const [done, setDone] = useState<'shared' | 'copied' | null>(null);
   return (
     <View style={{ gap: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.accent, padding: space.md }}>
       <T selectable style={{ fontFamily: font.bold, fontSize: 18, color: colors.accent, textAlign: 'center', letterSpacing: 1 }}>{code}</T>
-      <Button title="Kopiuj wiadomość z linkiem" variant="secondary" onPress={copy} />
+      <Button title={done === 'copied' ? 'Skopiowano ✓' : 'Wyślij wiadomość z kodem'} variant="secondary" onPress={async () => setDone(await shareText(accessMessage(code, name)))} />
+      <Meta>Pełny kod widać tylko teraz. Kod działa jeden raz.</Meta>
     </View>
   );
 }
@@ -416,6 +437,7 @@ function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
 
 function TesterCard({ item, run }: { item: TesterSignup; run: Run }) {
   const [notes, setNotes] = useState(item.notes ?? '');
+  const [code, setCode] = useState<string | null>(null);
   const dirty = notes !== (item.notes ?? '');
   return (
     <GlassCard style={{ gap: space.sm }}>
@@ -425,6 +447,14 @@ function TesterCard({ item, run }: { item: TesterSignup; run: Run }) {
       </Row>
       <Meta>{[item.device, item.city, timeAgo(item.createdAt)].filter(Boolean).join(' · ')}</Meta>
       {item.motivation ? <T variant="muted">„{item.motivation}”</T> : null}
+      {item.joined || item.hasCode ? <Row>{item.joined ? <Badge label="Ma konto" tone="success" /> : <Badge label="Kod wysłany" tone="accent" />}</Row> : null}
+      {code ? <AccessCodeBox code={code} name={item.name} /> : item.joined ? null : (
+        <Button
+          title={item.hasCode ? 'Wyślij nowy kod dostępu' : 'Wyślij kod dostępu'}
+          variant={item.hasCode ? 'secondary' : 'primary'}
+          onPress={() => run(async () => setCode(await api.admin.createAccessCode(undefined, item.id)))}
+        />
+      )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {TESTER_STATUSES.map((s) => (
           <Chip key={s.id} small label={s.label} selected={item.status === s.id} onPress={() => run(() => api.admin.setTesterStatus(item.id, s.id, notes))} />

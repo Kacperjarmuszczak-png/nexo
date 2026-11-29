@@ -328,7 +328,11 @@ route('POST', '/api/konto/nowe', async (ctx) => {
   const t = ctx.now.toISOString();
   await db.batch([
     db.prepare('INSERT INTO profiles (id, code_hash, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(id, await codeHash(ctx, code), t, t),
-    ...(accessId !== null ? [db.prepare('UPDATE access_codes SET used_at = ? WHERE id = ? AND used_at IS NULL').bind(t, accessId)] : []),
+    ...(accessId !== null ? [
+      db.prepare('UPDATE access_codes SET used_at = ? WHERE id = ? AND used_at IS NULL').bind(t, accessId),
+      // kod wysłany osobie z zapisów → ta osoba jest już aktywnym testerem
+      db.prepare("UPDATE testers SET status = 'aktywny' WHERE id = (SELECT tester_id FROM access_codes WHERE id = ?)").bind(accessId),
+    ] : []),
   ]);
   return json({ code, token: await newSession(ctx, id) });
 });
@@ -961,10 +965,13 @@ route('POST', '/api/panel/problemy', async (ctx) => {
 
 route('GET', '/api/panel/testerzy', async (ctx) => {
   await requireAdmin(ctx);
-  const { results } = await ctx.env.DB.prepare('SELECT * FROM testers ORDER BY created_at DESC LIMIT 2000').all<Record<string, string | number | null>>();
+  const { results } = await ctx.env.DB.prepare(`SELECT t.*,
+       (SELECT COUNT(*) FROM access_codes c WHERE c.tester_id = t.id AND c.revoked_at IS NULL) AS codes,
+       (SELECT COUNT(*) FROM access_codes c WHERE c.tester_id = t.id AND c.used_at IS NOT NULL) AS joined
+     FROM testers t ORDER BY t.created_at DESC LIMIT 2000`).all<Record<string, string | number | null>>();
   return json(results.map((r) => ({
     id: r.id, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
-    status: r.status, notes: r.admin_notes, createdAt: r.created_at,
+    status: r.status, notes: r.admin_notes, createdAt: r.created_at, hasCode: Number(r.codes) > 0, joined: Number(r.joined) > 0,
   })));
 });
 route('POST', '/api/panel/testerzy', async (ctx) => {
@@ -1005,10 +1012,14 @@ route('POST', '/api/panel/rejestracja', async (ctx) => {
 // Kody dostępu do założenia konta (zamknięte testy). Pełny kod widać tylko raz – przy wygenerowaniu.
 route('POST', '/api/panel/kody', async (ctx) => {
   await requireAdmin(ctx);
-  const note = String((await body<{ note?: string }>(ctx.request)).note ?? '').trim().slice(0, 80) || null;
+  const db = ctx.env.DB;
+  const b = await body<{ note?: string; testerId?: number }>(ctx.request);
+  const tester = b.testerId ? await db.prepare('SELECT id, name FROM testers WHERE id = ?').bind(Number(b.testerId)).first<{ id: number; name: string }>() : null;
+  const note = String(b.note ?? tester?.name ?? '').trim().slice(0, 80) || null;
   const code = newAccessCode();
-  await ctx.env.DB.prepare('INSERT INTO access_codes (code_hash, hint, note, created_at) VALUES (?, ?, ?, ?)')
-    .bind(await hmac(ctx.env.CODE_PEPPER, `d:${code}`), code.slice(-4), note, ctx.now.toISOString()).run();
+  await db.prepare('INSERT INTO access_codes (code_hash, hint, note, tester_id, created_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(await hmac(ctx.env.CODE_PEPPER, `d:${code}`), code.slice(-4), note, tester?.id ?? null, ctx.now.toISOString()).run();
+  if (tester) await db.prepare("UPDATE testers SET status = 'zaproszony' WHERE id = ? AND status = 'nowy'").bind(tester.id).run();
   return json({ code });
 });
 route('GET', '/api/panel/kody', async (ctx) => {

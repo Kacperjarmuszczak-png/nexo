@@ -264,8 +264,8 @@ export const remoteApi: NexoApi = {
     async setRegistrationOpen(open) {
       await admin('POST', 'rejestracja', { open });
     },
-    async createAccessCode(note) {
-      return (await admin<{ code: string }>('POST', 'kody', { note })).code;
+    async createAccessCode(note, testerId) {
+      return (await admin<{ code: string }>('POST', 'kody', { note, testerId })).code;
     },
     async listAccessCodes() {
       return admin<AccessCode[]>('GET', 'kody');
