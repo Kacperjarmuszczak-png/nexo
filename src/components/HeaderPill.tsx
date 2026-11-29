@@ -96,8 +96,9 @@ const MERGE = 0.22;
 const ON_GLASS = 'rgba(255,255,255,0.86)';
 
 /** Otwieranie: sprężyste, z lekkim przestrzeleniem (jak Dynamic Island). Zamykanie: szybkie, bez przestrzelenia. */
-const OPEN = { damping: 14, stiffness: 165, mass: 0.95 };
-const CLOSE = { damping: 24, stiffness: 280, mass: 0.9, overshootClamping: true };
+// Wolniej (ok. 40%), żeby było widać zlewanie się i sprężynowanie – ten sam charakter ruchu.
+const OPEN = { damping: 11.5, stiffness: 95, mass: 1.1 };
+const CLOSE = { damping: 20, stiffness: 170, mass: 0.9, overshootClamping: true };
 const PANEL_RADIUS = 30;
 
 function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string; pct: number; onClosed: () => void }) {
