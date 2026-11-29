@@ -197,6 +197,13 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     }
   });
 
+  it('zainteresowania: do 10', async () => {
+    const { data } = await call('POST', '/api/konto/nowe');
+    const tags = ['książki', 'góry', 'morze', 'kino', 'seriale', 'gotowanie', 'psy', 'koty', 'kawa', 'jazz', 'rock', 'anime'];
+    await call('POST', '/api/quiz', { token: data.token, body: { answers: [1, 1, 2, 0, 4, 3, 1, 1, 1, 2], tags } });
+    expect((await call('GET', '/api/ja', { token: data.token })).data.tags).toEqual(tags.slice(0, 10));
+  });
+
   it('gust: zapis, walidacja, wpływ na wynik i lista pasujących cech na karcie', async () => {
     const ola = await register('Ola', 'kobieta', ['mezczyzna']);
     const kuba = await register('Kuba', 'mezczyzna', ['kobieta']);

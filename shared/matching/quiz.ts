@@ -74,10 +74,17 @@ export const QUIZ: readonly QuizQuestion[] = [
   },
 ];
 
-/** Tagi zainteresowań do wyboru (max 6). */
+/** Tagi zainteresowań do wyboru (max MAX_TAGS). Pierwsze 24 to dawna lista – kolejność bez zmian. */
 export const TAGS: readonly string[] = [
   'książki', 'góry', 'morze', 'kino', 'seriale', 'gotowanie', 'psy', 'koty', 'muzyka na żywo',
   'bieganie', 'rower', 'joga', 'podróże', 'sztuka', 'fotografia', 'technologia', 'gry planszowe',
   'gry wideo', 'ogród', 'taniec', 'wolontariat', 'teatr', 'kawa', 'nauka języków',
+  // 29.11.2026: więcej zainteresowań
+  'siłownia', 'pływanie', 'wspinaczka', 'narty i snowboard', 'piłka nożna', 'tenis', 'sztuki walki', 'spacery',
+  'kemping', 'żeglarstwo', 'wędkarstwo', 'pieczenie', 'wino', 'piwo kraftowe', 'zdrowe jedzenie', 'koncerty',
+  'festiwale', 'rock', 'rap i hip-hop', 'muzyka elektroniczna', 'jazz', 'muzyka klasyczna', 'gra na instrumencie',
+  'śpiew', 'pisanie', 'poezja', 'komiksy i manga', 'anime', 'e-sport', 'programowanie', 'astronomia', 'historia',
+  'psychologia', 'filozofia', 'moda', 'majsterkowanie', 'motoryzacja', 'rośliny', 'medytacja', 'stand-up',
+  'escape roomy', 'podcasty', 'quizy i zagadki', 'konie',
 ];
-export const MAX_TAGS = 6;
+export const MAX_TAGS = 10;

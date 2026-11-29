@@ -10,6 +10,7 @@ import {
   rankCandidates,
   toVector,
   trainingProfileById,
+  MAX_TAGS,
   cleanLookPrefs,
   cleanLooks,
   normalizeRules,
@@ -454,7 +455,7 @@ route('POST', '/api/quiz', async (ctx) => {
   const b = await body<{ answers?: number[]; tags?: string[] }>(ctx.request);
   const answers = Array.isArray(b.answers) ? b.answers.map(Number) : [];
   if (answers.length !== 10 || answers.some((a) => !Number.isInteger(a) || a < 0 || a > 4)) fail('NEXO_INVALID_QUIZ');
-  const tags = (Array.isArray(b.tags) ? b.tags : []).map((t) => String(t).slice(0, 30)).slice(0, 6);
+  const tags = (Array.isArray(b.tags) ? b.tags : []).map((t) => String(t).slice(0, 30)).slice(0, MAX_TAGS);
   await ctx.env.DB.prepare('INSERT INTO quiz_responses (user_id, answers, tags, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET answers = excluded.answers, tags = excluded.tags, updated_at = excluded.updated_at')
     .bind(uid, JSON.stringify(answers), JSON.stringify(tags), ctx.now.toISOString()).run();
   await recomputeModel(ctx, uid);
