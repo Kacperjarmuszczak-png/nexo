@@ -39,6 +39,17 @@ manifest = {
     ],
 }
 (out / 'manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
+# Expo zapisuje czcionki i ikony w dist/assets/node_modules/..., a Cloudflare Pages przy publikacji POMIJA
+# foldery o nazwie node_modules – bez czcionek aplikacja zostaje na samym tle. Przenosimy je do assets/nm
+# i poprawiamy adresy w plikach strony (na GitHub Pages też działa).
+nm = out / 'assets' / 'node_modules'
+if nm.is_dir():
+    shutil.move(str(nm), str(out / 'assets' / 'nm'))
+    for f in out.rglob('*'):
+        if f.is_file() and f.suffix in ('.js', '.html', '.json', '.css', '.map'):
+            s = f.read_text(encoding='utf-8')
+            if 'assets/node_modules/' in s:
+                f.write_text(s.replace('assets/node_modules/', 'assets/nm/'), encoding='utf-8')
 index = out / 'index.html'
 html = index.read_text(encoding='utf-8')
 html = html.replace('<html lang="en">', '<html lang="pl">')
