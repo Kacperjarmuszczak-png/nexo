@@ -28,7 +28,7 @@ export default function Training() {
   }
 
   return (
-    <Screen header="Trening" scroll={false} style={{ paddingHorizontal: space.sm, gap: space.sm }}>
+    <Screen header="Trening" bleed>
       <TrainingDeck
         round={1}
         onDone={async (confidence) => {

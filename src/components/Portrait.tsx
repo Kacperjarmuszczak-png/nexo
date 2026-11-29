@@ -63,6 +63,6 @@ export function Portrait({ uri, hue, seed, style, large }: { uri: string | null;
 const styles = StyleSheet.create({
   wrap: { overflow: 'hidden', backgroundColor: '#2a1a20' },
   // Na dużej karcie postać stoi u dołu, jak na zdjęciu portretowym.
-  large: { top: '6%', left: '-8%', right: '-8%', bottom: '18%' },
+  large: { top: '12%', left: '-10%', right: '-10%', bottom: '26%' },
   small: { top: '8%', left: '4%', right: '4%', bottom: 0 },
 });

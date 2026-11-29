@@ -56,8 +56,9 @@ export function TabBar() {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space.md, right: space.md, alignItems: 'center' },
-  bar: { flexDirection: 'row', padding: 5, gap: 2, backgroundColor: 'rgba(29,8,16,0.82)', borderRadius: radius.pill, width: '100%', maxWidth: 440 },
+  // Przezroczysty: lekkie rozmycie i delikatna ramka – zdjęcie karty widać pod paskiem.
+  bar: { flexDirection: 'row', padding: 5, gap: 2, backgroundColor: 'rgba(18,4,8,0.22)', borderColor: 'rgba(255,244,247,0.18)', borderRadius: radius.pill, width: '100%', maxWidth: 440 },
   tab: { flex: 1, minHeight: BAR_HEIGHT - 10, minWidth: MIN_TOUCH, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tabActive: { backgroundColor: colors.glassStrong, borderWidth: 1, borderColor: colors.glassBorder },
-  label: { fontFamily: font.semibold, fontSize: 12, color: colors.textMuted },
+  tabActive: { backgroundColor: 'rgba(255,244,247,0.16)', borderWidth: 1, borderColor: 'rgba(255,244,247,0.22)' },
+  label: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
 });

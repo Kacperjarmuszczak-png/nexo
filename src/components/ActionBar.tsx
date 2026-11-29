@@ -11,6 +11,9 @@ interface Props {
   yesLabel?: string;
 }
 
+/** Wysokość rzędu przycisków (największy przycisk + odstępy) – do układania opisu nad nim. */
+export const ACTION_BAR_HEIGHT = 66 + 8;
+
 /** Rząd okrągłych przycisków pod kartą: cofnij · nie · podobieństwo · tak. */
 export function ActionBar({ onNo, onYes, onUndo, onInfo, noLabel = 'Nie mój typ', yesLabel = 'Mój typ' }: Props) {
   return (

@@ -26,6 +26,12 @@ interface Props {
   onPress?: () => void;
   pressLabel?: string;
   children?: React.ReactNode;
+  /** Zdjęcie na cały ekran (bez ramki i zaokrągleń). */
+  fullBleed?: boolean;
+  /** Odstęp opisu od dołu karty (miejsce na przyciski i pasek zakładek). */
+  contentBottom?: number;
+  /** Odstęp czerwono-zielonych narożników od dołu karty. */
+  cornerBottom?: number;
 }
 
 const CORNER = 84;
@@ -35,7 +41,7 @@ const STROKE = 4;
  * Karta z dużym zdjęciem. Lewy dolny róg – czerwone obramowanie („nie mój typ”),
  * prawy dolny – zielone („mój typ”). Przesuń kartę albo dotknij narożnika.
  */
-export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children }: Props) {
+export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0 }: Props) {
   const title = age ? `${name}, ${age}` : name;
   const { width } = useWindowDimensions();
   const x = useSharedValue(0);
@@ -72,7 +78,7 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, leftLabel 
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.card, cardStyle]}>
+      <Animated.View style={[styles.card, fullBleed && styles.bleed, cardStyle]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onPress}
@@ -81,8 +87,11 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, leftLabel 
           accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}${pressLabel ? `. ${pressLabel}` : ''}`}
         >
           <Portrait uri={photoUrl} hue={hue} seed={seed} style={StyleSheet.absoluteFill} large />
+          {fullBleed ? (
+            <LinearGradient colors={['rgba(18,4,8,0.55)', 'rgba(18,4,8,0)']} style={styles.topShade} pointerEvents="none" />
+          ) : null}
           <LinearGradient colors={['rgba(18,4,8,0)', 'rgba(18,4,8,0.55)', 'rgba(18,4,8,0.92)']} locations={[0, 0.5, 1]} style={styles.shade} pointerEvents="none" />
-          <View style={styles.info} pointerEvents="none">
+          <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }]} pointerEvents="none">
             <T style={styles.name} numberOfLines={1}>
               {name}
               {age ? <T style={styles.age}>  {age}</T> : null}
@@ -91,10 +100,10 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, leftLabel 
             {children}
           </View>
         </Pressable>
-        <Animated.View style={[styles.cornerWrap, { left: 0 }, leftGlow]}>
+        <Animated.View style={[styles.cornerWrap, { left: 0, bottom: cornerBottom }, leftGlow]}>
           <Pressable accessibilityRole="button" accessibilityLabel={leftLabel} onPress={() => onSwipe('left')} style={[styles.corner, styles.cornerLeft]} />
         </Animated.View>
-        <Animated.View style={[styles.cornerWrap, { right: 0 }, rightGlow]}>
+        <Animated.View style={[styles.cornerWrap, { right: 0, bottom: cornerBottom }, rightGlow]}>
           <Pressable accessibilityRole="button" accessibilityLabel={rightLabel} onPress={() => onSwipe('right')} style={[styles.corner, styles.cornerRight]} />
         </Animated.View>
       </Animated.View>
@@ -104,7 +113,9 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, leftLabel 
 
 const styles = StyleSheet.create({
   card: { flex: 1, borderRadius: radius.lg + 6, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassSolid },
+  bleed: { borderRadius: 0, borderWidth: 0 },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0, top: '45%' },
+  topShade: { position: 'absolute', left: 0, right: 0, top: 0, height: 140 },
   info: { position: 'absolute', left: space.xl, right: space.xl, bottom: space.xl, gap: 6 },
   name: { fontFamily: font.bold, fontSize: 34, lineHeight: 40, letterSpacing: -0.6, color: colors.text },
   age: { fontFamily: font.regular, fontSize: 30, color: colors.text },

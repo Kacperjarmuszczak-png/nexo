@@ -23,8 +23,8 @@ export default function Train() {
     );
   }
   return (
-    <Screen header="Trening" scroll={false} tabBar style={{ paddingHorizontal: space.sm, gap: space.sm }}>
-      <TrainingDeck key={round} round={round} onDone={async (c) => { await refresh(); setDone(Math.round(c * 100)); }} />
+    <Screen header="Trening" bleed>
+      <TrainingDeck key={round} round={round} withTabBar onDone={async (c) => { await refresh(); setDone(Math.round(c * 100)); }} />
     </Screen>
   );
 }
