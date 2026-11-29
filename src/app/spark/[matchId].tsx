@@ -21,6 +21,11 @@ function confirm(title: string, message: string, ok: string, onOk: () => void) {
   Alert.alert(title, message, [{ text: 'Anuluj', style: 'cancel' }, { text: ok, style: 'destructive', onPress: onOk }]);
 }
 
+/** Nagłówek czatu: „Powiedział tak.” / „Powiedziała tak.”, a gdy formy nie znamy – „Mówi tak.” */
+function saidYes(form?: 'm' | 'f' | null): string {
+  return form === 'm' ? 'Powiedział tak.' : form === 'f' ? 'Powiedziała tak.' : 'Mówi tak.';
+}
+
 const ruleChips = (r: ConversationRules) => [
   `Tempo: ${TEMPO_LABELS[r.tempo].title.toLowerCase()}`,
   r.photos ? 'Zdjęcia od razu' : 'Bez zdjęć na start',
@@ -163,7 +168,7 @@ export default function SparkScreen() {
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md, paddingTop: headerSpace(insets.top) }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           <View style={{ alignItems: 'center', gap: space.sm }}>
             {/* Gdy rozmowa trwa, nagłówek jest mniejszy – więcej miejsca na wiadomości. */}
-            <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: active ? 30 : 48, lineHeight: active ? 36 : 56, letterSpacing: active ? -0.6 : -1.2, color: colors.accent }}>To iskra.</T>
+            <T accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.bold, fontSize: active ? 30 : 44, lineHeight: active ? 36 : 56, letterSpacing: active ? -0.6 : -1.2, color: colors.accent }}>{saidYes(spark?.form)}</T>
             <T variant={active ? 'small' : 'muted'}>{active ? `Ty i ${spark?.name ?? '…'}` : `Ty i ${spark?.name ?? '…'}. Ustalcie zasady rozmowy.`}</T>
 
           </View>
