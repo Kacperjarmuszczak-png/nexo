@@ -15,6 +15,7 @@ import { Portrait } from './Portrait';
 import { T } from './Text';
 import { TypeRing } from './TypeRing';
 import { Wordmark } from './Wordmark';
+import { messagesLabel } from '../content/copy';
 import { BodyPortal } from './portal';
 import { Chip } from './ui-chip';
 
@@ -34,7 +35,7 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  * (sprężyście rośnie z miejsca pigułki, zawartość pojawia się chwilę później): przełączanie widoków,
  * postęp poznawania typu, granice i zgoda, ustawienia. Zamknięcie zwija panel z powrotem do pigułki.
  */
-export function HeaderPill({ title, menu = true, person, actions }: { title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[] }) {
+export function HeaderPill({ title, menu = true, person, actions, count }: { title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number }) {
   const { me } = useSession();
   const [rect, setRect] = useState<Rect | null>(null);
   // Pigułkę chowamy dopiero, gdy wyspa jest już narysowana (inaczej przez klatkę nie ma nic – mrugnięcie).
@@ -68,7 +69,8 @@ export function HeaderPill({ title, menu = true, person, actions }: { title: str
             <Wordmark size={24} />
             <View style={styles.right} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               <T style={styles.section} numberOfLines={1}>{title}</T>
-              {enabled ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
+              {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
+              {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
             </View>
           </GlassCard>
         </Pressable>
@@ -88,6 +90,7 @@ export function HeaderPill({ title, menu = true, person, actions }: { title: str
           pct={pct}
           person={person}
           actions={actions}
+          count={count}
           onShown={() => setHidden(true)}
           // Przy zamykaniu: najpierw wraca pigułka, wyspa znika klatkę później – bez mrugnięcia.
           onClosed={() => {
@@ -140,6 +143,15 @@ function Overlay({ children, onClose }: { children: React.ReactNode; onClose: ()
   return <Modal visible transparent animationType="none" onRequestClose={onClose}>{children}</Modal>;
 }
 
+/** Szklane kółko z liczbą (licznik wiadomości w czacie): jasna obwódka, różowa liczba. */
+function CountCircle({ n, size }: { n: number; size: number }) {
+  return (
+    <View style={[styles.countCircle, { width: size, height: size, borderRadius: size / 2 }]}>
+      <T style={{ fontFamily: font.black, fontSize: size * (n > 999 ? 0.26 : 0.36), color: colors.accent, letterSpacing: -0.4 }} maxFontSizeMultiplier={1.1}>{n}</T>
+    </View>
+  );
+}
+
 /** Zdjęcie osoby w kółku (bańka wyspy w czacie). */
 function Avatar({ person, size }: { person: IslandPerson; size: number }) {
   return <Portrait uri={person.photoUrl} hue={person.hue} seed={person.seed} style={{ width: size, height: size, borderRadius: size / 2 }} />;
@@ -149,7 +161,7 @@ const OPEN = { damping: 10, stiffness: 71.4, mass: 1.1 };
 const CLOSE = { damping: 17.4, stiffness: 127.3, mass: 0.9, overshootClamping: true };
 const PANEL_RADIUS = 30;
 
-function MenuIsland({ rect, title, pct, person, actions, onShown, onClosed }: { rect: Rect; title: string; pct: number; person?: IslandPerson; actions?: IslandAction[]; onShown: () => void; onClosed: () => void }) {
+function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClosed }: { rect: Rect; title: string; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; onShown: () => void; onClosed: () => void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
@@ -216,6 +228,7 @@ function MenuIsland({ rect, title, pct, person, actions, onShown, onClosed }: { 
   });
   const tintOpen = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
   const tintClosed = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [1, 0], Extrapolation.CLAMP) }));
+  const smallCountOut = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.35], [1, 0], Extrapolation.CLAMP), transform: [{ scale: interpolate(p.value, [0, 0.35], [1, 0.6], Extrapolation.CLAMP) }] }));
   const backdrop = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
   const body = useAnimatedStyle(() => ({
     opacity: interpolate(p.value, [0.45, 1], [0, 1], Extrapolation.CLAMP),
@@ -263,9 +276,16 @@ function MenuIsland({ rect, title, pct, person, actions, onShown, onClosed }: { 
           <Wordmark size={24} />
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
             <T style={[styles.section, { flexShrink: 0 }]} numberOfLines={1}>{title}</T>
-            <Animated.View style={chevron}>
-              <Icon name="chevron-down" size={16} color={colors.textMuted} />
-            </Animated.View>
+            {count !== undefined ? (
+              // Małe kółko z pigułki znika – liczba pojawia się w dużym kole na górze wyspy.
+              <Animated.View style={smallCountOut}>
+                <CountCircle n={count} size={34} />
+              </Animated.View>
+            ) : (
+              <Animated.View style={chevron}>
+                <Icon name="chevron-down" size={16} color={colors.textMuted} />
+              </Animated.View>
+            )}
           </Animated.View>
         </Pressable>
         <Animated.View style={[{ position: 'absolute', top: rect.h, width: targetW, alignSelf: 'center', height: targetH - rect.h }, body]}>
@@ -273,6 +293,12 @@ function MenuIsland({ rect, title, pct, person, actions, onShown, onClosed }: { 
             <View onLayout={(e) => setBodyH(e.nativeEvent.layout.height + space.md)} style={{ gap: space.xs }}>
               {actions ? (
                 <>
+                  {count !== undefined ? (
+                    <View style={styles.countHero} accessibilityLabel={`Wymieniliście ${messagesLabel(count)}`}>
+                      <CountCircle n={count} size={104} />
+                      <T variant="small" style={{ color: ON_GLASS }}>{count === 1 ? 'wymieniona wiadomość' : 'wymienionych wiadomości'}</T>
+                    </View>
+                  ) : null}
                   {actions.map((a) => (
                     <IconRow key={a.title} subtitleColor={ON_GLASS} icon={a.icon} title={a.title} subtitle={a.subtitle} onPress={() => act(a)} />
                   ))}
@@ -334,6 +360,8 @@ const styles = StyleSheet.create({
   // Szerokość z treści (bez ucinania) – pozycję liczymy z szerokości zmierzonej w zamkniętej pigułce.
   titleFly: { position: 'absolute', top: 0, bottom: 0, flexShrink: 0 },
   pressed: { transform: [{ scale: 0.96 }] },
+  countCircle: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: `rgba(255,255,255,${RIM_ALPHA})` },
+  countHero: { alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   ringFly: { position: 'absolute', width: BUBBLE, height: BUBBLE, alignItems: 'center', justifyContent: 'center' },
   bubbleGlass: { borderRadius: BUBBLE / 2, overflow: 'hidden', borderWidth: 1 },
   divider: { height: 1, backgroundColor: 'rgba(255,214,228,0.14)', marginVertical: space.xs, marginHorizontal: space.sm },
