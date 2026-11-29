@@ -2,6 +2,8 @@ import type { Gender, MatchPerson } from './types.ts';
 import { GENDERS } from './types.ts';
 
 export const MIN_AGE = 18;
+/** Nexo jest dla osób w wieku 18–35 lat. */
+export const MAX_AGE = 35;
 
 /** Wiek w pełnych latach na dany dzień (data w formacie RRRR-MM-DD). */
 export function ageFromBirthdate(birthdate: string, today: Date = new Date()): number {
@@ -16,6 +18,12 @@ export function ageFromBirthdate(birthdate: string, today: Date = new Date()): n
   const beforeBirthday = today.getUTCMonth() + 1 < mo || (today.getUTCMonth() + 1 === mo && today.getUTCDate() < d);
   if (beforeBirthday) age--;
   return age;
+}
+
+/** Czy wiek mieści się w przedziale Nexo (18–35). */
+export function isAgeAllowed(birthdate: string, today: Date = new Date()): boolean {
+  const age = ageFromBirthdate(birthdate, today);
+  return age >= MIN_AGE && age <= MAX_AGE;
 }
 
 export function isAdult(birthdate: string, today: Date = new Date()): boolean {
@@ -52,7 +60,7 @@ export function isVisibleAsCandidate(p: Pick<MatchPerson, 'createdAt'>, now: Dat
   return Number.isNaN(created) || now.getTime() - created >= NEW_ACCOUNT_GRACE_MS;
 }
 
-export type IncompatibilityReason = 'self' | 'too_new' | 'inactive' | 'underage' | 'orientation' | 'age_range' | 'excluded';
+export type IncompatibilityReason = 'self' | 'too_new' | 'inactive' | 'underage' | 'too_old' | 'orientation' | 'age_range' | 'excluded';
 
 /**
  * Zwraca null, gdy B można zaproponować osobie A, albo powód odrzucenia
@@ -68,6 +76,7 @@ export function incompatibilityReason(
   if (!isVisibleAsCandidate(b, now)) return 'too_new';
   if (a.status !== 'active' || b.status !== 'active') return 'inactive';
   if (a.age < MIN_AGE || b.age < MIN_AGE) return 'underage';
+  if (a.age > MAX_AGE || b.age > MAX_AGE) return 'too_old';
   if (!orientationCompatible(a, b)) return 'orientation';
   if (!ageRangeCompatible(a, b)) return 'age_range';
   if (excluded.has(b.id)) return 'excluded';

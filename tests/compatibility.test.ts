@@ -3,6 +3,7 @@ import {
   ageFromBirthdate,
   incompatibilityReason,
   isAdult,
+  isAgeAllowed,
   isVisibleAsCandidate,
   orientationCompatible,
   type Gender,
@@ -91,8 +92,17 @@ describe('filtry twarde', () => {
   test('osoba niepełnoletnia nigdy nie trafia do puli', () => {
     expect(incompatibilityReason(a, { ...b, age: 17, minAge: 18 })).toBe('underage');
   });
+  test('Nexo jest dla osób 18–35: starsze konta nie trafiają do puli', () => {
+    expect(incompatibilityReason(a, { ...b, age: 36 })).toBe('too_old');
+    expect(incompatibilityReason({ ...a, age: 36 }, b)).toBe('too_old');
+    const today = new Date(Date.UTC(2027, 3, 1));
+    expect(isAgeAllowed('2009-04-01', today)).toBe(true);
+    expect(isAgeAllowed('1991-04-02', today)).toBe(true);
+    expect(isAgeAllowed('1991-04-01', today)).toBe(false);
+    expect(isAgeAllowed('2009-04-02', today)).toBe(false);
+  });
   test('przedział wieku musi pasować w obie strony', () => {
-    expect(incompatibilityReason(a, { ...b, age: 41 })).toBe('age_range');
+    expect(incompatibilityReason(a, { ...b, age: 27 })).toBe('age_range');
     expect(incompatibilityReason(a, { ...b, minAge: 31 })).toBe('age_range');
   });
   test('wykluczenia (decyzje, blokady, zgłoszenia, istniejące pary)', () => {

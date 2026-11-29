@@ -30,7 +30,7 @@ begin
   values (gen_random_uuid(), p_id, p_id::text, jsonb_build_object('sub', p_id::text, 'email', p_email), 'email', now(), now(), now());
 
   update public.profiles set display_name = p_name, bio = 'Konto demo Nexo.', city = (array['Warszawa','Kraków','Wrocław','Gdańsk'])[1 + abs(hashtext(p_email)) % 4], status = 'active', onboarding_step = 'done' where id = p_id;
-  insert into public.profile_private (user_id, birthdate, min_age, max_age) values (p_id, p_birthdate, 18, 60);
+  insert into public.profile_private (user_id, birthdate, min_age, max_age) values (p_id, p_birthdate, 18, 35);
   insert into public.consents (user_id, kind, version) values
     (p_id, 'terms', 'szkic-2026-11'), (p_id, 'privacy', 'szkic-2026-11'),
     (p_id, 'special_category', 'szkic-2026-11'), (p_id, 'age_declaration', 'szkic-2026-11');
@@ -41,11 +41,11 @@ begin
   values (p_id, (select array_agg(a / 4.0)::real[] from unnest(p_answers) a), array_fill(1::real, array[10]), p_tags, 0.4, 15);
 end $$;
 
-select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000001', 'ala@nexo.test', 'Ala', '1996-05-12', 'kobieta', array['mezczyzna']::text[], array[1, 1, 2, 0, 4, 3, 1, 1, 1, 2]::smallint[], array['książki', 'teatr', 'kawa', 'góry']::text[]);
-select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000002', 'ola@nexo.test', 'Ola', '1993-09-03', 'kobieta', array['kobieta']::text[], array[0, 1, 1, 0, 3, 3, 1, 0, 0, 0]::smallint[], array['koty', 'książki', 'seriale', 'kawa']::text[]);
-select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000003', 'maja@nexo.test', 'Maja', '1999-01-20', 'kobieta', array['kobieta', 'mezczyzna']::text[], array[3, 3, 4, 3, 1, 1, 3, 3, 3, 3]::smallint[], array['taniec', 'podróże', 'kino', 'muzyka na żywo']::text[]);
-select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000004', 'kuba@nexo.test', 'Kuba', '1994-11-30', 'mezczyzna', array['kobieta']::text[], array[1, 2, 2, 1, 3, 4, 1, 1, 1, 1]::smallint[], array['książki', 'góry', 'kawa', 'fotografia']::text[]);
-select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000005', 'piotr@nexo.test', 'Piotr', '1990-02-14', 'mezczyzna', array['mezczyzna']::text[], array[2, 1, 3, 4, 2, 3, 1, 2, 1, 3]::smallint[], array['gry planszowe', 'technologia', 'kino', 'koty']::text[]);
-select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000006', 'tomek@nexo.test', 'Tomek', '1992-07-07', 'mezczyzna', array['mezczyzna']::text[], array[1, 1, 2, 3, 2, 3, 2, 2, 1, 2]::smallint[], array['gry wideo', 'kino', 'gotowanie', 'koty']::text[]);
-select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000007', 'alex@nexo.test', 'Alex', '1997-03-15', 'niebinarna', array['kobieta', 'niebinarna']::text[], array[2, 2, 3, 3, 2, 2, 2, 2, 2, 2]::smallint[], array['sztuka', 'fotografia', 'kawa', 'rower']::text[]);
-select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000008', 'ewa@nexo.test', 'Ewa', '1995-08-22', 'kobieta', array['kobieta', 'niebinarna']::text[], array[1, 1, 2, 2, 3, 3, 2, 1, 1, 1]::smallint[], array['sztuka', 'joga', 'kawa', 'książki']::text[]);
+select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000001', 'ala@nexo.test', 'Ala', '2002-05-12', 'kobieta', array['mezczyzna']::text[], array[1, 1, 2, 0, 4, 3, 1, 1, 1, 2]::smallint[], array['książki', 'teatr', 'kawa', 'góry']::text[]);
+select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000002', 'ola@nexo.test', 'Ola', '1999-09-03', 'kobieta', array['kobieta']::text[], array[0, 1, 1, 0, 3, 3, 1, 0, 0, 0]::smallint[], array['koty', 'książki', 'seriale', 'kawa']::text[]);
+select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000003', 'maja@nexo.test', 'Maja', '2005-01-20', 'kobieta', array['kobieta', 'mezczyzna']::text[], array[3, 3, 4, 3, 1, 1, 3, 3, 3, 3]::smallint[], array['taniec', 'podróże', 'kino', 'muzyka na żywo']::text[]);
+select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000004', 'kuba@nexo.test', 'Kuba', '2000-11-30', 'mezczyzna', array['kobieta']::text[], array[1, 2, 2, 1, 3, 4, 1, 1, 1, 1]::smallint[], array['książki', 'góry', 'kawa', 'fotografia']::text[]);
+select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000005', 'piotr@nexo.test', 'Piotr', '1996-02-14', 'mezczyzna', array['mezczyzna']::text[], array[2, 1, 3, 4, 2, 3, 1, 2, 1, 3]::smallint[], array['gry planszowe', 'technologia', 'kino', 'koty']::text[]);
+select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000006', 'tomek@nexo.test', 'Tomek', '1998-07-07', 'mezczyzna', array['mezczyzna']::text[], array[1, 1, 2, 3, 2, 3, 2, 2, 1, 2]::smallint[], array['gry wideo', 'kino', 'gotowanie', 'koty']::text[]);
+select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000007', 'alex@nexo.test', 'Alex', '2003-03-15', 'niebinarna', array['kobieta', 'niebinarna']::text[], array[2, 2, 3, 3, 2, 2, 2, 2, 2, 2]::smallint[], array['sztuka', 'fotografia', 'kawa', 'rower']::text[]);
+select pg_temp.nexo_seed_user('00000000-0000-4000-8000-000000000008', 'ewa@nexo.test', 'Ewa', '2001-08-22', 'kobieta', array['kobieta', 'niebinarna']::text[], array[1, 1, 2, 2, 3, 3, 2, 1, 1, 1]::smallint[], array['sztuka', 'joga', 'kawa', 'książki']::text[]);

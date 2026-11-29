@@ -33,7 +33,7 @@ export default function Boundaries() {
   const { me, refresh } = useSession();
   const [consents, setConsents] = useState<Consent[]>([]);
   const [minAge, setMinAge] = useState(me?.minAge ?? 18);
-  const [maxAge, setMaxAge] = useState(me?.maxAge ?? 99);
+  const [maxAge, setMaxAge] = useState(Math.min(me?.maxAge ?? 35, 35));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -75,7 +75,7 @@ export default function Boundaries() {
         <T>{me?.seeking.length ? `Szukam: ${me.seeking.map((g) => SEEKING_LABELS[g].toLowerCase()).join(', ')}` : ''}</T>
         <Row>
           <Stepper label="Wiek od" value={minAge} min={18} max={maxAge} onChange={(v) => { setMinAge(v); setSaved(false); }} />
-          <Stepper label="Wiek do" value={maxAge} min={minAge} max={99} onChange={(v) => { setMaxAge(v); setSaved(false); }} />
+          <Stepper label="Wiek do" value={maxAge} min={minAge} max={35} onChange={(v) => { setMaxAge(v); setSaved(false); }} />
         </Row>
         <Button title={saved ? 'Zapisano ✓' : 'Zapisz przedział wieku'} variant="secondary" onPress={saveRange} />
         <Button title="Zmień płeć lub to, kogo szukasz" variant="ghost" onPress={() => router.push('/onboarding/profile')} />

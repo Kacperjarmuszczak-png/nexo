@@ -16,7 +16,7 @@ const styles = StyleSheet.create({
   link: { color: colors.accent, textDecorationLine: 'underline', fontFamily: font.medium, fontSize: 15, paddingVertical: 12, minHeight: MIN_TOUCH },
 });
 
-/** Weryfikacja 18+ i zgody (osobno: regulamin, prywatność, wyraźna zgoda z art. 9 RODO). */
+/** Weryfikacja wieku (18–35) i zgody (osobno: regulamin, prywatność, wyraźna zgoda z art. 9 RODO). */
 export default function AgeConsent() {
   const router = useRouter();
   const { refresh } = useSession();
@@ -37,7 +37,11 @@ export default function AgeConsent() {
     setError(null);
     const check = await ageVerification.verify({ birthdate, declaration: adult });
     if (!check.ok) {
-      setError(check.reason === 'underage' ? 'Nexo jest tylko dla osób pełnoletnich (18+).' : 'Sprawdź datę urodzenia.');
+      setError(
+        check.reason === 'underage' ? 'Nexo jest tylko dla osób pełnoletnich (18+).'
+          : check.reason === 'too_old' ? 'Nexo jest dla osób w wieku 18–35 lat.'
+            : 'Sprawdź datę urodzenia.',
+      );
       return;
     }
     setBusy(true);
@@ -54,7 +58,7 @@ export default function AgeConsent() {
   return (
     <Screen header="Zgody" footer={<><ErrorText>{error}</ErrorText><Button title="Dalej" onPress={submit} loading={busy} disabled={!ready} /></>}>
       <ProgressRow value={1 / 5} label="Krok 1 z 5" />
-      <Eyebrow>Tylko 18+</Eyebrow>
+      <Eyebrow>Dla osób 18–35 lat</Eyebrow>
       <T variant="title" accessibilityRole="header">Zanim zaczniemy.</T>
       <T variant="muted">Data urodzenia służy wyłącznie do sprawdzenia wieku i dopasowania przedziału wieku. Innym pokazujemy tylko liczbę lat.</T>
       <Row style={{ alignItems: 'flex-start' }}>

@@ -44,7 +44,7 @@ function seekingFor(id: string, gender: Gender): Gender[] {
 const PEOPLE: DemoPerson[] = TRAINING_PROFILES.map((p) => ({
   person: {
     id: `demo-${p.id}`, status: 'active', gender: p.gender, seeking: seekingFor(p.id, p.gender),
-    age: p.age, minAge: 18, maxAge: 99, answers: p.answers, tags: p.tags,
+    age: p.age, minAge: 18, maxAge: 35, answers: p.answers, tags: p.tags,
   },
   model: neutralModel(toVector(p.answers)),
   bio: p.bio,
@@ -82,7 +82,7 @@ interface State {
 function freshMe(): Me {
   return {
     id: 'demo-me', displayName: null, bio: null, city: null, photoUrl: null, status: 'onboarding', onboardingStep: 'age', birthdate: null,
-    minAge: 18, maxAge: 99, gender: null, seeking: [], answers: null, tags: [], target: null, likedTags: [], confidence: 0, samples: 0, trainingCount: 0,
+    minAge: 18, maxAge: 35, gender: null, seeking: [], answers: null, tags: [], target: null, likedTags: [], confidence: 0, samples: 0, trainingCount: 0,
   };
 }
 
@@ -237,6 +237,7 @@ const rawDemoApi: NexoApi = {
     let age: number;
     try { age = ageFromBirthdate(birthdate); } catch { return fail('NEXO_INVALID_BIRTHDATE'); }
     if (age < 18) fail('NEXO_UNDERAGE');
+    if (age > 35) fail('NEXO_TOO_OLD');
     if (!specialCategory || !ageDeclaration) fail('NEXO_CONSENT_REQUIRED');
     s.consents = (['terms', 'privacy', 'special_category', 'age_declaration'] as const).map((kind) => ({ kind, version: 'szkic-2026-11', grantedAt: now() }));
     s.me = { ...s.me, birthdate, onboardingStep: 'profile' };
@@ -274,7 +275,7 @@ const rawDemoApi: NexoApi = {
     rank('daily', 5, 40); // pierwsze propozycje od razu po rejestracji
   },
   async updateAgeRange(minAge, maxAge) {
-    if (minAge < 18 || maxAge < minAge) fail('NEXO_INVALID_AGE_RANGE');
+    if (minAge < 18 || maxAge > 35 || maxAge < minAge) fail('NEXO_INVALID_AGE_RANGE');
     s.me = { ...s.me, minAge, maxAge };
   },
 

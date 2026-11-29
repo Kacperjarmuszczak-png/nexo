@@ -81,11 +81,13 @@ select count(*) as open_items from public.moderation_queue where status = 'open'
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000aa', 'nowa@nexo.test');
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000aa', false);
 select pg_temp.expect_error('select public.submit_age_and_consents((current_date - interval ''17 years'')::date, ''v1'', ''v1'', true, true)', 'NEXO_UNDERAGE');
-select pg_temp.expect_error('select public.submit_age_and_consents(''1990-01-01'', ''v1'', ''v1'', false, true)', 'NEXO_CONSENT_REQUIRED');
-select pg_temp.expect_error('select public.save_profile(''Nowa'', '''', ''kobieta'', array[''kobieta''], 18::smallint, 40::smallint)', 'NEXO_CONSENT_REQUIRED');
-select public.submit_age_and_consents('1990-01-01', 'v1', 'v1', true, true);
-select pg_temp.expect_error('select public.save_profile(''Nowa'', '''', ''kot'', array[''kobieta''], 18::smallint, 40::smallint)', 'NEXO_INVALID_GENDER');
-select public.save_profile('Nowa', 'Lubię góry', 'kobieta', array['kobieta','niebinarna'], 25::smallint, 40::smallint, 'Gdańsk');
+select pg_temp.expect_error('select public.submit_age_and_consents((current_date - interval ''36 years'')::date, ''v1'', ''v1'', true, true)', 'NEXO_TOO_OLD');
+select pg_temp.expect_error('select public.submit_age_and_consents(''1998-01-01'', ''v1'', ''v1'', false, true)', 'NEXO_CONSENT_REQUIRED');
+select pg_temp.expect_error('select public.save_profile(''Nowa'', '''', ''kobieta'', array[''kobieta''], 18::smallint, 35::smallint)', 'NEXO_CONSENT_REQUIRED');
+select public.submit_age_and_consents('1998-01-01', 'v1', 'v1', true, true);
+select pg_temp.expect_error('select public.save_profile(''Nowa'', '''', ''kot'', array[''kobieta''], 18::smallint, 35::smallint)', 'NEXO_INVALID_GENDER');
+select pg_temp.expect_error('select public.save_profile(''Nowa'', '''', ''kobieta'', array[''kobieta''], 18::smallint, 40::smallint)', 'NEXO_INVALID_AGE_RANGE');
+select public.save_profile('Nowa', 'Lubię góry', 'kobieta', array['kobieta','niebinarna'], 25::smallint, 35::smallint, 'Gdańsk');
 select public.save_quiz(array[1,1,2,0,4,3,1,1,1,2]::smallint[], array['góry']);
 select pg_temp.expect_error('select public.save_quiz(array[1,1,2]::smallint[], array[]::text[])', 'check constraint');
 select public.mark_how_it_works_seen();

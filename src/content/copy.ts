@@ -43,7 +43,7 @@ export const LEGAL_SUMMARIES: Record<'regulamin' | 'prywatnosc' | 'zgoda', { tit
     paragraphs: [
       'SZKIC DO KONSULTACJI Z PRAWNIKIEM – nie jest to ostateczna treść.',
       'Nexo jest bezpłatne i nie ma płatnych funkcji. Służy jednemu celowi: pomóc znaleźć osobę o podobnych wartościach, poczuciu humoru i tempie poznawania się.',
-      'Z Nexo mogą korzystać wyłącznie osoby pełnoletnie (18+).',
+      'Z Nexo mogą korzystać wyłącznie osoby pełnoletnie w wieku 18–35 lat.',
       'Zero tolerancji dla złego traktowania: obelgi, nękanie, groźby, mowa nienawiści (w tym homofobia i transfobia) oraz treści seksualne bez zgody prowadzą do natychmiastowego zawieszenia konta do czasu weryfikacji przez moderatora.',
       'Rozmowa jest możliwa tylko po obopólnym zatwierdzeniu i ustaleniu zasad rozmowy.',
       'Konto możesz w każdej chwili trwale usunąć – samodzielnie albo razem z drugą osobą funkcją „Znaleźliśmy się”.',
@@ -53,7 +53,7 @@ export const LEGAL_SUMMARIES: Record<'regulamin' | 'prywatnosc' | 'zgoda', { tit
     title: 'Polityka prywatności (szkic)',
     paragraphs: [
       'SZKIC DO KONSULTACJI Z PRAWNIKIEM – nie jest to ostateczna treść.',
-      'Zbieramy tylko to, co potrzebne do dobierania osób: e-mail (logowanie), datę urodzenia (18+), imię, opcjonalne zdjęcie i opis, odpowiedzi z quizu, zainteresowania, Twoje wybory oraz to, kim jesteś i kogo szukasz.',
+      'Zbieramy tylko to, co potrzebne do dobierania osób: e-mail (logowanie), datę urodzenia (wiek 18–35), imię, opcjonalne zdjęcie i opis, odpowiedzi z quizu, zainteresowania, Twoje wybory oraz to, kim jesteś i kogo szukasz.',
       'Informacje o tym, kim jesteś i kogo szukasz, mogą ujawniać orientację seksualną (dane szczególnej kategorii, art. 9 RODO). Przetwarzamy je wyłącznie na podstawie Twojej wyraźnej zgody, przechowujemy zaszyfrowane i nie pokazujemy innym osobom.',
       'Zdjęcia są prywatne – widzą je tylko osoby, które Nexo Ci pokazało lub z którymi tworzysz parę. Metadane (np. lokalizację) usuwamy przy wysyłce.',
       'Nie sprzedajemy danych, nie wyświetlamy reklam, nie profilujemy w celach marketingowych.',

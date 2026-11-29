@@ -101,7 +101,7 @@ export const remoteApi: NexoApi = {
       onboardingStep: p.onboarding_step,
       birthdate: p.birthdate,
       minAge: p.min_age ?? 18,
-      maxAge: p.max_age ?? 99,
+      maxAge: Math.min(p.max_age ?? 35, 35),
       gender: p.gender ?? null,
       seeking: (p.seeking ?? []) as Gender[],
       answers: p.answers,

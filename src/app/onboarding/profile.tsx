@@ -24,7 +24,7 @@ export default function ProfileSetup() {
   const [gender, setGender] = useState<Gender | null>(me?.gender ?? null);
   const [seeking, setSeeking] = useState<Gender[]>(me?.seeking ?? []);
   const [minAge, setMinAge] = useState(me?.minAge ?? 18);
-  const [maxAge, setMaxAge] = useState(Math.min(me?.maxAge ?? 60, 99));
+  const [maxAge, setMaxAge] = useState(Math.min(me?.maxAge ?? 35, 35));
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +87,7 @@ export default function ProfileSetup() {
 
       <Row>
         <Stepper label="Wiek od" value={minAge} min={18} max={maxAge} onChange={setMinAge} />
-        <Stepper label="Wiek do" value={maxAge} min={minAge} max={99} onChange={setMaxAge} />
+        <Stepper label="Wiek do" value={maxAge} min={minAge} max={35} onChange={setMaxAge} />
       </Row>
     </Screen>
   );

@@ -1,4 +1,4 @@
-import { isAdult } from './matching';
+import { ageFromBirthdate, MAX_AGE, MIN_AGE } from './matching';
 
 /**
  * Weryfikacja wieku. W MVP: data urodzenia + oświadczenie (self_declaration).
@@ -8,7 +8,7 @@ import { isAdult } from './matching';
 export interface AgeVerificationResult {
   ok: boolean;
   method: 'self_declaration' | 'document' | 'mobywatel';
-  reason?: 'underage' | 'invalid_date' | 'declined';
+  reason?: 'underage' | 'too_old' | 'invalid_date' | 'declined';
 }
 
 export interface AgeVerificationProvider {
@@ -19,7 +19,10 @@ export const selfDeclarationProvider: AgeVerificationProvider = {
   async verify({ birthdate, declaration }) {
     if (!declaration) return { ok: false, method: 'self_declaration', reason: 'declined' };
     try {
-      return isAdult(birthdate) ? { ok: true, method: 'self_declaration' } : { ok: false, method: 'self_declaration', reason: 'underage' };
+      const age = ageFromBirthdate(birthdate);
+      if (age < MIN_AGE) return { ok: false, method: 'self_declaration', reason: 'underage' };
+      if (age > MAX_AGE) return { ok: false, method: 'self_declaration', reason: 'too_old' };
+      return { ok: true, method: 'self_declaration' };
     } catch {
       return { ok: false, method: 'self_declaration', reason: 'invalid_date' };
     }

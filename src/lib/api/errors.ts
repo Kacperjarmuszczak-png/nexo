@@ -2,11 +2,12 @@ import { NexoError } from './types';
 
 const MESSAGES: Record<string, string> = {
   NEXO_UNDERAGE: 'Nexo jest tylko dla osób pełnoletnich (18+).',
+  NEXO_TOO_OLD: 'Nexo jest dla osób w wieku 18–35 lat.',
   NEXO_INVALID_BIRTHDATE: 'Sprawdź datę urodzenia.',
   NEXO_CONSENT_REQUIRED: 'Bez tej zgody nie możemy dobierać osób – zaznacz wymagane zgody.',
   NEXO_INVALID_GENDER: 'Wybierz, kim jesteś.',
   NEXO_INVALID_SEEKING: 'Wybierz, kogo szukasz.',
-  NEXO_INVALID_AGE_RANGE: 'Przedział wieku musi zaczynać się od 18 lat.',
+  NEXO_INVALID_AGE_RANGE: 'Przedział wieku musi mieścić się w 18–35 lat.',
   NEXO_TRAINING_REQUIRED: 'Dokończ trening – 15 przesunięć.',
   NEXO_ACCOUNT_NOT_ACTIVE: 'Twoje konto nie jest teraz aktywne.',
   NEXO_NOT_SUGGESTED: 'Ta osoba nie jest już dostępna.',
