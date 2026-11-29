@@ -62,8 +62,6 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
           accessibilityLabel={enabled ? `Menu. Teraz: ${title}` : title}
           disabled={!enabled}
           onPress={openMenu}
-          // Jak w iPhonie: pod palcem pigułka lekko się wciska.
-          style={({ pressed }) => (pressed && enabled ? styles.pressed : null)}
         >
           <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: pillW }]}>
             <Wordmark size={24} />
@@ -76,7 +74,7 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
         </Pressable>
         </View>
         {enabled ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={person ? `Opcje rozmowy: ${title}` : `Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu} style={({ pressed }) => (pressed ? styles.pressed : null)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={person ? `Opcje rozmowy: ${title}` : `Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
               {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
             </GlassCard>
@@ -119,6 +117,8 @@ const CLOSED_GLASS = { blur: 40, tint: 'rgba(69,58,60,0.41)' };
 /** Okrągła bańka obok pigułki (średnica = wysokość pigułki) i odstęp między nimi. */
 const BUBBLE = MIN_TOUCH + 12;
 const BUBBLE_GAP = 8;
+/** Grubość ramki szkła. */
+const BORDER = 1;
 /** Pierścień w bańce i w nagłówku otwartej wyspy. */
 const BUBBLE_RING = 46;
 const HEAD_RING = 40;
@@ -235,8 +235,9 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
     transform: [{ translateY: interpolate(p.value, [0, 1], [-14, 0], Extrapolation.CLAMP) }, { scale: interpolate(p.value, [0, 1], [0.96, 1], Extrapolation.CLAMP) }],
   }));
   // Napis z nazwą widoku przesuwa się z prawej strony pigułki na środek nagłówka, strzałka obraca się w górę.
-  const titleFrom = rect.w - space.xl - rect.titleW;
-  const titleTo = (targetW - rect.titleW) / 2;
+  // Pozycje liczone wewnątrz ramki (1 px z każdej strony) – tak jak w pigułce, co do piksela.
+  const titleFrom = rect.w - BORDER * 2 - space.xl - rect.titleW;
+  const titleTo = (targetW - BORDER * 2 - rect.titleW) / 2;
   const titleMove = useAnimatedStyle(() => ({ left: titleFrom + (titleTo - titleFrom) * Math.max((p.value - MERGE) / (1 - MERGE), 0) }));
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${interpolate(p.value, [0, 1], [0, 180], Extrapolation.CLAMP)}deg` }] }));
   // Pierścień wylatuje z bańki (obok pigułki) i wlatuje w prawy róg nagłówka wyspy, lekko się zmniejszając;
@@ -272,7 +273,7 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
         <GlassFill blur={ISLAND_GLASS.blur} tint="transparent" />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: CLOSED_GLASS.tint }, tintClosed]} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ISLAND_GLASS.tint }, tintOpen]} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h - BORDER * 2 }]}>
           <Wordmark size={24} />
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
             <T style={[styles.section, { flexShrink: 0 }]} numberOfLines={1}>{title}</T>
@@ -288,7 +289,7 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
             )}
           </Animated.View>
         </Pressable>
-        <Animated.View style={[{ position: 'absolute', top: rect.h, width: targetW, alignSelf: 'center', height: targetH - rect.h }, body]}>
+        <Animated.View style={[{ position: 'absolute', top: rect.h - BORDER * 2, width: targetW - BORDER * 2, alignSelf: 'center', height: targetH - rect.h }, body]}>
           <ScrollView contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: space.md }} showsVerticalScrollIndicator={false}>
             <View onLayout={(e) => setBodyH(e.nativeEvent.layout.height + space.md)} style={{ gap: space.xs }}>
               {actions ? (
