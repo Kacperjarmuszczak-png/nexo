@@ -27,8 +27,10 @@ export function headerSpace(insetTop: number): number {
  * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
  * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
-export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false }: {
+export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false }: {
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
+  /** Treść na cały ekran (np. zdjęcie karty) – bez marginesów; kapsułka i pasek leżą na niej. */
+  bleed?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const headerTop = insets.top + space.sm;
@@ -38,7 +40,9 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgTop }}>
       <GlowBackground />
-      {scroll ? (
+      {bleed ? (
+        <View style={StyleSheet.absoluteFill}>{children}</View>
+      ) : scroll ? (
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={[styles.content, { paddingTop: contentTop, paddingBottom: space.xl + (footer ? 0 : bottom || nearBottom) }, style]}

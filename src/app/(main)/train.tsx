@@ -6,6 +6,7 @@ import { TrainingDeck } from '../../components/TrainingDeck';
 import { Screen } from '../../components/ui';
 import { TRAINING_ROUND_SIZE } from '../../lib/matching';
 import { useSession } from '../../lib/session';
+import { space } from '../../theme/tokens';
 
 /** Kolejne rundy treningu z menu („Ucz Nexo swojego typu”). */
 export default function Train() {
@@ -22,8 +23,8 @@ export default function Train() {
     );
   }
   return (
-    <Screen header="Trening" scroll={false} tabBar>
-      <TrainingDeck key={round} round={round} onDone={async (c) => { await refresh(); setDone(Math.round(c * 100)); }} />
+    <Screen header="Trening" bleed>
+      <TrainingDeck key={round} round={round} withTabBar onDone={async (c) => { await refresh(); setDone(Math.round(c * 100)); }} />
     </Screen>
   );
 }

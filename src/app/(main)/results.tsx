@@ -36,7 +36,7 @@ export default function Results() {
         <Pressable key={i.id} accessibilityRole="button" accessibilityLabel={`${i.name}, ${i.score ?? '—'} procent`} onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: i.id } })}>
           <GlassCard padded={false} style={{ padding: space.md }}>
             <Row>
-              <Portrait uri={i.photoUrl} hue={i.hue} style={{ width: 48, height: 48, borderRadius: radius.md }} />
+              <Portrait uri={i.photoUrl} hue={i.hue} seed={i.id} style={{ width: 48, height: 48, borderRadius: radius.md }} />
               <View style={{ flex: 1 }}>
                 <T style={{ fontFamily: font.bold, fontSize: 17 }}>{i.name}</T>
                 <T variant="small">{i.note}</T>

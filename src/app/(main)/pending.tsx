@@ -53,7 +53,7 @@ export default function Pending() {
               accessibilityLabel={`${c.name}, ${c.age}${c.city ? `, ${c.city}` : ''}, ${c.score} procent. Zobacz podobieństwo`}
               onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } })}
             >
-              <Portrait uri={c.photoUrl} hue={c.hue} style={{ width: 58, height: 58, borderRadius: radius.md }} />
+              <Portrait uri={c.photoUrl} hue={c.hue} seed={c.id} style={{ width: 58, height: 58, borderRadius: radius.md }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T style={{ fontFamily: font.bold, fontSize: 19 }}>{c.name}, {c.age}</T>
                 <T variant="small" style={{ fontSize: 15 }}>
