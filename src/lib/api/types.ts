@@ -98,7 +98,7 @@ export type TesterPlatform = 'ios' | 'android' | 'web';
 export type TesterStatus = 'nowy' | 'zaproszony' | 'aktywny' | 'odrzucony';
 
 export interface FeedbackInput { kind: FeedbackKind; message: string; contactEmail: string; platform: string; appVersion: string }
-export interface TesterInput { name: string; platform: TesterPlatform; device: string; city: string; motivation: string; consent: boolean }
+export interface TesterInput { email: string; name: string; platform: TesterPlatform; device: string; city: string; motivation: string; consent: boolean }
 
 export interface FeedbackItem {
   id: number; kind: FeedbackKind; message: string; contactEmail: string | null; platform: string | null; appVersion: string | null;
@@ -108,7 +108,7 @@ export interface FeedbackItem {
 }
 
 export interface TesterSignup {
-  id: number; name: string; platform: TesterPlatform; device: string | null; city: string | null; motivation: string | null;
+  id: number; email: string; name: string | null; platform: TesterPlatform; device: string | null; city: string | null; motivation: string | null;
   status: TesterStatus; notes: string | null; createdAt: string;
 }
 

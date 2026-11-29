@@ -45,8 +45,8 @@ export function timeAgo(iso: string, nowMs = Date.now()): string {
 }
 
 /** Lista testerów jako CSV (np. do arkusza albo zaproszeń w TestFlight / Google Play). */
-export function testersCsv(rows: { name: string; platform: string; device: string | null; city: string | null; status: string; createdAt: string }[]): string {
+export function testersCsv(rows: { email: string; name: string | null; platform: string; device: string | null; city: string | null; status: string; createdAt: string }[]): string {
   const esc = (v: string | null) => `"${(v ?? '').replace(/"/g, '""')}"`;
-  const head = 'imie,platforma,urzadzenie,miasto,status,zapis';
-  return [head, ...rows.map((r) => [r.name, r.platform, r.device, r.city, r.status, r.createdAt.slice(0, 10)].map(esc).join(','))].join('\n');
+  const head = 'email,imie,platforma,urzadzenie,miasto,status,zapis';
+  return [head, ...rows.map((r) => [r.email, r.name, r.platform, r.device, r.city, r.status, r.createdAt.slice(0, 10)].map(esc).join(','))].join('\n');
 }

@@ -49,8 +49,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS deletion_log (id INTEGER PRIMARY KEY AUTOINCREMENT, reason TEXT NOT NULL, deleted_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, kind TEXT NOT NULL, message TEXT NOT NULL,
      contact_email TEXT, platform TEXT, app_version TEXT, status TEXT NOT NULL DEFAULT 'nowe', admin_notes TEXT, created_at TEXT NOT NULL)`,
-  // 29.11.2026: zapisy do testów bez e-maila (tylko imię i opcjonalne dane) – zastępuje tabelę tester_signups
-  `CREATE TABLE IF NOT EXISTS testers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, platform TEXT NOT NULL,
+  `CREATE TABLE IF NOT EXISTS tester_signups (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT, platform TEXT NOT NULL,
      device TEXT, city TEXT, motivation TEXT, status TEXT NOT NULL DEFAULT 'nowy', admin_notes TEXT, created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS proby (ip TEXT NOT NULL, rodzaj TEXT NOT NULL, czas INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS ix_proby ON proby (ip, rodzaj, czas)`,
@@ -61,10 +60,6 @@ const SCHEMA = [
 
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
-  // 29.11.2026: stare zapisy testerów przenosimy bez adresów e-mail, a starą tabelę (z e-mailami) usuwamy
-  `INSERT OR IGNORE INTO testers (id, name, platform, device, city, motivation, status, admin_notes, created_at)
-     SELECT id, COALESCE(name, '(bez imienia)'), platform, device, city, motivation, status, admin_notes, created_at FROM tester_signups`,
-  'DROP TABLE tester_signups',
   // 29.11.2026: cechy z gustu pasujące na karcie, nowe zasady rozmowy (głosówki, social media, noc…)
   'ALTER TABLE suggestions ADD COLUMN looks_matched TEXT',
   'ALTER TABLE match_rules ADD COLUMN extra TEXT',
