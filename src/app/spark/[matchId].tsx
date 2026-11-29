@@ -144,7 +144,7 @@ export default function SparkScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bgTop }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen header="Iskra" scroll={false} style={{ paddingTop: 0 }} footer={<><ErrorText>{error}</ErrorText>{input}</>}>
+      <Screen header="Czat" scroll={false} style={{ paddingTop: 0 }} footer={<><ErrorText>{error}</ErrorText>{input}</>}>
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md, paddingTop: headerSpace(insets.top) }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           <View style={{ alignItems: 'center', gap: space.sm }}>
             {/* Gdy rozmowa trwa, nagłówek jest mniejszy – więcej miejsca na wiadomości. */}

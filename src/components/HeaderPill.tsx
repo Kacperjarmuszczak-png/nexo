@@ -16,7 +16,7 @@ import { TypeRing } from './TypeRing';
 import { Wordmark } from './Wordmark';
 import { Chip } from './ui-chip';
 
-export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Iskry' | 'Iskra' | 'Ty' | 'Granice i zgoda' | 'Ustawienia';
+export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Czaty' | 'Czat' | 'Ty' | 'Granice i zgoda' | 'Ustawienia';
 
 /** Pozycja pigułki na ekranie – punkt startowy animacji „wyspy”. */
 /** Pozycja pigułki (bez bańki) i szerokość napisu z nazwą widoku – punkt startowy animacji. */

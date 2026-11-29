@@ -16,7 +16,7 @@ function stateLabel(s: Spark): string {
   return s.myRulesSet ? 'Czekamy na zasady drugiej osoby' : 'Ustalcie zasady rozmowy';
 }
 
-/** Iskry – pary po obopólnym zatwierdzeniu i rozmowy. */
+/** Czaty – pary po obopólnym zatwierdzeniu (iskry) i rozmowy. */
 export default function Sparks() {
   const router = useRouter();
   const [sparks, setSparks] = useState<Spark[] | null>(null);
@@ -29,7 +29,7 @@ export default function Sparks() {
   );
 
   return (
-    <Screen header="Iskry" tabBar>
+    <Screen header="Czaty" tabBar>
       <Eyebrow>Obopólnie zatwierdzone</Eyebrow>
       <ErrorText>{error}</ErrorText>
       {sparks && sparks.length === 0 ? (

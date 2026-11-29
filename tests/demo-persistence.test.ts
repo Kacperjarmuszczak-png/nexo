@@ -104,7 +104,7 @@ describe('pamięć wersji demo', () => {
     expect((await api.getDiscover()).map((c) => c.name)).toEqual(['Szymon']);
   });
 
-  test('iskra z Szymonem jest w zakładce Iskry i zostaje po ponownym uruchomieniu (stare iskry znikają)', async () => {
+  test('iskra z Szymonem jest w zakładce Czaty i zostaje po ponownym uruchomieniu (stare iskry znikają)', async () => {
     const old = ['match-demo-t-m01', { matchId: 'match-demo-t-m01', otherId: 'demo-t-m01', name: 'Kuba', photoUrl: null, hue: 1, status: 'active', myRulesSet: true, rules: null, score: 70, foundRequestBy: null }];
     (globalThis as unknown as { localStorage: Storage }).localStorage.setItem('nexo-demo-v1', JSON.stringify({
       email: 'a@b.pl', signedIn: true, swipes: [], sparks: [old],

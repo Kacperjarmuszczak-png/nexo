@@ -147,7 +147,7 @@ function restore() {
 
 restore();
 
-/** Iskra z profilem przykładowym (Szymon) – zawsze w zakładce Iskry, chyba że został zablokowany. */
+/** Iskra z profilem przykładowym (Szymon) – zawsze w zakładce Czaty, chyba że został zablokowany. */
 function ensureSampleSpark() {
   const p = PEOPLE.find((x) => isSample(x.person.id));
   const cur = s.sparks.get(SAMPLE_MATCH);

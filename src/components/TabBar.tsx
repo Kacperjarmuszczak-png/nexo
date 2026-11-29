@@ -14,7 +14,7 @@ import { T } from './Text';
 export const TABS: { href: Href; path: string; label: string; icon: IconName }[] = [
   { href: '/discover', path: '/discover', label: 'Odkrywaj', icon: 'card' },
   { href: '/pending', path: '/pending', label: 'Oczekujące', icon: 'list' },
-  { href: '/sparks', path: '/sparks', label: 'Iskry', icon: 'chat' },
+  { href: '/sparks', path: '/sparks', label: 'Czaty', icon: 'chat' },
   { href: '/me', path: '/me', label: 'Ty', icon: 'person' },
 ];
 
@@ -43,7 +43,7 @@ function activeIndex(pathname: string): number {
  * Pływający, szklany pasek zakładek w stylu iOS 26: zaznaczenie to szklana „soczewka”, którą można
  * przeciągać palcem po pasku (podczas przeciągania lekko rośnie i robi się przezroczysta), a po puszczeniu
  * dociąga sprężyście do najbliższej zakładki i ją otwiera. Dotknięcie zakładki przesuwa soczewkę płynnie.
- * Kropka przy „Iskry”, gdy jakaś iskra czeka na Twój ruch (ustalenie zasad).
+ * Kropka przy „Czaty”, gdy jakaś iskra czeka na Twój ruch (ustalenie zasad).
  */
 export function TabBar() {
   const pathname = usePathname();
