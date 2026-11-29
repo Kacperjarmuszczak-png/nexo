@@ -7,7 +7,7 @@ import { T } from '../components/Text';
 import { Checkbox, Chip, ErrorText, Field, Footer, Row, Screen } from '../components/ui';
 import { REPORT_REASONS } from '../content/copy';
 import {
-  api, toNexoError, type FeedbackItem, type FeedbackStatus, type ModerationItem, type TesterSignup, type TesterStatus,
+  api, toNexoError, type AdminStats, type FeedbackItem, type FeedbackStatus, type ModerationItem, type TesterSignup, type TesterStatus,
 } from '../lib/api';
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, TESTER_STATUSES, testersCsv, timeAgo } from '../lib/feedback';
 import { colors, font, radius, space } from '../theme/tokens';
@@ -27,6 +27,7 @@ export default function Admin() {
   const [testers, setTesters] = useState<TesterSignup[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [stats, setStats] = useState<AdminStats | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -35,7 +36,8 @@ export default function Admin() {
       const ok = await api.admin.isModerator();
       setAllowed(ok);
       if (!ok) return;
-      const [m, f, t] = await Promise.all([api.admin.listModeration(), api.admin.listFeedback(), api.admin.listTesters()]);
+      const [m, f, t, s] = await Promise.all([api.admin.listModeration(), api.admin.listFeedback(), api.admin.listTesters(), api.admin.stats().catch(() => null)]);
+      setStats(s);
       setModeration(m);
       setFeedback(f);
       setTesters(t);
@@ -59,12 +61,32 @@ export default function Admin() {
   };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const [password, setPassword] = useState('');
+  const [unlocking, setUnlocking] = useState(false);
+  const unlock = async () => {
+    setError(null);
+    setUnlocking(true);
+    try {
+      await api.admin.unlock(password);
+      setPassword('');
+      await load();
+    } catch (e) {
+      setError(toNexoError(e).message);
+    } finally {
+      setUnlocking(false);
+    }
+  };
+  const lock = async () => {
+    await api.admin.lock();
+    setAllowed(false);
+  };
 
   if (allowed === false) {
     return (
-      <Screen header="Panel" menu={false} footer={<Button title="Wróć" variant="secondary" onPress={back} />}>
-        <T variant="title" accessibilityRole="header">Tylko dla moderatorów.</T>
-        <T variant="muted">Zaloguj się kontem dodanym do tabeli moderators w Supabase, żeby zobaczyć zgłoszenia i zapisy testerów.</T>
+      <Screen header="Panel" menu={false} footer={<><Button title="Odblokuj" loading={unlocking} disabled={!password} onPress={unlock} /><Button title="Wróć" variant="ghost" onPress={back} /></>}>
+        <T variant="title" accessibilityRole="header">Panel moderatora.</T>
+        <T variant="muted">Wpisz hasło panelu (ADMIN_KEY z ustawień Cloudflare). Zapamiętamy je tylko na tym urządzeniu.</T>
+        <Field label="Hasło panelu" secureTextEntry autoCapitalize="none" autoCorrect={false} value={password} onChangeText={setPassword} onSubmitEditing={() => password && unlock()} />
         <ErrorText>{error}</ErrorText>
       </Screen>
     );
@@ -81,6 +103,7 @@ export default function Admin() {
         <Button title={loading ? '…' : 'Odśwież'} variant="secondary" onPress={load} style={{ minHeight: 40, paddingHorizontal: space.lg }} />
       </Row>
       {api.demo ? <T variant="small" style={{ color: colors.accent2 }}>Wersja demo · przykładowe wpisy, zmiany tylko na tym urządzeniu.</T> : null}
+      {stats ? <T variant="small">{`Konta: ${stats.konta} (aktywne ${stats.aktywne}) · iskry: ${stats.iskry} · wiadomości: ${stats.wiadomosci} · usunięte: ${stats.usuniete}`}</T> : null}
       <Row style={{ gap: space.sm }}>
         <Stat label="Sprawy" value={openCases} active={tab === 'moderacja'} onPress={() => setTab('moderacja')} />
         <Stat label="Problemy" value={newFeedback} active={tab === 'problemy'} onPress={() => setTab('problemy')} />
@@ -90,6 +113,7 @@ export default function Admin() {
       {tab === 'moderacja' ? <ModerationList items={moderation} run={run} /> : null}
       {tab === 'problemy' ? <FeedbackList items={feedback} run={run} /> : null}
       {tab === 'testerzy' ? <TesterList items={testers} run={run} /> : null}
+      {!api.demo ? <Button title="Zablokuj panel na tym urządzeniu" variant="ghost" onPress={lock} /> : null}
       <Button title="Wróć" variant="ghost" onPress={back} />
       <Footer />
     </Screen>

@@ -11,7 +11,7 @@ import {
   toVector,
   type LearningSignal,
   type MatchPerson,
-} from '../supabase/functions/_shared/matching/index.ts';
+} from '../shared/matching/index.ts';
 import { G, person } from './helpers';
 
 const calm = [0, 0, 1, 0, 3, 3, 1, 0, 0, 0];
@@ -169,7 +169,7 @@ describe('zestaw treningowy', () => {
 });
 
 describe('opis typu (chipy w menu)', () => {
-  const { describeType } = require('../supabase/functions/_shared/matching/index.ts');
+  const { describeType } = require('../shared/matching/index.ts');
   test('spokojny, powolny typ + lubiane tagi', () => {
     const t = describeType({ target: toVector([0, 0, 2, 2, 2, 2, 2, 2, 0, 1]), likedTags: ['spacery', 'góry'] });
     expect(t).toEqual(['Spokojny', 'Powoli', 'Stabilność', 'Spacery']);
@@ -201,7 +201,7 @@ describe('ranking a karencja nowych kont', () => {
 });
 
 describe('profile przykładowe bez końca', () => {
-  const { generatedProfile, nextPracticeProfiles, trainingProfileById } = require('../supabase/functions/_shared/matching/index.ts');
+  const { generatedProfile, nextPracticeProfiles, trainingProfileById } = require('../shared/matching/index.ts');
 
   test('wygenerowany profil jest powtarzalny i odtwarzalny z samego id', () => {
     const p = generatedProfile('kobieta', 7);

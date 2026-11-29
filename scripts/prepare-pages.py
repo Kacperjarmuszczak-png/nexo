@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Przygotowuje eksport web (z EXPO_BASE_URL=/nexo) do GitHub Pages.
 
-Użycie: python3 scripts/prepare-pages.py dist /nexo
+Użycie: python3 scripts/prepare-pages.py dist /nexo            (GitHub Pages, wersja demo)
+        python3 scripts/prepare-pages.py dist / cloudflare       (Cloudflare Pages, prawdziwa wersja)
 - język, tytuł, kolor motywu i tło strony,
 - 404.html = index.html, żeby odświeżenie podstrony (np. /nexo/discover) otwierało aplikację,
 - .nojekyll, bo Jekyll pomija katalogi zaczynające się od „_” (np. _expo),
@@ -15,13 +16,15 @@ import sys
 from pathlib import Path
 
 out, base = Path(sys.argv[1]), sys.argv[2].rstrip('/')
+cloudflare = len(sys.argv) > 3 and sys.argv[3] == 'cloudflare'
+opis = 'Darmowa aplikacja randkowa.' if cloudflare else 'Darmowa aplikacja randkowa (wersja demo).'
 icons_src = Path(__file__).resolve().parent.parent / 'assets' / 'web'
 for icon in icons_src.glob('*.png'):
     shutil.copy(icon, out / icon.name)
 manifest = {
     'name': 'Nexo – Ktoś, kto ma podobnie.',
     'short_name': 'Nexo',
-    'description': 'Darmowa aplikacja randkowa (wersja demo).',
+    'description': opis,
     'lang': 'pl',
     'start_url': f'{base}/',
     'scope': f'{base}/',
@@ -44,7 +47,7 @@ html = re.sub(r'<meta name="viewport"[^>]*/>', '<meta name="viewport" content="w
 html = html.replace('href="/favicon.ico"', f'href="{base}/favicon.ico"')
 extra = (
     '<meta name="theme-color" content="#120408" />\n'
-    '    <meta name="description" content="Nexo – darmowa aplikacja randkowa (wersja demo). Ktoś, kto ma podobnie." />\n'
+    '    <meta name="description" content="Nexo – ' + opis.lower() + ' Ktoś, kto ma podobnie." />\n'
     '    <meta name="apple-mobile-web-app-capable" content="yes" />\n'
     '    <meta name="mobile-web-app-capable" content="yes" />\n'
     '    <meta name="apple-mobile-web-app-title" content="Nexo" />\n'
@@ -72,6 +75,10 @@ extra = (
 )
 html = html.replace('</head>', extra, 1)
 index.write_text(html, encoding='utf-8')
-(out / '404.html').write_text(html, encoding='utf-8')
-(out / '.nojekyll').write_text('', encoding='utf-8')
+if cloudflare:
+    # Cloudflare Pages bez 404.html sam podaje index.html dla nieznanych adresów (np. /admin) – z kodem 200.
+    pass
+else:
+    (out / '404.html').write_text(html, encoding='utf-8')
+    (out / '.nojekyll').write_text('', encoding='utf-8')
 print(f'gotowe: {out} (baza {base})')

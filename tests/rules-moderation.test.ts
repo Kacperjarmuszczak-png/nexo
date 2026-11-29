@@ -1,4 +1,4 @@
-import { MESSAGE_LIMITS, canSendMessage, detectAbuse, mergeRules, normalizeText } from '../supabase/functions/_shared/matching/index.ts';
+import { MESSAGE_LIMITS, canSendMessage, detectAbuse, mergeRules, normalizeText } from '../shared/matching/index.ts';
 
 describe('zasady rozmowy', () => {
   test('obowiązuje wolniejsze tempo i zgoda obu stron na zdjęcia/wideo', () => {

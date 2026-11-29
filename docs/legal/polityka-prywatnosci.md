@@ -16,7 +16,7 @@ Nexo to bezpłatna, niekomercyjna aplikacja, która pomaga znaleźć osobę o po
 
 | Kategoria | Przykłady | Skąd | Po co |
 |---|---|---|---|
-| Dane konta | adres e-mail | od Ciebie | logowanie jednorazowym kodem, kontakt w sprawie konta |
+| Dane konta | skrót (HMAC) osobistego kodu konta, sesje logowania | generowane przez Nexo | logowanie; nie zbieramy adresu e-mail ani numeru telefonu |
 | Wiek | data urodzenia | od Ciebie | weryfikacja 18+, dopasowanie przedziału wieku; innym pokazujemy tylko liczbę lat |
 | Profil | imię, opcjonalne zdjęcie i opis | od Ciebie | pokazanie Cię osobom, które Nexo Ci zaproponuje |
 | **Dane szczególnej kategorii** | to, kim jesteś (płeć) i kogo szukasz | od Ciebie | wyłącznie dopasowanie osób szukających siebie nawzajem |
@@ -35,7 +35,7 @@ Informacja o tym, kim jesteś i kogo szukasz, może ujawniać Twoją orientację
 
 - przetwarzamy ją **wyłącznie na podstawie Twojej wyraźnej zgody** (art. 9 ust. 2 lit. a RODO), wyrażonej osobnym, niezaznaczonym domyślnie polem;
 - zbieramy jedynie płeć i zbiór płci, których szukasz – **nie pytamy o etykietę orientacji**;
-- przechowujemy ją **zaszyfrowaną** (szyfrowanie po stronie bazy danych kluczem przechowywanym w sejfie Supabase Vault, dodatkowo szyfrowanie dysków u dostawcy);
+- przechowujemy ją **zaszyfrowaną** (szyfrowanie AES-GCM po stronie serwera kluczem przechowywanym jako sekret w Cloudflare, oddzielnie od bazy, dodatkowo szyfrowanie dysków u dostawcy);
 - **nikomu jej nie pokazujemy** – inne osoby widzą jedynie, że Nexo Ci je zaproponowało;
 - możesz **w każdej chwili wycofać zgodę** (Menu → Granice i zgoda). Wtedy niezwłocznie usuwamy te dane i wstrzymujemy dobieranie osób. Wycofanie zgody nie wpływa na zgodność z prawem przetwarzania przed jej wycofaniem.
 
@@ -55,9 +55,8 @@ Automatyczna moderacja wiadomości (lista słów) może wstrzymać konto do czas
 
 ## 7. Odbiorcy danych
 
-- **Supabase** (hosting bazy danych, uwierzytelnianie, przechowywanie plików) – region UE [Frankfurt, do potwierdzenia]; umowa powierzenia (DPA) [do zawarcia];
+- **Cloudflare** (hosting aplikacji, baza danych D1, przechowywanie zdjęć R2) – [lokalizacja danych: do ustawienia na UE (jurysdykcja EU)]; umowa powierzenia (DPA) Cloudflare [do zaakceptowania w panelu];
 - **Expo / 650 Industries** (dostarczanie powiadomień push – tylko token urządzenia i treść powiadomienia bez danych wrażliwych); [ocenić transfer poza EOG i mechanizm, np. standardowe klauzule umowne / Data Privacy Framework];
-- dostawca poczty e-mail do wysyłki kodów logowania [do uzupełnienia];
 - [w przyszłości: dostawca weryfikacji wieku, jeśli zostanie wdrożony];
 - organy publiczne – wyłącznie gdy wymaga tego prawo.
 

@@ -7,7 +7,7 @@ import {
   isVisibleAsCandidate,
   orientationCompatible,
   type Gender,
-} from '../supabase/functions/_shared/matching/index.ts';
+} from '../shared/matching/index.ts';
 import { G, person } from './helpers';
 
 describe('orientacja: kim jestem + kogo szukam', () => {

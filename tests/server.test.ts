@@ -1,0 +1,254 @@
+/**
+ * @jest-environment node
+ */
+/** Backend Cloudflare (server/app.ts) na prawdziwym SQLite – odpowiednik dawnego scenariusza SQL. */
+import { handle } from '../server/app';
+import { resetSchemaFlag } from '../server/db';
+import { normalizeCode } from '../server/lib';
+import type { D1Database, D1PreparedStatement, Env, R2Bucket } from '../server/types';
+
+type Sqlite = { prepare(sql: string): { all(...a: unknown[]): unknown[]; run(...a: unknown[]): { changes: number; lastInsertRowid: number } }; exec(sql: string): void };
+const { DatabaseSync } = (process as unknown as { getBuiltinModule(n: string): { DatabaseSync: new (p: string) => Sqlite } }).getBuiltinModule('node:sqlite');
+
+function fakeD1(): D1Database {
+  const db = new DatabaseSync(':memory:');
+  const stmt = (sql: string, args: unknown[] = []): D1PreparedStatement => ({
+    bind: (...a) => stmt(sql, a),
+    async first<T>() { return ((db.prepare(sql).all(...args)[0] as T) ?? null); },
+    async all<T>() { return { results: db.prepare(sql).all(...args) as T[] }; },
+    async run() { const r = db.prepare(sql).run(...args); return { results: [], meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; },
+  });
+  return {
+    prepare: (sql) => stmt(sql),
+    async batch(list) {
+      db.exec('BEGIN');
+      try {
+        const out = [];
+        for (const s of list) out.push(await s.run());
+        db.exec('COMMIT');
+        return out;
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+    },
+  };
+}
+
+function fakeR2(): R2Bucket & { files: Map<string, Uint8Array> } {
+  const files = new Map<string, Uint8Array>();
+  return {
+    files,
+    async put(k, v) { files.set(k, new Uint8Array(v as ArrayBuffer)); },
+    async get(k) { const b = files.get(k); return b ? { body: b } : null; },
+    async delete(k) { for (const x of Array.isArray(k) ? k : [k]) files.delete(x); },
+  };
+}
+
+let env: Env;
+let now = new Date('2026-12-01T10:00:00Z');
+const pending: Promise<unknown>[] = [];
+
+async function call(method: string, path: string, opts: { token?: string; body?: unknown; admin?: string; raw?: ArrayBuffer; ip?: string } = {}) {
+  const headers: Record<string, string> = { 'CF-Connecting-IP': opts.ip ?? '1.1.1.1' };
+  if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+  if (opts.admin !== undefined) headers['X-Admin-Key'] = opts.admin;
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await handle(new Request(`https://nexo.test${path}`, {
+    method, headers, body: opts.raw ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
+  }), env, (p) => pending.push(p), now);
+  await Promise.all(pending.splice(0));
+  const text = await res.text();
+  return { status: res.status, data: text ? JSON.parse(text) : null };
+}
+
+/** Pełna rejestracja aktywnego konta. Konto „dojrzewa” (karencja 1 h), zanim inni je zobaczą. */
+async function register(name: string, gender: string, seeking: string[], answers = [1, 1, 2, 0, 4, 3, 1, 1, 1, 2]) {
+  const { data } = await call('POST', '/api/konto/nowe', { ip: `10.0.0.${name.length}` });
+  const t = data.token as string;
+  expect((await call('POST', '/api/wiek', { token: t, body: { birthdate: '1998-05-05', specialCategory: true, ageDeclaration: true, version: 'v1' } })).status).toBe(200);
+  expect((await call('POST', '/api/profil', { token: t, body: { displayName: name, bio: '', city: 'Gdańsk', gender, seeking, minAge: 18, maxAge: 35 } })).status).toBe(200);
+  expect((await call('POST', '/api/quiz', { token: t, body: { answers, tags: ['góry'] } })).status).toBe(200);
+  expect((await call('POST', '/api/jak-to-dziala', { token: t })).status).toBe(200);
+  return { token: t, code: data.code as string, id: (await call('GET', '/api/ja', { token: t })).data.id as string };
+}
+
+beforeEach(() => {
+  resetSchemaFlag();
+  now = new Date('2026-12-01T10:00:00Z');
+  env = { DB: fakeD1(), ZDJECIA: fakeR2(), CODE_PEPPER: 'pieprz-testowy', ATTR_KEY: 'klucz-testowy', ADMIN_KEY: 'haslo-panelu' };
+});
+
+describe('konto i logowanie kodem', () => {
+  it('nowe konto daje kod, którym można się zalogować; zły kod nie wpuszcza', async () => {
+    const { data } = await call('POST', '/api/konto/nowe');
+    expect(data.code).toMatch(/^NEXO-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect((await call('GET', '/api/ja', { token: data.token })).data).toMatchObject({ status: 'onboarding', onboardingStep: 'age' });
+    // kod można wpisać małymi literami i bez myślników
+    const login = await call('POST', '/api/konto/wejdz', { body: { code: data.code.toLowerCase().replace(/-/g, ' ') } });
+    expect(login.status).toBe(200);
+    expect((await call('GET', '/api/ja', { token: login.data.token })).status).toBe(200);
+    expect((await call('POST', '/api/konto/wejdz', { body: { code: 'NEXO-AAAA-BBBB-CCCC' } })).data.blad).toBe('NEXO_INVALID_CODE');
+    expect((await call('GET', '/api/ja')).status).toBe(401);
+  });
+
+  it('po 8 błędnych kodach adres jest blokowany', async () => {
+    for (let i = 0; i < 8; i++) await call('POST', '/api/konto/wejdz', { body: { code: 'zly' }, ip: '9.9.9.9' });
+    expect((await call('POST', '/api/konto/wejdz', { body: { code: 'zly' }, ip: '9.9.9.9' })).data.blad).toBe('NEXO_LIMIT');
+  });
+
+  it('nowy kod unieważnia stary i inne sesje', async () => {
+    const { data } = await call('POST', '/api/konto/nowe');
+    const fresh = await call('POST', '/api/konto/nowy-kod', { token: data.token });
+    expect((await call('GET', '/api/ja', { token: data.token })).status).toBe(401);
+    expect((await call('GET', '/api/ja', { token: fresh.data.token })).status).toBe(200);
+    expect((await call('POST', '/api/konto/wejdz', { body: { code: data.code } })).status).toBe(401);
+    expect((await call('POST', '/api/konto/wejdz', { body: { code: fresh.data.code } })).status).toBe(200);
+  });
+
+  it('normalizacja kodu', () => {
+    expect(normalizeCode(' nexo-abcd efgh-jkmn ')).toBe('NEXO-ABCD-EFGH-JKMN');
+    expect(normalizeCode('abcdefghjkmn')).toBe('NEXO-ABCD-EFGH-JKMN');
+    expect(normalizeCode('za-krotki')).toBe('');
+  });
+});
+
+describe('rejestracja', () => {
+  it('wiek 18–35, zgody, płeć zaszyfrowana', async () => {
+    const { data } = await call('POST', '/api/konto/nowe');
+    const t = data.token;
+    expect((await call('POST', '/api/wiek', { token: t, body: { birthdate: '2010-01-01', specialCategory: true, ageDeclaration: true } })).data.blad).toBe('NEXO_UNDERAGE');
+    expect((await call('POST', '/api/wiek', { token: t, body: { birthdate: '1980-01-01', specialCategory: true, ageDeclaration: true } })).data.blad).toBe('NEXO_TOO_OLD');
+    expect((await call('POST', '/api/wiek', { token: t, body: { birthdate: '1998-01-01', specialCategory: false, ageDeclaration: true } })).data.blad).toBe('NEXO_CONSENT_REQUIRED');
+    await call('POST', '/api/wiek', { token: t, body: { birthdate: '1998-01-01', specialCategory: true, ageDeclaration: true } });
+    expect((await call('POST', '/api/profil', { token: t, body: { displayName: 'A', gender: 'kot', seeking: ['kobieta'], minAge: 18, maxAge: 35 } })).data.blad).toBe('NEXO_INVALID_GENDER');
+    expect((await call('POST', '/api/profil', { token: t, body: { displayName: 'A', gender: 'kobieta', seeking: ['kobieta'], minAge: 18, maxAge: 40 } })).data.blad).toBe('NEXO_INVALID_AGE_RANGE');
+    await call('POST', '/api/profil', { token: t, body: { displayName: 'Ala', gender: 'kobieta', seeking: ['mezczyzna', 'kobieta'], minAge: 20, maxAge: 30 } });
+    const raw = await env.DB!.prepare('SELECT gender_enc, seeking_enc FROM sensitive_attributes').first<{ gender_enc: string; seeking_enc: string }>();
+    expect(raw!.gender_enc).not.toContain('kobieta');
+    expect((await call('GET', '/api/ja', { token: t })).data).toMatchObject({ gender: 'kobieta', seeking: ['kobieta', 'mezczyzna'], minAge: 20, onboardingStep: 'quiz' });
+    // wycofanie zgody art. 9 kasuje dane wrażliwe
+    await call('POST', '/api/zgody/wycofaj', { token: t, body: { kind: 'special_category' } });
+    expect((await call('GET', '/api/ja', { token: t })).data).toMatchObject({ gender: null, onboardingStep: 'profile' });
+  });
+});
+
+describe('dopasowania, iskra, czat, moderacja', () => {
+  it('pełny scenariusz dwóch osób', async () => {
+    const ola = await register('Ola', 'kobieta', ['mezczyzna']);
+    const kuba = await register('Kuba', 'mezczyzna', ['kobieta']);
+    const ewa = await register('Ewa', 'kobieta', ['kobieta']);
+    // karencja: nowe konta nie są od razu proponowane
+    expect((await call('GET', '/api/oczekujace', { token: ola.token })).data).toEqual([]);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    const pend = (await call('GET', '/api/oczekujace', { token: ola.token })).data;
+    expect(pend.map((c: { name: string }) => c.name)).toEqual(['Kuba']); // Ewa szuka kobiet – nie pasuje
+    expect(pend[0]).toMatchObject({ age: 28, city: 'Gdańsk' });
+    // przegląd w tle (przy ruchu na stronie) dał już Kubie Olę w Oczekujących, więc Odkrywaj jej nie dubluje
+    expect((await call('GET', '/api/oczekujace', { token: kuba.token })).data.map((c: { id: string }) => c.id)).toEqual([ola.id]);
+    expect((await call('GET', '/api/odkrywaj', { token: kuba.token })).data).toEqual([]);
+    // obopólne „tak” = iskra
+    expect((await call('POST', '/api/decyzja', { token: ola.token, body: { userId: kuba.id, decision: 'approve' } })).data.matchId).toBeNull();
+    const { matchId } = (await call('POST', '/api/decyzja', { token: kuba.token, body: { userId: ola.id, decision: 'approve' } })).data;
+    expect(matchId).toBeTruthy();
+    expect((await call('POST', '/api/decyzja', { token: ewa.token, body: { userId: ola.id, decision: 'approve' } })).data.blad).toBe('NEXO_NOT_SUGGESTED');
+    // czat rusza po zasadach obu osób; obowiązuje wolniejsze tempo
+    expect((await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: 'Hej' } })).data.blad).toBe('NEXO_RULES_PENDING');
+    expect((await call('POST', '/api/zasady', { token: ola.token, body: { matchId, tempo: 'powoli', photos: true, video: false } })).data.status).toBe('rules_pending');
+    expect((await call('POST', '/api/zasady', { token: kuba.token, body: { matchId, tempo: 'szybko', photos: true, video: true } })).data.status).toBe('active');
+    const sparks = (await call('GET', '/api/iskry', { token: kuba.token })).data;
+    expect(sparks[0]).toMatchObject({ name: 'Ola', status: 'active', myRulesSet: true, rules: { tempo: 'powoli', photos: true, video: false } });
+    expect((await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: 'Cześć! Też lubisz góry?' } })).status).toBe(200);
+    for (let i = 0; i < 14; i++) await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: `msg ${i}` } });
+    expect((await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: '16' } })).data.blad).toBe('NEXO_TEMPO_LIMIT');
+    const msgs = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: kuba.token })).data;
+    expect(msgs).toHaveLength(15);
+    expect((await call('GET', `/api/wiadomosci?match=${matchId}&po=${msgs[13].id}`, { token: kuba.token })).data).toHaveLength(1);
+    expect((await call('GET', `/api/wiadomosci?match=${matchId}`, { token: ewa.token })).data.blad).toBe('NEXO_NOT_MEMBER');
+    // obraźliwa wiadomość: ukryta, konto zawieszone, sprawa w panelu
+    await call('POST', '/api/wiadomosci', { token: kuba.token, body: { matchId, body: 's p i e r d a l a j' } });
+    expect((await call('GET', `/api/wiadomosci?match=${matchId}`, { token: ola.token })).data).toHaveLength(15);
+    expect((await call('GET', '/api/ja', { token: kuba.token })).data.status).toBe('suspended');
+    const queue = (await call('GET', '/api/panel/moderacja', { admin: 'haslo-panelu' })).data;
+    expect(queue[0]).toMatchObject({ source: 'auto', status: 'open', userName: 'Kuba', matchedTerms: ['spierdalaj'] });
+    await call('POST', '/api/panel/moderacja', { admin: 'haslo-panelu', body: { id: queue[0].id, decision: 'cleared', notes: 'ostrzeżenie' } });
+    expect((await call('GET', '/api/ja', { token: kuba.token })).data.status).toBe('active');
+    expect((await call('POST', '/api/panel/moderacja', { admin: 'haslo-panelu', body: { id: queue[0].id, decision: 'banned' } })).data.blad).toBe('NEXO_QUEUE_ITEM_NOT_OPEN');
+    // zgłoszenie: blokada, zamknięta iskra, zawieszenie
+    await call('POST', '/api/zglos', { token: ola.token, body: { userId: kuba.id, matchId, reason: 'nekanie', details: 'Pisze mimo prośby' } });
+    expect((await call('GET', '/api/iskry', { token: ola.token })).data).toEqual([]);
+    expect((await call('GET', '/api/ja', { token: kuba.token })).data.status).toBe('suspended');
+    const q2 = (await call('GET', '/api/panel/moderacja', { admin: 'haslo-panelu' })).data;
+    expect(q2[0]).toMatchObject({ source: 'report', reason: 'nekanie', reporterName: 'Ola', details: 'Pisze mimo prośby' });
+    await call('POST', '/api/panel/moderacja', { admin: 'haslo-panelu', body: { id: q2[0].id, decision: 'banned' } });
+    expect((await call('GET', '/api/ja', { token: kuba.token })).data.status).toBe('banned');
+    // usunięcie konta czyści dane
+    await call('POST', '/api/konto/usun', { token: ola.token });
+    expect((await call('GET', '/api/ja', { token: ola.token })).status).toBe(401);
+    for (const t of ['matches', 'messages', 'consents', 'sensitive_attributes', 'profile_private']) {
+      const n = await env.DB!.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${t === 'matches' ? "user_a = ? OR user_b = ?" : t === 'messages' ? 'sender_id = ? OR sender_id = ?' : 'user_id = ? OR user_id = ?'}`).bind(ola.id, ola.id).first<{ n: number }>();
+      expect([t, n!.n]).toEqual([t, 0]);
+    }
+  });
+
+  it('„Znaleźliśmy się” usuwa oba konta po potwierdzeniu drugiej osoby', async () => {
+    const a = await register('Ania', 'kobieta', ['mezczyzna']);
+    const b = await register('Bartek', 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/oczekujace', { token: a.token });
+    await call('GET', '/api/oczekujace', { token: b.token });
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'approve' } });
+    const { matchId } = (await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } })).data;
+    for (const t of [a.token, b.token]) await call('POST', '/api/zasady', { token: t, body: { matchId, tempo: 'swobodnie', photos: false, video: false } });
+    await call('POST', '/api/znalezlismy', { token: a.token, body: { matchId, action: 'propose' } });
+    expect((await call('POST', '/api/znalezlismy', { token: a.token, body: { matchId, action: 'confirm' } })).data.blad).toBe('NEXO_NOT_REQUESTED');
+    expect((await call('POST', '/api/znalezlismy', { token: b.token, body: { matchId, action: 'confirm' } })).status).toBe(200);
+    expect((await env.DB!.prepare('SELECT COUNT(*) AS n FROM profiles').first<{ n: number }>())!.n).toBe(0);
+    expect((await env.DB!.prepare("SELECT COUNT(*) AS n FROM deletion_log WHERE reason = 'found_each_other'").first<{ n: number }>())!.n).toBe(2);
+  });
+
+  it('zdjęcie: tylko JPEG, podpisany adres, stare zdjęcie usuwane', async () => {
+    const { data } = await call('POST', '/api/konto/nowe');
+    const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
+    expect((await call('POST', '/api/zdjecie', { token: data.token, raw: new Uint8Array(200).buffer })).data.blad).toBe('NEXO_INVALID_PHOTO');
+    await call('POST', '/api/zdjecie', { token: data.token, raw: jpeg.buffer });
+    await call('POST', '/api/zdjecie', { token: data.token, raw: jpeg.buffer });
+    expect((env.ZDJECIA as ReturnType<typeof fakeR2>).files.size).toBe(1);
+    const url: string = (await call('GET', '/api/ja', { token: data.token })).data.photoUrl;
+    expect(url).toMatch(/^\/api\/zdjecie\//);
+    const ok = await handle(new Request(`https://nexo.test${url}`), env, () => undefined, now);
+    expect(ok.status).toBe(200);
+    expect((await handle(new Request(`https://nexo.test${url.replace(/s=\w/, 's=0')}`), env, () => undefined, now)).status).toBe(403);
+  });
+});
+
+describe('zgłoszenia, testerzy, panel', () => {
+  it('formularze bez logowania i panel na hasło', async () => {
+    expect((await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: 'Nie działa', contactEmail: 'A@B.pl' } })).status).toBe(200);
+    expect((await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: ' a ' } })).data.blad).toBe('NEXO_FEEDBACK_EMPTY');
+    await call('POST', '/api/testy', { body: { email: 'Tester@Nexo.pl', platform: 'android', name: 'Ala', consent: true } });
+    await call('POST', '/api/testy', { body: { email: 'tester@nexo.pl', platform: 'ios', consent: true } });
+    expect((await call('POST', '/api/testy', { body: { email: 'zly', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_INVALID_EMAIL');
+    expect((await call('POST', '/api/testy', { body: { email: 'a@b.pl', platform: 'ios', consent: false } })).data.blad).toBe('NEXO_CONSENT_REQUIRED');
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    const testers = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
+    expect(testers).toHaveLength(1);
+    expect(testers[0]).toMatchObject({ email: 'tester@nexo.pl', platform: 'android', status: 'nowy' });
+    await call('POST', '/api/panel/testerzy', { admin: 'haslo-panelu', body: { id: testers[0].id, status: 'zaproszony', notes: 'link wysłany' } });
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'zaproszony', notes: 'link wysłany' });
+    const fb = (await call('GET', '/api/panel/problemy', { admin: 'haslo-panelu' })).data;
+    expect(fb[0]).toMatchObject({ kind: 'blad', contactEmail: 'a@b.pl', fromUser: false, status: 'nowe' });
+  });
+
+  it('5 błędnych haseł panelu = blokada', async () => {
+    for (let i = 0; i < 5; i++) await call('GET', '/api/panel/sprawdz', { admin: 'zle', ip: '7.7.7.7' });
+    expect((await call('GET', '/api/panel/sprawdz', { admin: 'haslo-panelu', ip: '7.7.7.7' })).data.blad).toBe('NEXO_LIMIT');
+    expect((await call('GET', '/api/panel/sprawdz', { admin: 'haslo-panelu' })).status).toBe(200);
+  });
+
+  it('bez konfiguracji API mówi, czego brakuje', async () => {
+    const res = await handle(new Request('https://nexo.test/api/ja'), {}, () => undefined);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ blad: 'NEXO_BACKEND_OFF', brak: ['DB', 'CODE_PEPPER', 'ATTR_KEY'] });
+  });
+});

@@ -52,6 +52,16 @@ export default function Settings() {
     }
   };
 
+  const newCode = () =>
+    ask('Wygenerować nowy kod?', 'Stary kod przestanie działać, a inne urządzenia zostaną wylogowane.', 'Nowy kod', async () => {
+      try {
+        const code = await api.newAccountCode();
+        router.push({ pathname: '/auth/code', params: { code, from: 'settings' } });
+      } catch (e) {
+        setError(toNexoError(e).message);
+      }
+    });
+
   const deleteAccount = () =>
     ask('Usunąć konto na zawsze?', 'Usuniemy profil, zdjęcia, odpowiedzi, rozmowy i zgody. Tej operacji nie można cofnąć.', 'Usuń konto', async () => {
       try {
@@ -69,7 +79,8 @@ export default function Settings() {
       <GlassCard style={{ gap: space.xs }}>
         <T variant="label">Konto</T>
         <T>{me?.displayName ?? '—'}</T>
-        <T variant="small">{me?.email ?? ''}</T>
+        <T variant="small">Logujesz się osobistym kodem konta. Zgubiony lub ktoś go poznał? Wygeneruj nowy – stary przestanie działać.</T>
+        <Button title="Nowy kod konta" variant="secondary" onPress={newCode} />
       </GlassCard>
       <GlassCard>
         <ToggleRow label="Powiadomienia" description="Nowe propozycje (najwyżej co kilka godzin) i nowe czaty. Bez reklam." value={push} onChange={togglePush} />

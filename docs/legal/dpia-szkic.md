@@ -5,9 +5,9 @@
 ## 1. Opis operacji
 
 - Cel: dopasowywanie osób o podobnych odpowiedziach i preferencjach, które wzajemnie siebie szukają.
-- Dane: e-mail, data urodzenia, imię, zdjęcie (opcjonalnie), opis, odpowiedzi quizu, tagi, płeć i szukane płcie (art. 9), decyzje, wiadomości, zgłoszenia.
-- Systemy: aplikacja Expo, Supabase (Postgres z RLS, Auth, Storage, Realtime, Edge Functions), Expo Push.
-- Przepływ: aplikacja → API Supabase (RLS) → funkcje bazy / Edge Functions (klucz service_role tylko po stronie serwera).
+- Dane: skrót kodu konta (bez e-maila), data urodzenia, imię, zdjęcie (opcjonalnie), opis, odpowiedzi quizu, tagi, płeć i szukane płcie (art. 9), decyzje, wiadomości, zgłoszenia.
+- Systemy: aplikacja Expo, Cloudflare Pages Functions (API), D1 (baza), R2 (zdjęcia), Expo Push.
+- Przepływ: aplikacja → API /api (Cloudflare, sesja z tokenem) → baza D1; sekrety (CODE_PEPPER, ATTR_KEY, ADMIN_KEY) tylko po stronie serwera.
 
 ## 2. Niezbędność i proporcjonalność
 
@@ -25,7 +25,7 @@
 | Nękanie, mowa nienawiści | poważny | czat dopiero po obopólnym zatwierdzeniu, zasady rozmowy, filtr słów, natychmiastowe zawieszenie, blokady | szkolenie moderatorów, SLA, panel moderatora |
 | Fałszywe zgłoszenia (wykorzystanie zawieszenia przeciw komuś) | średni | limit 5 zgłoszeń/dobę, zgłaszać można tylko osoby z propozycji/pary, licznik fałszywych zgłoszeń | szybka ścieżka weryfikacji |
 | Osoby niepełnoletnie | bardzo poważny | data urodzenia + oświadczenie, kontrola w bazie (funkcje odrzucają < 18) | zewnętrzna weryfikacja wieku przed startem |
-| Przejęcie konta | poważny | logowanie kodem e-mail, sesja w Keychain/Keystore | opcjonalnie passkeys |
+| Przejęcie konta | poważny | osobisty kod konta (ok. 59 bitów, w bazie tylko HMAC), limit prób logowania, nowy kod unieważnia sesje, sesja w Keychain/Keystore | opcjonalnie passkeys |
 | Transfer poza EOG (push) | średni | push bez danych wrażliwych w treści | ocena mechanizmu transferu |
 
 ## 4. Prawa osób

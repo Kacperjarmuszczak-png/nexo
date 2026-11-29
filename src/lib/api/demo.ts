@@ -1,5 +1,5 @@
 /**
- * Tryb demo – cała aplikacja działa w pamięci, bez Supabase. Służy do oglądania UI i testów ręcznych.
+ * Tryb demo – cała aplikacja działa w pamięci, bez serwera. Służy do oglądania UI i testów ręcznych.
  * Jedyna osoba w Odkrywaj/Oczekujących to profil przykładowy „Szymon” (zdjęcia udostępnione za zgodą).
  * Logika (filtry, iskra, uczenie, zasady, moderacja) to ten sam kod co na serwerze.
  */
@@ -26,7 +26,6 @@ import { NexoError } from './types';
 import type { Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
 import { toNexoError } from './errors';
 
-export const DEMO_CODE = '123456';
 const DEMO_TERMS = ['kurw', 'chuj', 'jeban', 'pierdol', 'spierdalaj', 'cwel', 'zabije cie', 'zgwalc', 'zdechnij'];
 
 interface DemoPerson { person: MatchPerson; model: PreferenceModel; bio: string; city: string; hue: number; name: string; approvesBack: boolean }
@@ -261,21 +260,36 @@ function moderate(body: string) {
   }
 }
 
+function demoCode(): string {
+  const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const part = () => Array.from({ length: 4 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+  return `NEXO-${part()}-${part()}-${part()}`;
+}
+
 const rawDemoApi: NexoApi = {
   demo: true,
 
-  async sendCode(email) {
+  // W demo kod konta jest zapamiętany tylko w tej przeglądarce (pole „email” w zapisie stanu – zgodność wstecz).
+  async createAccount() {
     await wait();
-    if (!/^\S+@\S+\.\S+$/.test(email)) fail('NEXO_INVALID_EMAIL');
-    s.email = email;
-  },
-  async verifyCode(email, code) {
-    await wait();
-    if (code.trim() !== DEMO_CODE) throw new NexoError('NEXO_INVALID_CODE', `Nieprawidłowy kod. W trybie demo wpisz ${DEMO_CODE}.`);
-    s.email = email;
+    const code = demoCode();
+    s.me = freshMe();
+    s.email = code;
     s.signedIn = true;
-    s.me = { ...s.me, email };
     s.authListeners.forEach((cb) => cb());
+    return code;
+  },
+  async signInWithCode(code) {
+    await wait();
+    const norm = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^NEXO/, '');
+    if (!s.email || norm(code) !== norm(s.email)) fail('NEXO_INVALID_CODE');
+    s.signedIn = true;
+    s.authListeners.forEach((cb) => cb());
+  },
+  async newAccountCode() {
+    await wait();
+    s.email = demoCode();
+    return s.email;
   },
   async signOut() {
     s.signedIn = false;
@@ -508,6 +522,11 @@ const rawDemoApi: NexoApi = {
   admin: {
     async isModerator() {
       return true;
+    },
+    async unlock() {},
+    async lock() {},
+    async stats() {
+      return { konta: 1, aktywne: s.me.status === 'active' ? 1 : 0, iskry: s.sparks.size, wiadomosci: [...s.messages.values()].reduce((n, m) => n + m.length, 0), usuniete: 0 };
     },
     async listModeration() {
       await wait(150);

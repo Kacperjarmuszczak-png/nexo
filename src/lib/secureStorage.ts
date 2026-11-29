@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 /**
- * Magazyn sesji Supabase. Na telefonie: Keychain/Keystore przez expo-secure-store
+ * Magazyn sesji (token logowania, hasło panelu). Na telefonie: Keychain/Keystore przez expo-secure-store
  * (dzielone na kawałki, bo pojedynczy wpis ma limit ~2 KB). Na webie: localStorage.
  */
 const CHUNK = 1800;

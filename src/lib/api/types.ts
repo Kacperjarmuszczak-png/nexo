@@ -110,9 +110,17 @@ export interface ModerationItem {
   matchedTerms: string[] | null; message: string | null;
 }
 
+export interface AdminStats { konta: number; aktywne: number; iskry: number; wiadomosci: number; usuniete: number }
+
 /** Panel moderatora (tylko dla osób z tabeli moderators). */
 export interface AdminApi {
+  /** Czy na tym urządzeniu panel jest odblokowany (zapamiętane poprawne hasło). */
   isModerator(): Promise<boolean>;
+  /** Odblokowanie panelu hasłem (ADMIN_KEY). */
+  unlock(password: string): Promise<void>;
+  /** Zapomnienie hasła panelu na tym urządzeniu. */
+  lock(): Promise<void>;
+  stats(): Promise<AdminStats | null>;
   listModeration(): Promise<ModerationItem[]>;
   resolveModeration(id: number, decision: 'cleared' | 'banned', notes: string, flagReporter: boolean): Promise<void>;
   listFeedback(): Promise<FeedbackItem[]>;
@@ -130,8 +138,12 @@ export class NexoError extends Error {
 
 export interface NexoApi {
   readonly demo: boolean;
-  sendCode(email: string): Promise<void>;
-  verifyCode(email: string, code: string): Promise<void>;
+  /** Nowe konto: zwraca osobisty kod (pokazywany tylko raz) i od razu loguje. */
+  createAccount(): Promise<string>;
+  /** Logowanie osobistym kodem konta (NEXO-XXXX-XXXX-XXXX). */
+  signInWithCode(code: string): Promise<void>;
+  /** Nowy kod konta – stary przestaje działać, inne urządzenia są wylogowane. */
+  newAccountCode(): Promise<string>;
   signOut(): Promise<void>;
   hasSession(): Promise<boolean>;
   onAuthChange(cb: () => void): () => void;

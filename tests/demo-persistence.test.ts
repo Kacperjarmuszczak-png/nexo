@@ -26,12 +26,15 @@ describe('pamięć wersji demo', () => {
 
   test('po „ponownym uruchomieniu” konto i postęp rejestracji zostają', async () => {
     const first = loadDemo();
-    await first.sendCode('ola@przyklad.pl');
-    await first.verifyCode('ola@przyklad.pl', '123456');
+    const code = await first.createAccount();
     await first.submitAgeAndConsents({ birthdate: '1995-05-12', specialCategory: true, ageDeclaration: true });
 
     const second = loadDemo();
     expect(await second.hasSession()).toBe(true);
+    // wylogowanie i ponowne wejście kodem konta
+    await second.signOut();
+    await expect(second.signInWithCode('NEXO-AAAA-BBBB-CCCC')).rejects.toMatchObject({ code: 'NEXO_INVALID_CODE' });
+    await second.signInWithCode(code.toLowerCase());
     const me = await second.getMe();
     expect(me?.onboardingStep).toBe('profile');
     expect(me?.birthdate).toBe('1995-05-12');
@@ -40,7 +43,7 @@ describe('pamięć wersji demo', () => {
 
   test('usunięcie konta czyści zapis', async () => {
     const first = loadDemo();
-    await first.verifyCode('a@b.pl', '123456');
+    await first.createAccount();
     await first.deleteAccount();
     const second = loadDemo();
     expect(await second.hasSession()).toBe(false);
@@ -49,13 +52,13 @@ describe('pamięć wersji demo', () => {
   test('bez localStorage demo działa w pamięci', async () => {
     delete (globalThis as unknown as { localStorage?: unknown }).localStorage;
     const api = loadDemo();
-    await api.verifyCode('a@b.pl', '123456');
+    await api.createAccount();
     expect(await api.hasSession()).toBe(true);
   });
 
   test('bez treningu: po „Jak to działa” konto jest aktywne, a w Odkrywaj jest tylko Szymon', async () => {
     const api = loadDemo();
-    await api.verifyCode('ola@przyklad.pl', '123456');
+    await api.createAccount();
     await api.submitAgeAndConsents({ birthdate: '1998-05-12', specialCategory: true, ageDeclaration: true });
     await api.saveProfile({ displayName: 'Ola', bio: '', city: '', gender: 'kobieta', seeking: ['mezczyzna'], minAge: 18, maxAge: 35 });
     await api.saveQuiz([2, 2, 2, 2, 2, 2, 2, 2, 2, 2], ['kawa']);
@@ -70,7 +73,7 @@ describe('pamięć wersji demo', () => {
 
   test('Szymon jest proponowany dalej po każdym wyborze, a nowe iskry nie powstają (jest tylko stała iskra z nim)', async () => {
     const api = loadDemo();
-    await api.verifyCode('ola@przyklad.pl', '123456');
+    await api.createAccount();
     await api.submitAgeAndConsents({ birthdate: '1998-05-12', specialCategory: true, ageDeclaration: true });
     await api.saveProfile({ displayName: 'Ola', bio: '', city: '', gender: 'kobieta', seeking: ['mezczyzna'], minAge: 18, maxAge: 35 });
     await api.saveQuiz([2, 2, 2, 2, 2, 2, 2, 2, 2, 2], ['kawa']);

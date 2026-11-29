@@ -1,0 +1,911 @@
+// API Nexo na Cloudflare (Pages Functions + D1 + R2). Odpowiednik dawnych funkcji SQL i Edge Functions Supabase.
+// Wszystkie adresy: /api/... (functions/api/[[sciezka]].ts przekazuje tu każde zapytanie).
+import {
+  isGender,
+  learnPreferences,
+  mergeRules,
+  canSendMessage,
+  detectAbuse,
+  neutralModel,
+  rankCandidates,
+  toVector,
+  trainingProfileById,
+  type ConversationRules,
+  type Gender,
+  type LearningSignal,
+  type MatchPerson,
+  type PreferenceModel,
+  type Tempo,
+} from '../shared/matching/index.ts';
+import { ensureSchema, USER_TABLES } from './db';
+import {
+  ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
+  randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
+} from './lib';
+import type { Ctx, D1Database, Env } from './types';
+
+const STEPS = ['age', 'profile', 'quiz', 'how', 'training', 'done'] as const;
+const GENDERS_ALLOWED = ['kobieta', 'mezczyzna', 'niebinarna', 'inna'];
+const REPORT_REASONS = ['obrazliwe_tresci', 'nekanie', 'grozby', 'tresci_seksualne_bez_zgody', 'falszywy_profil', 'osoba_niepelnoletnia', 'inne'];
+const TEMPOS: Tempo[] = ['powoli', 'swobodnie', 'szybko'];
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+/** Terminy moderacji czatu: trafienie ukrywa wiadomość i od razu zawiesza konto do decyzji moderatora. */
+export const MODERATION_TERMS = [
+  'kurw', 'skurw', 'chuj', 'huj', 'jeban', 'pierdol', 'spierdalaj', 'wypierdalaj', 'suko', 'suka', 'szmat', 'dziwk',
+  'cwel', 'ciota', 'lesbo', 'zabije cie', 'zabije ciebie', 'zgwalc', 'wiem gdzie mieszkasz', 'zdechnij', 'zabij sie', 'jestes nikim',
+];
+/** Propozycje w „Oczekujących”: najwyżej tyle naraz, od jakiego wyniku, po ilu dniach wygasają. */
+const PENDING_CAP = 10;
+const MIN_SCORE = 55;
+const EXPIRE_DAYS = 7;
+const DISCOVER_BATCH = 10;
+const PUSH_EVERY_HOURS = 6;
+const SWEEP_EVERY_MIN = 5;
+
+type Handler = (ctx: Ctx, params: string[]) => Promise<Response>;
+
+// ---------------------------------------------------------------------------
+// Sesja i pomocnicze zapytania
+// ---------------------------------------------------------------------------
+
+async function sessionUser(ctx: Ctx): Promise<string | null> {
+  const auth = ctx.request.headers.get('Authorization') ?? '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!token) return null;
+  const row = await ctx.env.DB.prepare('SELECT user_id FROM sessions WHERE token_hash = ?').bind(await hmac(ctx.env.CODE_PEPPER, `s:${token}`)).first<{ user_id: string }>();
+  return row?.user_id ?? null;
+}
+async function requireUser(ctx: Ctx): Promise<string> {
+  const uid = await sessionUser(ctx);
+  if (!uid) fail('NEXO_AUTH_REQUIRED', 401);
+  return uid!;
+}
+async function newSession(ctx: Ctx, uid: string): Promise<string> {
+  const token = randomToken();
+  await ctx.env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at) VALUES (?, ?, ?)').bind(await hmac(ctx.env.CODE_PEPPER, `s:${token}`), uid, ctx.now.toISOString()).run();
+  return token;
+}
+const codeHash = (ctx: Ctx, code: string) => hmac(ctx.env.CODE_PEPPER, `k:${code}`);
+
+async function hasConsent(db: D1Database, uid: string, kind: string): Promise<boolean> {
+  return !!(await db.prepare('SELECT 1 FROM consents WHERE user_id = ? AND kind = ? AND withdrawn_at IS NULL').bind(uid, kind).first());
+}
+async function advanceStep(db: D1Database, uid: string, step: (typeof STEPS)[number]) {
+  const row = await db.prepare('SELECT onboarding_step FROM profiles WHERE id = ?').bind(uid).first<{ onboarding_step: string }>();
+  if (row && STEPS.indexOf(row.onboarding_step as (typeof STEPS)[number]) < STEPS.indexOf(step)) {
+    await db.prepare('UPDATE profiles SET onboarding_step = ? WHERE id = ?').bind(step, uid).run();
+  }
+}
+async function isBlockedBetween(db: D1Database, a: string, b: string): Promise<boolean> {
+  return !!(await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)').bind(a, b, b, a).first());
+}
+async function matchOf(ctx: Ctx, uid: string, matchId: unknown) {
+  const m = await ctx.env.DB.prepare('SELECT * FROM matches WHERE id = ?').bind(String(matchId ?? '')).first<{ id: string; user_a: string; user_b: string; status: string; found_request_by: string | null; created_at: string }>();
+  if (!m || (m.user_a !== uid && m.user_b !== uid)) fail('NEXO_NOT_MEMBER', 403);
+  return m!;
+}
+async function setting(db: D1Database, key: string): Promise<string | null> {
+  return (await db.prepare('SELECT wartosc FROM ustawienia WHERE klucz = ?').bind(key).first<{ wartosc: string }>())?.wartosc ?? null;
+}
+async function setSetting(db: D1Database, key: string, value: string) {
+  await db.prepare('INSERT INTO ustawienia (klucz, wartosc) VALUES (?, ?) ON CONFLICT (klucz) DO UPDATE SET wartosc = excluded.wartosc').bind(key, value).run();
+}
+
+// ---------------------------------------------------------------------------
+// Zdjęcia: podpisane adresy (jak signedUrl w Supabase), pliki w R2
+// ---------------------------------------------------------------------------
+
+async function photoUrl(ctx: Ctx, userId: string, key: string | null): Promise<string | null> {
+  if (!key || !ctx.env.ZDJECIA) return null;
+  // ważny do końca następnej godziny – ten sam adres przez godzinę, więc przeglądarka go zapamiętuje
+  const exp = Math.ceil(ctx.now.getTime() / 3600000) * 3600 + 3600;
+  const sig = (await hmac(ctx.env.CODE_PEPPER, `z:${userId}|${key}|${exp}`)).slice(0, 32);
+  return `/api/zdjecie/${encodeURIComponent(userId)}?k=${encodeURIComponent(key)}&e=${exp}&s=${sig}`;
+}
+
+// ---------------------------------------------------------------------------
+// Algorytm: pula, wykluczenia, model preferencji
+// ---------------------------------------------------------------------------
+
+interface PoolEntry { person: MatchPerson; model: PreferenceModel }
+
+async function loadPool(ctx: Ctx): Promise<PoolEntry[]> {
+  const { results } = await ctx.env.DB.prepare(
+    `SELECT p.id, p.status, p.created_at, s.gender_enc, s.seeking_enc, pp.birthdate, pp.min_age, pp.max_age, q.answers, q.tags, pm.model
+     FROM profiles p
+     JOIN profile_private pp ON pp.user_id = p.id
+     JOIN sensitive_attributes s ON s.user_id = p.id
+     JOIN quiz_responses q ON q.user_id = p.id
+     JOIN preference_models pm ON pm.user_id = p.id
+     WHERE p.status = 'active'
+       AND EXISTS (SELECT 1 FROM consents c WHERE c.user_id = p.id AND c.kind = 'special_category' AND c.withdrawn_at IS NULL)`,
+  ).all<{ id: string; status: MatchPerson['status']; created_at: string; gender_enc: string; seeking_enc: string; birthdate: string; min_age: number; max_age: number; answers: string; tags: string; model: string }>();
+  const out: PoolEntry[] = [];
+  for (const r of results) {
+    const age = ageOn(r.birthdate, ctx.now);
+    if (age < 18) continue;
+    const gender = await decrypt(ctx.env.ATTR_KEY, r.gender_enc);
+    if (!isGender(gender)) continue;
+    const seeking = (await decrypt(ctx.env.ATTR_KEY, r.seeking_enc)).split(',').filter(isGender) as Gender[];
+    out.push({
+      person: { id: r.id, status: r.status, gender, seeking, age, createdAt: r.created_at, minAge: r.min_age, maxAge: r.max_age, answers: JSON.parse(r.answers), tags: JSON.parse(r.tags) },
+      model: JSON.parse(r.model),
+    });
+  }
+  return out;
+}
+
+async function excludedIds(db: D1Database, uid: string): Promise<Set<string>> {
+  const { results } = await db.prepare(
+    `SELECT target_id AS id FROM decisions WHERE actor_id = ?1
+     UNION SELECT actor_id FROM decisions WHERE target_id = ?1 AND decision = 'reject'
+     UNION SELECT blocked_id FROM blocks WHERE blocker_id = ?1
+     UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1
+     UNION SELECT reported_id FROM reports WHERE reporter_id = ?1
+     UNION SELECT reporter_id FROM reports WHERE reported_id = ?1 AND reporter_id IS NOT NULL
+     UNION SELECT CASE WHEN user_a = ?1 THEN user_b ELSE user_a END FROM matches WHERE user_a = ?1 OR user_b = ?1`,
+  ).bind(uid).all<{ id: string }>();
+  return new Set(results.map((r) => r.id));
+}
+
+/** Model z treningu (profile przykładowe) i z decyzji o prawdziwych osobach. */
+async function recomputeModel(ctx: Ctx, uid: string): Promise<PreferenceModel | null> {
+  const db = ctx.env.DB;
+  const quiz = await db.prepare('SELECT answers FROM quiz_responses WHERE user_id = ?').bind(uid).first<{ answers: string }>();
+  if (!quiz) return null;
+  const self = toVector(JSON.parse(quiz.answers));
+  const signals: LearningSignal[] = [];
+  const { results: swipes } = await db.prepare('SELECT profile_id, liked FROM training_swipes WHERE user_id = ?').bind(uid).all<{ profile_id: string; liked: number }>();
+  for (const s of swipes) {
+    const p = trainingProfileById(s.profile_id);
+    if (p) signals.push({ vector: toVector(p.answers), tags: p.tags, liked: !!s.liked });
+  }
+  const { results: decisions } = await db.prepare(
+    'SELECT d.decision, q.answers, q.tags FROM decisions d JOIN quiz_responses q ON q.user_id = d.target_id WHERE d.actor_id = ?',
+  ).bind(uid).all<{ decision: string; answers: string; tags: string }>();
+  for (const d of decisions) signals.push({ vector: toVector(JSON.parse(d.answers)), tags: JSON.parse(d.tags), liked: d.decision === 'approve' });
+  const model = signals.length ? learnPreferences(self, signals) : neutralModel(self);
+  await db.prepare('INSERT INTO preference_models (user_id, model, updated_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET model = excluded.model, updated_at = excluded.updated_at')
+    .bind(uid, JSON.stringify(model), ctx.now.toISOString()).run();
+  return model;
+}
+
+async function insertSuggestions(ctx: Ctx, uid: string, kind: 'daily' | 'discover', ranked: ReturnType<typeof rankCandidates>) {
+  if (!ranked.length) return;
+  const date = warsawDate(ctx.now);
+  await ctx.env.DB.batch(ranked.map((r) => ctx.env.DB.prepare(
+    `INSERT INTO suggestions (user_id, candidate_id, kind, score, breakdown, shared_tags, batch_date, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, candidate_id) DO NOTHING`,
+  ).bind(uid, r.id, kind, r.score, JSON.stringify(r.breakdown), JSON.stringify(r.sharedTags), date, ctx.now.toISOString())));
+}
+
+/** Uzupełnia „Oczekujące” osoby do PENDING_CAP. Zwraca liczbę nowych propozycji. */
+async function topUp(ctx: Ctx, me: PoolEntry, pool: PoolEntry[]): Promise<number> {
+  const db = ctx.env.DB;
+  const uid = me.person.id;
+  const pending = await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE user_id = ? AND kind = 'daily' AND status = 'pending'").bind(uid).first<{ n: number }>();
+  const free = PENDING_CAP - (pending?.n ?? 0);
+  if (free <= 0) return 0;
+  const excluded = await excludedIds(db, uid);
+  const { results: existing } = await db.prepare('SELECT candidate_id FROM suggestions WHERE user_id = ?').bind(uid).all<{ candidate_id: string }>();
+  for (const e of existing) excluded.add(e.candidate_id);
+  const ranked = rankCandidates(me.person, me.model, pool, { excluded, limit: free, minScore: MIN_SCORE, now: ctx.now });
+  await insertSuggestions(ctx, uid, 'daily', ranked);
+  return ranked.length;
+}
+
+/** Powiadomienia (Expo Push – tylko aplikacje na telefon). */
+async function sendPush(ctx: Ctx, userIds: string[], title: string, text: string, data: Record<string, unknown> = {}) {
+  if (!userIds.length) return;
+  const { results } = await ctx.env.DB.prepare(`SELECT token FROM push_tokens WHERE user_id IN (${userIds.map(() => '?').join(',')})`).bind(...userIds).all<{ token: string }>();
+  const messages = results.filter((t) => t.token.startsWith('ExponentPushToken')).map((t) => ({ to: t.token, title, body: text, data, sound: 'default' }));
+  for (let i = 0; i < messages.length; i += 100) {
+    await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(messages.slice(i, i + 100)),
+    }).catch(() => undefined);
+  }
+}
+
+/** Zamiast crona: przy ruchu na stronie najwyżej co 5 minut uzupełniamy propozycje wszystkim i sprzątamy. */
+export async function sweep(ctx: Ctx, force = false): Promise<{ users: number; withNew: number } | null> {
+  const db = ctx.env.DB;
+  const last = Number((await setting(db, 'ostatni_przeglad')) ?? 0);
+  if (!force && ctx.now.getTime() - last < SWEEP_EVERY_MIN * 60000) return null;
+  await setSetting(db, 'ostatni_przeglad', String(ctx.now.getTime()));
+  const cutoff = warsawDate(new Date(ctx.now.getTime() - EXPIRE_DAYS * 864e5));
+  await db.batch([
+    db.prepare("DELETE FROM suggestions WHERE kind = 'daily' AND status = 'pending' AND batch_date < ?").bind(cutoff),
+    db.prepare('DELETE FROM proby WHERE czas < ?').bind(Math.floor(ctx.now.getTime() / 1000) - 86400),
+  ]);
+  const pool = await loadPool(ctx);
+  const gotNew: string[] = [];
+  for (const me of pool) if ((await topUp(ctx, me, pool)) > 0) gotNew.push(me.person.id);
+  const since = new Date(ctx.now.getTime() - PUSH_EVERY_HOURS * 36e5).toISOString();
+  const notify: string[] = [];
+  for (const id of gotNew) {
+    const r = await db.prepare('SELECT last_suggestion_push_at AS t FROM profile_private WHERE user_id = ?').bind(id).first<{ t: string | null }>();
+    if (!r?.t || r.t < since) notify.push(id);
+  }
+  if (notify.length) {
+    await sendPush(ctx, notify, 'Nexo', 'Nexo znalazł nowe osoby, które mają podobnie.', { screen: 'pending' });
+    await db.batch(notify.map((id) => db.prepare('UPDATE profile_private SET last_suggestion_push_at = ? WHERE user_id = ?').bind(ctx.now.toISOString(), id)));
+  }
+  return { users: pool.length, withNew: gotNew.length };
+}
+
+// ---------------------------------------------------------------------------
+// Karty osób
+// ---------------------------------------------------------------------------
+
+interface SuggestionRow { candidate_id: string; score: number; breakdown: string; shared_tags: string }
+
+async function cardsFor(ctx: Ctx, rows: SuggestionRow[]) {
+  const cards = [];
+  for (const r of rows) {
+    const p = await ctx.env.DB.prepare('SELECT p.id, p.display_name, p.bio, p.city, p.photo_key, pp.birthdate FROM profiles p JOIN profile_private pp ON pp.user_id = p.id WHERE p.id = ?')
+      .bind(r.candidate_id).first<{ id: string; display_name: string | null; bio: string | null; city: string | null; photo_key: string | null; birthdate: string }>();
+    if (!p) continue;
+    cards.push({
+      id: p.id, name: p.display_name ?? '—', age: ageOn(p.birthdate, ctx.now), bio: p.bio, city: p.city,
+      photoUrl: await photoUrl(ctx, p.id, p.photo_key), score: r.score, breakdown: JSON.parse(r.breakdown), sharedTags: JSON.parse(r.shared_tags),
+    });
+  }
+  return cards;
+}
+async function suggestionCards(ctx: Ctx, uid: string, kind: 'daily' | 'discover') {
+  const { results } = await ctx.env.DB.prepare(
+    `SELECT s.candidate_id, s.score, s.breakdown, s.shared_tags FROM suggestions s
+     WHERE s.user_id = ? AND s.kind = ? AND s.status = 'pending'
+       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = s.user_id AND b.blocked_id = s.candidate_id) OR (b.blocker_id = s.candidate_id AND b.blocked_id = s.user_id))
+     ORDER BY s.score DESC`,
+  ).bind(uid, kind).all<SuggestionRow>();
+  return cardsFor(ctx, results);
+}
+
+// ---------------------------------------------------------------------------
+// Konto
+// ---------------------------------------------------------------------------
+
+async function deleteUser(ctx: Ctx, uid: string, reason: 'self' | 'found_each_other') {
+  const db = ctx.env.DB;
+  const p = await db.prepare('SELECT photo_key FROM profiles WHERE id = ?').bind(uid).first<{ photo_key: string | null }>();
+  if (p?.photo_key && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(p.photo_key).catch(() => undefined);
+  const { results: ms } = await db.prepare('SELECT id FROM matches WHERE user_a = ? OR user_b = ?').bind(uid, uid).all<{ id: string }>();
+  const stmts = [
+    ...USER_TABLES.map(([t, c]) => db.prepare(`DELETE FROM ${t} WHERE ${c} = ?`).bind(uid)),
+    ...ms.flatMap((m) => [db.prepare('DELETE FROM messages WHERE match_id = ?').bind(m.id), db.prepare('DELETE FROM match_rules WHERE match_id = ?').bind(m.id)]),
+    db.prepare('DELETE FROM matches WHERE user_a = ? OR user_b = ?').bind(uid, uid),
+    db.prepare('UPDATE reports SET reporter_id = NULL WHERE reporter_id = ?').bind(uid),
+    db.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?').bind(uid),
+    db.prepare('DELETE FROM profiles WHERE id = ?').bind(uid),
+    db.prepare('INSERT INTO deletion_log (reason, deleted_at) VALUES (?, ?)').bind(reason, ctx.now.toISOString()),
+  ];
+  await db.batch(stmts);
+}
+
+const routes: [string, RegExp, Handler][] = [];
+const route = (method: string, path: string, h: Handler) => routes.push([method, new RegExp(`^${path.replace(/:\w+/g, '([^/]+)')}$`), h]);
+
+// Nowe konto: osobisty kod (pokazany raz) + sesja. 5 kont na godzinę z jednego adresu.
+route('POST', '/api/konto/nowe', async (ctx) => {
+  const db = ctx.env.DB;
+  const ip = clientIp(ctx.request);
+  if (await tooMany(db, ip, 'nowe-konto', 5, 3600, ctx.now)) fail('NEXO_LIMIT', 429);
+  await recordAttempt(db, ip, 'nowe-konto', ctx.now);
+  const id = crypto.randomUUID();
+  const code = newAccountCode();
+  const t = ctx.now.toISOString();
+  await db.prepare('INSERT INTO profiles (id, code_hash, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(id, await codeHash(ctx, code), t, t).run();
+  return json({ code, token: await newSession(ctx, id) });
+});
+
+// Logowanie kodem konta. 8 błędnych kodów z jednego adresu = 15 minut blokady.
+route('POST', '/api/konto/wejdz', async (ctx) => {
+  const db = ctx.env.DB;
+  const ip = clientIp(ctx.request);
+  if (await tooMany(db, ip, 'logowanie', 8, 900, ctx.now)) fail('NEXO_LIMIT', 429);
+  const { code } = await body<{ code?: string }>(ctx.request);
+  const norm = normalizeCode(String(code ?? ''));
+  const user = norm ? await db.prepare('SELECT id FROM profiles WHERE code_hash = ?').bind(await codeHash(ctx, norm)).first<{ id: string }>() : null;
+  if (!user) {
+    await recordAttempt(db, ip, 'logowanie', ctx.now);
+    fail('NEXO_INVALID_CODE', 401);
+  }
+  return json({ token: await newSession(ctx, user!.id) });
+});
+
+route('POST', '/api/konto/wyjdz', async (ctx) => {
+  const auth = ctx.request.headers.get('Authorization') ?? '';
+  if (auth.startsWith('Bearer ')) await ctx.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await hmac(ctx.env.CODE_PEPPER, `s:${auth.slice(7).trim()}`)).run();
+  return json({ ok: true });
+});
+
+// Nowy kod konta (np. gdy ktoś poznał stary). Wylogowuje pozostałe urządzenia.
+route('POST', '/api/konto/nowy-kod', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const code = newAccountCode();
+  const token = randomToken();
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare('UPDATE profiles SET code_hash = ? WHERE id = ?').bind(await codeHash(ctx, code), uid),
+    ctx.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid),
+    ctx.env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at) VALUES (?, ?, ?)').bind(await hmac(ctx.env.CODE_PEPPER, `s:${token}`), uid, ctx.now.toISOString()),
+  ]);
+  return json({ code, token });
+});
+
+route('POST', '/api/konto/usun', async (ctx) => {
+  await deleteUser(ctx, await requireUser(ctx), 'self');
+  return json({ ok: true });
+});
+
+route('GET', '/api/ja', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const p = await db.prepare(
+    `SELECT p.*, pp.birthdate, pp.min_age, pp.max_age, q.answers, q.tags, pm.model,
+       (SELECT COUNT(*) FROM training_swipes t WHERE t.user_id = p.id) AS training_count
+     FROM profiles p LEFT JOIN profile_private pp ON pp.user_id = p.id LEFT JOIN quiz_responses q ON q.user_id = p.id
+     LEFT JOIN preference_models pm ON pm.user_id = p.id WHERE p.id = ?`,
+  ).bind(uid).first<Record<string, string | number | null>>();
+  if (!p) fail('NEXO_AUTH_REQUIRED', 401);
+  const s = await db.prepare('SELECT gender_enc, seeking_enc FROM sensitive_attributes WHERE user_id = ?').bind(uid).first<{ gender_enc: string; seeking_enc: string }>();
+  const model = parseJson<PreferenceModel | null>(p!.model as string | null, null);
+  return json({
+    id: uid,
+    displayName: p!.display_name, bio: p!.bio, city: p!.city, photoUrl: await photoUrl(ctx, uid, p!.photo_key as string | null),
+    status: p!.status, onboardingStep: p!.onboarding_step, birthdate: p!.birthdate ?? null,
+    minAge: p!.min_age ?? 18, maxAge: Math.min(Number(p!.max_age ?? 35), 35),
+    gender: s ? await decrypt(ctx.env.ATTR_KEY, s.gender_enc) : null,
+    seeking: s ? (await decrypt(ctx.env.ATTR_KEY, s.seeking_enc)).split(',') : [],
+    answers: parseJson(p!.answers as string | null, null), tags: parseJson(p!.tags as string | null, []),
+    target: model?.target ?? null, likedTags: model?.likedTags ?? [], confidence: model?.confidence ?? 0, samples: model?.samples ?? 0,
+    trainingCount: Number(p!.training_count ?? 0),
+  });
+});
+
+route('POST', '/api/wiek', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ birthdate?: string; specialCategory?: boolean; ageDeclaration?: boolean; version?: string }>(ctx.request);
+  const bd = String(b.birthdate ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(bd) || isNaN(Date.parse(bd)) || bd > warsawDate(ctx.now)) fail('NEXO_INVALID_BIRTHDATE');
+  const age = ageOn(bd, ctx.now);
+  if (age < 18) fail('NEXO_UNDERAGE');
+  if (age > 35) fail('NEXO_TOO_OLD');
+  if (!b.ageDeclaration || !b.specialCategory) fail('NEXO_CONSENT_REQUIRED');
+  const version = String(b.version ?? 'szkic');
+  const t = ctx.now.toISOString();
+  await db.batch([
+    db.prepare('INSERT INTO profile_private (user_id, birthdate) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET birthdate = excluded.birthdate').bind(uid, bd),
+    db.prepare("UPDATE consents SET withdrawn_at = ? WHERE user_id = ? AND withdrawn_at IS NULL AND kind IN ('terms', 'privacy', 'special_category', 'age_declaration')").bind(t, uid),
+    ...['terms', 'privacy', 'special_category', 'age_declaration'].map((k) => db.prepare('INSERT INTO consents (user_id, kind, version, granted_at) VALUES (?, ?, ?, ?)').bind(uid, k, version, t)),
+  ]);
+  await advanceStep(db, uid, 'profile');
+  return json({ ok: true });
+});
+
+route('POST', '/api/profil', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ displayName?: string; bio?: string; city?: string; gender?: string; seeking?: string[]; minAge?: number; maxAge?: number }>(ctx.request);
+  if (!(await hasConsent(db, uid, 'special_category'))) fail('NEXO_CONSENT_REQUIRED');
+  if (!b.gender || !GENDERS_ALLOWED.includes(b.gender)) fail('NEXO_INVALID_GENDER');
+  const seeking = [...new Set(Array.isArray(b.seeking) ? b.seeking : [])].sort();
+  if (!seeking.length || seeking.some((g) => !GENDERS_ALLOWED.includes(g))) fail('NEXO_INVALID_SEEKING');
+  const minAge = Number(b.minAge), maxAge = Number(b.maxAge);
+  if (!(minAge >= 18 && maxAge <= 35 && maxAge >= minAge)) fail('NEXO_INVALID_AGE_RANGE');
+  const name = String(b.displayName ?? '').trim();
+  if (name.length < 1 || name.length > 40) fail('NEXO_INVALID_NAME');
+  const bio = String(b.bio ?? '').trim().slice(0, 300) || null;
+  const city = String(b.city ?? '').trim().slice(0, 40) || null;
+  if (!(await db.prepare('SELECT 1 FROM profile_private WHERE user_id = ?').bind(uid).first())) fail('NEXO_AGE_REQUIRED');
+  const t = ctx.now.toISOString();
+  await db.batch([
+    db.prepare('UPDATE profiles SET display_name = ?, bio = ?, city = ?, updated_at = ? WHERE id = ?').bind(name, bio, city, t, uid),
+    db.prepare('UPDATE profile_private SET min_age = ?, max_age = ? WHERE user_id = ?').bind(minAge, maxAge, uid),
+    db.prepare('INSERT INTO sensitive_attributes (user_id, gender_enc, seeking_enc, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET gender_enc = excluded.gender_enc, seeking_enc = excluded.seeking_enc, updated_at = excluded.updated_at')
+      .bind(uid, await encrypt(ctx.env.ATTR_KEY, b.gender!), await encrypt(ctx.env.ATTR_KEY, seeking.join(',')), t),
+    // ponowne podanie danych po wycofaniu zgody wznawia rejestrację od quizu
+    db.prepare("UPDATE profiles SET status = 'onboarding' WHERE id = ? AND status = 'paused'").bind(uid),
+  ]);
+  await advanceStep(db, uid, 'quiz');
+  return json({ ok: true });
+});
+
+// Zdjęcie profilowe: sam plik JPEG w treści (aplikacja zmniejsza go i usuwa EXIF przed wysłaniem). Do 3 MB.
+route('POST', '/api/zdjecie', async (ctx) => {
+  const uid = await requireUser(ctx);
+  if (!ctx.env.ZDJECIA) fail('NEXO_PHOTOS_OFF', 503);
+  const data = await ctx.request.arrayBuffer();
+  const bytes = new Uint8Array(data);
+  if (data.byteLength < 100 || data.byteLength > 3 * 1024 * 1024 || bytes[0] !== 0xff || bytes[1] !== 0xd8) fail('NEXO_INVALID_PHOTO');
+  const old = await ctx.env.DB.prepare('SELECT photo_key FROM profiles WHERE id = ?').bind(uid).first<{ photo_key: string | null }>();
+  const key = `p/${uid}/${randomToken().slice(0, 12)}.jpg`;
+  await ctx.env.ZDJECIA!.put(key, data, { httpMetadata: { contentType: 'image/jpeg' } });
+  await ctx.env.DB.prepare('UPDATE profiles SET photo_key = ? WHERE id = ?').bind(key, uid).run();
+  if (old?.photo_key) await ctx.env.ZDJECIA!.delete(old.photo_key).catch(() => undefined);
+  return json({ ok: true });
+});
+
+route('GET', '/api/zdjecie/:id', async (ctx, [id]) => {
+  const k = ctx.url.searchParams.get('k') ?? '', e = Number(ctx.url.searchParams.get('e')), s = ctx.url.searchParams.get('s') ?? '';
+  const uid = decodeURIComponent(id);
+  if (!ctx.env.ZDJECIA || !k.startsWith(`p/${uid}/`) || !(e * 1000 > ctx.now.getTime())) return new Response('', { status: 404 });
+  if ((await hmac(ctx.env.CODE_PEPPER, `z:${uid}|${k}|${e}`)).slice(0, 32) !== s) return new Response('', { status: 403 });
+  const obj = await ctx.env.ZDJECIA.get(k);
+  if (!obj) return new Response('', { status: 404 });
+  return new Response(obj.body as BodyInit, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' } });
+});
+
+route('POST', '/api/quiz', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const b = await body<{ answers?: number[]; tags?: string[] }>(ctx.request);
+  const answers = Array.isArray(b.answers) ? b.answers.map(Number) : [];
+  if (answers.length !== 10 || answers.some((a) => !Number.isInteger(a) || a < 0 || a > 4)) fail('NEXO_INVALID_QUIZ');
+  const tags = (Array.isArray(b.tags) ? b.tags : []).map((t) => String(t).slice(0, 30)).slice(0, 6);
+  await ctx.env.DB.prepare('INSERT INTO quiz_responses (user_id, answers, tags, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET answers = excluded.answers, tags = excluded.tags, updated_at = excluded.updated_at')
+    .bind(uid, JSON.stringify(answers), JSON.stringify(tags), ctx.now.toISOString()).run();
+  await recomputeModel(ctx, uid);
+  await advanceStep(ctx.env.DB, uid, 'how');
+  return json({ ok: true });
+});
+
+async function completeOnboarding(ctx: Ctx, uid: string) {
+  const db = ctx.env.DB;
+  const pp = await db.prepare('SELECT birthdate FROM profile_private WHERE user_id = ?').bind(uid).first<{ birthdate: string }>();
+  if (!pp || ageOn(pp.birthdate, ctx.now) < 18) fail('NEXO_AGE_REQUIRED');
+  if (!(await hasConsent(db, uid, 'special_category')) || !(await hasConsent(db, uid, 'terms'))) fail('NEXO_CONSENT_REQUIRED');
+  if (!(await db.prepare('SELECT 1 FROM sensitive_attributes WHERE user_id = ?').bind(uid).first())) fail('NEXO_PROFILE_REQUIRED');
+  if (!(await db.prepare('SELECT 1 FROM quiz_responses WHERE user_id = ?').bind(uid).first())) fail('NEXO_QUIZ_REQUIRED');
+  if (!(await db.prepare('SELECT 1 FROM preference_models WHERE user_id = ?').bind(uid).first())) await recomputeModel(ctx, uid);
+  await db.prepare("UPDATE profiles SET status = 'active', onboarding_step = 'done' WHERE id = ? AND status IN ('onboarding', 'paused')").bind(uid).run();
+}
+// „Jak to działa” → od razu aktywne konto (treningu już nie ma).
+route('POST', '/api/jak-to-dziala', async (ctx) => {
+  await completeOnboarding(ctx, await requireUser(ctx));
+  return json({ ok: true });
+});
+route('POST', '/api/zakoncz', async (ctx) => {
+  await completeOnboarding(ctx, await requireUser(ctx));
+  return json({ ok: true });
+});
+
+route('POST', '/api/trening', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const b = await body<{ swipes?: { profileId: string; liked: boolean }[] }>(ctx.request);
+  const swipes = (Array.isArray(b.swipes) ? b.swipes : []).filter((s) => trainingProfileById(String(s.profileId))).slice(0, 100);
+  if (swipes.length) {
+    await ctx.env.DB.batch(swipes.map((s) => ctx.env.DB.prepare('INSERT INTO training_swipes (user_id, profile_id, liked, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, profile_id) DO UPDATE SET liked = excluded.liked')
+      .bind(uid, String(s.profileId), s.liked ? 1 : 0, ctx.now.toISOString())));
+  }
+  const model = await recomputeModel(ctx, uid);
+  return json({ confidence: model?.confidence ?? 0 });
+});
+route('GET', '/api/trening', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const { results } = await ctx.env.DB.prepare('SELECT profile_id FROM training_swipes WHERE user_id = ?').bind(uid).all<{ profile_id: string }>();
+  return json(results.map((r) => r.profile_id));
+});
+
+route('POST', '/api/zakres-wieku', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const b = await body<{ minAge?: number; maxAge?: number }>(ctx.request);
+  const minAge = Number(b.minAge), maxAge = Number(b.maxAge);
+  if (!(minAge >= 18 && maxAge <= 35 && maxAge >= minAge)) fail('NEXO_INVALID_AGE_RANGE');
+  await ctx.env.DB.prepare('UPDATE profile_private SET min_age = ?, max_age = ? WHERE user_id = ?').bind(minAge, maxAge, uid).run();
+  return json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// Odkrywaj, Oczekujące, decyzje
+// ---------------------------------------------------------------------------
+
+async function activeMe(ctx: Ctx, uid: string) {
+  const pool = await loadPool(ctx);
+  const me = pool.find((p) => p.person.id === uid);
+  if (!me) fail('NEXO_ACCOUNT_NOT_ACTIVE', 403);
+  return { me: me!, pool };
+}
+
+route('GET', '/api/odkrywaj', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const { me, pool } = await activeMe(ctx, uid);
+  const excluded = await excludedIds(ctx.env.DB, uid);
+  const { results } = await ctx.env.DB.prepare("SELECT candidate_id FROM suggestions WHERE user_id = ? AND kind = 'daily' AND status = 'pending'").bind(uid).all<{ candidate_id: string }>();
+  for (const r of results) excluded.add(r.candidate_id);
+  await insertSuggestions(ctx, uid, 'discover', rankCandidates(me.person, me.model, pool, { excluded, limit: DISCOVER_BATCH, now: ctx.now }));
+  return json(await suggestionCards(ctx, uid, 'discover'));
+});
+
+route('GET', '/api/oczekujace', async (ctx) => {
+  const uid = await requireUser(ctx);
+  await recomputeModel(ctx, uid);
+  const { me, pool } = await activeMe(ctx, uid);
+  await topUp(ctx, me, pool);
+  return json(await suggestionCards(ctx, uid, 'daily'));
+});
+
+route('GET', '/api/karta/:id', async (ctx, [id]) => {
+  const uid = await requireUser(ctx);
+  const target = decodeURIComponent(id);
+  if (await isBlockedBetween(ctx.env.DB, uid, target)) return json(null);
+  const { results } = await ctx.env.DB.prepare('SELECT candidate_id, score, breakdown, shared_tags FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, target).all<SuggestionRow>();
+  return json((await cardsFor(ctx, results))[0] ?? null);
+});
+
+route('POST', '/api/decyzja', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ userId?: string; decision?: string }>(ctx.request);
+  const target = String(b.userId ?? '');
+  const decision = b.decision === 'approve' ? 'approve' : b.decision === 'reject' ? 'reject' : fail('NEXO_INVALID_DECISION');
+  if (!(await db.prepare("SELECT 1 FROM profiles WHERE id = ? AND status = 'active'").bind(uid).first())) fail('NEXO_ACCOUNT_NOT_ACTIVE');
+  const sug = await db.prepare('SELECT id, kind FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, target).first<{ id: number; kind: string }>();
+  if (!sug) fail('NEXO_NOT_SUGGESTED');
+  await db.batch([
+    db.prepare('INSERT INTO decisions (actor_id, target_id, decision, source, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(uid, target, decision, sug!.kind, ctx.now.toISOString()),
+    db.prepare('UPDATE suggestions SET status = ? WHERE id = ?').bind(decision === 'approve' ? 'approved' : 'rejected', sug!.id),
+  ]);
+  let matchId: string | null = null;
+  if (decision === 'approve' && (await db.prepare("SELECT 1 FROM decisions WHERE actor_id = ? AND target_id = ? AND decision = 'approve'").bind(target, uid).first()) && !(await isBlockedBetween(db, uid, target))) {
+    const [a, bb] = uid < target ? [uid, target] : [target, uid];
+    const id = crypto.randomUUID();
+    await db.prepare('INSERT INTO matches (id, user_a, user_b, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_a, user_b) DO NOTHING').bind(id, a, bb, ctx.now.toISOString()).run();
+    const m = await db.prepare('SELECT id FROM matches WHERE user_a = ? AND user_b = ?').bind(a, bb).first<{ id: string }>();
+    matchId = m?.id ?? null;
+    if (matchId === id) ctx.waitUntil(sendPush(ctx, [target], 'Iskra! ✨', 'Ktoś, kto ma podobnie, też Cię zatwierdził. Ustalcie zasady rozmowy.', { screen: 'spark', matchId }));
+  }
+  ctx.waitUntil(recomputeModel(ctx, uid).catch(() => undefined));
+  return json({ matchId });
+});
+
+// ---------------------------------------------------------------------------
+// Iskry i czat
+// ---------------------------------------------------------------------------
+
+async function effectiveRules(db: D1Database, matchId: string): Promise<ConversationRules | null> {
+  const { results } = await db.prepare('SELECT tempo, photos, video FROM match_rules WHERE match_id = ?').bind(matchId).all<{ tempo: Tempo; photos: number; video: number }>();
+  if (results.length < 2) return null;
+  const [x, y] = results.map((r) => ({ tempo: r.tempo, photos: !!r.photos, video: !!r.video }));
+  return mergeRules(x, y);
+}
+
+route('GET', '/api/iskry', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const { results } = await db.prepare("SELECT * FROM matches WHERE (user_a = ? OR user_b = ?) AND status <> 'closed' ORDER BY created_at DESC").bind(uid, uid)
+    .all<{ id: string; user_a: string; user_b: string; status: string; found_request_by: string | null }>();
+  const out = [];
+  for (const m of results) {
+    const other = m.user_a === uid ? m.user_b : m.user_a;
+    const p = await db.prepare('SELECT display_name, photo_key FROM profiles WHERE id = ?').bind(other).first<{ display_name: string | null; photo_key: string | null }>();
+    const mine = await db.prepare('SELECT 1 FROM match_rules WHERE match_id = ? AND user_id = ?').bind(m.id, uid).first();
+    const score = await db.prepare('SELECT score FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, other).first<{ score: number }>();
+    out.push({
+      matchId: m.id, otherId: other, name: p?.display_name ?? '—', photoUrl: await photoUrl(ctx, other, p?.photo_key ?? null),
+      status: m.status, myRulesSet: !!mine, rules: await effectiveRules(db, m.id), score: score?.score ?? null, foundRequestBy: m.found_request_by,
+    });
+  }
+  return json(out);
+});
+
+route('POST', '/api/zasady', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ matchId?: string; tempo?: Tempo; photos?: boolean; video?: boolean }>(ctx.request);
+  const m = await matchOf(ctx, uid, b.matchId);
+  if (!TEMPOS.includes(b.tempo as Tempo)) fail('NEXO_INVALID_RULES');
+  await db.prepare('INSERT INTO match_rules (match_id, user_id, tempo, photos, video, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (match_id, user_id) DO UPDATE SET tempo = excluded.tempo, photos = excluded.photos, video = excluded.video, updated_at = excluded.updated_at')
+    .bind(m.id, uid, b.tempo, b.photos ? 1 : 0, b.video ? 1 : 0, ctx.now.toISOString()).run();
+  await db.prepare("UPDATE matches SET status = 'active' WHERE id = ? AND status = 'rules_pending' AND (SELECT COUNT(*) FROM match_rules r WHERE r.match_id = ?) = 2").bind(m.id, m.id).run();
+  const st = await db.prepare('SELECT status FROM matches WHERE id = ?').bind(m.id).first<{ status: string }>();
+  return json({ status: st?.status });
+});
+
+route('GET', '/api/wiadomosci', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const m = await matchOf(ctx, uid, ctx.url.searchParams.get('match'));
+  const after = Number(ctx.url.searchParams.get('po') ?? 0) || 0;
+  const { results } = await ctx.env.DB.prepare('SELECT id, match_id, sender_id, body, created_at FROM messages WHERE match_id = ? AND id > ? AND hidden = 0 ORDER BY id LIMIT 500')
+    .bind(m.id, after).all<{ id: number; match_id: string; sender_id: string; body: string; created_at: string }>();
+  return json(results.map((r) => ({ id: String(r.id), matchId: r.match_id, senderId: r.sender_id, body: r.body, createdAt: r.created_at })));
+});
+
+route('POST', '/api/wiadomosci', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ matchId?: string; body?: string }>(ctx.request);
+  const m = await matchOf(ctx, uid, b.matchId);
+  const text = String(b.body ?? '').trim();
+  if (text.length < 1 || text.length > 2000) fail('NEXO_INVALID_MESSAGE');
+  if (m.status !== 'active') fail('NEXO_RULES_PENDING');
+  if (!(await db.prepare("SELECT 1 FROM profiles WHERE id = ? AND status = 'active'").bind(uid).first())) fail('NEXO_ACCOUNT_NOT_ACTIVE');
+  if (await isBlockedBetween(db, m.user_a, m.user_b)) fail('NEXO_BLOCKED');
+  const rules = await effectiveRules(db, m.id);
+  if (rules) {
+    const sent = await db.prepare('SELECT COUNT(*) AS n FROM messages WHERE match_id = ? AND sender_id = ? AND created_at >= ?').bind(m.id, uid, warsawDayStartIso(ctx.now)).first<{ n: number }>();
+    if (!canSendMessage(rules, sent?.n ?? 0)) fail('NEXO_TEMPO_LIMIT');
+  }
+  const abuse = detectAbuse(text, MODERATION_TERMS);
+  const res = await db.prepare('INSERT INTO messages (match_id, sender_id, body, hidden, created_at) VALUES (?, ?, ?, ?, ?)').bind(m.id, uid, text, abuse.flagged ? 1 : 0, ctx.now.toISOString()).run();
+  if (abuse.flagged) {
+    // Zero tolerancji: wiadomość jest ukryta, konto zawieszone do decyzji moderatora.
+    await db.batch([
+      db.prepare("UPDATE profiles SET status = 'suspended' WHERE id = ? AND status <> 'banned'").bind(uid),
+      db.prepare("INSERT INTO moderation_queue (user_id, source, message_id, matched_terms, created_at) VALUES (?, 'auto', ?, ?, ?)").bind(uid, res.meta?.last_row_id ?? null, JSON.stringify(abuse.matched), ctx.now.toISOString()),
+    ]);
+  } else {
+    const other = m.user_a === uid ? m.user_b : m.user_a;
+    ctx.waitUntil(sendPush(ctx, [other], 'Nexo', 'Nowa wiadomość.', { screen: 'spark', matchId: m.id }));
+  }
+  return json({ ok: true });
+});
+
+route('POST', '/api/zglos', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ userId?: string; matchId?: string | null; reason?: string; details?: string }>(ctx.request);
+  const target = String(b.userId ?? '');
+  if (!target || target === uid || !REPORT_REASONS.includes(String(b.reason))) fail('NEXO_INVALID_REPORT');
+  const knows = await db.prepare('SELECT 1 FROM suggestions WHERE (user_id = ? AND candidate_id = ?) OR (user_id = ? AND candidate_id = ?)').bind(uid, target, target, uid).first()
+    || await db.prepare('SELECT 1 FROM matches WHERE user_a = ? AND user_b = ?').bind(uid < target ? uid : target, uid < target ? target : uid).first();
+  if (!knows) fail('NEXO_INVALID_REPORT');
+  const recent = await db.prepare('SELECT COUNT(*) AS n FROM reports WHERE reporter_id = ? AND created_at > ?').bind(uid, new Date(ctx.now.getTime() - 864e5).toISOString()).first<{ n: number }>();
+  const flags = await db.prepare('SELECT false_reports AS n FROM profile_private WHERE user_id = ?').bind(uid).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= 5 || (flags?.n ?? 0) >= 3) fail('NEXO_REPORT_LIMIT');
+  const t = ctx.now.toISOString();
+  const res = await db.prepare('INSERT INTO reports (reporter_id, reported_id, match_id, reason, details, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(uid, target, b.matchId ?? null, b.reason, String(b.details ?? '').trim().slice(0, 1000) || null, t).run();
+  const [a, bb] = uid < target ? [uid, target] : [target, uid];
+  await db.batch([
+    db.prepare("UPDATE profiles SET status = 'suspended' WHERE id = ? AND status <> 'banned'").bind(target),
+    db.prepare("INSERT INTO moderation_queue (user_id, source, report_id, created_at) VALUES (?, 'report', ?, ?)").bind(target, res.meta?.last_row_id ?? null, t),
+    db.prepare('INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(uid, target, t),
+    db.prepare("UPDATE matches SET status = 'closed' WHERE user_a = ? AND user_b = ?").bind(a, bb),
+  ]);
+  return json({ ok: true });
+});
+
+route('POST', '/api/blokuj', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const target = String((await body<{ userId?: string }>(ctx.request)).userId ?? '');
+  if (!target || target === uid) fail('NEXO_INVALID_REPORT');
+  const [a, b] = uid < target ? [uid, target] : [target, uid];
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare('INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(uid, target, ctx.now.toISOString()),
+    ctx.env.DB.prepare("UPDATE matches SET status = 'closed' WHERE user_a = ? AND user_b = ?").bind(a, b),
+  ]);
+  return json({ ok: true });
+});
+
+// „Znaleźliśmy się”: jedna osoba proponuje, druga potwierdza – wtedy oba konta są usuwane.
+route('POST', '/api/znalezlismy', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ matchId?: string; action?: string }>(ctx.request);
+  const m = await matchOf(ctx, uid, b.matchId);
+  if (b.action === 'propose') {
+    await db.prepare("UPDATE matches SET found_request_by = ? WHERE id = ? AND status = 'active' AND found_request_by IS NULL").bind(uid, m.id).run();
+  } else if (b.action === 'cancel') {
+    await db.prepare('UPDATE matches SET found_request_by = NULL WHERE id = ?').bind(m.id).run();
+  } else if (b.action === 'confirm') {
+    const other = m.user_a === uid ? m.user_b : m.user_a;
+    if (m.status !== 'active' || m.found_request_by !== other) fail('NEXO_NOT_REQUESTED', 409);
+    await deleteUser(ctx, other, 'found_each_other');
+    await deleteUser(ctx, uid, 'found_each_other');
+  } else fail('NEXO_INVALID_ACTION');
+  return json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// Zgody i powiadomienia
+// ---------------------------------------------------------------------------
+
+route('GET', '/api/zgody', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const { results } = await ctx.env.DB.prepare('SELECT kind, version, granted_at FROM consents WHERE user_id = ? AND withdrawn_at IS NULL ORDER BY granted_at').bind(uid).all<{ kind: string; version: string; granted_at: string }>();
+  return json(results.map((r) => ({ kind: r.kind, version: r.version, grantedAt: r.granted_at })));
+});
+
+route('POST', '/api/zgody/wycofaj', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const kind = String((await body<{ kind?: string }>(ctx.request)).kind ?? '');
+  await db.prepare('UPDATE consents SET withdrawn_at = ? WHERE user_id = ? AND kind = ? AND withdrawn_at IS NULL').bind(ctx.now.toISOString(), uid, kind).run();
+  if (kind === 'special_category') {
+    await db.batch([
+      db.prepare('DELETE FROM sensitive_attributes WHERE user_id = ?').bind(uid),
+      db.prepare("UPDATE profiles SET status = 'paused', onboarding_step = 'profile' WHERE id = ? AND status IN ('active', 'onboarding')").bind(uid),
+    ]);
+  } else if (kind === 'terms' || kind === 'privacy') {
+    await db.prepare("UPDATE profiles SET status = 'paused' WHERE id = ? AND status = 'active'").bind(uid).run();
+  } else if (kind === 'push') {
+    await db.prepare('DELETE FROM push_tokens WHERE user_id = ?').bind(uid).run();
+  }
+  return json({ ok: true });
+});
+
+route('POST', '/api/powiadomienia', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ token?: string | null; version?: string }>(ctx.request);
+  const t = ctx.now.toISOString();
+  if (b.token) {
+    if (!(await hasConsent(db, uid, 'push'))) await db.prepare("INSERT INTO consents (user_id, kind, version, granted_at) VALUES (?, 'push', ?, ?)").bind(uid, String(b.version ?? 'szkic'), t).run();
+    await db.prepare('INSERT INTO push_tokens (user_id, token, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(uid, String(b.token).slice(0, 300), t).run();
+  } else {
+    await db.batch([
+      db.prepare("UPDATE consents SET withdrawn_at = ? WHERE user_id = ? AND kind = 'push' AND withdrawn_at IS NULL").bind(t, uid),
+      db.prepare('DELETE FROM push_tokens WHERE user_id = ?').bind(uid),
+    ]);
+  }
+  return json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// Zgłoszenia problemów i nabór testerów (bez logowania)
+// ---------------------------------------------------------------------------
+
+const FEEDBACK_KINDS = ['blad', 'pomysl', 'pytanie', 'konto', 'inne'];
+route('POST', '/api/zgloszenie', async (ctx) => {
+  const db = ctx.env.DB;
+  const uid = await sessionUser(ctx);
+  const ip = clientIp(ctx.request);
+  if (await tooMany(db, ip, 'zgloszenie', 10, 86400, ctx.now)) fail('NEXO_FEEDBACK_LIMIT', 429);
+  const b = await body<{ kind?: string; message?: string; contactEmail?: string; platform?: string; appVersion?: string }>(ctx.request);
+  const message = String(b.message ?? '').trim();
+  if (message.length < 3) fail('NEXO_FEEDBACK_EMPTY');
+  const kind = FEEDBACK_KINDS.includes(String(b.kind)) ? String(b.kind) : 'inne';
+  const contact = String(b.contactEmail ?? '').trim().toLowerCase();
+  if (contact && !EMAIL_RE.test(contact)) fail('NEXO_INVALID_EMAIL');
+  await recordAttempt(db, ip, 'zgloszenie', ctx.now);
+  await db.prepare('INSERT INTO feedback (user_id, kind, message, contact_email, platform, app_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(uid, kind, message.slice(0, 2000), contact.slice(0, 200) || null, String(b.platform ?? '').slice(0, 40) || null, String(b.appVersion ?? '').slice(0, 40) || null, ctx.now.toISOString()).run();
+  return json({ ok: true });
+});
+
+route('POST', '/api/testy', async (ctx) => {
+  const db = ctx.env.DB;
+  const ip = clientIp(ctx.request);
+  const b = await body<{ email?: string; name?: string; platform?: string; device?: string; city?: string; motivation?: string; consent?: boolean }>(ctx.request);
+  if (!b.consent) fail('NEXO_CONSENT_REQUIRED');
+  const email = String(b.email ?? '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 200) fail('NEXO_INVALID_EMAIL');
+  if (!['ios', 'android', 'web'].includes(String(b.platform))) fail('NEXO_INVALID_PLATFORM');
+  if (await tooMany(db, ip, 'testy', 10, 3600, ctx.now)) fail('NEXO_SIGNUP_LIMIT', 429);
+  await recordAttempt(db, ip, 'testy', ctx.now);
+  const s = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n) || null;
+  // ponowny zapis tym samym adresem nic nie zmienia i nie zdradza, że adres już jest
+  await db.prepare('INSERT INTO tester_signups (email, name, platform, device, city, motivation, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING')
+    .bind(email, s(b.name, 60), b.platform, s(b.device, 80), s(b.city, 60), s(b.motivation, 1000), ctx.now.toISOString()).run();
+  return json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// Panel moderatora (/admin) – hasło ADMIN_KEY w nagłówku X-Admin-Key, jak panel fotografa.
+// 5 błędnych haseł z jednego adresu = 15 minut blokady.
+// ---------------------------------------------------------------------------
+
+async function requireAdmin(ctx: Ctx) {
+  if (!ctx.env.ADMIN_KEY) fail('NEXO_PANEL_OFF', 503);
+  const ip = clientIp(ctx.request);
+  if (await tooMany(ctx.env.DB, ip, 'panel', 5, 900, ctx.now)) fail('NEXO_LIMIT', 429);
+  if (!(await equal(ctx.request.headers.get('X-Admin-Key') ?? '', ctx.env.ADMIN_KEY!))) {
+    await recordAttempt(ctx.env.DB, ip, 'panel', ctx.now);
+    fail('NEXO_ADMIN_PASSWORD', 401);
+  }
+}
+
+route('GET', '/api/panel/sprawdz', async (ctx) => {
+  await requireAdmin(ctx);
+  return json({ ok: true });
+});
+
+route('GET', '/api/panel/moderacja', async (ctx) => {
+  await requireAdmin(ctx);
+  const { results } = await ctx.env.DB.prepare(
+    `SELECT q.*, p.display_name AS user_name, p.status AS user_status, r.reason, r.details, rp.display_name AS reporter_name, m.body AS message
+     FROM moderation_queue q LEFT JOIN profiles p ON p.id = q.user_id LEFT JOIN reports r ON r.id = q.report_id
+     LEFT JOIN profiles rp ON rp.id = r.reporter_id LEFT JOIN messages m ON m.id = q.message_id
+     ORDER BY (q.status = 'open') DESC, q.created_at DESC LIMIT 300`,
+  ).all<Record<string, string | number | null>>();
+  return json(results.map((r) => ({
+    id: r.id, source: r.source, status: r.status, createdAt: r.created_at, reviewedAt: r.reviewed_at, notes: r.notes,
+    userId: r.user_id, userName: r.user_name, userStatus: r.user_status, reason: r.reason, details: r.details, reporterName: r.reporter_name,
+    matchedTerms: parseJson(r.matched_terms as string | null, null), message: r.message,
+  })));
+});
+
+route('POST', '/api/panel/moderacja', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ id?: number; decision?: string; notes?: string; flagReporter?: boolean }>(ctx.request);
+  if (b.decision !== 'cleared' && b.decision !== 'banned') fail('NEXO_INVALID_DECISION');
+  const item = await db.prepare("SELECT * FROM moderation_queue WHERE id = ? AND status = 'open'").bind(Number(b.id)).first<{ id: number; user_id: string; report_id: number | null }>();
+  if (!item) fail('NEXO_QUEUE_ITEM_NOT_OPEN');
+  await db.prepare('UPDATE moderation_queue SET status = ?, reviewed_at = ?, notes = ? WHERE id = ?').bind(b.decision, ctx.now.toISOString(), String(b.notes ?? '').trim() || null, item!.id).run();
+  if (b.decision === 'banned') {
+    await db.prepare("UPDATE profiles SET status = 'banned' WHERE id = ?").bind(item!.user_id).run();
+  } else if (!(await db.prepare("SELECT 1 FROM moderation_queue WHERE user_id = ? AND status = 'open'").bind(item!.user_id).first())) {
+    await db.prepare("UPDATE profiles SET status = 'active' WHERE id = ? AND status = 'suspended'").bind(item!.user_id).run();
+  }
+  if (b.decision === 'cleared' && b.flagReporter && item!.report_id) {
+    await db.prepare('UPDATE profile_private SET false_reports = false_reports + 1 WHERE user_id = (SELECT reporter_id FROM reports WHERE id = ?)').bind(item!.report_id).run();
+  }
+  return json({ ok: true });
+});
+
+route('GET', '/api/panel/problemy', async (ctx) => {
+  await requireAdmin(ctx);
+  const { results } = await ctx.env.DB.prepare('SELECT * FROM feedback ORDER BY created_at DESC LIMIT 500').all<Record<string, string | number | null>>();
+  return json(results.map((r) => ({
+    id: r.id, kind: r.kind, message: r.message, contactEmail: r.contact_email, platform: r.platform, appVersion: r.app_version,
+    fromUser: !!r.user_id, status: r.status, notes: r.admin_notes, createdAt: r.created_at,
+  })));
+});
+route('POST', '/api/panel/problemy', async (ctx) => {
+  await requireAdmin(ctx);
+  const b = await body<{ id?: number; status?: string; notes?: string }>(ctx.request);
+  if (!['nowe', 'w_toku', 'zamkniete'].includes(String(b.status))) fail('NEXO_INVALID_STATUS');
+  const r = await ctx.env.DB.prepare('UPDATE feedback SET status = ?, admin_notes = ? WHERE id = ?').bind(b.status, String(b.notes ?? '').trim().slice(0, 2000) || null, Number(b.id)).run();
+  if (!r.meta?.changes) fail('NEXO_NOT_FOUND');
+  return json({ ok: true });
+});
+
+route('GET', '/api/panel/testerzy', async (ctx) => {
+  await requireAdmin(ctx);
+  const { results } = await ctx.env.DB.prepare('SELECT * FROM tester_signups ORDER BY created_at DESC LIMIT 2000').all<Record<string, string | number | null>>();
+  return json(results.map((r) => ({
+    id: r.id, email: r.email, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
+    status: r.status, notes: r.admin_notes, createdAt: r.created_at,
+  })));
+});
+route('POST', '/api/panel/testerzy', async (ctx) => {
+  await requireAdmin(ctx);
+  const b = await body<{ id?: number; status?: string; notes?: string }>(ctx.request);
+  if (!['nowy', 'zaproszony', 'aktywny', 'odrzucony'].includes(String(b.status))) fail('NEXO_INVALID_STATUS');
+  const r = await ctx.env.DB.prepare('UPDATE tester_signups SET status = ?, admin_notes = ? WHERE id = ?').bind(b.status, String(b.notes ?? '').trim().slice(0, 2000) || null, Number(b.id)).run();
+  if (!r.meta?.changes) fail('NEXO_NOT_FOUND');
+  return json({ ok: true });
+});
+
+// Statystyki do panelu (bez danych osobowych).
+route('GET', '/api/panel/statystyki', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  const count = async (sql: string) => (await db.prepare(sql).first<{ n: number }>())?.n ?? 0;
+  return json({
+    konta: await count('SELECT COUNT(*) AS n FROM profiles'),
+    aktywne: await count("SELECT COUNT(*) AS n FROM profiles WHERE status = 'active'"),
+    iskry: await count('SELECT COUNT(*) AS n FROM matches'),
+    wiadomosci: await count('SELECT COUNT(*) AS n FROM messages'),
+    usuniete: await count('SELECT COUNT(*) AS n FROM deletion_log'),
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Wejście
+// ---------------------------------------------------------------------------
+
+export async function handle(request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void = () => undefined, now = new Date()): Promise<Response> {
+  const missing = [!env.DB && 'DB', !env.CODE_PEPPER && 'CODE_PEPPER', !env.ATTR_KEY && 'ATTR_KEY'].filter(Boolean);
+  if (missing.length) return json({ blad: 'NEXO_BACKEND_OFF', brak: missing }, 503);
+  const url = new URL(request.url);
+  const ctx: Ctx = { request, env: env as Ctx['env'], url, waitUntil, now };
+  try {
+    await ensureSchema(env.DB!);
+    for (const [method, re, h] of routes) {
+      const m = re.exec(url.pathname);
+      if (m && method === request.method) {
+        const res = await h(ctx, m.slice(1));
+        if (!url.pathname.startsWith('/api/zdjecie/')) waitUntil(sweep(ctx).catch(() => undefined));
+        return res;
+      }
+    }
+    return json({ blad: 'NEXO_NOT_FOUND' }, 404);
+  } catch (e) {
+    if (e instanceof ApiError) return json({ blad: e.code }, e.status);
+    console.error(e);
+    return json({ blad: 'NEXO_SERVER' }, 500);
+  }
+}

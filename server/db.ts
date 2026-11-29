@@ -1,0 +1,79 @@
+// Schemat bazy D1 (SQLite). Tabele tworzą się same przy pierwszym zapytaniu – tak jak na stronie fotograficznej.
+// Zasada: minimalizacja danych. Płeć i to, kogo ktoś szuka (RODO art. 9), są wyłącznie zaszyfrowane (ATTR_KEY).
+import type { D1Database } from './types';
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS profiles (
+     id TEXT PRIMARY KEY, code_hash TEXT UNIQUE NOT NULL,
+     display_name TEXT, bio TEXT, city TEXT, photo_key TEXT,
+     status TEXT NOT NULL DEFAULT 'onboarding', onboarding_step TEXT NOT NULL DEFAULT 'age',
+     created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions (user_id)`,
+  `CREATE TABLE IF NOT EXISTS profile_private (
+     user_id TEXT PRIMARY KEY, birthdate TEXT NOT NULL, min_age INTEGER NOT NULL DEFAULT 18, max_age INTEGER NOT NULL DEFAULT 35,
+     false_reports INTEGER NOT NULL DEFAULT 0, last_suggestion_push_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS sensitive_attributes (user_id TEXT PRIMARY KEY, gender_enc TEXT NOT NULL, seeking_enc TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS consents (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, kind TEXT NOT NULL, version TEXT NOT NULL,
+     granted_at TEXT NOT NULL, withdrawn_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS ix_consents ON consents (user_id, kind)`,
+  `CREATE TABLE IF NOT EXISTS quiz_responses (user_id TEXT PRIMARY KEY, answers TEXT NOT NULL, tags TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS training_swipes (user_id TEXT NOT NULL, profile_id TEXT NOT NULL, liked INTEGER NOT NULL, created_at TEXT NOT NULL,
+     PRIMARY KEY (user_id, profile_id))`,
+  `CREATE TABLE IF NOT EXISTS preference_models (user_id TEXT PRIMARY KEY, model TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS suggestions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, candidate_id TEXT NOT NULL, kind TEXT NOT NULL,
+     score INTEGER NOT NULL, breakdown TEXT NOT NULL, shared_tags TEXT NOT NULL, batch_date TEXT NOT NULL,
+     status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL, UNIQUE (user_id, candidate_id))`,
+  `CREATE INDEX IF NOT EXISTS ix_suggestions_cand ON suggestions (candidate_id)`,
+  `CREATE TABLE IF NOT EXISTS decisions (actor_id TEXT NOT NULL, target_id TEXT NOT NULL, decision TEXT NOT NULL, source TEXT NOT NULL,
+     created_at TEXT NOT NULL, PRIMARY KEY (actor_id, target_id))`,
+  `CREATE INDEX IF NOT EXISTS ix_decisions_target ON decisions (target_id)`,
+  `CREATE TABLE IF NOT EXISTS matches (
+     id TEXT PRIMARY KEY, user_a TEXT NOT NULL, user_b TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'rules_pending',
+     found_request_by TEXT, created_at TEXT NOT NULL, UNIQUE (user_a, user_b))`,
+  `CREATE INDEX IF NOT EXISTS ix_matches_b ON matches (user_b)`,
+  `CREATE TABLE IF NOT EXISTS match_rules (match_id TEXT NOT NULL, user_id TEXT NOT NULL, tempo TEXT NOT NULL, photos INTEGER NOT NULL,
+     video INTEGER NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (match_id, user_id))`,
+  `CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL, sender_id TEXT NOT NULL,
+     body TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS ix_messages ON messages (match_id, id)`,
+  `CREATE TABLE IF NOT EXISTS blocks (blocker_id TEXT NOT NULL, blocked_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (blocker_id, blocked_id))`,
+  `CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, reporter_id TEXT, reported_id TEXT NOT NULL, match_id TEXT,
+     reason TEXT NOT NULL, details TEXT, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS moderation_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, source TEXT NOT NULL,
+     report_id INTEGER, message_id INTEGER, matched_terms TEXT, status TEXT NOT NULL DEFAULT 'open', reviewed_at TEXT, notes TEXT,
+     created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS push_tokens (user_id TEXT NOT NULL, token TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (user_id, token))`,
+  `CREATE TABLE IF NOT EXISTS deletion_log (id INTEGER PRIMARY KEY AUTOINCREMENT, reason TEXT NOT NULL, deleted_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, kind TEXT NOT NULL, message TEXT NOT NULL,
+     contact_email TEXT, platform TEXT, app_version TEXT, status TEXT NOT NULL DEFAULT 'nowe', admin_notes TEXT, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tester_signups (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT, platform TEXT NOT NULL,
+     device TEXT, city TEXT, motivation TEXT, status TEXT NOT NULL DEFAULT 'nowy', admin_notes TEXT, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS proby (ip TEXT NOT NULL, rodzaj TEXT NOT NULL, czas INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS ix_proby ON proby (ip, rodzaj, czas)`,
+  `CREATE TABLE IF NOT EXISTS ustawienia (klucz TEXT PRIMARY KEY, wartosc TEXT NOT NULL)`,
+];
+
+let ready = false;
+
+export async function ensureSchema(db: D1Database): Promise<void> {
+  if (ready) return;
+  await db.batch(SCHEMA.map((s) => db.prepare(s)));
+  ready = true;
+}
+
+/** Tylko do testów: ponowne tworzenie tabel w nowej bazie. */
+export function resetSchemaFlag() {
+  ready = false;
+}
+
+/** Tabele z danymi osoby – usuwane razem z kontem (odpowiednik kaskady w Postgresie). */
+export const USER_TABLES: [string, string][] = [
+  ['sessions', 'user_id'], ['profile_private', 'user_id'], ['sensitive_attributes', 'user_id'], ['consents', 'user_id'],
+  ['quiz_responses', 'user_id'], ['training_swipes', 'user_id'], ['preference_models', 'user_id'],
+  ['suggestions', 'user_id'], ['suggestions', 'candidate_id'], ['decisions', 'actor_id'], ['decisions', 'target_id'],
+  ['match_rules', 'user_id'], ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
+  ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'],
+];

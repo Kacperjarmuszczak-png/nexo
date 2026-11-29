@@ -19,7 +19,7 @@ Wersja: szkic-2026-11
 
 ## § 3. Rejestracja i działanie
 
-1. Logowanie odbywa się za pomocą jednorazowego kodu wysyłanego na adres e-mail.
+1. Logowanie odbywa się za pomocą osobistego kodu konta pokazywanego raz, przy zakładaniu konta. Użytkownik przechowuje kod w bezpiecznym miejscu i nikomu go nie udostępnia; zgubionego kodu nie da się odzyskać (w ustawieniach można wygenerować nowy kod, dopóki jest się zalogowanym).
 2. Rejestracja obejmuje: potwierdzenie wieku, akceptację regulaminu, zapoznanie się z polityką prywatności, wyraźną zgodę na przetwarzanie danych o tym, kim jesteś i kogo szukasz (bez niej dopasowanie nie jest możliwe), uzupełnienie profilu, quiz (10 pytań) oraz trening (15 przesunięć na fikcyjnych profilach przykładowych).
 3. Nexo proponuje osoby wyłącznie wtedy, gdy obie strony szukają siebie nawzajem (płeć i to, kogo szukają) oraz mieszczą się w swoich przedziałach wieku.
 4. Nexo wyszukuje propozycje na bieżąco; pojawiają się w sekcji „Oczekujące”. Nowe konto jest proponowane innym osobom dopiero po upływie godziny od jego założenia, aby można było spokojnie uzupełnić profil.

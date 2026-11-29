@@ -1,340 +1,271 @@
+/**
+ * Prawdziwe API Nexo na Cloudflare (server/app.ts, adresy /api/...).
+ * Sesja: token w bezpiecznym magazynie (Keychain/Keystore na telefonie, localStorage na webie).
+ * Hasło panelu moderatora też trzymamy tylko na tym urządzeniu.
+ */
 import * as ImageManipulator from 'expo-image-manipulator';
-import { LEGAL_VERSION } from '../config';
-import { seedFromString, type ConversationRules, type Gender } from '../matching';
-import { supabase } from '../supabase';
+import { API_URL, LEGAL_VERSION } from '../config';
+import { seedFromString } from '../matching';
+import { secureStorage } from '../secureStorage';
 import { toNexoError } from './errors';
-import type { Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
+import type { AdminStats, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
 
+const TOKEN_KEY = 'nexo-token';
+const ADMIN_KEY = 'nexo-panel';
+const POLL_MS = 3000;
+
+let token: string | null | undefined;
+const authListeners = new Set<() => void>();
+
+async function getToken(): Promise<string | null> {
+  if (token === undefined) token = await secureStorage.getItem(TOKEN_KEY).catch(() => null);
+  return token ?? null;
+}
+async function setToken(t: string | null) {
+  token = t;
+  if (t) await secureStorage.setItem(TOKEN_KEY, t);
+  else await secureStorage.removeItem(TOKEN_KEY).catch(() => undefined);
+  authListeners.forEach((cb) => cb());
+}
+
+const abs = (path: string | null) => (path && path.startsWith('/') ? `${API_URL}${path}` : path);
 const hueOf = (id: string) => seedFromString(id) % 360;
 
-async function call<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
-  const { data, error } = await p;
-  if (error) throw toNexoError(error);
-  return data;
-}
-
-async function invoke<T>(fn: string, body: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await supabase.functions.invoke(fn, { body });
-  if (error) throw toNexoError(error);
-  return data as T;
-}
-
-async function signedUrl(path: string | null): Promise<string | null> {
-  if (!path) return null;
-  const { data } = await supabase.storage.from('photos').createSignedUrl(path, 60 * 60);
-  return data?.signedUrl ?? null;
-}
-
-async function uid(): Promise<string> {
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) throw toNexoError(new Error('NEXO_AUTH_REQUIRED'));
-  return data.user.id;
-}
-
-interface SuggestionRow {
-  candidate_id: string;
-  score: number;
-  breakdown: Card['breakdown'];
-  shared_tags: string[];
-}
-
-async function cardsFor(rows: SuggestionRow[]): Promise<Card[]> {
-  if (rows.length === 0) return [];
-  const profiles = await call(
-    supabase.from('profile_cards').select('id, display_name, age, bio, photo_path, city').in('id', rows.map((r) => r.candidate_id)),
-  );
-  const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
-  const cards: Card[] = [];
-  for (const r of rows) {
-    const p = byId.get(r.candidate_id);
-    if (!p) continue;
-    cards.push({
-      id: p.id,
-      name: p.display_name ?? '—',
-      age: p.age,
-      bio: p.bio,
-      city: p.city ?? null,
-      photoUrl: await signedUrl(p.photo_path),
-      hue: hueOf(p.id),
-      score: r.score,
-      breakdown: r.breakdown,
-      sharedTags: r.shared_tags,
-    });
+async function request<T>(method: string, path: string, data?: unknown, extra: Record<string, string> = {}): Promise<T> {
+  const headers: Record<string, string> = { ...extra };
+  const t = await getToken();
+  if (t) headers.Authorization = `Bearer ${t}`;
+  let payload: BodyInit | undefined;
+  if (data instanceof ArrayBuffer) {
+    headers['Content-Type'] = 'image/jpeg';
+    payload = data;
+  } else if (data !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(data);
   }
-  return cards;
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { method, headers, body: payload });
+  } catch {
+    throw toNexoError(new Error('NEXO_NETWORK'));
+  }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    // wygasła lub unieważniona sesja (np. nowy kod na innym urządzeniu) – wylogowanie
+    if (res.status === 401 && out?.blad === 'NEXO_AUTH_REQUIRED' && t) await setToken(null);
+    throw toNexoError(new Error(out?.blad ?? 'NEXO_SERVER'));
+  }
+  return out as T;
+}
+const get = <T>(path: string) => request<T>('GET', path);
+const post = <T = unknown>(path: string, data: unknown = {}) => request<T>('POST', path, data);
+
+const withHue = <T extends { photoUrl: string | null }>(c: T & { id?: string; otherId?: string }) => ({ ...c, photoUrl: abs(c.photoUrl), hue: hueOf(c.otherId ?? c.id ?? '') });
+
+async function adminKey(): Promise<string | null> {
+  return secureStorage.getItem(ADMIN_KEY).catch(() => null);
+}
+async function admin<T>(method: string, path: string, data?: unknown): Promise<T> {
+  return request<T>(method, `/api/panel/${path}`, data, { 'X-Admin-Key': (await adminKey()) ?? '' });
 }
 
 export const remoteApi: NexoApi = {
   demo: false,
 
-  async sendCode(email) {
-    await call(supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }));
+  async createAccount() {
+    const r = await post<{ code: string; token: string }>('/api/konto/nowe');
+    await setToken(r.token);
+    return r.code;
   },
-  async verifyCode(email, code) {
-    await call(supabase.auth.verifyOtp({ email, token: code, type: 'email' }));
+  async signInWithCode(code) {
+    const r = await post<{ token: string }>('/api/konto/wejdz', { code });
+    await setToken(r.token);
+  },
+  async newAccountCode() {
+    const r = await post<{ code: string; token: string }>('/api/konto/nowy-kod');
+    await setToken(r.token);
+    return r.code;
   },
   async signOut() {
-    await supabase.auth.signOut();
+    await post('/api/konto/wyjdz').catch(() => undefined);
+    await setToken(null);
   },
   async hasSession() {
-    const { data } = await supabase.auth.getSession();
-    return !!data.session;
+    return !!(await getToken());
   },
   onAuthChange(cb) {
-    const { data } = supabase.auth.onAuthStateChange(() => cb());
-    return () => data.subscription.unsubscribe();
+    authListeners.add(cb);
+    return () => authListeners.delete(cb);
   },
 
   async getMe() {
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return null;
-    const p = await call(supabase.rpc('get_my_profile'));
-    if (!p) return null;
-    const me: Me = {
-      id: p.id,
-      email: auth.user.email,
-      displayName: p.display_name,
-      bio: p.bio,
-      city: p.city ?? null,
-      photoUrl: await signedUrl(p.photo_path),
-      status: p.status,
-      onboardingStep: p.onboarding_step,
-      birthdate: p.birthdate,
-      minAge: p.min_age ?? 18,
-      maxAge: Math.min(p.max_age ?? 35, 35),
-      gender: p.gender ?? null,
-      seeking: (p.seeking ?? []) as Gender[],
-      answers: p.answers,
-      tags: p.tags ?? [],
-      target: p.target ?? null,
-      likedTags: p.liked_tags ?? [],
-      confidence: p.confidence ?? 0,
-      samples: p.samples ?? 0,
-      trainingCount: Number(p.training_count ?? 0),
-    };
-    return me;
+    if (!(await getToken())) return null;
+    const me = await get<Me>('/api/ja');
+    return { ...me, photoUrl: abs(me.photoUrl) };
   },
-
   async submitAgeAndConsents({ birthdate, specialCategory, ageDeclaration }) {
-    await call(
-      supabase.rpc('submit_age_and_consents', {
-        p_birthdate: birthdate,
-        p_terms_version: LEGAL_VERSION,
-        p_privacy_version: LEGAL_VERSION,
-        p_special_category: specialCategory,
-        p_age_declaration: ageDeclaration,
-      }),
-    );
+    await post('/api/wiek', { birthdate, specialCategory, ageDeclaration, version: LEGAL_VERSION });
   },
-
   async saveProfile(input) {
-    const id = await uid();
     if (input.photoUri) {
       // Ponowne kodowanie do JPEG usuwa metadane EXIF (m.in. lokalizację GPS).
-      const img = await ImageManipulator.manipulateAsync(input.photoUri, [{ resize: { width: 1080 } }], {
-        compress: 0.8,
-        format: ImageManipulator.SaveFormat.JPEG,
-      });
-      const blob = await (await fetch(img.uri)).arrayBuffer();
-      const path = `${id}/avatar.jpg`;
-      await call(supabase.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', upsert: true }));
-      await call(supabase.from('profiles').update({ photo_path: path }).eq('id', id));
+      const img = await ImageManipulator.manipulateAsync(input.photoUri, [{ resize: { width: 1080 } }], { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG });
+      await post('/api/zdjecie', await (await fetch(img.uri)).arrayBuffer());
     }
-    await call(
-      supabase.rpc('save_profile', {
-        p_display_name: input.displayName,
-        p_bio: input.bio,
-        p_gender: input.gender,
-        p_seeking: input.seeking,
-        p_min_age: input.minAge,
-        p_max_age: input.maxAge,
-        p_city: input.city,
-      }),
-    );
+    await post('/api/profil', {
+      displayName: input.displayName, bio: input.bio, city: input.city, gender: input.gender, seeking: input.seeking, minAge: input.minAge, maxAge: input.maxAge,
+    });
   },
-
   async saveQuiz(answers, tags) {
-    await call(supabase.rpc('save_quiz', { p_answers: answers, p_tags: tags }));
+    await post('/api/quiz', { answers, tags });
   },
   async markHowItWorksSeen() {
-    await call(supabase.rpc('mark_how_it_works_seen'));
+    await post('/api/jak-to-dziala');
   },
   async saveTraining(swipes) {
-    const id = await uid();
-    await call(supabase.from('training_swipes').upsert(swipes.map((s) => ({ user_id: id, profile_id: s.profileId, liked: s.liked }))));
-    return invoke<{ confidence: number }>('learn');
+    return post<{ confidence: number }>('/api/trening', { swipes });
   },
   async getTrainedIds() {
-    const id = await uid();
-    const rows = await call(supabase.from('training_swipes').select('profile_id').eq('user_id', id));
-    return (rows ?? []).map((r) => r.profile_id as string);
+    return get<string[]>('/api/trening');
   },
   async completeOnboarding() {
-    await call(supabase.rpc('complete_onboarding'));
+    await post('/api/zakoncz');
   },
   async updateAgeRange(minAge, maxAge) {
-    const id = await uid();
-    await call(supabase.from('profile_private').update({ min_age: minAge, max_age: maxAge }).eq('user_id', id));
+    await post('/api/zakres-wieku', { minAge, maxAge });
   },
 
   async getDiscover() {
-    await invoke('discover');
-    const id = await uid();
-    const rows = await call(
-      supabase.from('suggestions').select('candidate_id, score, breakdown, shared_tags').eq('user_id', id).eq('kind', 'discover').eq('status', 'pending').order('score', { ascending: false }),
-    );
-    return cardsFor(rows ?? []);
+    return (await get<Card[]>('/api/odkrywaj')).map(withHue);
   },
   async getPending() {
-    // Szukamy od razu (oprócz wyszukiwania w tle co 5 minut).
-    await invoke('suggestions').catch(() => undefined);
-    const id = await uid();
-    const rows = await call(
-      supabase.from('suggestions').select('candidate_id, score, breakdown, shared_tags').eq('user_id', id).eq('kind', 'daily').eq('status', 'pending').order('score', { ascending: false }),
-    );
-    return cardsFor(rows ?? []);
+    return (await get<Card[]>('/api/oczekujace')).map(withHue);
   },
   async getCard(userId) {
-    const id = await uid();
-    const rows = await call(supabase.from('suggestions').select('candidate_id, score, breakdown, shared_tags').eq('user_id', id).eq('candidate_id', userId));
-    return (await cardsFor(rows ?? []))[0] ?? null;
+    const c = await get<Card | null>(`/api/karta/${encodeURIComponent(userId)}`);
+    return c ? withHue(c) : null;
   },
   async decide(userId, decision) {
-    const matchId = await call(supabase.rpc('record_decision', { p_target: userId, p_decision: decision }));
-    if (matchId) await invoke('notify', { matchId }).catch(() => undefined);
-    // Decyzje też uczą algorytm.
-    invoke('learn').catch(() => undefined);
-    return { matchId: (matchId as string | null) ?? null };
+    return post<{ matchId: string | null }>('/api/decyzja', { userId, decision });
   },
 
   async listSparks() {
-    const rows = (await call(supabase.rpc('get_sparks'))) as {
-      match_id: string; other_id: string; other_name: string | null; other_photo_path: string | null; status: Spark['status'];
-      my_rules_set: boolean; rules: ConversationRules | null; score: number | null; found_request_by: string | null;
-    }[];
-    return Promise.all(
-      rows.map(async (r) => ({
-        matchId: r.match_id,
-        otherId: r.other_id,
-        name: r.other_name ?? '—',
-        photoUrl: await signedUrl(r.other_photo_path),
-        hue: hueOf(r.other_id),
-        status: r.status,
-        myRulesSet: r.my_rules_set,
-        rules: r.rules,
-        score: r.score,
-        foundRequestBy: r.found_request_by,
-      })),
-    );
+    return (await get<Spark[]>('/api/iskry')).map(withHue);
   },
   async setRules(matchId, rules) {
-    return call(supabase.rpc('set_match_rules', { p_match: matchId, p_tempo: rules.tempo, p_photos: rules.photos, p_video: rules.video }));
+    return (await post<{ status: Spark['status'] }>('/api/zasady', { matchId, ...rules })).status;
   },
   async listMessages(matchId) {
-    const rows = await call(supabase.from('messages').select('id, match_id, sender_id, body, created_at').eq('match_id', matchId).order('created_at'));
-    return (rows ?? []).map((r) => ({ id: String(r.id), matchId: r.match_id, senderId: r.sender_id, body: r.body, createdAt: r.created_at }));
+    return get<Message[]>(`/api/wiadomosci?match=${encodeURIComponent(matchId)}`);
   },
   async sendMessage(matchId, body) {
-    const id = await uid();
-    await call(supabase.from('messages').insert({ match_id: matchId, sender_id: id, body }));
+    await post('/api/wiadomosci', { matchId, body });
   },
+  // Nowe wiadomości: zapytanie co 3 sekundy, tylko gdy rozmowa jest otwarta (jak czat na stronie fotograficznej).
   subscribeMessages(matchId, cb) {
-    const channel = supabase
-      .channel(`messages:${matchId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${matchId}` }, (payload) => {
-        const r = payload.new as { id: number; match_id: string; sender_id: string; body: string; created_at: string; hidden: boolean };
-        if (!r.hidden) cb({ id: String(r.id), matchId: r.match_id, senderId: r.sender_id, body: r.body, createdAt: r.created_at });
-      })
-      .subscribe();
+    const q = `/api/wiadomosci?match=${encodeURIComponent(matchId)}`;
+    let last: number | null = null;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      try {
+        if (last === null) {
+          // pierwsze zapytanie tylko ustala, od której wiadomości słuchamy (listę wczytuje listMessages)
+          const rows = await get<Message[]>(q);
+          last = rows.length ? Number(rows[rows.length - 1].id) : 0;
+        } else {
+          for (const m of await get<Message[]>(`${q}&po=${last}`)) {
+            last = Math.max(last, Number(m.id));
+            cb(m);
+          }
+        }
+      } catch {
+        // chwilowy brak sieci – próbujemy dalej
+      }
+      if (!stopped) timer = setTimeout(tick, POLL_MS);
+    };
+    tick();
     return () => {
-      supabase.removeChannel(channel);
+      stopped = true;
+      if (timer) clearTimeout(timer);
     };
   },
 
   async report(userId, matchId, reason, details) {
-    await call(supabase.rpc('report_user', { p_reported: userId, p_match: matchId, p_reason: reason, p_details: details }));
+    await post('/api/zglos', { userId, matchId, reason, details });
   },
   async block(userId) {
-    await call(supabase.rpc('block_user', { p_blocked: userId }));
+    await post('/api/blokuj', { userId });
   },
   async requestFoundEachOther(matchId) {
-    await call(supabase.rpc('request_found_each_other', { p_match: matchId }));
+    await post('/api/znalezlismy', { matchId, action: 'propose' });
   },
   async cancelFoundEachOther(matchId) {
-    await call(supabase.rpc('cancel_found_each_other', { p_match: matchId }));
+    await post('/api/znalezlismy', { matchId, action: 'cancel' });
   },
   async confirmFoundEachOther(matchId) {
-    await invoke('found-each-other', { matchId });
-    await supabase.auth.signOut();
+    await post('/api/znalezlismy', { matchId, action: 'confirm' });
+    await setToken(null);
   },
 
   async getConsents() {
-    const rows = (await call(supabase.rpc('get_my_consents'))) as { kind: Consent['kind']; version: string; granted_at: string }[];
-    return rows.map((r) => ({ kind: r.kind, version: r.version, grantedAt: r.granted_at }));
+    return get<Consent[]>('/api/zgody');
   },
   async withdrawConsent(kind) {
-    await call(supabase.rpc('withdraw_consent', { p_kind: kind }));
+    await post('/api/zgody/wycofaj', { kind });
   },
-  async setPushEnabled(token) {
-    const id = await uid();
-    if (token) {
-      await call(supabase.rpc('give_consent', { p_kind: 'push', p_version: LEGAL_VERSION }));
-      await call(supabase.from('push_tokens').upsert({ user_id: id, token }));
-    } else {
-      await call(supabase.rpc('withdraw_consent', { p_kind: 'push' }));
-    }
+  async setPushEnabled(t) {
+    await post('/api/powiadomienia', { token: t, version: LEGAL_VERSION });
   },
   async deleteAccount() {
-    await invoke('delete-account');
-    await supabase.auth.signOut();
+    await post('/api/konto/usun');
+    await setToken(null);
   },
 
   async submitFeedback(f) {
-    await call(supabase.rpc('submit_feedback', { p_kind: f.kind, p_message: f.message, p_contact: f.contactEmail, p_platform: f.platform, p_app_version: f.appVersion }));
+    await post('/api/zgloszenie', f);
   },
   async signupTester(x) {
-    await call(supabase.rpc('signup_tester', {
-      p_email: x.email, p_name: x.name, p_platform: x.platform, p_device: x.device, p_city: x.city, p_motivation: x.motivation, p_consent: x.consent,
-    }));
+    await post('/api/testy', x);
   },
 
   admin: {
     async isModerator() {
-      const { data: s } = await supabase.auth.getSession();
-      if (!s.session) return false;
-      const { data, error } = await supabase.rpc('is_moderator');
-      return !error && data === true;
+      if (!(await adminKey())) return false;
+      try {
+        await admin('GET', 'sprawdz');
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    async unlock(password) {
+      await request('GET', '/api/panel/sprawdz', undefined, { 'X-Admin-Key': password });
+      await secureStorage.setItem(ADMIN_KEY, password);
+    },
+    async lock() {
+      await secureStorage.removeItem(ADMIN_KEY).catch(() => undefined);
+    },
+    async stats() {
+      return admin<AdminStats>('GET', 'statystyki');
     },
     async listModeration() {
-      const rows = (await call(supabase.rpc('admin_moderation_list'))) as Record<string, never>[];
-      return rows.map((r): ModerationItem => ({
-        id: r.id, source: r.source, status: r.status, createdAt: r.created_at, reviewedAt: r.reviewed_at, notes: r.notes,
-        userId: r.user_id, userName: r.user_name, userStatus: r.user_status, reason: r.reason, details: r.details, reporterName: r.reporter_name,
-        matchedTerms: r.matched_terms, message: r.message,
-      }));
+      return admin<ModerationItem[]>('GET', 'moderacja');
     },
     async resolveModeration(id, decision, notes, flagReporter) {
-      await call(supabase.rpc('moderation_resolve', { p_queue_id: id, p_decision: decision, p_notes: notes, p_flag_reporter: flagReporter }));
+      await admin('POST', 'moderacja', { id, decision, notes, flagReporter });
     },
     async listFeedback() {
-      const rows = await call(supabase.from('feedback').select('*').order('created_at', { ascending: false }).limit(500));
-      return (rows ?? []).map((r): FeedbackItem => ({
-        id: r.id, kind: r.kind, message: r.message, contactEmail: r.contact_email, platform: r.platform, appVersion: r.app_version,
-        fromUser: !!r.user_id, status: r.status, notes: r.admin_notes, createdAt: r.created_at,
-      }));
+      return admin<FeedbackItem[]>('GET', 'problemy');
     },
     async setFeedbackStatus(id, status, notes) {
-      await call(supabase.rpc('admin_set_feedback_status', { p_id: id, p_status: status, p_notes: notes }));
+      await admin('POST', 'problemy', { id, status, notes });
     },
     async listTesters() {
-      const rows = await call(supabase.from('tester_signups').select('*').order('created_at', { ascending: false }).limit(2000));
-      return (rows ?? []).map((r): TesterSignup => ({
-        id: r.id, email: r.email, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
-        status: r.status, notes: r.admin_notes, createdAt: r.created_at,
-      }));
+      return admin<TesterSignup[]>('GET', 'testerzy');
     },
     async setTesterStatus(id, status, notes) {
-      await call(supabase.rpc('admin_set_tester_status', { p_id: id, p_status: status, p_notes: notes }));
+      await admin('POST', 'testerzy', { id, status, notes });
     },
   },
 };

@@ -1,4 +1,4 @@
-import type { Gender, MatchPerson } from '../supabase/functions/_shared/matching/index.ts';
+import type { Gender, MatchPerson } from '../shared/matching/index.ts';
 
 let n = 0;
 export function person(overrides: Partial<MatchPerson> = {}): MatchPerson {

@@ -53,7 +53,7 @@ export const LEGAL_SUMMARIES: Record<'regulamin' | 'prywatnosc' | 'zgoda', { tit
     title: 'Polityka prywatności (szkic)',
     paragraphs: [
       'SZKIC DO KONSULTACJI Z PRAWNIKIEM – nie jest to ostateczna treść.',
-      'Zbieramy tylko to, co potrzebne do dobierania osób: e-mail (logowanie), datę urodzenia (wiek 18–35), imię, opcjonalne zdjęcie i opis, odpowiedzi z quizu, zainteresowania, Twoje wybory oraz to, kim jesteś i kogo szukasz.',
+      'Zbieramy tylko to, co potrzebne do dobierania osób: osobisty kod konta (logowanie – przechowujemy tylko jego skrót, nie prosimy o e-mail ani telefon), datę urodzenia (wiek 18–35), imię, opcjonalne zdjęcie i opis, odpowiedzi z quizu, zainteresowania, Twoje wybory oraz to, kim jesteś i kogo szukasz.',
       'Informacje o tym, kim jesteś i kogo szukasz, mogą ujawniać orientację seksualną (dane szczególnej kategorii, art. 9 RODO). Przetwarzamy je wyłącznie na podstawie Twojej wyraźnej zgody, przechowujemy zaszyfrowane i nie pokazujemy innym osobom.',
       'Zdjęcia są prywatne – widzą je tylko osoby, które Nexo Ci pokazało lub z którymi tworzysz parę. Metadane (np. lokalizację) usuwamy przy wysyłce.',
       'Nie sprzedajemy danych, nie wyświetlamy reklam, nie profilujemy w celach marketingowych.',

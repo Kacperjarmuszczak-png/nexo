@@ -23,6 +23,17 @@ const MESSAGES: Record<string, string> = {
   NEXO_SIGNUP_LIMIT: 'Dużo zapisów naraz – spróbuj ponownie za kilka minut.',
   NEXO_NOT_MODERATOR: 'Ten panel jest tylko dla moderatorów.',
   NEXO_NOT_FOUND: 'Nie znaleziono tego wpisu – odśwież listę.',
+  NEXO_INVALID_CODE: 'Nie znamy takiego kodu. Sprawdź, czy przepisujesz go dokładnie (np. NEXO-ABCD-EFGH-JKMN).',
+  NEXO_LIMIT: 'Za dużo prób. Odczekaj 15 minut i spróbuj ponownie.',
+  NEXO_AUTH_REQUIRED: 'Zaloguj się ponownie.',
+  NEXO_ADMIN_PASSWORD: 'Nieprawidłowe hasło panelu.',
+  NEXO_PANEL_OFF: 'Panel nie ma jeszcze ustawionego hasła (ADMIN_KEY w Cloudflare).',
+  NEXO_BACKEND_OFF: 'Serwer Nexo nie jest jeszcze skonfigurowany. Spróbuj później.',
+  NEXO_INVALID_PHOTO: 'Nie udało się wysłać zdjęcia – wybierz inne (JPEG, do 3 MB).',
+  NEXO_PHOTOS_OFF: 'Zdjęcia są chwilowo niedostępne.',
+  NEXO_INVALID_NAME: 'Podaj imię (do 40 znaków).',
+  NEXO_SUSPENDED: 'Wiadomość została zatrzymana, a konto zawieszone do czasu weryfikacji przez moderatora.',
+  NEXO_NETWORK: 'Brak połączenia z serwerem. Sprawdź internet.',
   NEXO_QUEUE_ITEM_NOT_OPEN: 'Ta sprawa została już rozpatrzona.',
 };
 
