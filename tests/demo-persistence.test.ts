@@ -83,4 +83,24 @@ describe('pamięć wersji demo', () => {
     expect((await api.getDiscover())[0]?.name).toBe('Szymon');
     expect(await api.listSparks()).toEqual([]);
   });
+
+  test('Szymon wraca także przy starym zapisie z wcześniejszą decyzją', async () => {
+    const card = { id: 'demo-t-m09', name: 'Szymon', age: 28, bio: '', city: 'Lublin', photoUrl: null, hue: 1, score: 70, breakdown: {}, sharedTags: [] };
+    (globalThis as unknown as { localStorage: Storage }).localStorage.setItem('nexo-demo-v1', JSON.stringify({
+      email: 'a@b.pl', signedIn: true, swipes: [], decisions: [['demo-t-m09', 'reject']],
+      suggestions: [['demo-t-m09', { kind: 'discover', status: 'rejected', card }]],
+      me: { displayName: 'Ola', birthdate: '1998-01-01', gender: 'kobieta', seeking: ['mezczyzna'], onboardingStep: 'done', status: 'active', answers: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], tags: [] },
+    }));
+    const api = loadDemo();
+    expect((await api.getDiscover()).map((c) => c.name)).toEqual(['Szymon']);
+  });
+
+  test('Szymon jest do wyboru niezależnie od tego, kogo szukasz', async () => {
+    (globalThis as unknown as { localStorage: Storage }).localStorage.setItem('nexo-demo-v1', JSON.stringify({
+      email: 'a@b.pl', signedIn: true, swipes: [],
+      me: { displayName: 'Kuba', birthdate: '1998-01-01', gender: 'mezczyzna', seeking: ['kobieta'], minAge: 18, maxAge: 22, onboardingStep: 'done', status: 'active', answers: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], tags: [] },
+    }));
+    const api = loadDemo();
+    expect((await api.getDiscover()).map((c) => c.name)).toEqual(['Szymon']);
+  });
 });

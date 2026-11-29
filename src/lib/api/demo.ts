@@ -33,6 +33,7 @@ interface DemoPerson { person: MatchPerson; model: PreferenceModel; bio: string;
 
 /** Profile przykładowe pokazywane w demo – został tylko jeden. */
 const SAMPLE_IDS = new Set(['t-m09']);
+const isSample = (id: string) => SAMPLE_IDS.has(id.replace(/^demo-/, ''));
 
 const PEOPLE: DemoPerson[] = TRAINING_PROFILES.filter((p) => SAMPLE_IDS.has(p.id)).map((p) => ({
   person: {
@@ -134,7 +135,8 @@ function restore() {
     s.messages = new Map();
     s.myRules = new Map();
     // Zostawiamy tylko propozycje osób, które nadal istnieją w demo; profil przykładowy – tylko w Odkrywaj.
-    s.suggestions = new Map([...s.suggestions].filter(([id, x]) => byId.has(id) && !(x.kind === 'daily' && SAMPLE_IDS.has(id.replace(/^demo-/, '')))));
+    // Stare (zdecydowane albo z Oczekujących) wpisy profilu przykładowego blokowałyby go – usuwamy je.
+    s.suggestions = new Map([...s.suggestions].filter(([id, x]) => byId.has(id) && !(isSample(id) && (x.kind === 'daily' || x.status !== 'pending'))));
   } catch {
     // uszkodzony zapis – zaczynamy od nowa
   }
@@ -172,12 +174,18 @@ function ensureActive() {
 }
 
 function rank(kind: 'daily' | 'discover', limit: number, minScore = 0): Card[] {
-  // Profil przykładowy nie jest wykluczany po decyzji – Nexo proponuje go dalej.
-  const decided = [...s.decisions.keys()].filter((id) => !SAMPLE_IDS.has(id.replace(/^demo-/, '')));
-  // Profil przykładowy pokazujemy tylko w Odkrywaj (do wyboru), nie w Oczekujących.
-  const samples = kind === 'daily' ? PEOPLE.filter((p) => SAMPLE_IDS.has(p.person.id.replace(/^demo-/, ''))).map((p) => p.person.id) : [];
-  const excluded = new Set<string>([...decided, ...samples, ...s.blocked, ...s.suggestions.keys()]);
-  const ranked = rankCandidates(mePerson(), myModel(), PEOPLE, { excluded, limit, minScore });
+  const sampleIds = PEOPLE.filter((p) => isSample(p.person.id)).map((p) => p.person.id);
+  const others = PEOPLE.filter((p) => !isSample(p.person.id));
+  const excluded = new Set<string>([...s.decisions.keys(), ...sampleIds, ...s.blocked, ...s.suggestions.keys()]);
+  const ranked = rankCandidates(mePerson(), myModel(), others, { excluded, limit, minScore });
+  // Profil przykładowy: tylko w Odkrywaj, zawsze do wyboru – niezależnie od tego, kogo szukasz i jaki
+  // masz przedział wieku, i także po wcześniejszej decyzji. Pomijamy go tylko, gdy już czeka na wybór.
+  if (kind === 'discover') {
+    const open = new Set([...s.suggestions].filter(([, x]) => x.status === 'pending').map(([id]) => id));
+    const anyone: MatchPerson = { ...mePerson(), seeking: [...GENDERS], minAge: 18, maxAge: 99 };
+    const samples = PEOPLE.filter((p) => isSample(p.person.id) && !open.has(p.person.id) && !s.blocked.has(p.person.id));
+    ranked.push(...rankCandidates(anyone, myModel(), samples, {}));
+  }
   const cards = ranked.map((r) => {
     const p = byId.get(r.id)!;
     const card: Card = { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags };
@@ -314,7 +322,7 @@ const rawDemoApi: NexoApi = {
     s.decisions.set(userId, decision);
     sug!.status = decision === 'approve' ? 'approved' : 'rejected';
     // Profil przykładowy wraca do propozycji – Nexo proponuje go dalej (decyzja zostaje w nauce typu).
-    if (SAMPLE_IDS.has(userId.replace(/^demo-/, ''))) s.suggestions.delete(userId);
+    if (isSample(userId)) s.suggestions.delete(userId);
     const p = byId.get(userId)!;
     if (decision === 'approve' && p.approvesBack) {
       const matchId = `match-${userId}`;
