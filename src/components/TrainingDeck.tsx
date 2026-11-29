@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api, toNexoError } from '../lib/api';
 import { nextPracticeProfiles, seedFromString, TRAINING_ROUND_SIZE } from '../lib/matching';
 import { useSession } from '../lib/session';
@@ -71,22 +71,33 @@ export function TrainingDeck({ round, onDone, withTabBar = false }: { round: num
   return (
     <>
       {current ? (
-        <SwipeCard
-          key={current.id}
-          fullBleed
-          contentBottom={actionsBottom + ACTION_BAR_HEIGHT + space.md}
-          cornerBottom={actionsBottom - space.xs}
-          photoUrl={null}
-          hue={current.hue}
-          seed={current.id}
-          name={current.name}
-          age={current.age}
-          eyebrow={`${current.city} · ${current.age}`}
-          subtitle={current.bio}
-          leftLabel="Nie mój typ"
-          rightLabel="Mój typ"
-          onSwipe={onSwipe}
-        />
+        // Następna osoba leży już pod bieżącą (zdjęcie wczytane) – po wyborze pojawia się od razu.
+        // Następna rysowana najpierw (pod spodem), bieżąca na wierzchu.
+        [deck[swipes.length + 1], current].filter(Boolean).map((p) => { const i = p === current ? 0 : 1; return (
+          <View
+            key={p.id}
+            style={StyleSheet.absoluteFill}
+            pointerEvents={i === 0 ? 'auto' : 'none'}
+            importantForAccessibility={i === 0 ? 'auto' : 'no-hide-descendants'}
+            accessibilityElementsHidden={i !== 0}
+          >
+            <SwipeCard
+              fullBleed
+              contentBottom={actionsBottom + ACTION_BAR_HEIGHT + space.md}
+              cornerBottom={actionsBottom - space.xs}
+              photoUrl={null}
+              hue={p.hue}
+              seed={p.id}
+              name={p.name}
+              age={p.age}
+              eyebrow={`${p.city} · ${p.age}`}
+              subtitle={p.bio}
+              leftLabel="Nie mój typ"
+              rightLabel="Mój typ"
+              onSwipe={i === 0 ? onSwipe : () => undefined}
+            />
+          </View>
+        ); })
       ) : (
         <T variant="muted" style={{ marginTop: 240, textAlign: 'center' }}>{busy ? 'Uczymy się Twojego typu…' : ''}</T>
       )}

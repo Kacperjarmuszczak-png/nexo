@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { FadeIn, interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { colors, font, radius, space } from '../theme/tokens';
 import { aiFaceFor } from './faces';
 import { Portrait } from './Portrait';
@@ -59,7 +59,7 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
   const rightGlow = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [0, threshold], [0.85, 1], 'clamp'), transform: [{ scale: interpolate(x.value, [0, threshold], [1, 1.06], 'clamp') }] }));
 
   return (
-    <Animated.View entering={FadeIn.duration(220)} style={[styles.card, fullBleed && styles.bleed, cardStyle]}>
+    <Animated.View style={[styles.card, fullBleed && styles.bleed, cardStyle]}>
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={onPress}

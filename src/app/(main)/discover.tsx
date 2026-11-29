@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { ACTION_BAR_HEIGHT, ActionBar } from '../../components/ActionBar';
 import { CardChip } from '../../components/CardChip';
 import { Segments } from '../../components/Segments';
@@ -137,44 +137,66 @@ export default function Discover() {
   const infoBottom = actionsBottom + ACTION_BAR_HEIGHT + space.md;
   const cardProps = { fullBleed: true, contentBottom: infoBottom, cornerBottom: actionsBottom - space.xs };
 
+  const renderReal = (c: Card, top: boolean) => (
+    <SwipeCard
+      {...cardProps}
+      photoUrl={c.photoUrl}
+      hue={c.hue}
+      seed={c.id}
+      name={c.name}
+      age={c.age}
+      eyebrow={[c.city, c.age, `${c.score}% iskry`].filter(Boolean).join(' · ')}
+      subtitle={c.bio || undefined}
+      leftLabel="Pomiń"
+      rightLabel="Iskra"
+      onSwipe={top ? decide : () => undefined}
+      onPress={top ? () => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } }) : undefined}
+      pressLabel="Zobacz podobieństwo"
+    />
+  );
+  const renderPractice = (p: TrainingProfile, top: boolean) => (
+    <SwipeCard
+      {...cardProps}
+      photoUrl={null}
+      hue={p.hue}
+      seed={p.id}
+      name={p.name}
+      age={p.age}
+      eyebrow={`${p.city} · ${p.age}`}
+      subtitle={p.bio}
+      leftLabel="Nie mój typ"
+      rightLabel="Mój typ"
+      onSwipe={top ? practiceSwipe : () => undefined}
+    />
+  );
+  // Bieżąca karta i następna pod nią.
+  const nextReal = card ? cards?.[seen + 1] : undefined;
+  const nextPractice = card ? (nextReal ? undefined : practice[0]) : practice[1];
+  type Layer = { id: string; top: boolean; real?: Card; practice?: TrainingProfile };
+  const layers: Layer[] = [
+    ...(card ? [{ id: card.id, top: true, real: card }] : practiceCard ? [{ id: practiceCard.id, top: true, practice: practiceCard }] : []),
+    ...(nextReal ? [{ id: nextReal.id, top: false, real: nextReal }] : nextPractice ? [{ id: nextPractice.id, top: false, practice: nextPractice }] : []),
+  ];
+
   return (
     <Screen header="Odkrywaj" bleed>
-      {cards === null ? (
+      {cards === null || (!card && !practiceCard) ? (
         <ActivityIndicator color={colors.accent} style={{ marginTop: 200 }} />
-      ) : card ? (
-        <SwipeCard
-          key={card.id}
-          {...cardProps}
-          photoUrl={card.photoUrl}
-          hue={card.hue}
-          seed={card.id}
-          name={card.name}
-          age={card.age}
-          eyebrow={[card.city, card.age, `${card.score}% iskry`].filter(Boolean).join(' · ')}
-          subtitle={card.bio || undefined}
-          leftLabel="Pomiń"
-          rightLabel="Iskra"
-          onSwipe={decide}
-          onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: card.id } })}
-          pressLabel="Zobacz podobieństwo"
-        />
-      ) : practiceCard ? (
-        <SwipeCard
-          key={practiceCard.id}
-          {...cardProps}
-          photoUrl={null}
-          hue={practiceCard.hue}
-          seed={practiceCard.id}
-          name={practiceCard.name}
-          age={practiceCard.age}
-          eyebrow={`${practiceCard.city} · ${practiceCard.age}`}
-          subtitle={practiceCard.bio}
-          leftLabel="Nie mój typ"
-          rightLabel="Mój typ"
-          onSwipe={practiceSwipe}
-        />
       ) : (
-        <ActivityIndicator color={colors.accent} style={{ marginTop: 200 }} />
+        // Pod bieżącą kartą leży już następna (z wczytanym zdjęciem), więc po wyborze pojawia się od razu –
+        // bez pustej klatki z samym tłem.
+        // Następna rysowana najpierw (pod spodem), bieżąca na wierzchu; przyciski są rysowane dalej, więc zostają nad kartami.
+        [...layers].reverse().map((l) => (
+          <View
+            key={l.id}
+            style={StyleSheet.absoluteFill}
+            pointerEvents={l.top ? 'auto' : 'none'}
+            importantForAccessibility={l.top ? 'auto' : 'no-hide-descendants'}
+            accessibilityElementsHidden={!l.top}
+          >
+            {l.real ? renderReal(l.real, l.top) : l.practice ? renderPractice(l.practice, l.top) : null}
+          </View>
+        ))
       )}
 
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: actionsBottom }}>

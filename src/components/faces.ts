@@ -30,7 +30,9 @@ export function aiFaceFor(seed: string | undefined): number | null {
   const letter = p ? LETTER[p.gender] : undefined;
   if (!p || !letter) return null;
   const list = FACES[letter];
-  // Bazowe profile po kolei (sąsiednie mają różne zdjęcia), generowane – stale z id.
-  const slot = id.startsWith('t-') ? TRAINING_PROFILES.filter((q) => q.gender === p.gender).findIndex((q) => q.id === id) : seedFromString(id);
+  // Kolejne profile dostają kolejne zdjęcia, więc dwa takie same nie trafiają na siebie pod rząd.
+  // Wygenerowane (g-m12) – po numerze, przesunięte o połowę puli względem bazowych o tym samym numerze.
+  const num = Number(/\d+$/.exec(id)?.[0] ?? seedFromString(id));
+  const slot = id.startsWith('t-') ? TRAINING_PROFILES.filter((q) => q.gender === p.gender).findIndex((q) => q.id === id) : num + Math.floor(list.length / 2);
   return list[Math.max(0, slot) % list.length];
 }
