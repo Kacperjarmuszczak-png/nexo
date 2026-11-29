@@ -91,6 +91,8 @@ select pg_temp.expect_error('select public.save_quiz(array[1,1,2]::smallint[], a
 select public.mark_how_it_works_seen();
 insert into public.training_swipes (user_id, profile_id, liked) select auth.uid(), 't-k' || lpad(g::text, 2, '0'), g % 2 = 0 from generate_series(1, 15) g;
 select pg_temp.expect_error('select public.complete_onboarding()', 'NEXO_TRAINING_REQUIRED');
+insert into public.training_swipes (user_id, profile_id, liked) values (auth.uid(), 'g-k123', true);
+select pg_temp.expect_error('insert into public.training_swipes (user_id, profile_id, liked) values (auth.uid(), ''x-1'', true)', 'check constraint');
 reset role;
 insert into public.preference_models (user_id, target, weights) values ('00000000-0000-4000-8000-0000000000aa', array_fill(0.5::real, array[10]), array_fill(1::real, array[10]));
 set role authenticated;

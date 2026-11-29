@@ -5,6 +5,18 @@ import { Platform } from 'react-native';
  * żeby zrobić miejsce na klawiaturę – i po jej schowaniu często nie wraca. Wtedy górna pigułka chowa się
  * pod Dynamic Island, a dolny pasek „wisi” za wysoko. Tutaj przywracamy stronę na miejsce.
  */
+function isStandalone(): boolean {
+  return (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true;
+}
+
+/** Pełna wysokość ekranu w bieżącej orientacji (iOS podaje wymiary ekranu zawsze dla pionu). */
+function fullScreenHeight(): number {
+  const portrait = window.matchMedia?.('(orientation: portrait)').matches ?? window.innerHeight >= window.innerWidth;
+  const { width, height } = window.screen;
+  const screenHeight = portrait ? Math.max(width, height) : Math.min(width, height);
+  return Math.max(window.innerHeight, screenHeight);
+}
+
 export function installWebViewportFix(): () => void {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return () => undefined;
 
@@ -26,8 +38,17 @@ export function installWebViewportFix(): () => void {
       body.top = `${vv.offsetTop}px`;
       body.height = `${vv.height}px`;
       body.bottom = 'auto';
+    } else if (isStandalone()) {
+      // Aplikacja z ekranu początkowego: iOS potrafi dać stronie mniej wysokości niż ma ekran
+      // (pusty pas pod dolnym paskiem). Rozciągamy ją na pełną wysokość ekranu.
+      const full = `${fullScreenHeight()}px`;
+      body.top = '0px';
+      body.bottom = 'auto';
+      body.height = full;
+      document.documentElement.style.height = full;
     } else {
       body.top = body.height = body.bottom = '';
+      document.documentElement.style.height = '';
     }
   };
   // Klawiatura schowana (pole straciło fokus) albo zmiana rozmiaru widoku bez pisania → wracamy na górę.
@@ -40,6 +61,8 @@ export function installWebViewportFix(): () => void {
   window.visualViewport?.addEventListener('scroll', onViewport);
   window.addEventListener('orientationchange', onViewport);
   window.addEventListener('pageshow', reset);
+  window.addEventListener('resize', onViewport);
+  fit();
   reset();
   return () => {
     document.removeEventListener('focusout', onFocusOut);
@@ -48,5 +71,6 @@ export function installWebViewportFix(): () => void {
     window.visualViewport?.removeEventListener('scroll', onViewport);
     window.removeEventListener('orientationchange', onViewport);
     window.removeEventListener('pageshow', reset);
+    window.removeEventListener('resize', onViewport);
   };
 }

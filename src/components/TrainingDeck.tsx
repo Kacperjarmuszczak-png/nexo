@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { api, toNexoError } from '../lib/api';
-import { describeType, pickTrainingSet, seedFromString, toVector, TRAINING_ROUND_SIZE, type TrainingProfile } from '../lib/matching';
+import { describeType, nextPracticeProfiles, seedFromString, toVector, TRAINING_ROUND_SIZE, type TrainingProfile } from '../lib/matching';
 import { useSession } from '../lib/session';
 import { space } from '../theme/tokens';
 import { Button } from './Button';
@@ -10,7 +10,7 @@ import { SwipeCard, type SwipeDirection } from './SwipeCard';
 import { T } from './Text';
 import { ErrorText } from './ui';
 
-function subtitleOf(p: TrainingProfile): string {
+export function subtitleOf(p: TrainingProfile): string {
   const trait = describeType({ target: toVector(p.answers), likedTags: [] }, 1)[0];
   return [p.city, trait?.toLowerCase()].filter(Boolean).join(' · ');
 }
@@ -31,7 +31,7 @@ export function TrainingDeck({ round, onDone }: { round: number; onDone: (confid
   }, []);
 
   const deck = useMemo(
-    () => (trained ? pickTrainingSet(me?.seeking ?? [], seedFromString(`${me?.id ?? 'x'}:${round}`), TRAINING_ROUND_SIZE, trained) : []),
+    () => (trained ? nextPracticeProfiles(me?.seeking ?? [], trained, TRAINING_ROUND_SIZE, seedFromString(`${me?.id ?? 'x'}:${round}`)) : []),
     [trained, me?.id, me?.seeking, round],
   );
   const total = deck.length;

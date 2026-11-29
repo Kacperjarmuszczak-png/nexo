@@ -121,6 +121,73 @@ export function pickTrainingSet(
   return out;
 }
 
+/**
+ * Profile przykładowe „bez końca”: deterministyczne warianty bazowych profili (inne imię, wiek, miasto,
+ * lekko zmienione odpowiedzi i zainteresowania). Id ma postać g-<k|m|n><numer>, więc serwer odtwarza
+ * ten sam profil z samego id (bez przechowywania). Dzięki temu nauka gustu nigdy się nie kończy.
+ */
+const GEN_LETTER: Record<TrainingProfile['gender'], string> = { kobieta: 'k', mezczyzna: 'm', niebinarna: 'n' };
+const LETTER_GEN: Record<string, TrainingProfile['gender']> = { k: 'kobieta', m: 'mezczyzna', n: 'niebinarna' };
+const EXTRA_NAMES: Record<TrainingProfile['gender'], string[]> = {
+  kobieta: ['Agata', 'Lena', 'Maja', 'Nina', 'Dorota', 'Paulina', 'Karolina', 'Emilia', 'Sylwia', 'Agnieszka', 'Klara', 'Wiktoria'],
+  mezczyzna: ['Mateusz', 'Łukasz', 'Krzysztof', 'Daniel', 'Grzegorz', 'Oskar', 'Dawid', 'Maciek', 'Rafał', 'Olek', 'Patryk', 'Kacper'],
+  niebinarna: ['Ren', 'Aleks', 'Tosia', 'Fen', 'Jules', 'Ola', 'Mio', 'Kai', 'Lou', 'Remi', 'Nico', 'Sky'],
+};
+const CITIES = ['Warszawa', 'Kraków', 'Wrocław', 'Gdańsk', 'Poznań', 'Łódź', 'Lublin', 'Katowice', 'Szczecin', 'Toruń', 'Białystok', 'Rzeszów', 'Olsztyn', 'Opole', 'Gdynia', 'Bydgoszcz', 'Kielce', 'Zielona Góra'];
+const EXTRA_TAGS = ['książki', 'góry', 'morze', 'kino', 'seriale', 'gotowanie', 'psy', 'koty', 'muzyka na żywo', 'bieganie', 'rower', 'joga', 'podróże', 'sztuka', 'fotografia', 'technologia', 'gry planszowe', 'gry wideo', 'ogród', 'taniec', 'wolontariat', 'teatr', 'kawa', 'nauka języków'];
+
+export const GENERATED_ID = /^g-([kmn])(\d{1,6})$/;
+
+export function generatedProfile(gender: TrainingProfile['gender'], index: number): TrainingProfile {
+  const id = `g-${GEN_LETTER[gender]}${index}`;
+  const random = rng(seedFromString(id));
+  const bases = TRAINING_PROFILES.filter((p) => p.gender === gender);
+  const base = bases[index % bases.length];
+  const names = [...EXTRA_NAMES[gender], ...bases.map((p) => p.name)];
+  const answers = base.answers.map((a) => Math.min(4, Math.max(0, a + (random() < 0.35 ? (random() < 0.5 ? -1 : 1) : 0))));
+  const tags = [...new Set([...base.tags.filter(() => random() < 0.7), EXTRA_TAGS[Math.floor(random() * EXTRA_TAGS.length)]])].slice(0, 4);
+  return {
+    id,
+    name: names[Math.floor(random() * names.length)],
+    age: 20 + Math.floor(random() * 26),
+    gender,
+    answers,
+    tags,
+    bio: base.bio,
+    city: CITIES[Math.floor(random() * CITIES.length)],
+    hue: Math.floor(random() * 360),
+  };
+}
+
 export function trainingProfileById(id: string): TrainingProfile | undefined {
+  const g = GENERATED_ID.exec(id);
+  if (g) return generatedProfile(LETTER_GEN[g[1]], Number(g[2]));
   return TRAINING_PROFILES.find((p) => p.id === id);
+}
+
+/**
+ * Kolejne profile przykładowe do nauki: najpierw nieocenione bazowe, potem wygenerowane warianty
+ * (na zmianę dla szukanych płci). Nigdy się nie kończy.
+ */
+export function nextPracticeProfiles(
+  seeking: readonly Gender[],
+  exclude: ReadonlySet<string>,
+  count: number,
+  seed: number,
+): TrainingProfile[] {
+  const out = pickTrainingSet(seeking, seed, count, exclude);
+  const genders = [...new Set(seeking.map(poolGender))];
+  if (genders.length === 0) return out;
+  const taken = new Set(out.map((p) => p.id));
+  const counters = new Map(genders.map((g) => [g, 0]));
+  for (let i = 0; out.length < count; i++) {
+    const g = genders[i % genders.length];
+    let n = counters.get(g)!;
+    let p = generatedProfile(g, n);
+    while (exclude.has(p.id) || taken.has(p.id)) p = generatedProfile(g, ++n);
+    counters.set(g, n + 1);
+    taken.add(p.id);
+    out.push(p);
+  }
+  return out;
 }
