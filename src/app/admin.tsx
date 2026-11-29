@@ -333,7 +333,7 @@ function SiteSwitch({ run }: { run: Run }) {
       <ToggleRow
         label={offline ? 'Wyłączona' : 'Włączona'}
         description={offline
-          ? 'Wszyscy widzą ekran „Do zobaczenia!” – aplikacja, zapisy do testów i czat testera nie działają. Panel działa. Przełącz, żeby włączyć.'
+          ? 'Wszyscy widzą ekran „Do zobaczenia!” z datami startu (testerzy 1.01.2027, premiera 1.04.2027) – aplikacja, zapisy do testów i czat testera nie działają. Panel działa. Przełącz, żeby włączyć.'
           : 'Aplikacja działa normalnie. Przełącz, żeby ją wyłączyć: zamiast niej pojawi się ekran „Do zobaczenia!” (konta i dane zostają).'}
         value={offline === false}
         disabled={offline === null}
