@@ -1,0 +1,306 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Platform, Pressable, Share, View } from 'react-native';
+import { Button } from '../components/Button';
+import { GlassCard } from '../components/GlassCard';
+import { T } from '../components/Text';
+import { Checkbox, Chip, ErrorText, Field, Footer, Row, Screen } from '../components/ui';
+import { REPORT_REASONS } from '../content/copy';
+import {
+  api, toNexoError, type FeedbackItem, type FeedbackStatus, type ModerationItem, type TesterSignup, type TesterStatus,
+} from '../lib/api';
+import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, TESTER_STATUSES, testersCsv, timeAgo } from '../lib/feedback';
+import { colors, font, radius, space } from '../theme/tokens';
+
+type Tab = 'moderacja' | 'problemy' | 'testerzy';
+const REASON_LABEL = Object.fromEntries(REPORT_REASONS.map((r) => [r.id, r.label])) as Record<string, string>;
+const ACCOUNT_LABEL: Record<string, string> = { onboarding: 'rejestracja', active: 'aktywne', paused: 'wstrzymane', suspended: 'zawieszone', banned: 'zablokowane' };
+const PLATFORM_LABEL = Object.fromEntries(TESTER_PLATFORMS.map((p) => [p.id, p.label])) as Record<string, string>;
+
+/** Panel moderatora: zgłoszenia osób, problemy i pomysły, nabór testerów. */
+export default function Admin() {
+  const router = useRouter();
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [tab, setTab] = useState<Tab>('moderacja');
+  const [moderation, setModeration] = useState<ModerationItem[]>([]);
+  const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
+  const [testers, setTesters] = useState<TesterSignup[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const ok = await api.admin.isModerator();
+      setAllowed(ok);
+      if (!ok) return;
+      const [m, f, t] = await Promise.all([api.admin.listModeration(), api.admin.listFeedback(), api.admin.listTesters()]);
+      setModeration(m);
+      setFeedback(f);
+      setTesters(t);
+    } catch (e) {
+      setError(toNexoError(e).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const run = async (fn: () => Promise<void>) => {
+    setError(null);
+    try {
+      await fn();
+      await load();
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  if (allowed === false) {
+    return (
+      <Screen header="Panel" menu={false} footer={<Button title="Wróć" variant="secondary" onPress={back} />}>
+        <T variant="title" accessibilityRole="header">Tylko dla moderatorów.</T>
+        <T variant="muted">Zaloguj się kontem dodanym do tabeli moderators w Supabase, żeby zobaczyć zgłoszenia i zapisy testerów.</T>
+        <ErrorText>{error}</ErrorText>
+      </Screen>
+    );
+  }
+
+  const openCases = moderation.filter((m) => m.status === 'open').length;
+  const newFeedback = feedback.filter((f) => f.status === 'nowe').length;
+  const newTesters = testers.filter((t) => t.status === 'nowy').length;
+
+  return (
+    <Screen header="Panel" menu={false}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="title" accessibilityRole="header">Panel.</T>
+        <Button title={loading ? '…' : 'Odśwież'} variant="secondary" onPress={load} style={{ minHeight: 40, paddingHorizontal: space.lg }} />
+      </Row>
+      {api.demo ? <T variant="small" style={{ color: colors.accent2 }}>Wersja demo · przykładowe wpisy, zmiany tylko na tym urządzeniu.</T> : null}
+      <Row style={{ gap: space.sm }}>
+        <Stat label="Sprawy" value={openCases} active={tab === 'moderacja'} onPress={() => setTab('moderacja')} />
+        <Stat label="Problemy" value={newFeedback} active={tab === 'problemy'} onPress={() => setTab('problemy')} />
+        <Stat label="Testerzy" value={newTesters} active={tab === 'testerzy'} onPress={() => setTab('testerzy')} />
+      </Row>
+      <ErrorText>{error}</ErrorText>
+      {tab === 'moderacja' ? <ModerationList items={moderation} run={run} /> : null}
+      {tab === 'problemy' ? <FeedbackList items={feedback} run={run} /> : null}
+      {tab === 'testerzy' ? <TesterList items={testers} run={run} /> : null}
+      <Button title="Wróć" variant="ghost" onPress={back} />
+      <Footer />
+    </Screen>
+  );
+}
+
+function Stat({ label, value, active, onPress }: { label: string; value: number; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={`${label}: ${value} nowych`}
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={{
+        flex: 1, minHeight: 72, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 2,
+        backgroundColor: active ? 'rgba(255,125,176,0.16)' : colors.glass, borderWidth: active ? 1.5 : 1, borderColor: active ? colors.accent : colors.glassBorder,
+      }}
+    >
+      <T style={{ fontFamily: font.bold, fontSize: 24, color: value ? colors.accent : colors.text }}>{value}</T>
+      <T variant="small">{label}</T>
+    </Pressable>
+  );
+}
+
+function Filter<S extends string>({ options, value, onChange, counts }: { options: { id: S; label: string }[]; value: S | 'all'; onChange: (v: S | 'all') => void; counts: Record<string, number> }) {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      <Chip small label={`Wszystkie · ${total}`} selected={value === 'all'} onPress={() => onChange('all')} />
+      {options.map((o) => <Chip key={o.id} small label={`${o.label} · ${counts[o.id] ?? 0}`} selected={value === o.id} onPress={() => onChange(o.id)} />)}
+    </View>
+  );
+}
+
+function countBy<T>(items: T[], key: (t: T) => string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const i of items) out[key(i)] = (out[key(i)] ?? 0) + 1;
+  return out;
+}
+
+function Empty({ children }: { children: string }) {
+  return <GlassCard><T variant="muted" style={{ textAlign: 'center' }}>{children}</T></GlassCard>;
+}
+
+function Meta({ children }: { children: string }) {
+  return <T variant="small" style={{ fontSize: 12 }}>{children}</T>;
+}
+
+function Badge({ label, tone = 'muted' }: { label: string; tone?: 'accent' | 'muted' | 'danger' | 'success' }) {
+  const color = tone === 'accent' ? colors.accent : tone === 'danger' ? colors.danger : tone === 'success' ? colors.success : colors.textMuted;
+  return (
+    <View style={{ borderRadius: radius.pill, borderWidth: 1, borderColor: color, paddingHorizontal: space.sm, paddingVertical: 2 }}>
+      <T style={{ color, fontFamily: font.semibold, fontSize: 12 }}>{label}</T>
+    </View>
+  );
+}
+
+type Run = (fn: () => Promise<void>) => Promise<void>;
+
+/* ---------------------------- Zgłoszenia osób ---------------------------- */
+
+const MOD_STATUSES = [{ id: 'open', label: 'Otwarte' }, { id: 'cleared', label: 'Przywrócone' }, { id: 'banned', label: 'Zablokowane' }] as const;
+
+function ModerationList({ items, run }: { items: ModerationItem[]; run: Run }) {
+  const [filter, setFilter] = useState<ModerationItem['status'] | 'all'>('open');
+  const shown = items.filter((i) => filter === 'all' || i.status === filter);
+  return (
+    <>
+      <Filter options={[...MOD_STATUSES]} value={filter} onChange={setFilter} counts={countBy(items, (i) => i.status)} />
+      <T variant="small">Zgłoszona osoba jest od razu zawieszona. „Przywróć” odwiesza konto (gdy nie ma innych otwartych spraw), „Zablokuj” – na stałe.</T>
+      {shown.length === 0 ? <Empty>Brak spraw w tym widoku.</Empty> : shown.map((i) => <ModerationCard key={i.id} item={i} run={run} />)}
+    </>
+  );
+}
+
+function ModerationCard({ item, run }: { item: ModerationItem; run: Run }) {
+  const [notes, setNotes] = useState(item.notes ?? '');
+  const [falseReport, setFalseReport] = useState(false);
+  const open = item.status === 'open';
+  return (
+    <GlassCard style={{ gap: space.sm }}>
+      <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
+        <T style={{ fontFamily: font.semibold }}>{item.userName ?? 'Bez imienia'}</T>
+        <Row style={{ gap: space.xs }}>
+          <Badge label={item.source === 'auto' ? 'Filtr' : 'Zgłoszenie'} tone="accent" />
+          {!open ? <Badge label={item.status === 'banned' ? 'Zablokowane' : 'Przywrócone'} tone={item.status === 'banned' ? 'danger' : 'success'} /> : null}
+        </Row>
+      </Row>
+      {item.reason ? <T>{REASON_LABEL[item.reason] ?? item.reason}{item.reporterName ? ` · zgłasza ${item.reporterName}` : ''}</T> : null}
+      {item.details ? <T variant="muted">„{item.details}”</T> : null}
+      {item.message ? <T variant="muted">Wiadomość: „{item.message}”</T> : null}
+      {item.matchedTerms?.length ? <Meta>{`Wykryte: ${item.matchedTerms.join(', ')}`}</Meta> : null}
+      <Meta>{`#${item.id} · ${timeAgo(item.createdAt)} · konto: ${item.userStatus ? ACCOUNT_LABEL[item.userStatus] ?? item.userStatus : '—'}`}</Meta>
+      {open ? (
+        <>
+          <Field label="Notatka (widzą tylko moderatorzy)" value={notes} onChangeText={setNotes} maxLength={2000} />
+          {item.source === 'report' ? (
+            <Checkbox label="Zgłoszenie było fałszywe" checked={falseReport} onChange={setFalseReport}><T variant="small">Zgłoszenie było fałszywe (3 takie blokują zgłaszanie).</T></Checkbox>
+          ) : null}
+          <Row style={{ gap: space.sm }}>
+            <Button style={{ flex: 1 }} variant="secondary" title="Przywróć" onPress={() => run(() => api.admin.resolveModeration(item.id, 'cleared', notes, falseReport))} />
+            <Button style={{ flex: 1 }} variant="danger" title="Zablokuj" onPress={() => run(() => api.admin.resolveModeration(item.id, 'banned', notes, false))} />
+          </Row>
+        </>
+      ) : item.notes ? <Meta>{`Notatka: ${item.notes}`}</Meta> : null}
+    </GlassCard>
+  );
+}
+
+/* ---------------------------- Problemy i pomysły ---------------------------- */
+
+function FeedbackList({ items, run }: { items: FeedbackItem[]; run: Run }) {
+  const [filter, setFilter] = useState<FeedbackStatus | 'all'>('nowe');
+  const shown = items.filter((i) => filter === 'all' || i.status === filter);
+  return (
+    <>
+      <Filter options={FEEDBACK_STATUSES} value={filter} onChange={setFilter} counts={countBy(items, (i) => i.status)} />
+      {shown.length === 0 ? <Empty>Brak zgłoszeń w tym widoku.</Empty> : shown.map((i) => <FeedbackCard key={i.id} item={i} run={run} />)}
+    </>
+  );
+}
+
+function FeedbackCard({ item, run }: { item: FeedbackItem; run: Run }) {
+  const [notes, setNotes] = useState(item.notes ?? '');
+  const dirty = notes !== (item.notes ?? '');
+  return (
+    <GlassCard style={{ gap: space.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Badge label={FEEDBACK_KIND_LABEL[item.kind] ?? item.kind} tone={item.kind === 'blad' || item.kind === 'konto' ? 'danger' : 'accent'} />
+        <Meta>{timeAgo(item.createdAt)}</Meta>
+      </Row>
+      <T>{item.message}</T>
+      <Meta>{[`#${item.id}`, item.contactEmail ?? 'bez e-maila', item.platform, item.appVersion && `v${item.appVersion}`, item.fromUser ? 'zalogowana osoba' : 'bez logowania'].filter(Boolean).join(' · ')}</Meta>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {FEEDBACK_STATUSES.map((s) => (
+          <Chip key={s.id} small label={s.label} selected={item.status === s.id} onPress={() => run(() => api.admin.setFeedbackStatus(item.id, s.id, notes))} />
+        ))}
+      </View>
+      <Field label="Notatka" value={notes} onChangeText={setNotes} maxLength={2000} />
+      {dirty ? <Button variant="secondary" title="Zapisz notatkę" onPress={() => run(() => api.admin.setFeedbackStatus(item.id, item.status, notes))} /> : null}
+    </GlassCard>
+  );
+}
+
+/* ---------------------------- Nabór testerów ---------------------------- */
+
+async function exportCsv(rows: TesterSignup[]) {
+  const csv = testersCsv(rows);
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    const url = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nexo-testerzy-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return;
+  }
+  await Share.share({ message: csv, title: 'Testerzy Nexo' });
+}
+
+function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
+  const [filter, setFilter] = useState<TesterStatus | 'all'>('all');
+  const [platform, setPlatform] = useState<TesterSignup['platform'] | 'all'>('all');
+  const shown = useMemo(
+    () => items.filter((i) => (filter === 'all' || i.status === filter) && (platform === 'all' || i.platform === platform)),
+    [items, filter, platform],
+  );
+  const byPlatform = countBy(items, (i) => i.platform);
+  return (
+    <>
+      <GlassCard style={{ gap: space.sm }}>
+        <T variant="label">Zapisy</T>
+        <Row style={{ justifyContent: 'space-between' }}>
+          {TESTER_PLATFORMS.map((p) => (
+            <View key={p.id} style={{ alignItems: 'center', flex: 1 }}>
+              <T style={{ fontFamily: font.bold, fontSize: 24, color: colors.accent }}>{byPlatform[p.id] ?? 0}</T>
+              <Meta>{p.label}</Meta>
+            </View>
+          ))}
+        </Row>
+        <T variant="small">Formularz zapisu: /testy (link do udostępnienia).</T>
+      </GlassCard>
+      <Filter options={TESTER_STATUSES} value={filter} onChange={setFilter} counts={countBy(items, (i) => i.status)} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <Chip small label="Każda platforma" selected={platform === 'all'} onPress={() => setPlatform('all')} />
+        {TESTER_PLATFORMS.map((p) => <Chip key={p.id} small label={p.label} selected={platform === p.id} onPress={() => setPlatform(p.id)} />)}
+      </View>
+      <Button variant="secondary" title={`Eksportuj CSV (${shown.length})`} disabled={shown.length === 0} onPress={() => exportCsv(shown)} />
+      {shown.length === 0 ? <Empty>Brak zapisów w tym widoku.</Empty> : shown.map((t) => <TesterCard key={t.id} item={t} run={run} />)}
+    </>
+  );
+}
+
+function TesterCard({ item, run }: { item: TesterSignup; run: Run }) {
+  const [notes, setNotes] = useState(item.notes ?? '');
+  const dirty = notes !== (item.notes ?? '');
+  return (
+    <GlassCard style={{ gap: space.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T style={{ fontFamily: font.semibold, flexShrink: 1 }} selectable>{item.email}</T>
+        <Badge label={PLATFORM_LABEL[item.platform] ?? item.platform} tone="accent" />
+      </Row>
+      <Meta>{[item.name, item.device, item.city, timeAgo(item.createdAt)].filter(Boolean).join(' · ')}</Meta>
+      {item.motivation ? <T variant="muted">„{item.motivation}”</T> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {TESTER_STATUSES.map((s) => (
+          <Chip key={s.id} small label={s.label} selected={item.status === s.id} onPress={() => run(() => api.admin.setTesterStatus(item.id, s.id, notes))} />
+        ))}
+      </View>
+      <Field label="Notatka" value={notes} onChangeText={setNotes} maxLength={2000} />
+      {dirty ? <Button variant="secondary" title="Zapisz notatkę" onPress={() => run(() => api.admin.setTesterStatus(item.id, item.status, notes))} /> : null}
+    </GlassCard>
+  );
+}

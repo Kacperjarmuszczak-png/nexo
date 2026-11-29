@@ -33,6 +33,7 @@ export default function Start() {
         <>
           <Button title="Zaczynamy" onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'signup' } })} />
           <Button title="Mam już konto" variant="secondary" onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'login' } })} />
+          <Button title="Zapisz się do testów" variant="ghost" onPress={() => router.push('/testy')} />
           {DEMO_MODE ? <T variant="small" style={{ textAlign: 'center', color: colors.accent2 }}>Wersja demo · dane tylko na tym urządzeniu · kod logowania 123456</T> : null}
           <Footer />
         </>

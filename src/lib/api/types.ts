@@ -83,6 +83,44 @@ export interface ProfileInput {
   photoUri?: string | null;
 }
 
+export type FeedbackKind = 'blad' | 'pomysl' | 'pytanie' | 'konto' | 'inne';
+export type FeedbackStatus = 'nowe' | 'w_toku' | 'zamkniete';
+export type TesterPlatform = 'ios' | 'android' | 'web';
+export type TesterStatus = 'nowy' | 'zaproszony' | 'aktywny' | 'odrzucony';
+
+export interface FeedbackInput { kind: FeedbackKind; message: string; contactEmail: string; platform: string; appVersion: string }
+export interface TesterInput { email: string; name: string; platform: TesterPlatform; device: string; city: string; motivation: string; consent: boolean }
+
+export interface FeedbackItem {
+  id: number; kind: FeedbackKind; message: string; contactEmail: string | null; platform: string | null; appVersion: string | null;
+  /** Czy zgłoszenie wysłała zalogowana osoba. */
+  fromUser: boolean;
+  status: FeedbackStatus; notes: string | null; createdAt: string;
+}
+
+export interface TesterSignup {
+  id: number; email: string; name: string | null; platform: TesterPlatform; device: string | null; city: string | null; motivation: string | null;
+  status: TesterStatus; notes: string | null; createdAt: string;
+}
+
+export interface ModerationItem {
+  id: number; source: 'report' | 'auto'; status: 'open' | 'cleared' | 'banned'; createdAt: string; reviewedAt: string | null; notes: string | null;
+  userId: string; userName: string | null; userStatus: string | null;
+  reason: ReportReason | null; details: string | null; reporterName: string | null;
+  matchedTerms: string[] | null; message: string | null;
+}
+
+/** Panel moderatora (tylko dla osób z tabeli moderators). */
+export interface AdminApi {
+  isModerator(): Promise<boolean>;
+  listModeration(): Promise<ModerationItem[]>;
+  resolveModeration(id: number, decision: 'cleared' | 'banned', notes: string, flagReporter: boolean): Promise<void>;
+  listFeedback(): Promise<FeedbackItem[]>;
+  setFeedbackStatus(id: number, status: FeedbackStatus, notes: string): Promise<void>;
+  listTesters(): Promise<TesterSignup[]>;
+  setTesterStatus(id: number, status: TesterStatus, notes: string): Promise<void>;
+}
+
 /** Błąd z kodem z bazy (NEXO_*) przetłumaczonym na polski komunikat. */
 export class NexoError extends Error {
   constructor(public code: string, message: string) {
@@ -131,4 +169,10 @@ export interface NexoApi {
   withdrawConsent(kind: Consent['kind']): Promise<void>;
   setPushEnabled(token: string | null): Promise<void>;
   deleteAccount(): Promise<void>;
+
+  /** Zgłoszenie problemu / pomysłu – działa też bez logowania. */
+  submitFeedback(input: FeedbackInput): Promise<void>;
+  /** Zapis do naboru testerów – bez logowania. */
+  signupTester(input: TesterInput): Promise<void>;
+  admin: AdminApi;
 }

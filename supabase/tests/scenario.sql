@@ -108,3 +108,35 @@ delete from auth.users where id = :'OLA';
 select (select count(*) from public.profiles where id = :'OLA') + (select count(*) from public.messages where sender_id = :'OLA')
      + (select count(*) from public.sensitive_attributes where user_id = :'OLA') + (select count(*) from public.matches) as leftovers;
 select public.nexo_join_spaced_letters(public.nexo_normalize_text('$p13rd4l4j k u r w a ZABIJĘ CIĘ')) as normalized;
+
+-- Zgłoszenia problemów i nabór testerów
+set role anon; select set_config('request.jwt.claim.sub', '', false);
+select public.submit_feedback('blad', 'Nie dochodzi kod logowania', 'ktos@nexo.test', 'ios', '0.1.0');
+select pg_temp.expect_error('select public.submit_feedback(''blad'', '' a '', null, null, null)', 'NEXO_FEEDBACK_EMPTY');
+select public.signup_tester('Tester@Nexo.test', 'Ala', 'android', 'Pixel 8', 'Kraków', 'Chcę pomóc', true);
+select public.signup_tester('tester@nexo.test', 'Ala 2', 'ios', null, null, null, true);
+select pg_temp.expect_error('select public.signup_tester(''zly-adres'', null, ''ios'', null, null, null, true)', 'NEXO_INVALID_EMAIL');
+select pg_temp.expect_error('select public.signup_tester(''a@b.pl'', null, ''ios'', null, null, null, false)', 'NEXO_CONSENT_REQUIRED');
+select pg_temp.expect_error('select count(*) from public.feedback', 'permission denied');
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000aa', false);
+select pg_temp.expect_error('select public.admin_moderation_list()', 'NEXO_NOT_MODERATOR');
+select pg_temp.expect_error('select public.admin_set_tester_status(1, ''aktywny'', null)', 'NEXO_NOT_MODERATOR');
+do $$ begin
+  if (select count(*) from public.feedback) <> 0 or (select count(*) from public.tester_signups) <> 0 then
+    raise exception 'zwykła osoba nie powinna widzieć zgłoszeń ani testerów';
+  end if;
+end $$;
+select set_config('request.jwt.claim.sub', :'KUBA', false);
+select public.is_moderator() as kuba_is_moderator;
+do $$ begin
+  if (select count(*) from public.tester_signups) <> 1 then raise exception 'zapis testera powinien być jeden (bez duplikatu)'; end if;
+  if (select platform from public.tester_signups) <> 'android' then raise exception 'ponowny zapis nie może nadpisać danych'; end if;
+  if (select count(*) from public.feedback) <> 1 then raise exception 'moderator powinien widzieć zgłoszenie'; end if;
+  if jsonb_typeof(public.admin_moderation_list()) <> 'array' then raise exception 'lista moderacji powinna być tablicą'; end if;
+end $$;
+select public.admin_set_feedback_status((select id from public.feedback limit 1), 'w_toku', 'Sprawdzam');
+select public.admin_set_tester_status((select id from public.tester_signups limit 1), 'zaproszony', null);
+select pg_temp.expect_error('select public.admin_set_tester_status(1, ''cokolwiek'', null)', 'check constraint');
+select status, admin_notes from public.feedback;
+reset role;

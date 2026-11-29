@@ -17,6 +17,13 @@ const MESSAGES: Record<string, string> = {
   NEXO_REPORT_LIMIT: 'Osiągnięto limit zgłoszeń. Jeśli dzieje się coś złego, napisz do nas.',
   NEXO_INVALID_REPORT: 'Nie można wysłać tego zgłoszenia.',
   NEXO_NOT_MEMBER: 'Nie masz dostępu do tej rozmowy.',
+  NEXO_FEEDBACK_LIMIT: 'Wysłano już dużo zgłoszeń – spróbuj ponownie później.',
+  NEXO_FEEDBACK_EMPTY: 'Opisz krótko, co się stało (co najmniej 3 znaki).',
+  NEXO_INVALID_EMAIL: 'Sprawdź adres e-mail.',
+  NEXO_SIGNUP_LIMIT: 'Dużo zapisów naraz – spróbuj ponownie za kilka minut.',
+  NEXO_NOT_MODERATOR: 'Ten panel jest tylko dla moderatorów.',
+  NEXO_NOT_FOUND: 'Nie znaleziono tego wpisu – odśwież listę.',
+  NEXO_QUEUE_ITEM_NOT_OPEN: 'Ta sprawa została już rozpatrzona.',
 };
 
 export function toNexoError(e: unknown): NexoError {

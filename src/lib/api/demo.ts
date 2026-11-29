@@ -23,7 +23,7 @@ import {
   type PreferenceModel,
 } from '../matching';
 import { NexoError } from './types';
-import type { Card, Consent, Me, Message, NexoApi, Spark } from './types';
+import type { Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
 import { toNexoError } from './errors';
 
 export const DEMO_CODE = '123456';
@@ -74,6 +74,9 @@ interface State {
   listeners: Map<string, Set<(m: Message) => void>>;
   consents: Consent[];
   blocked: Set<string>;
+  feedback: FeedbackItem[];
+  testers: TesterSignup[];
+  moderation: ModerationItem[];
   authListeners: Set<() => void>;
 }
 
@@ -84,9 +87,35 @@ function freshMe(): Me {
   };
 }
 
+const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+
+/** Przykładowe wpisy do panelu moderatora w demo (bez prawdziwych danych). */
+function sampleFeedback(): FeedbackItem[] {
+  return [
+    { id: 3, kind: 'blad', message: 'Po zmianie zdjęcia profil dalej pokazuje stare. Pomaga dopiero wylogowanie.', contactEmail: 'ola.test@example.com', platform: 'ios', appVersion: '0.1.0', fromUser: true, status: 'nowe', notes: null, createdAt: ago(2) },
+    { id: 2, kind: 'pomysl', message: 'Fajnie byłoby móc wybrać kilka miast naraz.', contactEmail: null, platform: 'android', appVersion: '0.1.0', fromUser: true, status: 'w_toku', notes: 'Na listę na po starcie.', createdAt: ago(26) },
+    { id: 1, kind: 'konto', message: 'Nie dochodzi kod logowania na Onet.', contactEmail: 'kuba.test@example.com', platform: 'web', appVersion: '0.1.0', fromUser: false, status: 'zamkniete', notes: 'Trafiał do spamu.', createdAt: ago(70) },
+  ];
+}
+function sampleTesters(): TesterSignup[] {
+  return [
+    { id: 4, email: 'marta.test@example.com', name: 'Marta', platform: 'ios', device: 'iPhone 15', city: 'Kraków', motivation: 'Chcę pomóc, sama szukam kogoś na spokojnie.', status: 'nowy', notes: null, createdAt: ago(1) },
+    { id: 3, email: 'piotr.test@example.com', name: 'Piotr', platform: 'android', device: 'Pixel 8', city: 'Gdańsk', motivation: null, status: 'nowy', notes: null, createdAt: ago(5) },
+    { id: 2, email: 'zuza.test@example.com', name: 'Zuza', platform: 'android', device: 'Samsung S23', city: 'Warszawa', motivation: 'Testuję aplikacje zawodowo.', status: 'zaproszony', notes: 'Link wysłany.', createdAt: ago(30) },
+    { id: 1, email: 'adam.test@example.com', name: 'Adam', platform: 'web', device: null, city: 'Poznań', motivation: null, status: 'aktywny', notes: null, createdAt: ago(80) },
+  ];
+}
+function sampleModeration(): ModerationItem[] {
+  return [
+    { id: 2, source: 'report', status: 'open', createdAt: ago(3), reviewedAt: null, notes: null, userId: 'demo-x1', userName: 'Konto testowe A', userStatus: 'suspended', reason: 'nekanie', details: 'Pisze mimo prośby, żeby przestał.', reporterName: 'Konto testowe B', matchedTerms: null, message: null },
+    { id: 1, source: 'auto', status: 'open', createdAt: ago(9), reviewedAt: null, notes: null, userId: 'demo-x2', userName: 'Konto testowe C', userStatus: 'suspended', reason: null, details: null, reporterName: null, matchedTerms: ['spierdalaj'], message: 'sp1erdalaj stąd' },
+  ];
+}
+
 const s: State = {
   email: null, signedIn: false, me: freshMe(), swipes: [], decisions: new Map(), suggestions: new Map(), sparks: new Map(),
-  myRules: new Map(), messages: new Map(), listeners: new Map(), consents: [], blocked: new Set(), authListeners: new Set(),
+  myRules: new Map(), messages: new Map(), listeners: new Map(), consents: [], blocked: new Set(),
+  feedback: sampleFeedback(), testers: sampleTesters(), moderation: sampleModeration(), authListeners: new Set(),
 };
 
 /**
@@ -112,6 +141,7 @@ function persist() {
       email: s.email, signedIn: s.signedIn, me: s.me, swipes: s.swipes, consents: s.consents,
       decisions: [...s.decisions], suggestions: [...s.suggestions], sparks: [...s.sparks],
       myRules: [...s.myRules], messages: [...s.messages], blocked: [...s.blocked],
+      feedback: s.feedback, testers: s.testers, moderation: s.moderation,
     }));
   } catch {
     // brak miejsca lub zablokowany magazyn – demo działa dalej w pamięci
@@ -129,6 +159,7 @@ function restore() {
       email: d.email ?? null, signedIn: !!d.signedIn, me: { ...freshMe(), ...d.me }, swipes: d.swipes ?? [], consents: d.consents ?? [],
       decisions: new Map(d.decisions ?? []), suggestions: new Map(d.suggestions ?? []), sparks: new Map(d.sparks ?? []),
       myRules: new Map(d.myRules ?? []), messages: new Map(d.messages ?? []), blocked: new Set(d.blocked ?? []),
+      feedback: d.feedback ?? sampleFeedback(), testers: d.testers ?? sampleTesters(), moderation: d.moderation ?? sampleModeration(),
     });
     // Zapis sprzed usunięcia treningu: konto na kroku „training” kończy rejestrację.
     if (s.me.onboardingStep === 'training') s.me = { ...s.me, status: 'active', onboardingStep: 'done' };
@@ -450,7 +481,69 @@ const rawDemoApi: NexoApi = {
     s.signedIn = false;
     s.authListeners.forEach((cb) => cb());
   },
+
+  async submitFeedback(f) {
+    await wait();
+    if (f.message.trim().length < 3) fail('NEXO_FEEDBACK_EMPTY');
+    const id = Math.max(0, ...s.feedback.map((x) => x.id)) + 1;
+    s.feedback.unshift({
+      id, kind: f.kind, message: f.message.trim(), contactEmail: f.contactEmail.trim().toLowerCase() || null, platform: f.platform || null,
+      appVersion: f.appVersion || null, fromUser: s.signedIn, status: 'nowe', notes: null, createdAt: now(),
+    });
+  },
+  async signupTester(x) {
+    await wait();
+    if (!x.consent) fail('NEXO_CONSENT_REQUIRED');
+    const email = x.email.trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) fail('NEXO_INVALID_EMAIL');
+    if (s.testers.some((t) => t.email === email)) return;
+    const id = Math.max(0, ...s.testers.map((t) => t.id)) + 1;
+    s.testers.unshift({
+      id, email, name: x.name.trim() || null, platform: x.platform, device: x.device.trim() || null, city: x.city.trim() || null,
+      motivation: x.motivation.trim() || null, status: 'nowy', notes: null, createdAt: now(),
+    });
+  },
+
+  // W demo każda osoba może obejrzeć panel moderatora (z przykładowymi wpisami).
+  admin: {
+    async isModerator() {
+      return true;
+    },
+    async listModeration() {
+      await wait(150);
+      return [...s.moderation].sort((a, b) => Number(b.status === 'open') - Number(a.status === 'open') || b.createdAt.localeCompare(a.createdAt));
+    },
+    async resolveModeration(id, decision, notes) {
+      await wait(150);
+      const item = s.moderation.find((m) => m.id === id);
+      if (!item || item.status !== 'open') fail('NEXO_QUEUE_ITEM_NOT_OPEN');
+      Object.assign(item!, { status: decision, notes: notes.trim() || null, reviewedAt: now(), userStatus: decision === 'banned' ? 'banned' : 'active' });
+      persist();
+    },
+    async listFeedback() {
+      await wait(150);
+      return [...s.feedback];
+    },
+    async setFeedbackStatus(id, status, notes) {
+      const item = s.feedback.find((f) => f.id === id);
+      if (!item) fail('NEXO_NOT_FOUND');
+      Object.assign(item!, { status, notes: notes.trim() || null });
+      persist();
+    },
+    async listTesters() {
+      await wait(150);
+      return [...s.testers];
+    },
+    async setTesterStatus(id, status, notes) {
+      const item = s.testers.find((t) => t.id === id);
+      if (!item) fail('NEXO_NOT_FOUND');
+      Object.assign(item!, { status, notes: notes.trim() || null });
+      persist();
+    },
+  },
 };
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Każda operacja demo zapisuje stan po zakończeniu. */
 export const demoApi: NexoApi = Object.fromEntries(

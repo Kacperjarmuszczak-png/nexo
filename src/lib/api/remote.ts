@@ -3,7 +3,7 @@ import { LEGAL_VERSION } from '../config';
 import { seedFromString, type ConversationRules, type Gender } from '../matching';
 import { supabase } from '../supabase';
 import { toNexoError } from './errors';
-import type { Card, Consent, Me, Message, NexoApi, Spark } from './types';
+import type { Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
 
 const hueOf = (id: string) => seedFromString(id) % 360;
 
@@ -287,5 +287,54 @@ export const remoteApi: NexoApi = {
   async deleteAccount() {
     await invoke('delete-account');
     await supabase.auth.signOut();
+  },
+
+  async submitFeedback(f) {
+    await call(supabase.rpc('submit_feedback', { p_kind: f.kind, p_message: f.message, p_contact: f.contactEmail, p_platform: f.platform, p_app_version: f.appVersion }));
+  },
+  async signupTester(x) {
+    await call(supabase.rpc('signup_tester', {
+      p_email: x.email, p_name: x.name, p_platform: x.platform, p_device: x.device, p_city: x.city, p_motivation: x.motivation, p_consent: x.consent,
+    }));
+  },
+
+  admin: {
+    async isModerator() {
+      const { data: s } = await supabase.auth.getSession();
+      if (!s.session) return false;
+      const { data, error } = await supabase.rpc('is_moderator');
+      return !error && data === true;
+    },
+    async listModeration() {
+      const rows = (await call(supabase.rpc('admin_moderation_list'))) as Record<string, never>[];
+      return rows.map((r): ModerationItem => ({
+        id: r.id, source: r.source, status: r.status, createdAt: r.created_at, reviewedAt: r.reviewed_at, notes: r.notes,
+        userId: r.user_id, userName: r.user_name, userStatus: r.user_status, reason: r.reason, details: r.details, reporterName: r.reporter_name,
+        matchedTerms: r.matched_terms, message: r.message,
+      }));
+    },
+    async resolveModeration(id, decision, notes, flagReporter) {
+      await call(supabase.rpc('moderation_resolve', { p_queue_id: id, p_decision: decision, p_notes: notes, p_flag_reporter: flagReporter }));
+    },
+    async listFeedback() {
+      const rows = await call(supabase.from('feedback').select('*').order('created_at', { ascending: false }).limit(500));
+      return (rows ?? []).map((r): FeedbackItem => ({
+        id: r.id, kind: r.kind, message: r.message, contactEmail: r.contact_email, platform: r.platform, appVersion: r.app_version,
+        fromUser: !!r.user_id, status: r.status, notes: r.admin_notes, createdAt: r.created_at,
+      }));
+    },
+    async setFeedbackStatus(id, status, notes) {
+      await call(supabase.rpc('admin_set_feedback_status', { p_id: id, p_status: status, p_notes: notes }));
+    },
+    async listTesters() {
+      const rows = await call(supabase.from('tester_signups').select('*').order('created_at', { ascending: false }).limit(2000));
+      return (rows ?? []).map((r): TesterSignup => ({
+        id: r.id, email: r.email, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
+        status: r.status, notes: r.admin_notes, createdAt: r.created_at,
+      }));
+    },
+    async setTesterStatus(id, status, notes) {
+      await call(supabase.rpc('admin_set_tester_status', { p_id: id, p_status: status, p_notes: notes }));
+    },
   },
 };

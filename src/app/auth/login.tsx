@@ -37,6 +37,7 @@ export default function Login() {
       <T variant="muted">Wyślemy Ci jednorazowy kod na e-mail.</T>
       <Field label="E-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="ty@przyklad.pl" onSubmitEditing={() => valid && submit()} />
       <ErrorText>{error}</ErrorText>
+      <Button title="Nie dochodzi kod? Zgłoś problem" variant="ghost" onPress={() => router.push('/menu/feedback')} />
     </Screen>
   );
 }

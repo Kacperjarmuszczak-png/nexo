@@ -26,7 +26,12 @@ export default function Settings() {
   const [push, setPush] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useFocusEffect(useCallback(() => { api.getConsents().then((c) => setPush(c.some((x) => x.kind === 'push'))).catch(() => undefined); }, []));
+  const [moderator, setModerator] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    api.getConsents().then((c) => setPush(c.some((x) => x.kind === 'push'))).catch(() => undefined);
+    api.admin.isModerator().then(setModerator).catch(() => undefined);
+  }, []));
 
   const togglePush = async (on: boolean) => {
     setError(null);
@@ -72,6 +77,12 @@ export default function Settings() {
       <GlassCard style={{ gap: space.sm }}>
         <T variant="label">Nexo</T>
         <T variant="muted">Nexo jest darmowe i nie ma płatnych funkcji. Nie sprzedajemy danych i nie wyświetlamy reklam. Startujemy 1 kwietnia 2027.</T>
+      </GlassCard>
+      <GlassCard style={{ gap: space.sm }}>
+        <T variant="label">Pomoc i testy</T>
+        <Button title="Zgłoś problem lub pomysł" variant="secondary" onPress={() => router.push('/menu/feedback')} />
+        <Button title="Zapisz się do testów" variant="secondary" onPress={() => router.push('/testy')} />
+        {moderator ? <Button title="Panel moderatora" variant="secondary" onPress={() => router.push('/admin')} /> : null}
       </GlassCard>
       <ErrorText>{error}</ErrorText>
       <Button title="Wyloguj" variant="secondary" onPress={async () => { await api.signOut(); await refresh(); router.replace('/'); }} />
