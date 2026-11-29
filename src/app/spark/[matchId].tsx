@@ -4,10 +4,11 @@ import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Te
 import { RoundButton } from '../../components/bits';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
+import { Icon } from '../../components/Icon';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, Field, Screen, headerSpace } from '../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { REPORT_REASONS, TEMPO_LABELS } from '../../content/copy';
+import { REPORT_REASONS, TEMPO_LABELS, messagesLabel } from '../../content/copy';
 import { api, toNexoError, type Message, type ReportReason, type Spark } from '../../lib/api';
 import type { ConversationRules, Tempo } from '../../lib/matching';
 import { useSession } from '../../lib/session';
@@ -163,6 +164,13 @@ export default function SparkScreen() {
             {/* Gdy rozmowa trwa, nagłówek jest mniejszy – więcej miejsca na wiadomości. */}
             <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: active ? 30 : 48, lineHeight: active ? 36 : 56, letterSpacing: active ? -0.6 : -1.2, color: colors.accent }}>To iskra.</T>
             <T variant={active ? 'small' : 'muted'}>{active ? `Ty i ${spark?.name ?? '…'}` : `Ty i ${spark?.name ?? '…'}. Ustalcie zasady rozmowy.`}</T>
+            {active ? (
+              // Licznik wymienionych wiadomości (obie strony) – rośnie na żywo.
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass }} accessibilityLabel={`Wymieniliście ${messagesLabel(messages.length)}`}>
+                <Icon name="chat" size={14} color={colors.accent} />
+                <T variant="small" style={{ color: colors.text }}>{messagesLabel(messages.length)}</T>
+              </View>
+            ) : null}
           </View>
 
           {choosing ? (

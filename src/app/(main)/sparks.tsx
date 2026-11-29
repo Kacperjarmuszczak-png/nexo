@@ -7,12 +7,12 @@ import { Icon } from '../../components/Icon';
 import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { ErrorText, Row, Screen } from '../../components/ui';
-import { TEMPO_LABELS } from '../../content/copy';
+import { TEMPO_LABELS, messagesLabel } from '../../content/copy';
 import { api, toNexoError, type Spark } from '../../lib/api';
 import { colors, font, radius, space } from '../../theme/tokens';
 
-function stateLabel(s: Spark): string {
-  if (s.status === 'active') return `Rozmowa · tempo: ${s.rules ? TEMPO_LABELS[s.rules.tempo].title.toLowerCase() : '—'}`;
+function stateLabel(s: Spark, count?: number): string {
+  if (s.status === 'active') return `${count !== undefined ? `${messagesLabel(count)} · ` : ''}tempo: ${s.rules ? TEMPO_LABELS[s.rules.tempo].title.toLowerCase() : '—'}`;
   return s.myRulesSet ? 'Czekamy na zasady drugiej osoby' : 'Ustalcie zasady rozmowy';
 }
 
@@ -21,10 +21,18 @@ export default function Sparks() {
   const router = useRouter();
   const [sparks, setSparks] = useState<Spark[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Liczba wymienionych wiadomości w każdej rozmowie.
+  const [counts, setCounts] = useState<Record<string, number>>({});
 
   useFocusEffect(
     useCallback(() => {
-      api.listSparks().then(setSparks).catch((e) => setError(toNexoError(e).message));
+      api.listSparks()
+        .then(async (list) => {
+          setSparks(list);
+          const entries = await Promise.all(list.filter((s) => s.status === 'active').map(async (s) => [s.matchId, (await api.listMessages(s.matchId)).length] as const));
+          setCounts(Object.fromEntries(entries));
+        })
+        .catch((e) => setError(toNexoError(e).message));
     }, []),
   );
 
@@ -39,7 +47,7 @@ export default function Sparks() {
         <Pressable
           key={s.matchId}
           accessibilityRole="button"
-          accessibilityLabel={`${s.name}. ${stateLabel(s)}`}
+          accessibilityLabel={`${s.name}. ${stateLabel(s, counts[s.matchId])}`}
           onPress={() => router.push({ pathname: '/spark/[matchId]', params: { matchId: s.matchId } })}
         >
           <GlassCard padded={false} style={{ padding: space.md }}>
@@ -47,7 +55,7 @@ export default function Sparks() {
               <Portrait uri={s.photoUrl} hue={s.hue} seed={s.otherId} style={{ width: 58, height: 58, borderRadius: radius.md }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T style={{ fontFamily: font.bold, fontSize: 19 }}>{s.name}</T>
-                <T variant="small" style={{ color: s.status === 'active' ? colors.textMuted : colors.accent }}>{stateLabel(s)}</T>
+                <T variant="small" style={{ color: s.status === 'active' ? colors.textMuted : colors.accent }}>{stateLabel(s, counts[s.matchId])}</T>
               </View>
               {s.score !== null ? <T style={{ color: colors.accent, fontFamily: font.bold }}>{s.score}%</T> : null}
               <Icon name="chevron-right" size={20} color={colors.textMuted} />

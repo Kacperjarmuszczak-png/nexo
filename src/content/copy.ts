@@ -69,3 +69,8 @@ export const LEGAL_SUMMARIES: Record<'regulamin' | 'prywatnosc' | 'zgoda', { tit
     ],
   },
 };
+
+/** „1 wiadomość”, „2 wiadomości”, „5 wiadomości” (w polszczyźnie tylko 1 ma inną formę). */
+export function messagesLabel(n: number): string {
+  return `${n} ${n === 1 ? 'wiadomość' : 'wiadomości'}`;
+}

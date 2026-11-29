@@ -36,6 +36,8 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
 export function HeaderPill({ title, menu = true, person, actions }: { title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[] }) {
   const { me } = useSession();
   const [rect, setRect] = useState<Rect | null>(null);
+  // Pigułkę chowamy dopiero, gdy wyspa jest już narysowana (inaczej przez klatkę nie ma nic – mrugnięcie).
+  const [hidden, setHidden] = useState(false);
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const titleW = useRef(0);
   const enabled = menu && me?.onboardingStep === 'done' && me.status === 'active';
@@ -51,7 +53,7 @@ export function HeaderPill({ title, menu = true, person, actions }: { title: str
   return (
     <View style={styles.wrap}>
       {/* Wyspa rozrasta się z pigułki, a pierścień z bańki wlatuje do niej osobno. */}
-      <View style={[styles.group, rect ? { opacity: 0 } : null]}>
+      <View style={[styles.group, hidden ? { opacity: 0 } : null]}>
         <View ref={ref} collapsable={false}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
@@ -78,7 +80,21 @@ export function HeaderPill({ title, menu = true, person, actions }: { title: str
           </Pressable>
         ) : null}
       </View>
-      {enabled && rect ? <MenuIsland rect={rect} title={title} pct={pct} person={person} actions={actions} onClosed={() => setRect(null)} /> : null}
+      {enabled && rect ? (
+        <MenuIsland
+          rect={rect}
+          title={title}
+          pct={pct}
+          person={person}
+          actions={actions}
+          onShown={() => setHidden(true)}
+          // Przy zamykaniu: najpierw wraca pigułka, wyspa znika klatkę później – bez mrugnięcia.
+          onClosed={() => {
+            setHidden(false);
+            requestAnimationFrame(() => setRect(null));
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -118,7 +134,7 @@ const OPEN = { damping: 10, stiffness: 71.4, mass: 1.1 };
 const CLOSE = { damping: 17.4, stiffness: 127.3, mass: 0.9, overshootClamping: true };
 const PANEL_RADIUS = 30;
 
-function MenuIsland({ rect, title, pct, person, actions, onClosed }: { rect: Rect; title: string; pct: number; person?: IslandPerson; actions?: IslandAction[]; onClosed: () => void }) {
+function MenuIsland({ rect, title, pct, person, actions, onShown, onClosed }: { rect: Rect; title: string; pct: number; person?: IslandPerson; actions?: IslandAction[]; onShown: () => void; onClosed: () => void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
@@ -136,6 +152,10 @@ function MenuIsland({ rect, title, pct, person, actions, onClosed }: { rect: Rec
   useEffect(() => {
     api.getPending().then((list) => setPending(list.length)).catch(() => setPending(0));
     p.value = withSpring(1, OPEN);
+    // Następna klatka: wyspa (w oknie modalnym) jest już na ekranie – dopiero wtedy chowamy prawdziwą pigułkę.
+    const frame = requestAnimationFrame(onShown);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p]);
 
   // Akcja z wyspy: wyspa się zwija, a akcja rusza od razu.
