@@ -12,6 +12,7 @@ import { IconRow, ProgressRow } from './bits';
 import { GlassCard, GlassFill, glassRim } from './GlassCard';
 import { Icon } from './Icon';
 import { T } from './Text';
+import { Wordmark } from './Wordmark';
 import { Chip } from './ui-chip';
 
 export type Section = 'Odkrywaj' | 'Trening' | 'Oczekujące' | 'Podobieństwo' | 'Iskry' | 'Iskra' | 'Ty' | 'Granice i zgoda' | 'Ustawienia';
@@ -42,7 +43,7 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
           onPress={openMenu}
         >
           <GlassCard padded={false} style={styles.pill}>
-            <T style={styles.brand}>Nexo</T>
+            <Wordmark size={24} />
             <View style={styles.right}>
               <T style={styles.section} numberOfLines={1}>{title}</T>
               {enabled ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
@@ -116,7 +117,7 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
         {/* Ten sam jasny kolor co zamknięta pigułka. */}
         <GlassFill />
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h }]}>
-          <T style={styles.brand}>Nexo</T>
+          <Wordmark size={24} />
           <View>
             <Animated.View style={[styles.right, titleOut]}>
               <T style={styles.section} numberOfLines={1}>{title}</T>
@@ -164,7 +165,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.lg, minWidth: 236, maxWidth: 320, minHeight: MIN_TOUCH + 12,
     paddingHorizontal: space.xl, borderRadius: radius.pill,
   },
-  brand: { fontFamily: font.black, fontSize: 22, letterSpacing: -0.4, color: colors.text },
   right: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   section: { fontFamily: font.semibold, fontSize: 16, color: colors.text, opacity: 0.88 },
   // Bardzo lekkie, neutralne przyciemnienie – strona pod wyspą zostaje widoczna.
