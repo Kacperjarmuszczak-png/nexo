@@ -85,6 +85,7 @@ export function TrainingDeck({ round, onDone, withTabBar = false }: { round: num
               fullBleed
               contentBottom={actionsBottom + ACTION_BAR_HEIGHT + space.md}
               cornerBottom={actionsBottom - space.xs}
+              segmentsTop={headerSpace(insets.top) + 32}
               photoUrl={null}
               hue={p.hue}
               seed={p.id}

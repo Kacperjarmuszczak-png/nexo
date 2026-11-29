@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo } from 'react';
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { aiFaceFor } from './faces';
+import { aiFaceFor, realPhotosFor } from './faces';
 import { T } from './Text';
 
 const v = (n: number[]) => n.map((x) => `variant${String(x).padStart(2, '0')}`) as never[];
@@ -24,10 +24,11 @@ function genderLetter(seed: string): 'k' | 'm' | 'n' | null {
  * (osoba nieistniejąca, z etykietą „AI”), a prawdziwe konta bez zdjęcia – rysowany portret z id
  * (styl „Lorelei”, licencja CC0). Fikcyjne konta nie mogą udawać realnych osób.
  */
-export function Portrait({ uri, hue, seed, style, large }: { uri: string | null; hue: number; seed?: string; style?: StyleProp<ViewStyle>; large?: boolean }) {
-  const face = uri ? null : aiFaceFor(seed);
+export function Portrait({ uri, hue, seed, style, large, photoIndex = 0 }: { uri: string | null; hue: number; seed?: string; style?: StyleProp<ViewStyle>; large?: boolean; photoIndex?: number }) {
+  const real = uri ? null : realPhotosFor(seed);
+  const face = uri || real ? null : aiFaceFor(seed);
   const xml = useMemo(() => {
-    if (uri || !seed || face) return null;
+    if (uri || !seed || face || real) return null;
     const g = genderLetter(seed);
     return createAvatar(lorelei, {
       seed,
@@ -38,12 +39,14 @@ export function Portrait({ uri, hue, seed, style, large }: { uri: string | null;
       glassesProbability: 18,
       frecklesProbability: 20,
     }).toString();
-  }, [uri, seed, face]);
+  }, [uri, seed, face, real]);
 
   return (
     <View style={[styles.wrap, style]} accessibilityIgnoresInvertColors>
       {uri ? (
         <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      ) : real ? (
+        <Image source={real[photoIndex % real.length]} style={styles.fill} resizeMode="cover" />
       ) : face ? (
         <>
           <Image source={face} style={styles.fill} resizeMode="cover" accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI" />

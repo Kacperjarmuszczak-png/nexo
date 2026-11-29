@@ -1,9 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { colors, font, radius, space } from '../theme/tokens';
-import { aiFaceFor } from './faces';
+import { aiFaceFor, realPhotosFor } from './faces';
+import { Segments } from './Segments';
 import { Portrait } from './Portrait';
 import { T } from './Text';
 
@@ -33,6 +34,8 @@ interface Props {
   contentBottom?: number;
   /** Odstęp czerwono-zielonych narożników od dołu karty. */
   cornerBottom?: number;
+  /** Gdzie (od góry) pokazać paski galerii, gdy profil ma kilka zdjęć. */
+  segmentsTop?: number;
 }
 
 const CORNER = 84;
@@ -42,7 +45,17 @@ const STROKE = 4;
  * Karta z dużym zdjęciem. Lewy dolny róg – czerwone obramowanie („nie mój typ”),
  * prawy dolny – zielone („mój typ”). Decyzja przyciskami (bez przeciągania palcem – karta stoi w miejscu).
  */
-export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0 }: Props) {
+export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0, segmentsTop = space.lg }: Props) {
+  // Galeria: dotknięcie lewej / prawej części karty przełącza zdjęcia, środek – jak dotąd (np. Podobieństwo).
+  const gallery = photoUrl ? null : realPhotosFor(seed);
+  const count = gallery?.length ?? 1;
+  const [photo, setPhoto] = useState(0);
+  const [cardW, setCardW] = useState(0);
+  const tap = (x: number) => {
+    if (count > 1 && cardW && x < cardW * 0.35) setPhoto((i) => Math.max(0, i - 1));
+    else if (count > 1 && cardW && x > cardW * 0.65) setPhoto((i) => Math.min(count - 1, i + 1));
+    else onPress?.();
+  };
   const title = age ? `${name}, ${age}` : name;
   const { width } = useWindowDimensions();
   const x = useSharedValue(0);
@@ -62,12 +75,16 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
     <Animated.View style={[styles.card, fullBleed && styles.bleed, cardStyle]}>
       <Pressable
         style={StyleSheet.absoluteFill}
-        onPress={onPress}
-        disabled={!onPress}
-        accessibilityRole={onPress ? 'button' : undefined}
+        // Na pełnym ekranie liczymy od lewej krawędzi ekranu (pageX), bo locationX na webie bywa względne
+        // względem elementu w środku karty.
+        onPress={(e) => tap(fullBleed ? e.nativeEvent.pageX : e.nativeEvent.locationX)}
+        onLayout={(e) => setCardW(e.nativeEvent.layout.width)}
+        disabled={!onPress && count < 2}
+        accessibilityRole={onPress || count > 1 ? 'button' : undefined}
+        accessibilityHint={count > 1 ? `Zdjęcie ${photo + 1} z ${count}. Dotknij prawej strony – następne, lewej – poprzednie.` : undefined}
         accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}${pressLabel ? `. ${pressLabel}` : ''}`}
       >
-        <Portrait uri={photoUrl} hue={hue} seed={seed} style={StyleSheet.absoluteFill} large />
+        <Portrait uri={photoUrl} hue={hue} seed={seed} style={StyleSheet.absoluteFill} large photoIndex={photo} />
         {fullBleed ? (
           <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} style={styles.topShade} pointerEvents="none" />
         ) : null}
@@ -76,6 +93,10 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
           {!photoUrl && aiFaceFor(seed) ? (
             <View style={styles.aiLabel} accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI. Ta osoba nie istnieje.">
               <T style={styles.aiLabelText}>Profil przykładowy · zdjęcie AI</T>
+            </View>
+          ) : gallery ? (
+            <View style={styles.aiLabel}>
+              <T style={styles.aiLabelText}>Profil przykładowy</T>
             </View>
           ) : null}
           {eyebrow ? <T style={styles.eyebrow} numberOfLines={1}>{eyebrow}</T> : null}
@@ -86,6 +107,11 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
           {subtitle ? <T style={styles.subtitle} numberOfLines={2}>{subtitle}</T> : null}
           {children}
         </View>
+        {count > 1 ? (
+          <View pointerEvents="none" style={[styles.segments, { top: segmentsTop }]}>
+            <Segments count={count} index={photo} />
+          </View>
+        ) : null}
       </Pressable>
       {/* Na pełnym ekranie zamiast narożników są szerokie przyciski „Pomiń” / „Iskra” (ActionBar). */}
       {fullBleed ? null : (
@@ -110,6 +136,7 @@ const styles = StyleSheet.create({
   info: { position: 'absolute', left: space.xl, right: space.xl, bottom: space.xl, gap: 6 },
   aiLabel: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.4)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   aiLabelText: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
+  segments: { position: 'absolute', left: space.xl, right: space.xl, alignItems: 'center' },
   eyebrow: { fontFamily: font.bold, fontSize: 14, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent },
   name: { fontFamily: font.black, fontSize: 60, lineHeight: 66, letterSpacing: -1.8, color: colors.text },
   age: { fontFamily: font.regular, fontSize: 40, letterSpacing: -1, color: colors.text },

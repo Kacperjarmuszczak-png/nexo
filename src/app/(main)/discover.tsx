@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { ACTION_BAR_HEIGHT, ActionBar } from '../../components/ActionBar';
 import { CardChip } from '../../components/CardChip';
-import { Segments } from '../../components/Segments';
 import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
 import { T } from '../../components/Text';
 import { ErrorText, Screen, headerSpace } from '../../components/ui';
@@ -17,8 +16,6 @@ import { colors, font, radius, space } from '../../theme/tokens';
 /** Co ile przesunięć na profilach przykładowych zapisujemy naukę i sprawdzamy, czy są nowe prawdziwe osoby. */
 const PRACTICE_FLUSH = 5;
 const PRACTICE_BATCH = 10;
-/** Paski postępu pod pigułką: osoby liczone piątkami. */
-const SEGMENTS = 5;
 
 /**
  * 5. Odkrywaj – karta osoby z procentem iskry. Gdy prawdziwe osoby się skończą, Nexo dalej podsuwa
@@ -36,7 +33,6 @@ export default function Discover() {
   const pending = useRef<{ profileId: string; liked: boolean }[]>([]);
   const practiceRound = useRef(0);
   const [history, setHistory] = useState<TrainingProfile[]>([]);
-  const [practiceSeen, setPracticeSeen] = useState(0);
   const insets = useSafeAreaInsets();
 
   const loadPractice = useCallback(async () => {
@@ -105,7 +101,6 @@ export default function Discover() {
     trained.current?.add(practiceCard.id);
     pending.current = [...pending.current.filter((x) => x.profileId !== practiceCard.id), { profileId: practiceCard.id, liked: dir === 'right' }];
     setHistory((h) => [practiceCard, ...h].slice(0, 20));
-    setPracticeSeen((n) => n + 1);
     const rest = practice.slice(1);
     setPractice(rest);
     if (pending.current.length >= PRACTICE_FLUSH) {
@@ -127,7 +122,6 @@ export default function Discover() {
     if (!last) return;
     pending.current = pending.current.filter((x) => x.profileId !== last.id);
     setHistory(older);
-    setPracticeSeen((n) => Math.max(0, n - 1));
     setPractice((p) => [last, ...p]);
   };
 
@@ -135,7 +129,8 @@ export default function Discover() {
   const barSpace = tabBarSpace(insets.bottom);
   const actionsBottom = barSpace + space.xs;
   const infoBottom = actionsBottom + ACTION_BAR_HEIGHT + space.md;
-  const cardProps = { fullBleed: true, contentBottom: infoBottom, cornerBottom: actionsBottom - space.xs };
+  // Paski galerii (kilka zdjęć profilu) tuż pod górną pigułką.
+  const cardProps = { fullBleed: true, contentBottom: infoBottom, cornerBottom: actionsBottom - space.xs, segmentsTop: headerSpace(insets.top) - space.sm };
 
   const renderReal = (c: Card, top: boolean) => (
     <SwipeCard
@@ -208,7 +203,6 @@ export default function Discover() {
       </View>
 
       <View pointerEvents="box-none" style={{ position: 'absolute', left: space.lg, right: space.lg, top: headerSpace(insets.top) - space.sm, gap: space.sm }}>
-        {card || practiceCard ? <Segments count={SEGMENTS} index={(card ? seen : practiceSeen) % SEGMENTS} /> : null}
         {toast ? (
           <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.accent, padding: space.md, borderRadius: radius.md }}>
             <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }} onPress={() => router.push('/sparks')}>{toast}</T>

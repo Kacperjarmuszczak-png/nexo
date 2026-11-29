@@ -19,13 +19,32 @@ const FACES: Record<'k' | 'm' | 'n', number[]> = {
   n: [require('../../assets/faces/n01.jpg'), require('../../assets/faces/n02.jpg'), require('../../assets/faces/n03.jpg')],
 };
 
+/**
+ * Prawdziwe zdjęcia udostępnione za zgodą (bez metadanych, zmniejszone) – galeria jednego profilu
+ * przykładowego. Ten profil nie dostaje zdjęcia AI ani etykiety „zdjęcie AI”.
+ */
+const REAL: Record<string, number[]> = {
+  't-m09': [
+    require('../../assets/people/szymon/01.jpg'), require('../../assets/people/szymon/02.jpg'),
+    require('../../assets/people/szymon/03.jpg'), require('../../assets/people/szymon/04.jpg'),
+    require('../../assets/people/szymon/05.jpg'), require('../../assets/people/szymon/06.jpg'),
+    require('../../assets/people/szymon/07.jpg'), require('../../assets/people/szymon/08.jpg'),
+  ],
+};
+
+/** Galeria prawdziwych zdjęć profilu przykładowego albo null. */
+export function realPhotosFor(seed: string | undefined): number[] | null {
+  if (!seed) return null;
+  return REAL[seed.replace(/^demo-/, '')] ?? null;
+}
+
 const LETTER: Record<string, 'k' | 'm' | 'n'> = { kobieta: 'k', mezczyzna: 'm', niebinarna: 'n' };
 
 /** Zdjęcie AI dla profilu przykładowego (id t-…, g-…, demo-t-…), albo null dla prawdziwych kont. */
 export function aiFaceFor(seed: string | undefined): number | null {
   if (!seed) return null;
   const id = seed.replace(/^demo-/, '');
-  if (!/^(?:t|g)-[kmn]\d/.test(id)) return null;
+  if (!/^(?:t|g)-[kmn]\d/.test(id) || REAL[id]) return null;
   const p = trainingProfileById(id);
   const letter = p ? LETTER[p.gender] : undefined;
   if (!p || !letter) return null;
