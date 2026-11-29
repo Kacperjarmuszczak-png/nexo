@@ -8,10 +8,11 @@ import { api } from '../lib/api';
 import { describeType } from '../lib/matching';
 import { useSession } from '../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
-import { IconRow, ProgressRow } from './bits';
+import { IconRow } from './bits';
 import { GlassCard, GlassFill, glassRim } from './GlassCard';
 import { Icon } from './Icon';
 import { T } from './Text';
+import { TypeRing } from './TypeRing';
 import { Wordmark } from './Wordmark';
 import { Chip } from './ui-chip';
 
@@ -32,13 +33,17 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
   const enabled = menu && me?.onboardingStep === 'done' && me.status === 'active';
   // Szeroka pigułka: prawie cała szerokość ekranu (24 px marginesu), jak otwarta wyspa.
   const { width: screenW } = useWindowDimensions();
-  const pillW = Math.min(screenW - space.xl * 2, 440);
+  const groupW = Math.min(screenW - space.xl * 2, 440);
+  // Po rejestracji obok pigułki stoi osobna okrągła bańka z pierścieniem „ile Nexo zna Twój typ”.
+  const pillW = enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW;
+  const pct = Math.round((me?.confidence ?? 0) * 100);
   const openMenu = () => {
     ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setRect({ x, y, w, h }));
   };
   return (
     <View style={styles.wrap}>
-      <View ref={ref} collapsable={false} style={rect ? { opacity: 0 } : null}>
+      {/* Pigułka i bańka mierzone razem – wyspa rozrasta się z całej grupy. */}
+      <View ref={ref} collapsable={false} style={[styles.group, rect ? { opacity: 0 } : null]}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
           accessibilityLabel={enabled ? `Menu. Teraz: ${title}` : title}
@@ -53,8 +58,15 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
             </View>
           </GlassCard>
         </Pressable>
+        {enabled ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu}>
+            <GlassCard padded={false} {...ISLAND_GLASS} style={styles.bubble}>
+              <TypeRing pct={pct} size={46} />
+            </GlassCard>
+          </Pressable>
+        ) : null}
       </View>
-      {enabled && rect ? <MenuIsland rect={rect} title={title} onClosed={() => setRect(null)} /> : null}
+      {enabled && rect ? <MenuIsland rect={rect} title={title} pct={pct} onClosed={() => setRect(null)} /> : null}
     </View>
   );
 }
@@ -65,13 +77,17 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
  */
 const ISLAND_GLASS = { blur: 40, tint: 'rgba(24,20,22,0.5)' };
 
+/** Okrągła bańka obok pigułki (średnica = wysokość pigułki) i odstęp między nimi. */
+const BUBBLE = MIN_TOUCH + 12;
+const BUBBLE_GAP = 8;
+
 /** Kolor podpisów na szklanej wyspie – jasny, czytelny nad zdjęciem. */
 const ON_GLASS = 'rgba(255,255,255,0.86)';
 
 const OPEN = { damping: 17, stiffness: 170, mass: 0.9 };
 const PANEL_RADIUS = 30;
 
-function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onClosed: () => void }) {
+function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string; pct: number; onClosed: () => void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
@@ -116,7 +132,6 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
   const titleOut = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.4], [1, 0], Extrapolation.CLAMP) }));
   const titleIn = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0.4, 0.9], [0, 1], Extrapolation.CLAMP) }));
 
-  const pct = Math.round((me?.confidence ?? 0) * 100);
   const traits = me?.target ? describeType({ target: me.target, likedTags: me.likedTags }) : [];
 
   return (
@@ -133,7 +148,9 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
               <T style={styles.section} numberOfLines={1}>{title}</T>
               <Icon name="chevron-down" size={16} color={colors.textMuted} />
             </Animated.View>
-            <Animated.View style={[styles.right, styles.headSwap, titleIn]}>
+            {/* Po otwarciu pierścień trafia do nagłówka, obok „Zamknij”. */}
+            <Animated.View style={[styles.right, styles.headSwap, { gap: space.md }, titleIn]}>
+              <TypeRing pct={pct} size={40} percentSign={false} />
               <T style={styles.closeLabel}>Zamknij</T>
               <Icon name="chevron-up" size={16} color={colors.textMuted} />
             </Animated.View>
@@ -148,7 +165,6 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
               <View style={styles.divider} />
               <View style={{ gap: space.sm, paddingHorizontal: space.sm, paddingVertical: space.xs }}>
                 <T variant="label" style={{ color: ON_GLASS }}>Twój typ · {pct}% poznany</T>
-                <ProgressRow value={pct / 100} label="" />
                 {traits.length ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
                     {traits.map((t) => <Chip key={t} label={t} selected={false} small />)}
@@ -170,6 +186,8 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
+  group: { flexDirection: 'row', gap: BUBBLE_GAP },
+  bubble: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, alignItems: 'center', justifyContent: 'center' },
   pill: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.lg, minHeight: MIN_TOUCH + 12,
     paddingHorizontal: space.xl, borderRadius: radius.pill,
