@@ -1,9 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import Animated, { FadeIn, interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { colors, font, radius, space } from '../theme/tokens';
 import { aiFaceFor } from './faces';
 import { Portrait } from './Portrait';
@@ -42,7 +40,7 @@ const STROKE = 4;
 
 /**
  * Karta z dużym zdjęciem. Lewy dolny róg – czerwone obramowanie („nie mój typ”),
- * prawy dolny – zielone („mój typ”). Przesuń kartę albo dotknij narożnika.
+ * prawy dolny – zielone („mój typ”). Decyzja przyciskami (bez przeciągania palcem – karta stoi w miejscu).
  */
 export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0 }: Props) {
   const title = age ? `${name}, ${age}` : name;
@@ -54,25 +52,6 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
     x.value = 0;
   }, [title, seed, x]);
 
-  const finish = (dir: SwipeDirection) => onSwipe(dir);
-
-  const pan = usePanGesture({
-    activeOffsetX: [-12, 12],
-    onUpdate: (e) => {
-      'worklet';
-      x.value = e.translationX;
-    },
-    onDeactivate: (e) => {
-      'worklet';
-      if (Math.abs(e.translationX) > threshold) {
-        const dir: SwipeDirection = e.translationX > 0 ? 'right' : 'left';
-        x.value = withTiming(Math.sign(e.translationX) * width * 1.2, { duration: 180 }, () => scheduleOnRN(finish, dir));
-      } else {
-        x.value = withSpring(0);
-      }
-    },
-  });
-
   const cardStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }, { rotate: `${interpolate(x.value, [-width, width], [-10, 10])}deg` }],
   }));
@@ -80,48 +59,46 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
   const rightGlow = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [0, threshold], [0.85, 1], 'clamp'), transform: [{ scale: interpolate(x.value, [0, threshold], [1, 1.06], 'clamp') }] }));
 
   return (
-    <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.card, fullBleed && styles.bleed, cardStyle]}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onPress}
-          disabled={!onPress}
-          accessibilityRole={onPress ? 'button' : undefined}
-          accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}${pressLabel ? `. ${pressLabel}` : ''}`}
-        >
-          <Portrait uri={photoUrl} hue={hue} seed={seed} style={StyleSheet.absoluteFill} large />
-          {fullBleed ? (
-            <LinearGradient colors={['rgba(18,4,8,0.55)', 'rgba(18,4,8,0)']} style={styles.topShade} pointerEvents="none" />
+    <Animated.View entering={FadeIn.duration(220)} style={[styles.card, fullBleed && styles.bleed, cardStyle]}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}${pressLabel ? `. ${pressLabel}` : ''}`}
+      >
+        <Portrait uri={photoUrl} hue={hue} seed={seed} style={StyleSheet.absoluteFill} large />
+        {fullBleed ? (
+          <LinearGradient colors={['rgba(18,4,8,0.55)', 'rgba(18,4,8,0)']} style={styles.topShade} pointerEvents="none" />
+        ) : null}
+        <LinearGradient colors={['rgba(18,4,8,0)', 'rgba(18,4,8,0.55)', 'rgba(18,4,8,0.92)']} locations={[0, 0.5, 1]} style={styles.shade} pointerEvents="none" />
+        <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }]} pointerEvents="none">
+          {!photoUrl && aiFaceFor(seed) ? (
+            <View style={styles.aiLabel} accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI. Ta osoba nie istnieje.">
+              <T style={styles.aiLabelText}>Profil przykładowy · zdjęcie AI</T>
+            </View>
           ) : null}
-          <LinearGradient colors={['rgba(18,4,8,0)', 'rgba(18,4,8,0.55)', 'rgba(18,4,8,0.92)']} locations={[0, 0.5, 1]} style={styles.shade} pointerEvents="none" />
-          <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }]} pointerEvents="none">
-            {!photoUrl && aiFaceFor(seed) ? (
-              <View style={styles.aiLabel} accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI. Ta osoba nie istnieje.">
-                <T style={styles.aiLabelText}>Profil przykładowy · zdjęcie AI</T>
-              </View>
-            ) : null}
-            {eyebrow ? <T style={styles.eyebrow} numberOfLines={1}>{eyebrow}</T> : null}
-            <T style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-              {name}
-              {age && !eyebrow ? <T style={styles.age}>  {age}</T> : null}
-            </T>
-            {subtitle ? <T style={styles.subtitle} numberOfLines={2}>{subtitle}</T> : null}
-            {children}
-          </View>
-        </Pressable>
-        {/* Na pełnym ekranie zamiast narożników są szerokie przyciski „Pomiń” / „Iskra” (ActionBar). */}
-        {fullBleed ? null : (
-          <>
-            <Animated.View style={[styles.cornerWrap, { left: 0, bottom: cornerBottom }, leftGlow]}>
-              <Pressable accessibilityRole="button" accessibilityLabel={leftLabel} onPress={() => onSwipe('left')} style={[styles.corner, styles.cornerLeft]} />
-            </Animated.View>
-            <Animated.View style={[styles.cornerWrap, { right: 0, bottom: cornerBottom }, rightGlow]}>
-              <Pressable accessibilityRole="button" accessibilityLabel={rightLabel} onPress={() => onSwipe('right')} style={[styles.corner, styles.cornerRight]} />
-            </Animated.View>
-          </>
-        )}
-      </Animated.View>
-    </GestureDetector>
+          {eyebrow ? <T style={styles.eyebrow} numberOfLines={1}>{eyebrow}</T> : null}
+          <T style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {name}
+            {age && !eyebrow ? <T style={styles.age}>  {age}</T> : null}
+          </T>
+          {subtitle ? <T style={styles.subtitle} numberOfLines={2}>{subtitle}</T> : null}
+          {children}
+        </View>
+      </Pressable>
+      {/* Na pełnym ekranie zamiast narożników są szerokie przyciski „Pomiń” / „Iskra” (ActionBar). */}
+      {fullBleed ? null : (
+        <>
+          <Animated.View style={[styles.cornerWrap, { left: 0, bottom: cornerBottom }, leftGlow]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={leftLabel} onPress={() => onSwipe('left')} style={[styles.corner, styles.cornerLeft]} />
+          </Animated.View>
+          <Animated.View style={[styles.cornerWrap, { right: 0, bottom: cornerBottom }, rightGlow]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={rightLabel} onPress={() => onSwipe('right')} style={[styles.corner, styles.cornerRight]} />
+          </Animated.View>
+        </>
+      )}
+    </Animated.View>
   );
 }
 

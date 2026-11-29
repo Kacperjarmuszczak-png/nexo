@@ -125,8 +125,11 @@ export function TabBar() {
 
   const lensStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }, { scaleX: 1 + drag.value * 0.14 }, { scaleY: 1 + drag.value * 0.2 }],
-    backgroundColor: `rgba(255,244,247,${0.11 - drag.value * 0.06})`,
-    borderColor: `rgba(255,255,255,${0.1 + drag.value * 0.45})`,
+    backgroundColor: `rgba(255,255,255,${0.12 - drag.value * 0.08})`,
+    borderTopColor: `rgba(255,255,255,${0.32 + drag.value * 0.4})`,
+    borderBottomColor: `rgba(255,255,255,${0.14 + drag.value * 0.35})`,
+    borderLeftColor: `rgba(255,255,255,${0.12 + drag.value * 0.35})`,
+    borderRightColor: `rgba(255,255,255,${0.12 + drag.value * 0.35})`,
     shadowOpacity: drag.value * 0.35,
   }));
 
@@ -134,7 +137,7 @@ export function TabBar() {
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset(insets.bottom) }]}>
       <GestureDetector gesture={pan}>
         <View style={styles.bar} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-          <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.glass]} />
+          <GlassCard padded={false} intensity={45} tint="rgba(18,8,12,0.28)" style={[StyleSheet.absoluteFill, styles.glass]} />
           {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, { width: tabW }, lensStyle]} /> : null}
           {TABS.map((t, i) => (
             <TabItem key={t.path} tab={t} index={i} active={i === current} x={x} tabW={tabW} dot={t.path === '/sparks' && sparkDot} onPress={() => tap(i)} />
@@ -174,9 +177,9 @@ const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space.md, right: space.md, alignItems: 'center' },
   bar: { flexDirection: 'row', padding: PAD, width: '100%', maxWidth: 440 },
   // Przezroczyste szkło: zdjęcie karty widać pod paskiem.
-  glass: { backgroundColor: 'rgba(26,10,16,0.62)', borderColor: 'rgba(255,244,247,0.16)', borderRadius: 30 },
+  glass: { borderRadius: 32 },
   lens: {
-    position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 24, borderWidth: 1,
+    position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 27, borderWidth: 1,
     shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowRadius: 14,
   },
   tab: { flex: 1, minHeight: BAR_HEIGHT - PAD * 2, minWidth: MIN_TOUCH, borderRadius: 24 },

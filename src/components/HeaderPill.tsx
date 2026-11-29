@@ -1,6 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { BlurView } from 'expo-blur';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -10,7 +9,7 @@ import { describeType, TRAINING_ROUND_SIZE } from '../lib/matching';
 import { useSession } from '../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { IconRow, ProgressRow } from './bits';
-import { GlassCard } from './GlassCard';
+import { GlassCard, GlassFill, glassRim } from './GlassCard';
 import { Icon } from './Icon';
 import { T } from './Text';
 import { Chip } from './ui-chip';
@@ -42,7 +41,7 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
           disabled={!enabled}
           onPress={openMenu}
         >
-          <GlassCard padded={false} style={styles.pill}>
+          <GlassCard padded={false} intensity={45} tint="rgba(70,28,44,0.32)" style={styles.pill}>
             <T style={styles.brand}>Nexo</T>
             <View style={styles.right}>
               <T style={styles.section} numberOfLines={1}>{title}</T>
@@ -114,8 +113,7 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="Zamknij menu" />
       </Animated.View>
       <Animated.View style={[styles.island, island]}>
-        <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, styles.islandTint]} />
+        <GlassFill intensity={80} tint="rgba(22,10,16,0.42)" />
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h }]}>
           <T style={styles.brand}>Nexo</T>
           <View>
@@ -163,14 +161,14 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
   pill: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.lg, minWidth: 236, maxWidth: 320, minHeight: MIN_TOUCH + 12,
-    paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: 'rgba(122,58,82,0.5)', borderColor: 'rgba(255,214,228,0.22)',
+    paddingHorizontal: space.xl, borderRadius: radius.pill,
   },
   brand: { fontFamily: font.black, fontSize: 22, letterSpacing: -0.4, color: colors.text },
   right: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   section: { fontFamily: font.semibold, fontSize: 16, color: colors.text, opacity: 0.88 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10,2,5,0.72)' },
-  island: { position: 'absolute', overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,214,228,0.24)' },
-  islandTint: { backgroundColor: 'rgba(58,22,36,0.88)' },
+  // Lekkie przyciemnienie – strona pod wyspą zostaje widoczna (szkło jak w iOS 26).
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,2,5,0.38)' },
+  island: { position: 'absolute', overflow: 'hidden', ...glassRim },
   islandHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.xl },
   headSwap: { position: 'absolute', right: 0, top: 0, bottom: 0 },
   closeLabel: { fontFamily: font.bold, fontSize: 13, letterSpacing: 2, textTransform: 'uppercase', color: colors.text },

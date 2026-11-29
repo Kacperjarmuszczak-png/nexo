@@ -12,7 +12,8 @@ export const colors = {
   glass: 'rgba(255,255,255,0.06)',
   glassStrong: 'rgba(255,255,255,0.12)',
   glassSolid: '#3A1A28',
-  glassBorder: 'rgba(255,190,214,0.2)',
+  /** Krawędź szkła – neutralna, jak w iOS 26. */
+  glassBorder: 'rgba(255,255,255,0.2)',
   track: 'rgba(255,255,255,0.14)',
   danger: '#FF6B6B',
   success: '#5EE6A0',

@@ -71,6 +71,13 @@ export default function Discover() {
     }
   }, [refresh]);
 
+  // Komunikat o iskrze znika sam po chwili.
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
   useEffect(() => {
     void load();
     return () => void flushPractice();
@@ -85,7 +92,7 @@ export default function Discover() {
     setSeen((n) => n + 1);
     try {
       const { matchId } = await api.decide(card.id, dir === 'right' ? 'approve' : 'reject');
-      if (matchId) setToast(`To iskra z ${card.name}! Zajrzyj do rozmów.`);
+      if (matchId) setToast(`Iskra! ${card.name} też Cię wybiera. Zajrzyj do rozmów.`);
       void refresh();
     } catch (e) {
       setError(toNexoError(e).message);

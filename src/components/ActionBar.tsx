@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { colors, font, radius, space } from '../theme/tokens';
+import { GlassFill, glassRim } from './GlassCard';
 import { Icon } from './Icon';
 import { T } from './Text';
 
@@ -30,6 +31,7 @@ export function ActionBar({ onNo, onYes, onUndo, noLabel = 'Pomiń', yesLabel = 
           hitSlop={4}
           style={({ pressed }) => [styles.undo, pressed && styles.pressed]}
         >
+          <GlassFill intensity={40} tint="rgba(20,8,12,0.3)" />
           <Icon name="undo" size={20} color={colors.text} strokeWidth={2} />
         </Pressable>
       ) : null}
@@ -39,6 +41,7 @@ export function ActionBar({ onNo, onYes, onUndo, noLabel = 'Pomiń', yesLabel = 
         onPress={onNo}
         style={({ pressed }) => [styles.button, styles.no, pressed && styles.pressed]}
       >
+        <GlassFill intensity={40} tint="rgba(20,8,12,0.3)" />
         <Icon name="x" size={20} color={colors.text} strokeWidth={2.2} />
         <T style={styles.noText} numberOfLines={1}>{noLabel}</T>
       </Pressable>
@@ -63,10 +66,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm,
   },
   gradient: { borderRadius: radius.md },
-  no: { backgroundColor: 'rgba(40,18,26,0.72)', borderWidth: 1, borderColor: 'rgba(255,244,247,0.28)' },
+  no: { ...glassRim },
   undo: {
     width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(40,18,26,0.72)', borderWidth: 1, borderColor: 'rgba(255,244,247,0.22)',
+    overflow: 'hidden', ...glassRim,
   },
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.92 },
   noText: { fontFamily: font.bold, fontSize: 17, color: colors.text },
