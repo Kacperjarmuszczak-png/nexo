@@ -68,7 +68,7 @@ describe('pamięć wersji demo', () => {
     expect(new Set(names)).toEqual(new Set(['Szymon']));
   });
 
-  test('Szymon jest proponowany dalej po każdym wyborze, a iskry nie powstają', async () => {
+  test('Szymon jest proponowany dalej po każdym wyborze, a nowe iskry nie powstają (jest tylko stała iskra z nim)', async () => {
     const api = loadDemo();
     await api.verifyCode('ola@przyklad.pl', '123456');
     await api.submitAgeAndConsents({ birthdate: '1998-05-12', specialCategory: true, ageDeclaration: true });
@@ -81,7 +81,7 @@ describe('pamięć wersji demo', () => {
       expect((await api.decide(card.id, decision)).matchId).toBeNull();
     }
     expect((await api.getDiscover())[0]?.name).toBe('Szymon');
-    expect(await api.listSparks()).toEqual([]);
+    expect((await api.listSparks()).map((x) => x.name)).toEqual(['Szymon']);
   });
 
   test('Szymon wraca także przy starym zapisie z wcześniejszą decyzją', async () => {
@@ -102,5 +102,19 @@ describe('pamięć wersji demo', () => {
     }));
     const api = loadDemo();
     expect((await api.getDiscover()).map((c) => c.name)).toEqual(['Szymon']);
+  });
+
+  test('iskra z Szymonem jest w zakładce Iskry i zostaje po ponownym uruchomieniu (stare iskry znikają)', async () => {
+    const old = ['match-demo-t-m01', { matchId: 'match-demo-t-m01', otherId: 'demo-t-m01', name: 'Kuba', photoUrl: null, hue: 1, status: 'active', myRulesSet: true, rules: null, score: 70, foundRequestBy: null }];
+    (globalThis as unknown as { localStorage: Storage }).localStorage.setItem('nexo-demo-v1', JSON.stringify({
+      email: 'a@b.pl', signedIn: true, swipes: [], sparks: [old],
+      me: { displayName: 'Ola', birthdate: '1998-01-01', gender: 'kobieta', seeking: ['mezczyzna'], onboardingStep: 'done', status: 'active', answers: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], tags: [] },
+    }));
+    const api = loadDemo();
+    const sparks = await api.listSparks();
+    expect(sparks.map((x) => [x.name, x.otherId, x.status])).toEqual([['Szymon', 'demo-t-m09', 'rules_pending']]);
+    await api.setRules(sparks[0].matchId, { tempo: 'swobodnie', photos: true, video: false });
+    const again = loadDemo();
+    expect((await again.listSparks())[0]?.myRulesSet).toBe(true);
   });
 });

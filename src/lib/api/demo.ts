@@ -34,6 +34,8 @@ interface DemoPerson { person: MatchPerson; model: PreferenceModel; bio: string;
 /** Profile przykładowe pokazywane w demo – został tylko jeden. */
 const SAMPLE_IDS = new Set(['t-m09']);
 const isSample = (id: string) => SAMPLE_IDS.has(id.replace(/^demo-/, ''));
+/** Stała iskra z profilem przykładowym. */
+const SAMPLE_MATCH = 'match-demo-t-m09';
 
 const PEOPLE: DemoPerson[] = TRAINING_PROFILES.filter((p) => SAMPLE_IDS.has(p.id)).map((p) => ({
   person: {
@@ -130,10 +132,11 @@ function restore() {
     });
     // Zapis sprzed usunięcia treningu: konto na kroku „training” kończy rejestrację.
     if (s.me.onboardingStep === 'training') s.me = { ...s.me, status: 'active', onboardingStep: 'done' };
-    // Bez iskier w demo: usuwamy wszystkie dotychczasowe iskry i rozmowy.
-    s.sparks = new Map();
-    s.messages = new Map();
-    s.myRules = new Map();
+    // W demo jest tylko jedna iskra – z profilem przykładowym. Pozostałe (z usuniętych profili) znikają,
+    // a rozmowa i zasady z Szymonem zostają między uruchomieniami.
+    s.sparks = new Map([...s.sparks].filter(([id]) => id === SAMPLE_MATCH));
+    s.messages = new Map([...s.messages].filter(([id]) => id === SAMPLE_MATCH));
+    s.myRules = new Map([...s.myRules].filter(([id]) => id === SAMPLE_MATCH));
     // Zostawiamy tylko propozycje osób, które nadal istnieją w demo; profil przykładowy – tylko w Odkrywaj.
     // Stare (zdecydowane albo z Oczekujących) wpisy profilu przykładowego blokowałyby go – usuwamy je.
     s.suggestions = new Map([...s.suggestions].filter(([id, x]) => byId.has(id) && !(isSample(id) && (x.kind === 'daily' || x.status !== 'pending'))));
@@ -143,6 +146,21 @@ function restore() {
 }
 
 restore();
+
+/** Iskra z profilem przykładowym (Szymon) – zawsze w zakładce Iskry, chyba że został zablokowany. */
+function ensureSampleSpark() {
+  const p = PEOPLE.find((x) => isSample(x.person.id));
+  const cur = s.sparks.get(SAMPLE_MATCH);
+  if (!p || (cur && cur.status !== 'closed') || s.blocked.has(p.person.id)) return;
+  // Zamknięta (np. „Znaleźliśmy się”) wraca przy następnym uruchomieniu jako nowa.
+  s.messages.delete(SAMPLE_MATCH);
+  s.myRules.delete(SAMPLE_MATCH);
+  s.sparks.set(SAMPLE_MATCH, {
+    matchId: SAMPLE_MATCH, otherId: p.person.id, name: p.name, photoUrl: null, hue: p.hue,
+    status: 'rules_pending', myRulesSet: false, rules: null, score: null, foundRequestBy: null,
+  });
+}
+ensureSampleSpark();
 
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -422,6 +440,7 @@ const rawDemoApi: NexoApi = {
     s.messages.clear();
     s.consents = [];
     s.blocked.clear();
+    ensureSampleSpark();
     s.signedIn = false;
     s.authListeners.forEach((cb) => cb());
   },
