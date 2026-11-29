@@ -22,6 +22,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (szyfrowanie płci i tego, kogo ktoś szuka – RODO art. 9), `ADMIN_KEY` (hasło panelu). Zmiana `CODE_PEPPER`
   unieważnia wszystkie kody kont, zmiana `ATTR_KEY` – zaszyfrowane dane. Nie zmieniać po starcie.
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
+- **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
+  na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.
 - Propozycje w tle: przy ruchu na stronie najwyżej co 5 minut (`sweep`), zamiast crona.
 - Testy backendu: `tests/server.test.ts` (prawdziwy SQLite z Node jako atrapa D1).
 - Algorytm dopasowań: `shared/matching` (wspólny dla aplikacji, demo i serwera).

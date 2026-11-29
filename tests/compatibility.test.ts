@@ -5,6 +5,8 @@ import {
   isAdult,
   isAgeAllowed,
   isVisibleAsCandidate,
+  LAUNCH_GRACE_MS,
+  NEW_ACCOUNT_GRACE_MS,
   orientationCompatible,
   type Gender,
 } from '../shared/matching/index.ts';
@@ -110,25 +112,23 @@ describe('filtry twarde', () => {
   });
 });
 
-describe('karencja nowego konta (1 godzina)', () => {
+describe('karencja nowego konta (na czas testów wyłączona, przed startem 1 godzina)', () => {
   const now = new Date('2027-04-01T12:00:00Z');
   const a = person({ gender: 'kobieta', seeking: G('mezczyzna') });
   const b = (minutesAgo: number) =>
     person({ gender: 'mezczyzna', seeking: G('kobieta'), createdAt: new Date(now.getTime() - minutesAgo * 60_000).toISOString() });
 
-  test('konto młodsze niż godzina nie jest nikomu proponowane', () => {
-    expect(incompatibilityReason(a, b(59), new Set(), now)).toBe('too_new');
-    expect(isVisibleAsCandidate(b(0), now)).toBe(false);
+  test('teraz (testy): nowe konto jest proponowane od razu', () => {
+    expect(NEW_ACCOUNT_GRACE_MS).toBe(0);
+    expect(incompatibilityReason(a, b(0), new Set(), now)).toBeNull();
+    expect(isVisibleAsCandidate(b(0), now)).toBe(true);
   });
-  test('po godzinie osoba trafia do propozycji', () => {
-    expect(incompatibilityReason(a, b(60), new Set(), now)).toBeNull();
-    expect(incompatibilityReason(a, b(24 * 60), new Set(), now)).toBeNull();
-  });
-  test('nowa osoba sama może już dostawać propozycje (karencja dotyczy tylko bycia proponowanym)', () => {
-    const fresh = { ...a, createdAt: now.toISOString() };
-    expect(incompatibilityReason(fresh, b(120), new Set(), now)).toBeNull();
+  test('z karencją startową: konto młodsze niż godzina nie jest proponowane, po godzinie jest', () => {
+    expect(isVisibleAsCandidate(b(59), now, LAUNCH_GRACE_MS)).toBe(false);
+    expect(isVisibleAsCandidate(b(60), now, LAUNCH_GRACE_MS)).toBe(true);
+    expect(isVisibleAsCandidate(b(24 * 60), now, LAUNCH_GRACE_MS)).toBe(true);
   });
   test('brak daty założenia = konto traktowane jako starsze', () => {
-    expect(isVisibleAsCandidate({}, now)).toBe(true);
+    expect(isVisibleAsCandidate({}, now, LAUNCH_GRACE_MS)).toBe(true);
   });
 });

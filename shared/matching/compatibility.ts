@@ -48,16 +48,18 @@ export function ageRangeCompatible(a: Pick<MatchPerson, 'age' | 'minAge' | 'maxA
 }
 
 /**
- * Karencja nowego konta: przez pierwszą godzinę od założenia Nexo nikomu tej osoby nie proponuje,
- * żeby zdążyła spokojnie uzupełnić profil. Sama osoba może w tym czasie już przeglądać propozycje.
- * Ta sama wartość jest w SQL (funkcja matching_pool, kolumna visible_as_candidate).
+ * Karencja nowego konta: przez pewien czas od założenia Nexo nikomu tej osoby nie proponuje
+ * (mniej fałszywych i jednorazowych kont). Sama osoba może w tym czasie już przeglądać propozycje.
+ * Na czas testów (decyzja właściciela 29.11.2026) WYŁĄCZONA – nowe konta są proponowane od razu.
+ * Przed startem przywrócić: NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS.
  */
-export const NEW_ACCOUNT_GRACE_MS = 60 * 60 * 1000;
+export const LAUNCH_GRACE_MS = 60 * 60 * 1000;
+export const NEW_ACCOUNT_GRACE_MS = 0;
 
-export function isVisibleAsCandidate(p: Pick<MatchPerson, 'createdAt'>, now: Date = new Date()): boolean {
-  if (!p.createdAt) return true;
+export function isVisibleAsCandidate(p: Pick<MatchPerson, 'createdAt'>, now: Date = new Date(), graceMs = NEW_ACCOUNT_GRACE_MS): boolean {
+  if (!p.createdAt || graceMs <= 0) return true;
   const created = Date.parse(p.createdAt);
-  return Number.isNaN(created) || now.getTime() - created >= NEW_ACCOUNT_GRACE_MS;
+  return Number.isNaN(created) || now.getTime() - created >= graceMs;
 }
 
 export type IncompatibilityReason = 'self' | 'too_new' | 'inactive' | 'underage' | 'too_old' | 'orientation' | 'age_range' | 'excluded';

@@ -62,7 +62,7 @@ async function call(method: string, path: string, opts: { token?: string; body?:
   return { status: res.status, data: text ? JSON.parse(text) : null };
 }
 
-/** Pełna rejestracja aktywnego konta. Konto „dojrzewa” (karencja 1 h), zanim inni je zobaczą. */
+/** Pełna rejestracja aktywnego konta. */
 async function register(name: string, gender: string, seeking: string[], answers = [1, 1, 2, 0, 4, 3, 1, 1, 1, 2]) {
   const { data } = await call('POST', '/api/konto/nowe', { ip: `10.0.0.${name.length}` });
   const t = data.token as string;
@@ -138,9 +138,7 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     const ola = await register('Ola', 'kobieta', ['mezczyzna']);
     const kuba = await register('Kuba', 'mezczyzna', ['kobieta']);
     const ewa = await register('Ewa', 'kobieta', ['kobieta']);
-    // karencja: nowe konta nie są od razu proponowane
-    expect((await call('GET', '/api/oczekujace', { token: ola.token })).data).toEqual([]);
-    now = new Date(now.getTime() + 2 * 3600e3);
+    // karencja nowych kont jest na czas testów wyłączona – propozycje od razu
     const pend = (await call('GET', '/api/oczekujace', { token: ola.token })).data;
     expect(pend.map((c: { name: string }) => c.name)).toEqual(['Kuba']); // Ewa szuka kobiet – nie pasuje
     expect(pend[0]).toMatchObject({ age: 28, city: 'Gdańsk' });
