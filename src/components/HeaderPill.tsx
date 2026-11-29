@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
@@ -52,6 +52,8 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
           accessibilityLabel={enabled ? `Menu. Teraz: ${title}` : title}
           disabled={!enabled}
           onPress={openMenu}
+          // Jak w iPhonie: pod palcem pigułka lekko się wciska.
+          style={({ pressed }) => (pressed && enabled ? styles.pressed : null)}
         >
           <GlassCard padded={false} {...ISLAND_GLASS} style={[styles.pill, { width: pillW }]}>
             <Wordmark size={24} />
@@ -63,7 +65,7 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
         </Pressable>
         </View>
         {enabled ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu} style={({ pressed }) => (pressed ? styles.pressed : null)}>
             <GlassCard padded={false} {...ISLAND_GLASS} style={styles.bubble}>
               <TypeRing pct={pct} size={BUBBLE_RING} />
             </GlassCard>
@@ -93,7 +95,9 @@ const MERGE = 0.22;
 /** Kolor podpisów na szklanej wyspie – jasny, czytelny nad zdjęciem. */
 const ON_GLASS = 'rgba(255,255,255,0.86)';
 
-const OPEN = { damping: 17, stiffness: 170, mass: 0.9 };
+/** Otwieranie: sprężyste, z lekkim przestrzeleniem (jak Dynamic Island). Zamykanie: szybkie, bez przestrzelenia. */
+const OPEN = { damping: 14, stiffness: 165, mass: 0.95 };
+const CLOSE = { damping: 24, stiffness: 280, mass: 0.9, overshootClamping: true };
 const PANEL_RADIUS = 30;
 
 function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string; pct: number; onClosed: () => void }) {
@@ -117,7 +121,7 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
 
   const close = (after?: Href) => {
     if (after) router.push(after);
-    p.value = withTiming(0, { duration: 260, easing: Easing.out(Easing.cubic) }, (done) => {
+    p.value = withSpring(0, CLOSE, (done) => {
       if (done) scheduleOnRN(onClosed);
     });
   };
@@ -162,7 +166,13 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
     };
   });
   // Szkło bańki rozpływa się dokładnie wtedy, gdy pigułka do niej dochodzi.
-  const bubbleGlass = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, MERGE], [1, 0], Extrapolation.CLAMP) }));
+  const bubbleGlass = useAnimatedStyle(() => {
+    const m = interpolate(p.value, [0, MERGE], [0, 1], Extrapolation.CLAMP);
+    return {
+      opacity: interpolate(p.value, [MERGE * 0.45, MERGE], [1, 0], Extrapolation.CLAMP),
+      transform: [{ translateX: -(BUBBLE_GAP + 10) * m }, { scaleX: 1 + 0.28 * m }, { scaleY: 1 - 0.08 * m }],
+    };
+  });
 
   const traits = me?.target ? describeType({ target: me.target, likedTags: me.likedTags }) : [];
 
@@ -232,6 +242,7 @@ const styles = StyleSheet.create({
   islandHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.xl },
   // Szerokość z treści (bez ucinania) – pozycję liczymy z szerokości zmierzonej w zamkniętej pigułce.
   titleFly: { position: 'absolute', top: 0, bottom: 0, flexShrink: 0 },
+  pressed: { transform: [{ scale: 0.96 }] },
   ringFly: { position: 'absolute', width: BUBBLE, height: BUBBLE, alignItems: 'center', justifyContent: 'center' },
   bubbleGlass: { borderRadius: BUBBLE / 2, overflow: 'hidden', ...glassRim },
   divider: { height: 1, backgroundColor: 'rgba(255,214,228,0.14)', marginVertical: space.xs, marginHorizontal: space.sm },
