@@ -4,6 +4,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo } from 'react';
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
+import { aiFaceFor } from './faces';
+import { T } from './Text';
 
 const v = (n: number[]) => n.map((x) => `variant${String(x).padStart(2, '0')}`) as never[];
 /** Fryzury dobrane do płci profilu (warianty stylu Lorelei). */
@@ -18,13 +20,14 @@ function genderLetter(seed: string): 'k' | 'm' | 'n' | null {
 }
 
 /**
- * Zdjęcie osoby, a gdy go brak (profile przykładowe, konta bez zdjęcia) – rysowany portret
- * generowany z id. To ilustracje (styl „Lorelei”, licencja CC0), nie zdjęcia prawdziwych ludzi:
- * fikcyjne konta nie mogą udawać realnych osób.
+ * Zdjęcie osoby. Gdy go brak: profile przykładowe dostają fotorealistyczną twarz wygenerowaną przez AI
+ * (osoba nieistniejąca, z etykietą „AI”), a prawdziwe konta bez zdjęcia – rysowany portret z id
+ * (styl „Lorelei”, licencja CC0). Fikcyjne konta nie mogą udawać realnych osób.
  */
 export function Portrait({ uri, hue, seed, style, large }: { uri: string | null; hue: number; seed?: string; style?: StyleProp<ViewStyle>; large?: boolean }) {
+  const face = uri ? null : aiFaceFor(seed);
   const xml = useMemo(() => {
-    if (uri || !seed) return null;
+    if (uri || !seed || face) return null;
     const g = genderLetter(seed);
     return createAvatar(lorelei, {
       seed,
@@ -35,12 +38,18 @@ export function Portrait({ uri, hue, seed, style, large }: { uri: string | null;
       glassesProbability: 18,
       frecklesProbability: 20,
     }).toString();
-  }, [uri, seed]);
+  }, [uri, seed, face]);
 
   return (
     <View style={[styles.wrap, style]} accessibilityIgnoresInvertColors>
       {uri ? (
         <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      ) : face ? (
+        <>
+          <Image source={face} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI" />
+          {/* Na dużej karcie etykietę pokazuje SwipeCard (nad imieniem); tu tylko na miniaturach. */}
+          {large ? null : <View style={styles.badge} pointerEvents="none"><T style={styles.badgeText}>AI</T></View>}
+        </>
       ) : (
         <>
           <LinearGradient
@@ -64,5 +73,7 @@ const styles = StyleSheet.create({
   wrap: { overflow: 'hidden', backgroundColor: '#2a1a20' },
   // Na dużej karcie postać stoi u dołu, jak na zdjęciu portretowym.
   large: { top: '12%', left: '-10%', right: '-10%', bottom: '26%' },
+  badge: { position: 'absolute', right: 3, bottom: 3, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, backgroundColor: 'rgba(18,4,8,0.7)' },
+  badgeText: { fontSize: 9, lineHeight: 12, fontWeight: '700', color: '#fff4f7' },
   small: { top: '8%', left: '4%', right: '4%', bottom: 0 },
 });

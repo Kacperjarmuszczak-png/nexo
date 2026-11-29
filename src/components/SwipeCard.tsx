@@ -5,6 +5,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { colors, font, radius, space } from '../theme/tokens';
+import { aiFaceFor } from './faces';
 import { Portrait } from './Portrait';
 import { T } from './Text';
 
@@ -92,6 +93,11 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, leftLabel 
           ) : null}
           <LinearGradient colors={['rgba(18,4,8,0)', 'rgba(18,4,8,0.55)', 'rgba(18,4,8,0.92)']} locations={[0, 0.5, 1]} style={styles.shade} pointerEvents="none" />
           <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }]} pointerEvents="none">
+            {!photoUrl && aiFaceFor(seed) ? (
+              <View style={styles.aiLabel} accessibilityLabel="Zdjęcie poglądowe wygenerowane przez AI. Ta osoba nie istnieje.">
+                <T style={styles.aiLabelText}>Zdjęcie poglądowe · AI</T>
+              </View>
+            ) : null}
             <T style={styles.name} numberOfLines={1}>
               {name}
               {age ? <T style={styles.age}>  {age}</T> : null}
@@ -117,6 +123,8 @@ const styles = StyleSheet.create({
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0, top: '45%' },
   topShade: { position: 'absolute', left: 0, right: 0, top: 0, height: 140 },
   info: { position: 'absolute', left: space.xl, right: space.xl, bottom: space.xl, gap: 6 },
+  aiLabel: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: 'rgba(18,4,8,0.55)', borderWidth: 1, borderColor: 'rgba(255,244,247,0.25)' },
+  aiLabelText: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
   name: { fontFamily: font.bold, fontSize: 34, lineHeight: 40, letterSpacing: -0.6, color: colors.text },
   age: { fontFamily: font.regular, fontSize: 30, color: colors.text },
   subtitle: { fontFamily: font.medium, fontSize: 16, lineHeight: 22, color: colors.text },
