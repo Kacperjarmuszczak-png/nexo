@@ -1,6 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { Portrait } from './Portrait';
 import { T } from './Text';
 import { TypeRing } from './TypeRing';
 import { Wordmark } from './Wordmark';
+import { BodyPortal } from './portal';
 import { Chip } from './ui-chip';
 
 export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Czaty' | 'Czat' | 'Ty' | 'Granice i zgoda' | 'Ustawienia';
@@ -53,7 +54,7 @@ export function HeaderPill({ title, menu = true, person, actions }: { title: str
   return (
     <View style={styles.wrap}>
       {/* Wyspa rozrasta się z pigułki, a pierścień z bańki wlatuje do niej osobno. */}
-      <View style={[styles.group, hidden ? { opacity: 0 } : null]}>
+      <View style={[styles.group, hidden || (INLINE && rect) ? { opacity: 0 } : null]}>
         <View ref={ref} collapsable={false}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
@@ -91,7 +92,8 @@ export function HeaderPill({ title, menu = true, person, actions }: { title: str
           // Przy zamykaniu: najpierw wraca pigułka, wyspa znika klatkę później – bez mrugnięcia.
           onClosed={() => {
             setHidden(false);
-            requestAnimationFrame(() => setRect(null));
+            if (INLINE) setRect(null);
+            else requestAnimationFrame(() => setRect(null));
           }}
         />
       ) : null}
@@ -103,12 +105,13 @@ export function HeaderPill({ title, menu = true, person, actions }: { title: str
  * Jedno szkło dla zamkniętej pigułki i otwartej wyspy – otwieranie wygląda jak rozrastanie się
  * tego samego elementu (bez przeskoku koloru), a napisy są czytelne także nad jasnym zdjęciem.
  */
-const ISLAND_GLASS = { blur: 40, tint: 'rgba(24,20,22,0.5)' };
+const ISLAND_GLASS = { blur: 40, tint: 'rgba(48,40,42,0.45)' };
 /**
- * Zamknięta pigułka i bańka leżą na przyciemnionej górze zdjęcia, więc to samo szkło wychodziło ciemniej
- * niż otwarta wyspa. Jaśniejszy odcień wyrównuje kolor do otwartej wyspy.
+ * Zamknięta pigułka leży na przyciemnionej górze zdjęcia, a otwarta wyspa rozmywa jaśniejszą część
+ * ekranu – przy tym samym odcieniu pigułka wychodziła ciemniej. Jaśniejszy odcień pigułki daje ten sam
+ * kolor co otwarta wyspa; podczas otwierania wyspa przechodzi płynnie z jednego w drugi.
  */
-const CLOSED_GLASS = { blur: 40, tint: 'rgba(120,104,104,0.3)' };
+const CLOSED_GLASS = { blur: 40, tint: 'rgba(69,58,60,0.41)' };
 
 /** Okrągła bańka obok pigułki (średnica = wysokość pigułki) i odstęp między nimi. */
 const BUBBLE = MIN_TOUCH + 12;
@@ -125,6 +128,18 @@ const ON_GLASS = 'rgba(255,255,255,0.86)';
 /** Otwieranie: sprężyste, z lekkim przestrzeleniem (jak Dynamic Island). Zamykanie: szybkie, bez przestrzelenia. */
 // Wolno, żeby było widać zlewanie się i sprężynowanie (otwieranie ok. 0,8 s). Tłumienie przeliczone
 // tak, by charakter ruchu został ten sam (to samo przestrzelenie).
+/**
+ * Na webie (aplikacja z ekranu początkowego) wyspa jest rysowana razem ze stroną, w warstwie „fixed” nad
+ * wszystkim – w tej samej klatce, w której znika pigułka (osobne okno pojawiało się klatkę później:
+ * mrugnięcie / podwójne szkło). Na urządzeniu – zwykłe okno modalne.
+ */
+const INLINE = Platform.OS === 'web';
+function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  // Portal do <body> – w tej samej klatce co reszta zmiany, ale nad całą stroną (także nad dolnym paskiem).
+  if (INLINE) return <BodyPortal><View style={styles.fixed}>{children}</View></BodyPortal>;
+  return <Modal visible transparent animationType="none" onRequestClose={onClose}>{children}</Modal>;
+}
+
 /** Zdjęcie osoby w kółku (bańka wyspy w czacie). */
 function Avatar({ person, size }: { person: IslandPerson; size: number }) {
   return <Portrait uri={person.photoUrl} hue={person.hue} seed={person.seed} style={{ width: size, height: size, borderRadius: size / 2 }} />;
@@ -153,6 +168,7 @@ function MenuIsland({ rect, title, pct, person, actions, onShown, onClosed }: { 
     api.getPending().then((list) => setPending(list.length)).catch(() => setPending(0));
     p.value = withSpring(1, OPEN);
     // Następna klatka: wyspa (w oknie modalnym) jest już na ekranie – dopiero wtedy chowamy prawdziwą pigułkę.
+    if (INLINE) return undefined;
     const frame = requestAnimationFrame(onShown);
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -198,8 +214,8 @@ function MenuIsland({ rect, title, pct, person, actions, onShown, onClosed }: { 
       borderColor: `rgba(255,255,255,${RIM_ALPHA * rimAt(k)})`,
     };
   });
-  const tintOpen = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [MERGE, 1], [0, 1], Extrapolation.CLAMP) }));
-  const tintClosed = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [MERGE, 1], [1, 0], Extrapolation.CLAMP) }));
+  const tintOpen = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
+  const tintClosed = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [1, 0], Extrapolation.CLAMP) }));
   const backdrop = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
   const body = useAnimatedStyle(() => ({
     opacity: interpolate(p.value, [0.45, 1], [0, 1], Extrapolation.CLAMP),
@@ -235,12 +251,11 @@ function MenuIsland({ rect, title, pct, person, actions, onShown, onClosed }: { 
   const traits = me?.target ? describeType({ target: me.target, likedTags: me.likedTags }) : [];
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={() => close()}>
+    <Overlay onClose={() => close()}>
       <Animated.View style={[styles.backdrop, backdrop]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="Zamknij menu" />
       </Animated.View>
       <Animated.View style={[styles.island, island]}>
-        {/* Odcień przechodzi płynnie z jaśniejszego (zamknięta pigułka) w odcień otwartej wyspy – bez przeskoku. */}
         <GlassFill blur={ISLAND_GLASS.blur} tint="transparent" />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: CLOSED_GLASS.tint }, tintClosed]} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ISLAND_GLASS.tint }, tintOpen]} />
@@ -295,7 +310,7 @@ function MenuIsland({ rect, title, pct, person, actions, onShown, onClosed }: { 
         </Animated.View>
         {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
       </Animated.View>
-    </Modal>
+    </Overlay>
   );
 }
 
@@ -310,7 +325,10 @@ const styles = StyleSheet.create({
   right: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   section: { fontFamily: font.semibold, fontSize: 16, color: colors.text, opacity: 0.88 },
   // Bardzo lekkie, neutralne przyciemnienie – strona pod wyspą zostaje widoczna.
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.12)' },
+  // Bez przyciemniania – inaczej szkło otwartej wyspy wychodzi ciemniejsze niż zamknięta pigułka.
+  // „fixed” istnieje tylko na webie – nad całą stroną, także nad dolnym paskiem.
+  fixed: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000 },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'transparent' },
   island: { position: 'absolute', overflow: 'hidden', borderWidth: 1 },
   islandHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.xl },
   // Szerokość z treści (bez ucinania) – pozycję liczymy z szerokości zmierzonej w zamkniętej pigułce.
