@@ -308,9 +308,13 @@ route('GET', '/api/rejestracja', async (ctx) => json({ open: await registrationO
 async function siteOffline(db: D1Database): Promise<boolean> {
   return (await setting(db, 'strona')) === 'wylaczona';
 }
-/** Co działa przy wyłączonej stronie: panel (z podglądem zdjęć przez podpisane adresy), stan strony i rejestracji. */
+/**
+ * Co działa przy wyłączonej stronie: panel (z podglądem zdjęć przez podpisane adresy), stan strony i rejestracji,
+ * a także zapisy do testów – nabór, czat testera i zgłoszenia problemów (prośba właściciela 29.11.2026).
+ */
 const offlineAllowed = (method: string, path: string) =>
   path.startsWith('/api/panel/') || path === '/api/status' ||
+  path === '/api/testy' || path.startsWith('/api/tester/') || path === '/api/zgloszenie' || /^\/api\/zgloszenie\/[^/]+\/zdjecie$/.test(path) ||
   (method === 'GET' && (path === '/api/rejestracja' || path.startsWith('/api/zdjecie/') || path === '/api/zgloszenie-zdjecie'));
 route('GET', '/api/status', async (ctx) => json({ wylaczona: await siteOffline(ctx.env.DB) }));
 

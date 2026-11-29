@@ -18,6 +18,10 @@ import { installWebAutoUpdate } from '../lib/webAutoUpdate';
 import { installWebViewportFix } from '../lib/webViewportFix';
 import { colors } from '../theme/tokens';
 
+/** Ekrany dostępne przy wyłączonej stronie: panel (stamtąd się ją włącza), zapisy do testów z czatem, zgłoszenia i dokumenty. */
+const OFFLINE_OPEN = ['/admin', '/testy', '/menu/feedback', '/legal'];
+const openWhileOffline = (path: string) => OFFLINE_OPEN.some((p) => path === p || path.startsWith(`${p}/`));
+
 /** Odpytywanie stanu strony, gdy jest wyłączona – po włączeniu w panelu ekran pożegnania znika sam. */
 const OFFLINE_POLL_MS = 60_000;
 
@@ -64,8 +68,7 @@ export default function RootLayout() {
         <SessionProvider>
           <StatusBar style="light" />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgTop }, animation: 'fade' }} />
-          {/* Panel działa zawsze – stamtąd włącza się stronę z powrotem. */}
-          {offline && !pathname.startsWith('/admin') ? <OfflineScreen /> : null}
+          {offline && !openWhileOffline(pathname) ? <OfflineScreen /> : null}
         </SessionProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

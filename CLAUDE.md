@@ -31,8 +31,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   `testers.password_hash`). Imieniem i hasłem wejście do czatu na innym urządzeniu (`/api/tester/wejdz`, tabela `tester_sessions`,
   8 złych prób = 15 min blokady); w czacie można ustawić/zmienić hasło.
 - **Wyłączenie strony (29.11.2026):** panel → karta „Strona” (ustawienie `strona` = `wylaczona` w `ustawienia`). Wtedy API odpowiada
-  `NEXO_OFFLINE` (503) – działa tylko `/api/panel/...`, `/api/status`, `/api/rejestracja` i podpisane zdjęcia; aplikacja i `/testy`
-  pokazują ekran „Do zobaczenia!” (daty: testerzy 1.01.2027, premiera 1.04.2027 – `LAUNCH_DATES`) z logo „NEXO Bye!” (`OfflineScreen`, `NexoByeLogo`, krój Rozha One), co minutę sprawdzają, czy wrócić.
+  `NEXO_OFFLINE` (503) – działa tylko `/api/panel/...`, `/api/status`, `/api/rejestracja`, podpisane zdjęcia oraz zapisy do testów
+  (`/api/testy`, `/api/tester/...`, zgłoszenia). Ekrany `/admin`, `/testy`, `/menu/feedback`, `/legal` działają (`OFFLINE_OPEN`), reszta aplikacji
+  pokazuje ekran „Do zobaczenia!” (daty: testerzy 1.01.2027, premiera 1.04.2027 – `LAUNCH_DATES`) z logo „NEXO Bye!” (`OfflineScreen`, `NexoByeLogo`, krój Rozha One), co minutę sprawdzają, czy wrócić.
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
   na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.

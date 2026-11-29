@@ -450,10 +450,15 @@ describe('wyłączenie strony przez programistę', () => {
     expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: false });
     await call('POST', '/api/panel/strona', { admin: 'haslo-panelu', body: { offline: true } });
     expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: true });
-    // aplikacja, nowe konta i nabór testerów są wyłączone
+    // aplikacja i nowe konta są wyłączone
     expect(await call('GET', '/api/ja', { token: anna.token })).toEqual({ status: 503, data: { blad: 'NEXO_OFFLINE' } });
     expect((await call('POST', '/api/konto/nowe')).data.blad).toBe('NEXO_OFFLINE');
-    expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: 'iPhone', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_OFFLINE');
+    // zapisy do testów, czat testera i zgłoszenia działają
+    const zapis = await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: 'iPhone', platform: 'ios', consent: true } });
+    expect(zapis.status).toBe(200);
+    expect((await call('GET', '/api/tester/czat', { tester: zapis.data.token })).status).toBe(200);
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'Ola', password: 'tajne123' } })).status).toBe(200);
+    expect((await call('POST', '/api/zgloszenie', { tester: zapis.data.token, body: { kind: 'problem', message: 'Nie działa przycisk', platform: 'ios' } })).status).toBe(200);
     // panel działa
     expect((await call('GET', '/api/panel/statystyki', { admin: 'haslo-panelu' })).data.konta).toBe(1);
     await call('POST', '/api/panel/strona', { admin: 'haslo-panelu', body: { offline: false } });
