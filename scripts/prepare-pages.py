@@ -9,6 +9,7 @@ Użycie: python3 scripts/prepare-pages.py dist /nexo            (GitHub Pages, w
 - ikony i manifest, żeby stronę można było dodać do ekranu początkowego
   (Safari: Udostępnij → Do ekranu początkowego) i uruchamiać jak aplikację.
 """
+import hashlib
 import json
 import re
 import shutil
@@ -43,6 +44,7 @@ manifest = {
 # foldery o nazwie node_modules – bez czcionek aplikacja zostaje na samym tle. Przenosimy je do assets/nm
 # i poprawiamy adresy w plikach strony (na GitHub Pages też działa).
 nm = out / 'assets' / 'node_modules'
+zmiany = {}
 if nm.is_dir():
     shutil.move(str(nm), str(out / 'assets' / 'nm'))
     for f in out.rglob('*'):
@@ -50,6 +52,20 @@ if nm.is_dir():
             s = f.read_text(encoding='utf-8')
             if 'assets/node_modules/' in s:
                 f.write_text(s.replace('assets/node_modules/', 'assets/nm/'), encoding='utf-8')
+                # zmieniony plik dostaje nową nazwę (skrót z treści), inaczej przeglądarka weźmie starą wersję z pamięci
+                m = re.match(r'^(.*-)([a-f0-9]{32})(\.js)$', f.name)
+                if m:
+                    nowa = m.group(1) + hashlib.md5(f.read_bytes()).hexdigest() + m.group(3)
+                    f.rename(f.with_name(nowa))
+                    zmiany[f.name] = nowa
+    for f in out.rglob('*'):
+        if zmiany and f.is_file() and f.suffix in ('.js', '.html', '.json'):
+            s = f.read_text(encoding='utf-8')
+            s2 = s
+            for a, b in zmiany.items():
+                s2 = s2.replace(a, b)
+            if s2 != s:
+                f.write_text(s2, encoding='utf-8')
 index = out / 'index.html'
 html = index.read_text(encoding='utf-8')
 html = html.replace('<html lang="en">', '<html lang="pl">')
