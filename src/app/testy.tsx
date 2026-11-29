@@ -68,7 +68,7 @@ export default function Testers() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {TESTER_PLATFORMS.map((p) => <Chip key={p.id} small label={p.label} selected={platform === p.id} onPress={() => setPlatform(p.id)} />)}
         </View>
-        <Field label="Model telefonu (opcjonalnie)" maxLength={80} value={device} onChangeText={setDevice} placeholder="np. iPhone 13, Pixel 7" />
+        <Field label="Model telefonu (opcjonalnie)" maxLength={80} value={device} onChangeText={setDevice} placeholder="np. iPhone 13" />
         <Field label="Miasto (opcjonalnie)" maxLength={60} value={city} onChangeText={setCity} />
         <Field label="Dlaczego chcesz testować? (opcjonalnie)" multiline maxLength={1000} value={motivation} onChangeText={setMotivation} />
       </GlassCard>
