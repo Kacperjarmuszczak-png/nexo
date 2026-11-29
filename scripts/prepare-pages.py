@@ -50,7 +50,10 @@ extra = (
     '    <meta name="apple-mobile-web-app-title" content="Nexo" />\n'
     f'    <link rel="apple-touch-icon" href="{base}/apple-touch-icon.png" />\n'
     f'    <link rel="manifest" href="{base}/manifest.webmanifest" />\n'
-    '    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />\n'
+    # „black”, nie „black-translucent”: przy przezroczystym pasku iOS daje aplikacji z ekranu głównego
+    # wysokość mniejszą o pasek statusu i ucina jej dół (pasek zakładek). Z „black” aplikacja zaczyna się
+    # pod paskiem statusu i sięga do samego dołu ekranu.
+    '    <meta name="apple-mobile-web-app-status-bar-style" content="black" />\n'
     '    <style>html, body { background: #120408; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }\n'
     '      /* Strona nie może się przewijać jako całość (iOS podsuwa ją przy klawiaturze i nie wraca). */\n'
     '      html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }</style>\n'
