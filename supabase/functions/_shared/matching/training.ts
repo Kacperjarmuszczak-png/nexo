@@ -2,8 +2,8 @@ import type { Gender } from './types.ts';
 
 /**
  * FIKCYJNE profile treningowe. Nie przedstawiają prawdziwych osób.
- * Aplikacja pokazuje przy nich twarze wygenerowane przez AI (osoby nieistniejące, assets/faces)
- * z etykietą „Zdjęcie poglądowe · AI” – patrz src/components/faces.ts.
+ * Aplikacja pokazuje przy nich zdjęcia wygenerowane przez AI (osoby nieistniejące, assets/faces)
+ * z etykietą „zdjęcie AI” – patrz src/components/faces.ts.
  */
 export interface TrainingProfile {
   id: string;
