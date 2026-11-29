@@ -6,7 +6,7 @@ import { RozhaOne_400Regular } from '@expo-google-fonts/rozha-one';
 import { Stack, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GlowBackground } from '../components/GlowBackground';
@@ -24,20 +24,48 @@ const openWhileOffline = (path: string) => OFFLINE_OPEN.some((p) => path === p |
 
 /** Odpytywanie stanu strony, gdy jest wyłączona – po włączeniu w panelu ekran pożegnania znika sam. */
 const OFFLINE_POLL_MS = 60_000;
+/** Najdłużej tyle czekamy na odpowiedź o stanie strony, zanim pokażemy aplikację (np. słaby internet). */
+const STATUS_WAIT_MS = 3_000;
+/** Ostatni znany stan strony na tym urządzeniu – przy następnym otwarciu ekran pożegnania jest od razu, bez mignięcia aplikacji. */
+const STATUS_KEY = 'nexo-strona-wylaczona';
 
-/** Czy programista wyłączył stronę (sprawdzane przy starcie, po każdej odpowiedzi NEXO_OFFLINE i co minutę, gdy wyłączona). */
-function useSiteOffline() {
-  const [offline, setOffline] = useState(false);
+function readCachedOffline(): boolean | null {
+  try {
+    const v = typeof localStorage !== 'undefined' ? localStorage.getItem(STATUS_KEY) : null;
+    return v === '1' ? true : v === '0' ? false : null;
+  } catch {
+    return null;
+  }
+}
+function cacheOffline(offline: boolean) {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(STATUS_KEY, offline ? '1' : '0');
+  } catch {
+    // bez pamięci przeglądarki – sprawdzimy przy każdym otwarciu
+  }
+}
+
+/**
+ * Czy programista wyłączył stronę (sprawdzane przy starcie, po każdej odpowiedzi NEXO_OFFLINE i co minutę, gdy wyłączona).
+ * null = jeszcze nie wiadomo; wtedy zamiast aplikacji samo tło, żeby przed ekranem pożegnania nie mignął ekran powitalny.
+ */
+function useSiteOffline(): boolean | null {
+  const [offline, setOffline] = useState<boolean | null>(readCachedOffline);
   useEffect(() => {
     let alive = true;
-    const check = () => api.siteOffline().then((v) => alive && setOffline(v)).catch(() => undefined);
-    check();
-    const off = onSiteOffline((v) => alive && setOffline(v));
-    return () => { alive = false; off(); };
+    const set = (v: boolean) => {
+      if (!alive) return;
+      setOffline(v);
+      cacheOffline(v);
+    };
+    api.siteOffline().then(set).catch(() => alive && setOffline((v) => v ?? false));
+    const wait = setTimeout(() => alive && setOffline((v) => v ?? false), STATUS_WAIT_MS);
+    const off = onSiteOffline(set);
+    return () => { alive = false; clearTimeout(wait); off(); };
   }, []);
   useEffect(() => {
     if (!offline) return;
-    const timer = setInterval(() => api.siteOffline().then(setOffline).catch(() => undefined), OFFLINE_POLL_MS);
+    const timer = setInterval(() => api.siteOffline().then((v) => { setOffline(v); cacheOffline(v); }).catch(() => undefined), OFFLINE_POLL_MS);
     return () => clearInterval(timer);
   }, [offline]);
   return offline;
@@ -68,7 +96,12 @@ export default function RootLayout() {
         <SessionProvider>
           <StatusBar style="light" />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgTop }, animation: 'fade' }} />
-          {offline && !openWhileOffline(pathname) ? <OfflineScreen /> : null}
+          {!openWhileOffline(pathname) && offline ? <OfflineScreen /> : null}
+          {!openWhileOffline(pathname) && offline === null ? (
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bgTop, zIndex: 1000 }]}>
+              <GlowBackground />
+            </View>
+          ) : null}
         </SessionProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
