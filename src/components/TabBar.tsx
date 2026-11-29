@@ -17,7 +17,7 @@ const BAR_HEIGHT = 66;
 
 /** Odstęp paska od dołu ekranu: tuż nad paskiem „home” iPhone'a, a nie cały margines bezpieczeństwa wyżej. */
 export function bottomOffset(insetBottom: number): number {
-  return Math.max(insetBottom - 16, space.sm);
+  return Math.max(insetBottom - 20, space.sm);
 }
 
 /** Ile miejsca treść ekranu musi zostawić wolnego nad pływającym paskiem. */

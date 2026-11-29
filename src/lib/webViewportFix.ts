@@ -5,6 +5,24 @@ import { Platform } from 'react-native';
  * żeby zrobić miejsce na klawiaturę – i po jej schowaniu często nie wraca. Wtedy górna pigułka chowa się
  * pod Dynamic Island, a dolny pasek „wisi” za wysoko. Tutaj przywracamy stronę na miejsce.
  */
+function isStandalone(): boolean {
+  return (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true;
+}
+
+/**
+ * Pełna wysokość okna aplikacji. iOS w aplikacji z ekranu początkowego potrafi podać `innerHeight`
+ * mniejszy o pasek statusu – wtedy pod dolnym paskiem zostaje pusty, ciemny pas. Jednostki `lvh`/`vh`
+ * liczą się od pełnego okna (bez wychodzenia pod pasek statusu), więc bierzemy większą z wartości.
+ */
+function fullHeight(): number {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;visibility:hidden;pointer-events:none;height:100vh;height:100lvh;';
+  document.documentElement.appendChild(probe);
+  const h = probe.getBoundingClientRect().height;
+  probe.remove();
+  return Math.max(window.innerHeight, Math.round(h));
+}
+
 export function installWebViewportFix(): () => void {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return () => undefined;
 
@@ -26,6 +44,11 @@ export function installWebViewportFix(): () => void {
       body.top = `${vv.offsetTop}px`;
       body.height = `${vv.height}px`;
       body.bottom = 'auto';
+    } else if (isStandalone() && fullHeight() > window.innerHeight + 1) {
+      // Aplikacja z ekranu początkowego dostała za mało wysokości → rozciągamy do samego dołu ekranu.
+      body.top = '0px';
+      body.bottom = 'auto';
+      body.height = `${fullHeight()}px`;
     } else {
       body.top = body.height = body.bottom = '';
     }
