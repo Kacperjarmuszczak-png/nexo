@@ -48,8 +48,10 @@ export function IconCircle({ name, active, size = 44, color }: { name: IconName;
 }
 
 /** Wiersz menu: ikona w kółku, tytuł, podpis, opcjonalny licznik. */
-export function IconRow({ icon, title, subtitle, onPress, active, badge, style }: {
+export function IconRow({ icon, title, subtitle, onPress, active, badge, style, subtitleColor }: {
   icon: IconName; title: string; subtitle?: string; onPress?: () => void; active?: boolean; badge?: number; style?: StyleProp<ViewStyle>;
+  /** Jaśniejszy podpis na szkle nad zdjęciem (czytelność). */
+  subtitleColor?: string;
 }) {
   return (
     <Pressable
@@ -61,7 +63,7 @@ export function IconRow({ icon, title, subtitle, onPress, active, badge, style }
       <IconCircle name={icon} active={active} />
       <View style={{ flex: 1, gap: 2 }}>
         <T style={{ fontFamily: font.semibold, fontSize: 17 }}>{title}</T>
-        {subtitle ? <T variant="small">{subtitle}</T> : null}
+        {subtitle ? <T variant="small" style={subtitleColor ? { color: subtitleColor } : null}>{subtitle}</T> : null}
       </View>
       {badge ? (
         <View style={styles.badge}>

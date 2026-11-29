@@ -56,6 +56,9 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
   );
 }
 
+/** Kolor podpisów na szklanej wyspie – jasny, czytelny nad zdjęciem. */
+const ON_GLASS = 'rgba(255,255,255,0.86)';
+
 const OPEN = { damping: 17, stiffness: 170, mass: 0.9 };
 const PANEL_RADIUS = 30;
 
@@ -113,8 +116,8 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="Zamknij menu" />
       </Animated.View>
       <Animated.View style={[styles.island, island]}>
-        {/* Ten sam jasny kolor co zamknięta pigułka. */}
-        <GlassFill />
+        {/* Szkło jak pigułka, ale z ciemniejszym, neutralnym odcieniem – tekst nie zlewa się z jasnym zdjęciem. */}
+        <GlassFill blur={40} tint="rgba(24,20,22,0.58)" />
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h }]}>
           <Wordmark size={24} />
           <View>
@@ -131,24 +134,24 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
         <Animated.View style={[{ position: 'absolute', top: rect.h, width: targetW, alignSelf: 'center', height: targetH - rect.h }, body]}>
           <ScrollView contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: space.md }} showsVerticalScrollIndicator={false}>
             <View onLayout={(e) => setBodyH(e.nativeEvent.layout.height + space.md)} style={{ gap: space.xs }}>
-              <IconRow icon="card" title="Odkrywaj" subtitle="Osoby, które mają podobnie" active={title === 'Odkrywaj'} onPress={() => close('/discover')} />
-              <IconRow icon="list" title="Oczekujące" subtitle="Do zatwierdzenia" badge={pending || undefined} active={title === 'Oczekujące'} onPress={() => close('/pending')} />
-              <IconRow icon="star" title="Podobieństwo" subtitle="Wyniki z Waszych dopasowań" active={title === 'Podobieństwo'} onPress={() => close('/results')} />
+              <IconRow subtitleColor={ON_GLASS} icon="card" title="Odkrywaj" subtitle="Osoby, które mają podobnie" active={title === 'Odkrywaj'} onPress={() => close('/discover')} />
+              <IconRow subtitleColor={ON_GLASS} icon="list" title="Oczekujące" subtitle="Do zatwierdzenia" badge={pending || undefined} active={title === 'Oczekujące'} onPress={() => close('/pending')} />
+              <IconRow subtitleColor={ON_GLASS} icon="star" title="Podobieństwo" subtitle="Wyniki z Waszych dopasowań" active={title === 'Podobieństwo'} onPress={() => close('/results')} />
               <View style={styles.divider} />
               <View style={{ gap: space.sm, paddingHorizontal: space.sm, paddingVertical: space.xs }}>
-                <T variant="label">Twój typ · {pct}% poznany</T>
+                <T variant="label" style={{ color: ON_GLASS }}>Twój typ · {pct}% poznany</T>
                 <ProgressRow value={pct / 100} label="" />
                 {traits.length ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
                     {traits.map((t) => <Chip key={t} label={t} selected={false} small />)}
                   </View>
                 ) : (
-                  <T variant="small">Wybieraj w Odkrywaj i Oczekujących, a Nexo opisze, kogo szukasz.</T>
+                  <T variant="small" style={{ color: ON_GLASS }}>Wybieraj w Odkrywaj i Oczekujących, a Nexo opisze, kogo szukasz.</T>
                 )}
               </View>
               <View style={styles.divider} />
-              <IconRow icon="shield" title="Granice i zgoda" subtitle="Zasady rozmowy" active={title === 'Granice i zgoda'} onPress={() => close('/menu/boundaries')} />
-              <IconRow icon="settings" title="Ustawienia" subtitle="Konto i powiadomienia" active={title === 'Ustawienia'} onPress={() => close('/menu/settings')} />
+              <IconRow subtitleColor={ON_GLASS} icon="shield" title="Granice i zgoda" subtitle="Zasady rozmowy" active={title === 'Granice i zgoda'} onPress={() => close('/menu/boundaries')} />
+              <IconRow subtitleColor={ON_GLASS} icon="settings" title="Ustawienia" subtitle="Konto i powiadomienia" active={title === 'Ustawienia'} onPress={() => close('/menu/settings')} />
             </View>
           </ScrollView>
         </Animated.View>
