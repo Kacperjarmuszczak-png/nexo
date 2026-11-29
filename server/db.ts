@@ -65,8 +65,16 @@ const SCHEMA = [
 SCHEMA.push(`CREATE TABLE IF NOT EXISTS access_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, code_hash TEXT UNIQUE NOT NULL, hint TEXT NOT NULL,
   note TEXT, created_at TEXT NOT NULL, used_at TEXT, revoked_at TEXT)`);
 
+// 29.11.2026: czat z osobami zapisanymi do testów (jak czat na stronie fotograficznej). Wiadomość z kodem dostępu
+// ma kod w access_code – tester widzi go jako kartę „Załóż konto”.
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS tester_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, tester_id INTEGER NOT NULL, sender TEXT NOT NULL,
+  body TEXT NOT NULL, access_code TEXT, read_by_admin INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`);
+SCHEMA.push('CREATE INDEX IF NOT EXISTS ix_tester_messages ON tester_messages (tester_id, id)');
+
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
+  // 29.11.2026: przepustka testera do czatu (HMAC losowego tokenu z jego urządzenia)
+  'ALTER TABLE testers ADD COLUMN token_hash TEXT',
   // 29.11.2026: kod dostępu wysłany konkretnej osobie z zapisów do testów
   'ALTER TABLE access_codes ADD COLUMN tester_id INTEGER',
   // 29.11.2026: zrzuty ekranu w zgłoszeniach problemów (klucze plików w R2, JSON)

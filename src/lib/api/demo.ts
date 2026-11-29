@@ -517,6 +517,11 @@ const rawDemoApi: NexoApi = {
       appVersion: f.appVersion || null, fromUser: s.signedIn, status: 'nowe', notes: null, createdAt: now(), photos: photoUris.slice(0, 3),
     });
   },
+  // W demo czat z testerem nie działa (bez serwera).
+  async testerChat() {
+    return null;
+  },
+  async testerSend() {},
   async signupTester(x) {
     await wait();
     if (!x.consent) fail('NEXO_CONSENT_REQUIRED');
@@ -544,6 +549,10 @@ const rawDemoApi: NexoApi = {
       return [];
     },
     async revokeAccessCode() {},
+    async testerChat() {
+      return [];
+    },
+    async testerSend() {},
     async deleteAllAccounts() {
       return 0;
     },

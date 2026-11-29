@@ -115,7 +115,14 @@ export interface TesterSignup {
   /** Dostał(a) kod dostępu / założył(a) nim konto. */
   hasCode?: boolean;
   joined?: boolean;
+  /** Nowe wiadomości od tej osoby na czacie / czy ma czat (zapis po 29.11.2026). */
+  unread?: number;
+  hasChat?: boolean;
 }
+
+/** Wiadomość na czacie z testerem. accessCode – wiadomość z kodem dostępu (karta „Załóż konto”). */
+export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; body: string; accessCode: string | null; createdAt: string }
+export interface TesterChat { name: string; joined: boolean; messages: TesterChatMessage[] }
 
 export interface ModerationItem {
   id: number; source: 'report' | 'auto'; status: 'open' | 'cleared' | 'banned'; createdAt: string; reviewedAt: string | null; notes: string | null;
@@ -146,6 +153,9 @@ export interface AdminApi {
   createAccessCode(note?: string, testerId?: number): Promise<string>;
   listAccessCodes(): Promise<AccessCode[]>;
   revokeAccessCode(id: number): Promise<void>;
+  /** Czat z osobą z zapisów; withCode – dołącz nowy kod dostępu. */
+  testerChat(testerId: number, after?: number): Promise<TesterChatMessage[]>;
+  testerSend(testerId: number, body: string, withCode?: boolean): Promise<void>;
   listModeration(): Promise<ModerationItem[]>;
   resolveModeration(id: number, decision: 'cleared' | 'banned', notes: string, flagReporter: boolean): Promise<void>;
   listFeedback(): Promise<FeedbackItem[]>;
@@ -214,7 +224,10 @@ export interface NexoApi {
   /** Zgłoszenie problemu / pomysłu – działa też bez logowania. */
   /** photoUris: do 3 zrzutów ekranu z urządzenia (zmniejszane, bez metadanych). */
   submitFeedback(input: FeedbackInput, photoUris?: string[]): Promise<void>;
-  /** Zapis do naboru testerów – bez logowania. */
+  /** Zapis do naboru testerów – bez logowania. Zapamiętuje na urządzeniu przepustkę do czatu. */
   signupTester(input: TesterInput): Promise<void>;
+  /** Czat zapisanej osoby z Tobą (null = na tym urządzeniu nikt się nie zapisał). */
+  testerChat(after?: number): Promise<TesterChat | null>;
+  testerSend(body: string): Promise<void>;
   admin: AdminApi;
 }

@@ -24,6 +24,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Zamknięte testy (29.11.2026):** rejestracja domyślnie zamknięta – nowe konto tylko z jednorazowym kodem dostępu
   `DOST-XXXX-XXXX` (panel → Testerzy → Kody dostępu; tabela `access_codes`, HMAC + ostatnie 4 znaki). Przełącznik otwiera rejestrację
   dla wszystkich. Nabór bez e-maila (tabela `testers`, wymagane imię i urządzenie).
+- **Czat z testerem (29.11.2026):** po zapisie strona `/testy` pokazuje rozmowę z Nexo (przepustka `X-Tester-Token` w pamięci
+  urządzenia, w bazie HMAC `testers.token_hash`; tabela `tester_messages`). W panelu przy osobie „Czat” i „Wyślij kod dostępu na czat”
+  – tester widzi kartę z kodem i „Załóż konto”. Zapisy sprzed czatu: kod do wysłania np. Messengerem.
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
   na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.

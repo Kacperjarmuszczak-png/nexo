@@ -49,10 +49,11 @@ let env: Env;
 let now = new Date('2026-12-01T10:00:00Z');
 const pending: Promise<unknown>[] = [];
 
-async function call(method: string, path: string, opts: { token?: string; body?: unknown; admin?: string; raw?: ArrayBuffer; ip?: string } = {}) {
+async function call(method: string, path: string, opts: { token?: string; body?: unknown; admin?: string; raw?: ArrayBuffer; ip?: string; tester?: string } = {}) {
   const headers: Record<string, string> = { 'CF-Connecting-IP': opts.ip ?? '1.1.1.1' };
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
   if (opts.admin !== undefined) headers['X-Admin-Key'] = opts.admin;
+  if (opts.tester !== undefined) headers['X-Tester-Token'] = opts.tester;
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await handle(new Request(`https://nexo.test${path}`, {
     method, headers, body: opts.raw ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
@@ -285,6 +286,38 @@ describe('zamknięte testy: konto tylko z kodem dostępu', () => {
     expect((await call('POST', '/api/konto/wejdz', { body: { code: data.code } })).status).toBe(200);
     await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: true } });
     expect((await call('POST', '/api/konto/nowe')).status).toBe(200);
+  });
+});
+
+describe('czat z testerem', () => {
+  it('zapis daje przepustkę; tester i panel piszą; kod dostępu przychodzi na czat i zakłada konto', async () => {
+    await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: false } });
+    const { token } = (await call('POST', '/api/testy', { body: { name: 'Marta', device: 'iPhone 15', platform: 'ios', consent: true } })).data;
+    expect(token).toBeTruthy();
+    expect((await call('GET', '/api/tester/czat', { tester: 'zla' })).data.blad).toBe('NEXO_TESTER_UNKNOWN');
+    const start = (await call('GET', '/api/tester/czat', { tester: token })).data;
+    expect(start).toMatchObject({ name: 'Marta', joined: false });
+    expect(start.messages[0]).toMatchObject({ from: 'admin', accessCode: null });
+    await call('POST', '/api/tester/czat', { tester: token, body: { body: 'Kiedy start?' } });
+    let [m] = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
+    expect(m).toMatchObject({ hasChat: true, unread: 1 });
+    expect(JSON.stringify(m)).not.toContain('token');
+    const adminView = (await call('GET', `/api/panel/tester-czat?id=${m.id}`, { admin: 'haslo-panelu' })).data;
+    expect(adminView.map((x: { from: string }) => x.from)).toEqual(['admin', 'tester']);
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0].unread).toBe(0);
+    expect((await call('GET', `/api/panel/tester-czat?id=${m.id}`, { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    await call('POST', '/api/panel/tester-czat', { admin: 'haslo-panelu', body: { id: m.id, body: 'Już niedługo!' } });
+    await call('POST', '/api/panel/tester-czat', { admin: 'haslo-panelu', body: { id: m.id, withCode: true } });
+    const msgs = (await call('GET', '/api/tester/czat', { tester: token })).data.messages;
+    const withCode = msgs[msgs.length - 1];
+    expect(withCode.accessCode).toMatch(/^DOST-/);
+    [m] = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
+    expect(m).toMatchObject({ status: 'zaproszony', hasCode: true, joined: false });
+    expect((await call('POST', '/api/konto/nowe', { body: { access: withCode.accessCode } })).data.code).toMatch(/^NEXO-/);
+    expect((await call('GET', '/api/tester/czat', { tester: token })).data.joined).toBe(true);
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'aktywny', joined: true });
+    // tylko po kolejnych wiadomościach
+    expect((await call('GET', `/api/tester/czat?po=${withCode.id}`, { tester: token })).data.messages).toEqual([]);
   });
 });
 

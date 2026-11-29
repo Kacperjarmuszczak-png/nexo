@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Linking, Platform, Pressable, Share, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
@@ -7,9 +7,10 @@ import { T } from '../components/Text';
 import { Checkbox, Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow } from '../components/ui';
 import { REPORT_REASONS } from '../content/copy';
 import {
-  api, toNexoError, type AccessCode, type AdminStats, type FeedbackItem, type FeedbackStatus, type ModerationItem, type TesterSignup, type TesterStatus,
+  api, toNexoError, type AccessCode, type AdminStats, type TesterChatMessage, type FeedbackItem, type FeedbackStatus, type ModerationItem, type TesterSignup, type TesterStatus,
 } from '../lib/api';
 import { useOwnManifest } from '../lib/webManifest';
+import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, TESTER_STATUSES, testersCsv, timeAgo } from '../lib/feedback';
 import { colors, font, radius, space } from '../theme/tokens';
 
@@ -401,6 +402,35 @@ function AccessCodeBox({ code, name }: { code: string; name?: string | null }) {
   );
 }
 
+/** Czat z osobą z zapisów: rozmowa, odpowiedź i kod dostępu wysyłany prosto do rozmowy. */
+function TesterChatBox({ item, run }: { item: TesterSignup; run: Run }) {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<TesterChatMessage[]>([]);
+  const load = useCallback(async () => setMessages(await api.admin.testerChat(item.id)), [item.id]);
+  useEffect(() => {
+    if (!open) return;
+    void load();
+    const timer = setInterval(() => void load(), 5000);
+    return () => clearInterval(timer);
+  }, [open, load]);
+  if (!open) {
+    return <Button title={item.unread ? `Czat · ${item.unread} nowe` : 'Czat'} variant={item.unread ? 'primary' : 'secondary'} onPress={() => setOpen(true)} />;
+  }
+  return (
+    <View style={{ gap: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, padding: space.md }}>
+      <TesterChatList messages={messages} me="admin" />
+      {!item.joined ? (
+        <Button
+          title={item.hasCode ? 'Wyślij nowy kod na czat' : 'Wyślij kod dostępu na czat'}
+          onPress={() => run(async () => { await api.admin.testerSend(item.id, '', true); await load(); })}
+        />
+      ) : null}
+      <TesterChatInput placeholder={`Napisz do: ${item.name}`} onSend={async (body) => { await api.admin.testerSend(item.id, body); await load(); }} />
+      <Button title="Zwiń czat" variant="ghost" onPress={() => setOpen(false)} />
+    </View>
+  );
+}
+
 function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
   const [filter, setFilter] = useState<TesterStatus | 'all'>('all');
   const [platform, setPlatform] = useState<TesterSignup['platform'] | 'all'>('all');
@@ -448,7 +478,10 @@ function TesterCard({ item, run }: { item: TesterSignup; run: Run }) {
       <Meta>{[item.device, item.city, timeAgo(item.createdAt)].filter(Boolean).join(' · ')}</Meta>
       {item.motivation ? <T variant="muted">„{item.motivation}”</T> : null}
       {item.joined || item.hasCode ? <Row>{item.joined ? <Badge label="Ma konto" tone="success" /> : <Badge label="Kod wysłany" tone="accent" />}</Row> : null}
-      {code ? <AccessCodeBox code={code} name={item.name} /> : item.joined ? null : (
+      {item.hasChat ? (
+        <TesterChatBox item={item} run={run} />
+      ) : code ? <AccessCodeBox code={code} name={item.name} /> : item.joined ? null : (
+        // zapisy sprzed czatu (29.11.2026): kod do wysłania np. Messengerem
         <Button
           title={item.hasCode ? 'Wyślij nowy kod dostępu' : 'Wyślij kod dostępu'}
           variant={item.hasCode ? 'secondary' : 'primary'}

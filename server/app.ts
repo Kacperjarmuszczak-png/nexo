@@ -881,8 +881,48 @@ route('POST', '/api/testy', async (ctx) => {
   if (await tooMany(db, ip, 'testy', 5, 3600, ctx.now)) fail('NEXO_SIGNUP_LIMIT', 429);
   await recordAttempt(db, ip, 'testy', ctx.now);
   const s = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n) || null;
-  await db.prepare('INSERT INTO testers (name, platform, device, city, motivation, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(name, b.platform, s(b.device, 80), s(b.city, 60), s(b.motivation, 1000), ctx.now.toISOString()).run();
+  // przepustka do czatu z Tobą (zapamiętana tylko na urządzeniu testera; w bazie HMAC)
+  const token = randomToken();
+  const res = await db.prepare('INSERT INTO testers (name, platform, device, city, motivation, token_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(name, b.platform, s(b.device, 80), s(b.city, 60), s(b.motivation, 1000), await hmac(ctx.env.CODE_PEPPER, `t:${token}`), ctx.now.toISOString()).run();
+  const testerId = res.meta?.last_row_id ?? 0;
+  await db.prepare("INSERT INTO tester_messages (tester_id, sender, body, read_by_admin, created_at) VALUES (?, 'admin', ?, 1, ?)")
+    .bind(testerId, `Cześć ${name}! Dzięki za zapis do testów Nexo. Tutaj dostaniesz kod dostępu, gdy ruszy Twoja tura. Możesz też pisać do nas w sprawie testów.`, ctx.now.toISOString()).run();
+  return json({ ok: true, token });
+});
+
+// ---------------------------------------------------------------------------
+// Czat z testerem (strona naboru ↔ panel). Tester: nagłówek X-Tester-Token z zapisu.
+// ---------------------------------------------------------------------------
+
+type TesterMsgRow = { id: number; sender: string; body: string; access_code: string | null; created_at: string };
+const msgOut = (r: TesterMsgRow) => ({ id: r.id, from: r.sender, body: r.body, accessCode: r.access_code, createdAt: r.created_at });
+
+async function requireTester(ctx: Ctx) {
+  const token = ctx.request.headers.get('X-Tester-Token') ?? '';
+  const row = token ? await ctx.env.DB.prepare('SELECT id, name, status FROM testers WHERE token_hash = ?').bind(await hmac(ctx.env.CODE_PEPPER, `t:${token}`)).first<{ id: number; name: string; status: string }>() : null;
+  if (!row) fail('NEXO_TESTER_UNKNOWN', 401);
+  return row!;
+}
+async function testerMessages(db: D1Database, testerId: number, after: number) {
+  const { results } = await db.prepare('SELECT id, sender, body, access_code, created_at FROM tester_messages WHERE tester_id = ? AND id > ? ORDER BY id LIMIT 500')
+    .bind(testerId, after).all<TesterMsgRow>();
+  return results.map(msgOut);
+}
+
+route('GET', '/api/tester/czat', async (ctx) => {
+  const me = await requireTester(ctx);
+  const used = await ctx.env.DB.prepare('SELECT COUNT(*) AS n FROM access_codes WHERE tester_id = ? AND used_at IS NOT NULL').bind(me.id).first<{ n: number }>();
+  return json({ name: me.name, joined: (used?.n ?? 0) > 0, messages: await testerMessages(ctx.env.DB, me.id, Number(ctx.url.searchParams.get('po') ?? 0) || 0) });
+});
+route('POST', '/api/tester/czat', async (ctx) => {
+  const me = await requireTester(ctx);
+  const db = ctx.env.DB;
+  const text = String((await body<{ body?: string }>(ctx.request)).body ?? '').trim();
+  if (text.length < 1 || text.length > 2000) fail('NEXO_INVALID_MESSAGE');
+  const recent = await db.prepare("SELECT COUNT(*) AS n FROM tester_messages WHERE tester_id = ? AND sender = 'tester' AND created_at > ?").bind(me.id, new Date(ctx.now.getTime() - 3600e3).toISOString()).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= 30) fail('NEXO_LIMIT', 429);
+  await db.prepare("INSERT INTO tester_messages (tester_id, sender, body, created_at) VALUES (?, 'tester', ?, ?)").bind(me.id, text, ctx.now.toISOString()).run();
   return json({ ok: true });
 });
 
@@ -967,11 +1007,12 @@ route('GET', '/api/panel/testerzy', async (ctx) => {
   await requireAdmin(ctx);
   const { results } = await ctx.env.DB.prepare(`SELECT t.*,
        (SELECT COUNT(*) FROM access_codes c WHERE c.tester_id = t.id AND c.revoked_at IS NULL) AS codes,
-       (SELECT COUNT(*) FROM access_codes c WHERE c.tester_id = t.id AND c.used_at IS NOT NULL) AS joined
+       (SELECT COUNT(*) FROM access_codes c WHERE c.tester_id = t.id AND c.used_at IS NOT NULL) AS joined,
+       (SELECT COUNT(*) FROM tester_messages m WHERE m.tester_id = t.id AND m.sender = 'tester' AND m.read_by_admin = 0) AS unread
      FROM testers t ORDER BY t.created_at DESC LIMIT 2000`).all<Record<string, string | number | null>>();
   return json(results.map((r) => ({
     id: r.id, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
-    status: r.status, notes: r.admin_notes, createdAt: r.created_at, hasCode: Number(r.codes) > 0, joined: Number(r.joined) > 0,
+    status: r.status, notes: r.admin_notes, createdAt: r.created_at, hasCode: Number(r.codes) > 0, joined: Number(r.joined) > 0, unread: Number(r.unread), hasChat: !!r.token_hash,
   })));
 });
 route('POST', '/api/panel/testerzy', async (ctx) => {
@@ -1033,6 +1074,34 @@ route('POST', '/api/panel/kody/uniewaznij', async (ctx) => {
   const { id } = await body<{ id?: number }>(ctx.request);
   await ctx.env.DB.prepare('UPDATE access_codes SET revoked_at = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL').bind(ctx.now.toISOString(), Number(id)).run();
   return json({ ok: true });
+});
+
+// Czat z testerem – strona panelu.
+route('GET', '/api/panel/tester-czat', async (ctx) => {
+  await requireAdmin(ctx);
+  const id = Number(ctx.url.searchParams.get('id'));
+  await ctx.env.DB.prepare("UPDATE tester_messages SET read_by_admin = 1 WHERE tester_id = ? AND sender = 'tester'").bind(id).run();
+  return json(await testerMessages(ctx.env.DB, id, Number(ctx.url.searchParams.get('po') ?? 0) || 0));
+});
+route('POST', '/api/panel/tester-czat', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ id?: number; body?: string; withCode?: boolean }>(ctx.request);
+  const tester = await db.prepare('SELECT id, name FROM testers WHERE id = ?').bind(Number(b.id)).first<{ id: number; name: string }>();
+  if (!tester) fail('NEXO_NOT_FOUND', 404);
+  let code: string | null = null;
+  let text = String(b.body ?? '').trim().slice(0, 2000);
+  if (b.withCode) {
+    code = newAccessCode();
+    await db.prepare('INSERT INTO access_codes (code_hash, hint, note, tester_id, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(await hmac(ctx.env.CODE_PEPPER, `d:${code}`), code.slice(-4), tester!.name, tester!.id, ctx.now.toISOString()).run();
+    await db.prepare("UPDATE testers SET status = 'zaproszony' WHERE id = ? AND status = 'nowy'").bind(tester!.id).run();
+    text = text || `Twoja tura testów! Oto Twój kod dostępu – działa jeden raz.`;
+  }
+  if (!text) fail('NEXO_INVALID_MESSAGE');
+  await db.prepare("INSERT INTO tester_messages (tester_id, sender, body, access_code, read_by_admin, created_at) VALUES (?, 'admin', ?, ?, 1, ?)")
+    .bind(tester!.id, text, code, ctx.now.toISOString()).run();
+  return json({ ok: true, code });
 });
 
 // Statystyki do panelu (bez danych osobowych).

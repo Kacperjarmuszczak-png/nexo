@@ -1,11 +1,12 @@
 import { Link, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
 import { Checkbox, Chip, ErrorText, Field, Footer, Screen } from '../components/ui';
-import { api, toNexoError, type TesterPlatform } from '../lib/api';
+import { api, toNexoError, type TesterChat, type TesterPlatform } from '../lib/api';
+import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { DEVICE_FIELD, TESTER_PLATFORMS } from '../lib/feedback';
 import { useOwnManifest } from '../lib/webManifest';
 import { colors, space } from '../theme/tokens';
@@ -26,6 +27,20 @@ export default function Testers() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // Czat z Nexo: po zapisie telefon pamięta przepustkę – kod dostępu przychodzi prosto do rozmowy.
+  const [chat, setChat] = useState<TesterChat | null | undefined>(undefined);
+  const loadChat = useCallback(async () => {
+    try {
+      setChat(await api.testerChat());
+    } catch {
+      // brak sieci – spróbujemy przy kolejnym odświeżeniu
+    }
+  }, []);
+  useEffect(() => {
+    void loadChat();
+    const timer = setInterval(() => { if (!globalThis.document || globalThis.document.visibilityState === 'visible') void loadChat(); }, 5000);
+    return () => clearInterval(timer);
+  }, [loadChat, done]);
 
   const ready = name.trim().length > 0 && platform && device.trim().length > 0 && adult && consent;
 
@@ -36,6 +51,7 @@ export default function Testers() {
     try {
       await api.signupTester({ name, platform, device, city, motivation, consent: consent && adult });
       setDone(true);
+      await loadChat();
     } catch (e) {
       setError(toNexoError(e).message);
     } finally {
@@ -43,12 +59,26 @@ export default function Testers() {
     }
   };
 
+  if (chat) {
+    return (
+      <Screen header="Testy" menu={false} footer={<><TesterChatInput onSend={async (body) => { await api.testerSend(body); await loadChat(); }} />{report}</>}>
+        <T variant="title" accessibilityRole="header">{`Cześć, ${chat.name}.`}</T>
+        <T variant="muted">Jesteś na liście testerów. Tu dostaniesz kod dostępu, gdy ruszy Twoja tura – możesz też do nas pisać.</T>
+        <TesterChatList
+          messages={chat.messages}
+          me="tester"
+          joined={chat.joined}
+          onCreateAccount={(code) => router.push({ pathname: '/auth/login', params: { mode: 'signup', kod: code } })}
+        />
+      </Screen>
+    );
+  }
+
   if (done) {
     return (
       <Screen header="Testy" menu={false} footer={<Footer />}>
         <T variant="title" accessibilityRole="header">Jesteś na liście.</T>
-        <T variant="muted">Dzięki! Informację o kolejnej turze testów dostaniesz tam, gdzie zobaczyłeś/aś ten nabór.</T>
-        <T variant="muted">Coś nie działa albo masz pomysł? Napisz – możesz dołączyć zrzuty ekranu.</T>
+        <T variant="muted">Dzięki! Kod dostępu dostaniesz tutaj, na tej stronie.</T>
         {report}
       </Screen>
     );

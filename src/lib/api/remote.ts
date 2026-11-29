@@ -8,10 +8,12 @@ import { API_URL, LEGAL_VERSION } from '../config';
 import { seedFromString } from '../matching';
 import { secureStorage } from '../secureStorage';
 import { toNexoError } from './errors';
-import type { AccessCode, AdminStats, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
+import type { AccessCode, AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
+/** Przepustka do czatu osoby zapisanej na testy (tylko to urządzenie). */
+const TESTER_KEY = 'nexo-tester';
 const POLL_MS = 3000;
 
 let token: string | null | undefined;
@@ -238,7 +240,25 @@ export const remoteApi: NexoApi = {
   },
 
   async signupTester(x) {
-    await post('/api/testy', x);
+    const r = await post<{ token?: string }>('/api/testy', x);
+    if (r.token) await secureStorage.setItem(TESTER_KEY, r.token);
+  },
+  async testerChat(after = 0) {
+    const t = await secureStorage.getItem(TESTER_KEY).catch(() => null);
+    if (!t) return null;
+    try {
+      return await request<TesterChat>('GET', `/api/tester/czat?po=${after}`, undefined, { 'X-Tester-Token': t });
+    } catch (e) {
+      if (toNexoError(e).code === 'NEXO_TESTER_UNKNOWN') {
+        await secureStorage.removeItem(TESTER_KEY).catch(() => undefined);
+        return null;
+      }
+      throw e;
+    }
+  },
+  async testerSend(text) {
+    const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    await request('POST', '/api/tester/czat', { body: text }, { 'X-Tester-Token': t });
   },
 
   admin: {
@@ -272,6 +292,12 @@ export const remoteApi: NexoApi = {
     },
     async revokeAccessCode(id) {
       await admin('POST', 'kody/uniewaznij', { id });
+    },
+    async testerChat(testerId, after = 0) {
+      return admin<TesterChatMessage[]>('GET', `tester-czat?id=${testerId}&po=${after}`);
+    },
+    async testerSend(testerId, text, withCode) {
+      await admin('POST', 'tester-czat', { id: testerId, body: text, withCode });
     },
     async deleteAllAccounts(confirm) {
       return (await admin<{ deleted: number }>('POST', 'usun-wszystkie-konta', { confirm })).deleted;
