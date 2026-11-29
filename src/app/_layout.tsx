@@ -7,12 +7,14 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GlowBackground } from '../components/GlowBackground';
 import { SessionProvider } from '../lib/session';
+import { installWebAutoUpdate } from '../lib/webAutoUpdate';
 import { installWebViewportFix } from '../lib/webViewportFix';
 import { colors } from '../theme/tokens';
 
 export default function RootLayout() {
   const pathname = usePathname();
   useEffect(() => installWebViewportFix(), []);
+  useEffect(() => installWebAutoUpdate(), []);
   // Po każdej zmianie ekranu na webie też wracamy na górę (gdyby strona została przesunięta).
   useEffect(() => {
     if (typeof window !== 'undefined' && window.scrollY) window.scrollTo(0, 0);
