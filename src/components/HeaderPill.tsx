@@ -19,7 +19,8 @@ import { Chip } from './ui-chip';
 export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Iskry' | 'Iskra' | 'Ty' | 'Granice i zgoda' | 'Ustawienia';
 
 /** Pozycja pigułki na ekranie – punkt startowy animacji „wyspy”. */
-interface Rect { x: number; y: number; w: number; h: number }
+/** Pozycja pigułki (bez bańki) i szerokość napisu z nazwą widoku – punkt startowy animacji. */
+interface Rect { x: number; y: number; w: number; h: number; titleW: number }
 
 /**
  * Górna pigułka: „Nexo  [widok] ⌄”. Po rejestracji dotknięcie rozwija ją jak wyspę w panel menu
@@ -30,6 +31,7 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
   const { me } = useSession();
   const [rect, setRect] = useState<Rect | null>(null);
   const ref = useRef<React.ComponentRef<typeof View>>(null);
+  const titleW = useRef(0);
   const enabled = menu && me?.onboardingStep === 'done' && me.status === 'active';
   // Szeroka pigułka: prawie cała szerokość ekranu (24 px marginesu), jak otwarta wyspa.
   const { width: screenW } = useWindowDimensions();
@@ -38,12 +40,13 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
   const pillW = enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW;
   const pct = Math.round((me?.confidence ?? 0) * 100);
   const openMenu = () => {
-    ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setRect({ x, y, w, h }));
+    ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setRect({ x, y, w, h, titleW: titleW.current }));
   };
   return (
     <View style={styles.wrap}>
-      {/* Pigułka i bańka mierzone razem – wyspa rozrasta się z całej grupy. */}
-      <View ref={ref} collapsable={false} style={[styles.group, rect ? { opacity: 0 } : null]}>
+      {/* Wyspa rozrasta się z pigułki, a pierścień z bańki wlatuje do niej osobno. */}
+      <View style={[styles.group, rect ? { opacity: 0 } : null]}>
+        <View ref={ref} collapsable={false}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
           accessibilityLabel={enabled ? `Menu. Teraz: ${title}` : title}
@@ -52,16 +55,17 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
         >
           <GlassCard padded={false} {...ISLAND_GLASS} style={[styles.pill, { width: pillW }]}>
             <Wordmark size={24} />
-            <View style={styles.right}>
+            <View style={styles.right} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               <T style={styles.section} numberOfLines={1}>{title}</T>
               {enabled ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
             </View>
           </GlassCard>
         </Pressable>
+        </View>
         {enabled ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu}>
             <GlassCard padded={false} {...ISLAND_GLASS} style={styles.bubble}>
-              <TypeRing pct={pct} size={46} />
+              <TypeRing pct={pct} size={BUBBLE_RING} />
             </GlassCard>
           </Pressable>
         ) : null}
@@ -80,6 +84,9 @@ const ISLAND_GLASS = { blur: 40, tint: 'rgba(24,20,22,0.5)' };
 /** Okrągła bańka obok pigułki (średnica = wysokość pigułki) i odstęp między nimi. */
 const BUBBLE = MIN_TOUCH + 12;
 const BUBBLE_GAP = 8;
+/** Pierścień w bańce i w nagłówku otwartej wyspy. */
+const BUBBLE_RING = 46;
+const HEAD_RING = 40;
 
 /** Kolor podpisów na szklanej wyspie – jasny, czytelny nad zdjęciem. */
 const ON_GLASS = 'rgba(255,255,255,0.86)';
@@ -129,8 +136,24 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
     opacity: interpolate(p.value, [0.45, 1], [0, 1], Extrapolation.CLAMP),
     transform: [{ translateY: interpolate(p.value, [0, 1], [-14, 0], Extrapolation.CLAMP) }, { scale: interpolate(p.value, [0, 1], [0.96, 1], Extrapolation.CLAMP) }],
   }));
-  const titleOut = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.4], [1, 0], Extrapolation.CLAMP) }));
-  const titleIn = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0.4, 0.9], [0, 1], Extrapolation.CLAMP) }));
+  // Napis z nazwą widoku przesuwa się z prawej strony pigułki na środek nagłówka, strzałka obraca się w górę.
+  const titleFrom = rect.w - space.xl - rect.titleW;
+  const titleTo = (targetW - rect.titleW) / 2;
+  const titleMove = useAnimatedStyle(() => ({ left: titleFrom + (titleTo - titleFrom) * p.value }));
+  const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${interpolate(p.value, [0, 1], [0, 180], Extrapolation.CLAMP)}deg` }] }));
+  // Pierścień wylatuje z bańki (obok pigułki) i wlatuje w prawy róg nagłówka wyspy, lekko się zmniejszając;
+  // szkło bańki rozpływa się po drodze.
+  const ringFrom = { x: rect.x + rect.w + BUBBLE_GAP + BUBBLE / 2, y: rect.y + rect.h / 2 };
+  const ringTo = { x: targetX + targetW - space.lg - HEAD_RING / 2, y: rect.y + rect.h / 2 };
+  const ringMove = useAnimatedStyle(() => {
+    const k = p.value;
+    return {
+      left: ringFrom.x + (ringTo.x - ringFrom.x) * k - BUBBLE / 2,
+      top: ringFrom.y + (ringTo.y - ringFrom.y) * k - BUBBLE / 2,
+      transform: [{ scale: 1 + (HEAD_RING / BUBBLE_RING - 1) * Math.min(Math.max(k, 0), 1) }],
+    };
+  });
+  const bubbleGlass = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.6], [1, 0], Extrapolation.CLAMP) }));
 
   const traits = me?.target ? describeType({ target: me.target, likedTags: me.likedTags }) : [];
 
@@ -143,18 +166,12 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
         <GlassFill {...ISLAND_GLASS} />
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h }]}>
           <Wordmark size={24} />
-          <View>
-            <Animated.View style={[styles.right, titleOut]}>
-              <T style={styles.section} numberOfLines={1}>{title}</T>
+          <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
+            <T style={[styles.section, { flexShrink: 0 }]} numberOfLines={1}>{title}</T>
+            <Animated.View style={chevron}>
               <Icon name="chevron-down" size={16} color={colors.textMuted} />
             </Animated.View>
-            {/* Po otwarciu pierścień trafia do nagłówka, obok „Zamknij”. */}
-            <Animated.View style={[styles.right, styles.headSwap, { gap: space.md }, titleIn]}>
-              <TypeRing pct={pct} size={40} percentSign={false} />
-              <T style={styles.closeLabel}>Zamknij</T>
-              <Icon name="chevron-up" size={16} color={colors.textMuted} />
-            </Animated.View>
-          </View>
+          </Animated.View>
         </Pressable>
         <Animated.View style={[{ position: 'absolute', top: rect.h, width: targetW, alignSelf: 'center', height: targetH - rect.h }, body]}>
           <ScrollView contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: space.md }} showsVerticalScrollIndicator={false}>
@@ -180,6 +197,12 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
           </ScrollView>
         </Animated.View>
       </Animated.View>
+      <Animated.View pointerEvents="none" style={[styles.ringFly, ringMove]}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.bubbleGlass, bubbleGlass]}>
+          <GlassFill {...ISLAND_GLASS} />
+        </Animated.View>
+        <TypeRing pct={pct} size={BUBBLE_RING} />
+      </Animated.View>
     </Modal>
   );
 }
@@ -198,7 +221,9 @@ const styles = StyleSheet.create({
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.12)' },
   island: { position: 'absolute', overflow: 'hidden', ...glassRim },
   islandHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.xl },
-  headSwap: { position: 'absolute', right: 0, top: 0, bottom: 0 },
-  closeLabel: { fontFamily: font.bold, fontSize: 13, letterSpacing: 2, textTransform: 'uppercase', color: colors.text },
+  // Szerokość z treści (bez ucinania) – pozycję liczymy z szerokości zmierzonej w zamkniętej pigułce.
+  titleFly: { position: 'absolute', top: 0, bottom: 0, flexShrink: 0 },
+  ringFly: { position: 'absolute', width: BUBBLE, height: BUBBLE, alignItems: 'center', justifyContent: 'center' },
+  bubbleGlass: { borderRadius: BUBBLE / 2, overflow: 'hidden', ...glassRim },
   divider: { height: 1, backgroundColor: 'rgba(255,214,228,0.14)', marginVertical: space.xs, marginHorizontal: space.sm },
 });
