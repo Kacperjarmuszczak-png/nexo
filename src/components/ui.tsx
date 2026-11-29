@@ -2,8 +2,7 @@ import { type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type TextInputProps, type ViewStyle, type StyleProp } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
-import { usePathname } from 'expo-router';
-import { GlowBackground, isAccountCreation } from './GlowBackground';
+import { GlowBackground } from './GlowBackground';
 import { HeaderPill, type IslandAction, type IslandPerson } from './HeaderPill';
 import { bottomOffset, tabBarSpace } from './TabBar';
 export { Chip } from './ui-chip';
@@ -39,7 +38,6 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   bleed?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const pathname = usePathname();
   const pal = usePalette();
   const headerTop = insets.top + space.sm;
   const contentTop = header ? headerSpace(insets.top) : insets.top + space.lg;
@@ -47,7 +45,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   const bottom = tabBar ? tabBarSpace(insets.bottom) : 0;
   return (
     <View style={{ flex: 1, backgroundColor: pal.bgTop }}>
-      <GlowBackground logo={isAccountCreation(pathname)} />
+      <GlowBackground />
       {bleed ? (
         <View style={StyleSheet.absoluteFill}>{children}</View>
       ) : scroll ? (
