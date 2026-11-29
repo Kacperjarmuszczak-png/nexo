@@ -1,4 +1,4 @@
-import { Link, useRouter } from 'expo-router';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '../components/Button';
@@ -13,7 +13,6 @@ import { colors, space } from '../theme/tokens';
 /** Nabór testerów – publiczny formularz, bez zakładania konta. */
 export default function Testers() {
   useOwnManifest('testy', 'Nexo Testy');
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [platform, setPlatform] = useState<TesterPlatform | null>(null);
@@ -26,7 +25,6 @@ export default function Testers() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const ready = email.includes('@') && platform && device.trim().length > 0 && adult && consent;
 
   const send = async () => {
@@ -45,7 +43,7 @@ export default function Testers() {
 
   if (done) {
     return (
-      <Screen header="Testy" menu={false} footer={<><Button title="Gotowe" onPress={back} /><Footer /></>}>
+      <Screen header="Testy" menu={false} footer={<Footer />}>
         <T variant="title" accessibilityRole="header">Jesteś na liście.</T>
         <T variant="muted">Gdy ruszy kolejna tura testów, wyślemy zaproszenie na {email.trim().toLowerCase()}. Bez spamu – tylko wiadomości o testach.</T>
         <T variant="small">Chcesz się wypisać? Odpisz na dowolną wiadomość od nas, a usuniemy adres.</T>
@@ -57,7 +55,8 @@ export default function Testers() {
     <Screen
       header="Testy"
       menu={false}
-      footer={<><Button title="Zapisz mnie" loading={busy} disabled={!ready} onPress={send} /><Button title="Wróć" variant="ghost" onPress={back} /></>}
+      // Nabór to osobna strona: bez menu i bez przycisku powrotu do aplikacji (zamknięte testy).
+      footer={<><Button title="Zapisz mnie" loading={busy} disabled={!ready} onPress={send} /><Footer /></>}
     >
       <T variant="title" accessibilityRole="header">Zostań testerem.</T>
       <T variant="muted">Przed startem (1 kwietnia 2027) szukamy osób 18–35, które sprawdzą Nexo na swoim telefonie i powiedzą szczerze, co działa, a co nie.</T>
