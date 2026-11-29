@@ -115,10 +115,41 @@ export default function Admin() {
       {tab === 'moderacja' ? <ModerationList items={moderation} run={run} /> : null}
       {tab === 'problemy' ? <FeedbackList items={feedback} run={run} /> : null}
       {tab === 'testerzy' ? <TesterList items={testers} run={run} /> : null}
+      {!api.demo ? <WipeAccounts run={run} /> : null}
       {!api.demo ? <Button title="Zablokuj panel na tym urządzeniu" variant="ghost" onPress={lock} /> : null}
       <Button title="Wróć" variant="ghost" onPress={back} />
       <Footer />
     </Screen>
+  );
+}
+
+const WIPE_TEXT = 'USUŃ WSZYSTKIE KONTA';
+
+/** Strefa niebezpieczna: usunięcie wszystkich kont (np. po testach). Trzeba przepisać zdanie i potwierdzić. */
+function WipeAccounts({ run }: { run: Run }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [done, setDone] = useState<number | null>(null);
+  if (!open) return <Button title="Usuń wszystkie konta…" variant="danger" onPress={() => { setOpen(true); setDone(null); }} />;
+  const wipe = () => {
+    const ok = Platform.OS !== 'web' || globalThis.confirm?.('Na pewno usunąć WSZYSTKIE konta? Tego nie da się cofnąć.');
+    if (!ok) return;
+    run(async () => {
+      setDone(await api.admin.deleteAllAccounts(text.trim()));
+      setText('');
+    });
+  };
+  return (
+    <GlassCard style={{ gap: space.sm, borderColor: colors.danger, borderWidth: 1 }}>
+      <T variant="label" style={{ color: colors.danger }}>Strefa niebezpieczna</T>
+      <T variant="small">Usuwa wszystkie konta: profile, zdjęcia, iskry, wiadomości i sprawy moderacji. Zapisy testerów i zgłoszenia problemów zostają. Tego nie da się cofnąć.</T>
+      {done !== null ? <T style={{ color: colors.success }}>{`Usunięto kont: ${done}.`}</T> : null}
+      <Field label={`Przepisz: ${WIPE_TEXT}`} value={text} onChangeText={setText} autoCapitalize="characters" autoCorrect={false} />
+      <Row style={{ gap: space.sm }}>
+        <Button style={{ flex: 1 }} variant="secondary" title="Anuluj" onPress={() => { setOpen(false); setText(''); }} />
+        <Button style={{ flex: 1 }} variant="danger" title="Usuń konta" disabled={text.trim() !== WIPE_TEXT} onPress={wipe} />
+      </Row>
+    </GlassCard>
   );
 }
 

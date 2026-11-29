@@ -240,6 +240,23 @@ describe('zgłoszenia, testerzy, panel', () => {
     expect(fb[0]).toMatchObject({ kind: 'blad', contactEmail: 'a@b.pl', fromUser: false, status: 'nowe' });
   });
 
+  it('usunięcie wszystkich kont: tylko z hasłem i zdaniem potwierdzającym; testerzy i zgłoszenia zostają', async () => {
+    const a = await register('Ania', 'kobieta', ['mezczyzna']);
+    await register('Bartek', 'mezczyzna', ['kobieta']);
+    const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
+    await call('POST', '/api/zdjecie', { token: a.token, raw: jpeg.buffer });
+    await call('POST', '/api/testy', { body: { email: 't@t.pl', platform: 'ios', consent: true } });
+    await call('POST', '/api/zgloszenie', { token: a.token, body: { kind: 'blad', message: 'coś nie działa' } });
+    expect((await call('POST', '/api/panel/usun-wszystkie-konta', { admin: 'haslo-panelu', body: { confirm: 'tak' } })).data.blad).toBe('NEXO_CONFIRM_REQUIRED');
+    expect((await call('POST', '/api/panel/usun-wszystkie-konta', { admin: 'zle', body: { confirm: 'USUŃ WSZYSTKIE KONTA' } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    expect((await call('POST', '/api/panel/usun-wszystkie-konta', { admin: 'haslo-panelu', body: { confirm: 'USUŃ WSZYSTKIE KONTA' } })).data.deleted).toBe(2);
+    expect((await call('GET', '/api/panel/statystyki', { admin: 'haslo-panelu' })).data).toMatchObject({ konta: 0, aktywne: 0 });
+    expect((await call('GET', '/api/ja', { token: a.token })).status).toBe(401);
+    expect((env.ZDJECIA as ReturnType<typeof fakeR2>).files.size).toBe(0);
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data).toHaveLength(1);
+    expect((await call('GET', '/api/panel/problemy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ fromUser: false });
+  });
+
   it('5 błędnych haseł panelu = blokada', async () => {
     for (let i = 0; i < 5; i++) await call('GET', '/api/panel/sprawdz', { admin: 'zle', ip: '7.7.7.7' });
     expect((await call('GET', '/api/panel/sprawdz', { admin: 'haslo-panelu', ip: '7.7.7.7' })).data.blad).toBe('NEXO_LIMIT');

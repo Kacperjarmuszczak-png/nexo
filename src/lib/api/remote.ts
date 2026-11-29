@@ -249,6 +249,9 @@ export const remoteApi: NexoApi = {
     async stats() {
       return admin<AdminStats>('GET', 'statystyki');
     },
+    async deleteAllAccounts(confirm) {
+      return (await admin<{ deleted: number }>('POST', 'usun-wszystkie-konta', { confirm })).deleted;
+    },
     async listModeration() {
       return admin<ModerationItem[]>('GET', 'moderacja');
     },

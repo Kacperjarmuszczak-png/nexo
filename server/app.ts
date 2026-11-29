@@ -869,6 +869,24 @@ route('POST', '/api/panel/testerzy', async (ctx) => {
   return json({ ok: true });
 });
 
+// Usunięcie WSZYSTKICH kont (np. po testach przed startem). Zostają zapisy testerów i zgłoszenia problemów.
+export const WIPE_CONFIRM = 'USUŃ WSZYSTKIE KONTA';
+route('POST', '/api/panel/usun-wszystkie-konta', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  if ((await body<{ confirm?: string }>(ctx.request)).confirm !== WIPE_CONFIRM) fail('NEXO_CONFIRM_REQUIRED');
+  const { results } = await db.prepare('SELECT photo_key FROM profiles WHERE photo_key IS NOT NULL').all<{ photo_key: string }>();
+  if (ctx.env.ZDJECIA) for (let i = 0; i < results.length; i += 500) await ctx.env.ZDJECIA.delete(results.slice(i, i + 500).map((r) => r.photo_key)).catch(() => undefined);
+  const count = (await db.prepare('SELECT COUNT(*) AS n FROM profiles').first<{ n: number }>())?.n ?? 0;
+  await db.batch([
+    ...['sessions', 'profile_private', 'sensitive_attributes', 'consents', 'quiz_responses', 'training_swipes', 'preference_models',
+      'suggestions', 'decisions', 'match_rules', 'messages', 'matches', 'blocks', 'reports', 'moderation_queue', 'push_tokens', 'profiles']
+      .map((tbl) => db.prepare(`DELETE FROM ${tbl}`)),
+    db.prepare('UPDATE feedback SET user_id = NULL'),
+  ]);
+  return json({ deleted: count });
+});
+
 // Statystyki do panelu (bez danych osobowych).
 route('GET', '/api/panel/statystyki', async (ctx) => {
   await requireAdmin(ctx);

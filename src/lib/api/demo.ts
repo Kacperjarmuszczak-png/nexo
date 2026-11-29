@@ -524,6 +524,9 @@ const rawDemoApi: NexoApi = {
       return true;
     },
     async unlock() {},
+    async deleteAllAccounts() {
+      return 0;
+    },
     async lock() {},
     async stats() {
       return { konta: 1, aktywne: s.me.status === 'active' ? 1 : 0, iskry: s.sparks.size, wiadomosci: [...s.messages.values()].reduce((n, m) => n + m.length, 0), usuniete: 0 };

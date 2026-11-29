@@ -121,6 +121,8 @@ export interface AdminApi {
   /** Zapomnienie hasła panelu na tym urządzeniu. */
   lock(): Promise<void>;
   stats(): Promise<AdminStats | null>;
+  /** Usuwa wszystkie konta (profile, zdjęcia, iskry, wiadomości). Zapisy testerów i zgłoszenia zostają. */
+  deleteAllAccounts(confirm: string): Promise<number>;
   listModeration(): Promise<ModerationItem[]>;
   resolveModeration(id: number, decision: 'cleared' | 'banned', notes: string, flagReporter: boolean): Promise<void>;
   listFeedback(): Promise<FeedbackItem[]>;
