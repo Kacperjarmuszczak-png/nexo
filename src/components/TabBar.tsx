@@ -127,10 +127,8 @@ export function TabBar() {
     transform: [{ translateX: x.value }, { scaleX: 1 + drag.value * 0.14 }, { scaleY: 1 + drag.value * 0.2 }],
     // Aktywna kapsułka: przejrzysta soczewka z jasną krawędzią; przy przeciąganiu jeszcze jaśniejsza krawędź.
     backgroundColor: `rgba(255,255,255,${0.12 - drag.value * 0.08})`,
-    borderTopColor: `rgba(255,255,255,${0.5 + drag.value * 0.35})`,
-    borderBottomColor: `rgba(255,255,255,${0.32 + drag.value * 0.4})`,
-    borderLeftColor: `rgba(255,255,255,${0.26 + drag.value * 0.4})`,
-    borderRightColor: `rgba(255,255,255,${0.26 + drag.value * 0.4})`,
+    // Jednolita ramka dookoła; przy przeciąganiu jaśniejsza.
+    borderColor: `rgba(255,255,255,${0.34 + drag.value * 0.4})`,
   }));
 
   return (

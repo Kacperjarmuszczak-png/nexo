@@ -35,13 +35,13 @@ function webBlur(px: number) {
   return { backdropFilter: filter, WebkitBackdropFilter: filter } as unknown as ViewStyle;
 }
 
-/** Ramka szkła: jaśniejsza u góry (światło), ciemniejsza po bokach, lekkie odbicie na dole. */
+/** Przezroczystość jednolitej ramki szkła (ta sama dookoła – góra, dół i boki). */
+export const RIM_ALPHA = 0.34;
+
+/** Ramka szkła: jeden jednolity, jasny kolor dookoła. */
 export const glassRim = {
   borderWidth: 1,
-  borderTopColor: 'rgba(255,255,255,0.55)',
-  borderLeftColor: 'rgba(255,255,255,0.28)',
-  borderRightColor: 'rgba(255,255,255,0.28)',
-  borderBottomColor: 'rgba(255,255,255,0.38)',
+  borderColor: `rgba(255,255,255,${RIM_ALPHA})`,
 } as const;
 
 /** Szklany element w stylu iOS 26: przezroczysty, rozmyty, z połyskiem i jasną krawędzią. */

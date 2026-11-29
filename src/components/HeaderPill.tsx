@@ -9,7 +9,7 @@ import { describeType } from '../lib/matching';
 import { useSession } from '../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { IconRow } from './bits';
-import { GlassCard, GlassFill, glassRim } from './GlassCard';
+import { GlassCard, GlassFill, RIM_ALPHA } from './GlassCard';
 import { Icon } from './Icon';
 import { T } from './Text';
 import { TypeRing } from './TypeRing';
@@ -131,6 +131,11 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
   // Dwie fazy: 1) pigułka zlewa się z bańką w jedną kapsułę (prawa krawędź dochodzi do bańki, szkło
   // bańki rozpływa się w tym samym czasie – bez nachodzenia warstw), 2) kapsuła rośnie w wyspę.
   const groupW = rect.w + BUBBLE_GAP + BUBBLE;
+  // Ramka: znika na początku zlewania, wraca po jego końcu.
+  const rimAt = (k: number) => {
+    'worklet';
+    return k < MERGE ? interpolate(k, [0, MERGE * 0.25], [1, 0], Extrapolation.CLAMP) : interpolate(k, [MERGE, MERGE * 1.8], [0, 1], Extrapolation.CLAMP);
+  };
   const island = useAnimatedStyle(() => {
     const k = p.value;
     const merge = Math.min(Math.max(k / MERGE, 0), 1);
@@ -143,6 +148,9 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
       width: w,
       height: rect.h + (targetH - rect.h) * g,
       borderRadius: rect.h / 2 + (PANEL_RADIUS - rect.h / 2) * Math.min(g, 1),
+      // Gdy pigułka i bańka nachodzą na siebie – bez ramek (zlewają się jak krople); ramka wraca,
+      // gdy kształt jest już jeden.
+      borderColor: `rgba(255,255,255,${RIM_ALPHA * rimAt(k)})`,
     };
   });
   const backdrop = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
@@ -172,6 +180,7 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
     const m = interpolate(p.value, [0, MERGE], [0, 1], Extrapolation.CLAMP);
     return {
       opacity: interpolate(p.value, [MERGE * 0.45, MERGE], [1, 0], Extrapolation.CLAMP),
+      borderColor: `rgba(255,255,255,${RIM_ALPHA * interpolate(p.value, [0, MERGE * 0.25], [1, 0], Extrapolation.CLAMP)})`,
       transform: [{ translateX: -(BUBBLE_GAP + 10) * m }, { scaleX: 1 + 0.28 * m }, { scaleY: 1 - 0.08 * m }],
     };
   });
@@ -240,12 +249,12 @@ const styles = StyleSheet.create({
   section: { fontFamily: font.semibold, fontSize: 16, color: colors.text, opacity: 0.88 },
   // Bardzo lekkie, neutralne przyciemnienie – strona pod wyspą zostaje widoczna.
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.12)' },
-  island: { position: 'absolute', overflow: 'hidden', ...glassRim },
+  island: { position: 'absolute', overflow: 'hidden', borderWidth: 1 },
   islandHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.xl },
   // Szerokość z treści (bez ucinania) – pozycję liczymy z szerokości zmierzonej w zamkniętej pigułce.
   titleFly: { position: 'absolute', top: 0, bottom: 0, flexShrink: 0 },
   pressed: { transform: [{ scale: 0.96 }] },
   ringFly: { position: 'absolute', width: BUBBLE, height: BUBBLE, alignItems: 'center', justifyContent: 'center' },
-  bubbleGlass: { borderRadius: BUBBLE / 2, overflow: 'hidden', ...glassRim },
+  bubbleGlass: { borderRadius: BUBBLE / 2, overflow: 'hidden', borderWidth: 1 },
   divider: { height: 1, backgroundColor: 'rgba(255,214,228,0.14)', marginVertical: space.xs, marginHorizontal: space.sm },
 });
