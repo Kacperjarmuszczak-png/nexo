@@ -72,8 +72,11 @@ async function admin<T>(method: string, path: string, data?: unknown): Promise<T
 export const remoteApi: NexoApi = {
   demo: false,
 
-  async createAccount() {
-    const r = await post<{ code: string; token: string }>('/api/konto/nowe');
+  async registrationOpen() {
+    return (await get<{ open: boolean }>('/api/rejestracja')).open;
+  },
+  async createAccount(invite) {
+    const r = await post<{ code: string; token: string }>('/api/konto/nowe', { invite });
     await setToken(r.token);
     return r.code;
   },
@@ -251,6 +254,12 @@ export const remoteApi: NexoApi = {
     },
     async stats() {
       return admin<AdminStats>('GET', 'statystyki');
+    },
+    async setRegistrationOpen(open) {
+      await admin('POST', 'rejestracja', { open });
+    },
+    async createInvite(testerId) {
+      return (await admin<{ code: string }>('POST', 'zaproszenie', { testerId })).code;
     },
     async deleteAllAccounts(confirm) {
       return (await admin<{ deleted: number }>('POST', 'usun-wszystkie-konta', { confirm })).deleted;
