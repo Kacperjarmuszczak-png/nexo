@@ -33,7 +33,7 @@ export function OfflineScreen() {
           <NexoByeLogo size={140} />
         </View>
         <T accessibilityRole="header" style={styles.title}>Do zobaczenia!</T>
-        <T variant="muted" style={styles.text}>{'Nexo jest teraz wyłączone przez programistę.\nSzykujemy start 💗'}</T>
+        <T variant="muted" style={styles.text}>{'Nexo jest wyłączone przez twórcę aplikacji do czasu startu dla testerów. To nie awaria – po prostu przygotowujemy się do premiery 💗'}</T>
         <View style={styles.dates}>
           {LAUNCH_DATES.map((d) => (
             <View key={d.date} style={styles.date}>
