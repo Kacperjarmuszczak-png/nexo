@@ -54,11 +54,6 @@ export interface Spark {
   score: number | null;
   /** Kto zaproponował „Znaleźliśmy się” (null = nikt). */
   foundRequestBy: string | null;
-  /**
-   * Forma, w jakiej piszemy o drugiej osobie („powiedział/powiedziała”). Prawdziwe konta: brak – płci
-   * nie pokazujemy innym (polityka prywatności), wtedy forma neutralna.
-   */
-  form?: 'm' | 'f' | null;
 }
 
 export interface Message {

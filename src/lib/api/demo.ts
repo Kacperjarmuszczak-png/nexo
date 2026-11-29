@@ -361,12 +361,7 @@ const rawDemoApi: NexoApi = {
 
   async listSparks() {
     await wait(100);
-    // Demo: osoby są fikcyjne, więc formę („powiedział/powiedziała”) bierzemy z ich płci.
-    const formOf = (id: string) => {
-      const g = byId.get(id)?.person.gender;
-      return g === 'mezczyzna' ? 'm' : g === 'kobieta' ? 'f' : null;
-    };
-    return [...s.sparks.values()].filter((x) => x.status !== 'closed').map((x) => ({ ...x, form: formOf(x.otherId) }));
+    return [...s.sparks.values()].filter((x) => x.status !== 'closed');
   },
   async setRules(matchId, rules) {
     await wait();
