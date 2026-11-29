@@ -136,16 +136,20 @@ async function loadPool(ctx: Ctx): Promise<PoolEntry[]> {
 }
 
 async function excludedIds(db: D1Database, uid: string): Promise<Set<string>> {
-  const { results } = await db.prepare(
-    `SELECT target_id AS id FROM decisions WHERE actor_id = ?1
-     UNION SELECT actor_id FROM decisions WHERE target_id = ?1 AND decision = 'reject'
-     UNION SELECT blocked_id FROM blocks WHERE blocker_id = ?1
-     UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1
-     UNION SELECT reported_id FROM reports WHERE reporter_id = ?1
-     UNION SELECT reporter_id FROM reports WHERE reported_id = ?1 AND reporter_id IS NOT NULL
-     UNION SELECT CASE WHEN user_a = ?1 THEN user_b ELSE user_a END FROM matches WHERE user_a = ?1 OR user_b = ?1`,
-  ).bind(uid).all<{ id: string }>();
-  return new Set(results.map((r) => r.id));
+  // Osobne zapytania: Cloudflare D1 nie przyjmuje długich łańcuchów UNION („too many terms in compound SELECT”).
+  const queries = [
+    'SELECT target_id AS id FROM decisions WHERE actor_id = ?',
+    "SELECT actor_id AS id FROM decisions WHERE target_id = ? AND decision = 'reject'",
+    'SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?',
+    'SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?',
+    'SELECT reported_id AS id FROM reports WHERE reporter_id = ?',
+    'SELECT reporter_id AS id FROM reports WHERE reported_id = ? AND reporter_id IS NOT NULL',
+  ];
+  const out = new Set<string>();
+  for (const q of queries) for (const r of (await db.prepare(q).bind(uid).all<{ id: string }>()).results) out.add(r.id);
+  const { results } = await db.prepare('SELECT user_a, user_b FROM matches WHERE user_a = ? OR user_b = ?').bind(uid, uid).all<{ user_a: string; user_b: string }>();
+  for (const m of results) out.add(m.user_a === uid ? m.user_b : m.user_a);
+  return out;
 }
 
 /** Model z treningu (profile przykładowe) i z decyzji o prawdziwych osobach. */

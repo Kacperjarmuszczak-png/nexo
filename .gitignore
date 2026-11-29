@@ -46,3 +46,4 @@ supabase/functions/.env
 supabase/.temp/
 supabase/.branches/
 dist-demo/
+.wrangler/
