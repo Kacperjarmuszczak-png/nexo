@@ -41,7 +41,7 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
           disabled={!enabled}
           onPress={openMenu}
         >
-          <GlassCard padded={false} intensity={45} tint="rgba(70,28,44,0.32)" style={styles.pill}>
+          <GlassCard padded={false} blur={30} tint="rgba(150,120,130,0.16)" style={styles.pill}>
             <T style={styles.brand}>Nexo</T>
             <View style={styles.right}>
               <T style={styles.section} numberOfLines={1}>{title}</T>
@@ -113,7 +113,7 @@ function MenuIsland({ rect, title, onClosed }: { rect: Rect; title: string; onCl
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="Zamknij menu" />
       </Animated.View>
       <Animated.View style={[styles.island, island]}>
-        <GlassFill intensity={80} tint="rgba(22,10,16,0.42)" />
+        <GlassFill blur={34} tint="rgba(40,24,30,0.42)" />
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h }]}>
           <T style={styles.brand}>Nexo</T>
           <View>

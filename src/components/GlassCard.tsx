@@ -1,16 +1,21 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, View, type ViewProps } from 'react-native';
+import { Platform, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
 import { radius, space } from '../theme/tokens';
 
 /**
  * Warstwy „płynnego szkła” w stylu iOS 26 do włożenia w dowolny kontener z overflow: hidden:
  * rozmycie tła z podbitym nasyceniem, połysk wpadający od góry i delikatne odbicie przy dolnej krawędzi.
  */
-export function GlassFill({ intensity = 40, tint = 'rgba(20,10,14,0.22)' }: { intensity?: number; tint?: string }) {
+export function GlassFill({ intensity = 40, tint = 'rgba(20,10,14,0.22)', blur }: { intensity?: number; tint?: string; blur?: number }) {
   return (
     <>
-      <BlurView intensity={intensity} tint="dark" style={StyleSheet.absoluteFill} />
+      {Platform.OS === 'web' && blur ? (
+        // Na webie BlurView rozmywa najwyżej o 20 px – mocniejsze rozmycie (jak w pasku iOS 26) wprost w CSS.
+        <View style={[StyleSheet.absoluteFill, webBlur(blur)]} />
+      ) : (
+        <BlurView intensity={blur ? Math.min(100, blur * 5) : intensity} tint="dark" style={StyleSheet.absoluteFill} />
+      )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
       <LinearGradient
         pointerEvents="none"
@@ -20,6 +25,11 @@ export function GlassFill({ intensity = 40, tint = 'rgba(20,10,14,0.22)' }: { in
       />
     </>
   );
+}
+
+function webBlur(px: number) {
+  const filter = `blur(${px}px) saturate(170%) brightness(1.08)`;
+  return { backdropFilter: filter, WebkitBackdropFilter: filter } as unknown as ViewStyle;
 }
 
 /** Ramka szkła: jaśniejsza u góry (światło), ciemniejsza po bokach, lekkie odbicie na dole. */
@@ -32,10 +42,10 @@ export const glassRim = {
 } as const;
 
 /** Szklany element w stylu iOS 26: przezroczysty, rozmyty, z połyskiem i jasną krawędzią. */
-export function GlassCard({ style, children, padded = true, intensity, tint, ...rest }: ViewProps & { padded?: boolean; intensity?: number; tint?: string }) {
+export function GlassCard({ style, children, padded = true, intensity, tint, blur, ...rest }: ViewProps & { padded?: boolean; intensity?: number; tint?: string; blur?: number }) {
   return (
     <View {...rest} style={[styles.card, padded && styles.padded, style]}>
-      <GlassFill intensity={intensity} tint={tint} />
+      <GlassFill intensity={intensity} tint={tint} blur={blur} />
       {children}
     </View>
   );
