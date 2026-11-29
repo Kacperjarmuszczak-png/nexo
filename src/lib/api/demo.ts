@@ -330,7 +330,13 @@ const rawDemoApi: NexoApi = {
     return pendingOf('daily');
   },
   async getCard(userId) {
-    return s.suggestions.get(userId)?.card ?? null;
+    const known = s.suggestions.get(userId)?.card;
+    if (known) return known;
+    // Profil przykładowy (np. z czatu) – karta liczona na bieżąco, nawet gdy nie czeka w propozycjach.
+    const p = byId.get(userId);
+    if (!p || !isSample(userId)) return null;
+    const [r] = rankCandidates({ ...mePerson(), seeking: [...GENDERS], minAge: 18, maxAge: 99 }, myModel(), [p], {});
+    return r ? { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags } : null;
   },
   async decide(userId, decision) {
     await wait();

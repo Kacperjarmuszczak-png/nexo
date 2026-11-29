@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { usePathname } from 'expo-router';
 import { GlowBackground, isAccountCreation } from './GlowBackground';
-import { HeaderPill } from './HeaderPill';
+import { HeaderPill, type IslandAction, type IslandPerson } from './HeaderPill';
 import { bottomOffset, tabBarSpace } from './TabBar';
 export { Chip } from './ui-chip';
 import { T } from './Text';
@@ -28,8 +28,10 @@ export function headerSpace(insetTop: number): number {
  * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
  * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
-export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false }: {
+export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions }: {
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
+  /** Rozmowa: zdjęcie osoby w bańce wyspy i akcje rozmowy w otwartej wyspie. */
+  person?: IslandPerson; actions?: IslandAction[];
   /** Treść na cały ekran (np. zdjęcie karty) – bez marginesów; kapsułka i pasek leżą na niej. */
   bleed?: boolean;
 }) {
@@ -58,7 +60,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
       {footer ? <View style={[styles.footer, { paddingBottom: (tabBar ? space.md + bottom : nearBottom) }]}>{footer}</View> : null}
       {header ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
-          <HeaderPill title={header} menu={menu} />
+          <HeaderPill title={header} menu={menu} person={person} actions={actions} />
         </View>
       ) : null}
     </View>

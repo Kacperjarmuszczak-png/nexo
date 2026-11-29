@@ -27,7 +27,7 @@ const ruleChips = (r: ConversationRules) => [
   r.video ? 'Wideo od razu' : 'Wideo później',
 ];
 
-/** 8. Iskra – para ustala zasady rozmowy (tempo, zdjęcia, wideo), potem czat. */
+/** 8. Czat – para ustala zasady rozmowy (tempo, zdjęcia, wideo), potem rozmowa. Opcje rozmowy są w wyspie. */
 export default function SparkScreen() {
   const { matchId } = useLocalSearchParams<{ matchId: string }>();
   const router = useRouter();
@@ -144,7 +144,20 @@ export default function SparkScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bgTop }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen header="Czat" scroll={false} style={{ paddingTop: 0 }} footer={<><ErrorText>{error}</ErrorText>{input}</>}>
+      <Screen
+        header={spark?.name ?? 'Czat'}
+        scroll={false}
+        style={{ paddingTop: 0 }}
+        footer={<><ErrorText>{error}</ErrorText>{input}</>}
+        // Wyspa w czacie: imię w pigułce, zdjęcie w bańce, opcje rozmowy po otwarciu.
+        person={spark ? { seed: spark.otherId, photoUrl: spark.photoUrl, hue: spark.hue } : undefined}
+        actions={spark ? [
+          { icon: 'person', title: `Profil: ${spark.name}`, subtitle: spark.score != null ? `Zdjęcia, opis i podobieństwo ${spark.score}%` : 'Zdjęcia, opis i podobieństwo', onPress: () => router.push({ pathname: '/similarity/[userId]', params: { userId: spark.otherId } }) },
+          { icon: 'shield', title: 'Zasady rozmowy', subtitle: spark.rules ? ruleChips(spark.rules).join(' · ') : 'Tempo, zdjęcia, wideo', onPress: () => setEditing(true) },
+          { icon: 'heart', title: spark.foundRequestBy === me?.id ? 'Cofnij „Znaleźliśmy się”' : 'Znaleźliśmy się', subtitle: 'Zakończcie i usuńcie konta razem', onPress: foundEachOther },
+          { icon: 'x', title: 'Zgłoś lub zablokuj', subtitle: 'Natychmiast i bezpiecznie', onPress: () => setMenu(true) },
+        ] : undefined}
+      >
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md, paddingTop: headerSpace(insets.top) }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           <View style={{ alignItems: 'center', gap: space.sm }}>
             {/* Gdy rozmowa trwa, nagłówek jest mniejszy – więcej miejsca na wiadomości. */}
@@ -200,11 +213,6 @@ export default function SparkScreen() {
             );
           }) : null}
 
-          {active ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Opcje rozmowy: zgłoś, zablokuj, znaleźliśmy się" onPress={() => setMenu(true)} style={{ alignSelf: 'center', minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: space.lg }}>
-              <T variant="small">Opcje rozmowy ⋯</T>
-            </Pressable>
-          ) : null}
         </ScrollView>
       </Screen>
 

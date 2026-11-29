@@ -10,7 +10,8 @@ import { useSession } from '../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { IconRow } from './bits';
 import { GlassCard, GlassFill, RIM_ALPHA } from './GlassCard';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
+import { Portrait } from './Portrait';
 import { T } from './Text';
 import { TypeRing } from './TypeRing';
 import { Wordmark } from './Wordmark';
@@ -19,6 +20,11 @@ import { Chip } from './ui-chip';
 export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Czaty' | 'Czat' | 'Ty' | 'Granice i zgoda' | 'Ustawienia';
 
 /** Pozycja pigułki na ekranie – punkt startowy animacji „wyspy”. */
+/** Osoba, z którą rozmawiasz – w czacie jej zdjęcie zastępuje w bańce pierścień typu. */
+export interface IslandPerson { seed: string; photoUrl: string | null; hue: number }
+/** Akcja w otwartej wyspie (np. opcje rozmowy). */
+export interface IslandAction { icon: IconName; title: string; subtitle?: string; onPress: () => void }
+
 /** Pozycja pigułki (bez bańki) i szerokość napisu z nazwą widoku – punkt startowy animacji. */
 interface Rect { x: number; y: number; w: number; h: number; titleW: number }
 
@@ -27,7 +33,7 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  * (sprężyście rośnie z miejsca pigułki, zawartość pojawia się chwilę później): przełączanie widoków,
  * postęp poznawania typu, granice i zgoda, ustawienia. Zamknięcie zwija panel z powrotem do pigułki.
  */
-export function HeaderPill({ title, menu = true }: { title: string; menu?: boolean }) {
+export function HeaderPill({ title, menu = true, person, actions }: { title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[] }) {
   const { me } = useSession();
   const [rect, setRect] = useState<Rect | null>(null);
   const ref = useRef<React.ComponentRef<typeof View>>(null);
@@ -65,14 +71,14 @@ export function HeaderPill({ title, menu = true }: { title: string; menu?: boole
         </Pressable>
         </View>
         {enabled ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu} style={({ pressed }) => (pressed ? styles.pressed : null)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={person ? `Opcje rozmowy: ${title}` : `Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu} style={({ pressed }) => (pressed ? styles.pressed : null)}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
-              <TypeRing pct={pct} size={BUBBLE_RING} />
+              {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
             </GlassCard>
           </Pressable>
         ) : null}
       </View>
-      {enabled && rect ? <MenuIsland rect={rect} title={title} pct={pct} onClosed={() => setRect(null)} /> : null}
+      {enabled && rect ? <MenuIsland rect={rect} title={title} pct={pct} person={person} actions={actions} onClosed={() => setRect(null)} /> : null}
     </View>
   );
 }
@@ -103,11 +109,16 @@ const ON_GLASS = 'rgba(255,255,255,0.86)';
 /** Otwieranie: sprężyste, z lekkim przestrzeleniem (jak Dynamic Island). Zamykanie: szybkie, bez przestrzelenia. */
 // Wolno, żeby było widać zlewanie się i sprężynowanie (otwieranie ok. 0,8 s). Tłumienie przeliczone
 // tak, by charakter ruchu został ten sam (to samo przestrzelenie).
+/** Zdjęcie osoby w kółku (bańka wyspy w czacie). */
+function Avatar({ person, size }: { person: IslandPerson; size: number }) {
+  return <Portrait uri={person.photoUrl} hue={person.hue} seed={person.seed} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+}
+
 const OPEN = { damping: 10, stiffness: 71.4, mass: 1.1 };
 const CLOSE = { damping: 17.4, stiffness: 127.3, mass: 0.9, overshootClamping: true };
 const PANEL_RADIUS = 30;
 
-function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string; pct: number; onClosed: () => void }) {
+function MenuIsland({ rect, title, pct, person, actions, onClosed }: { rect: Rect; title: string; pct: number; person?: IslandPerson; actions?: IslandAction[]; onClosed: () => void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
@@ -127,6 +138,11 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
     p.value = withSpring(1, OPEN);
   }, [p]);
 
+  // Akcja z wyspy: wyspa się zwija, a akcja rusza od razu.
+  const act = (a: IslandAction) => {
+    close();
+    a.onPress();
+  };
   const close = (after?: Href) => {
     closing.value = 1;
     if (after) router.push(after);
@@ -220,6 +236,16 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
         <Animated.View style={[{ position: 'absolute', top: rect.h, width: targetW, alignSelf: 'center', height: targetH - rect.h }, body]}>
           <ScrollView contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: space.md }} showsVerticalScrollIndicator={false}>
             <View onLayout={(e) => setBodyH(e.nativeEvent.layout.height + space.md)} style={{ gap: space.xs }}>
+              {actions ? (
+                <>
+                  {actions.map((a) => (
+                    <IconRow key={a.title} subtitleColor={ON_GLASS} icon={a.icon} title={a.title} subtitle={a.subtitle} onPress={() => act(a)} />
+                  ))}
+                  <View style={styles.divider} />
+                  <IconRow subtitleColor={ON_GLASS} icon="chat" title="Wszystkie czaty" subtitle="Wróć do listy rozmów" onPress={() => close('/sparks')} />
+                </>
+              ) : (
+                <>
               <IconRow subtitleColor={ON_GLASS} icon="card" title="Odkrywaj" subtitle="Osoby, które mają podobnie" active={title === 'Odkrywaj'} onPress={() => close('/discover')} />
               <IconRow subtitleColor={ON_GLASS} icon="list" title="Oczekujące" subtitle="Do zatwierdzenia" badge={pending || undefined} active={title === 'Oczekujące'} onPress={() => close('/pending')} />
               <IconRow subtitleColor={ON_GLASS} icon="star" title="Podobieństwo" subtitle="Wyniki z Waszych dopasowań" active={title === 'Podobieństwo'} onPress={() => close('/results')} />
@@ -237,6 +263,8 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
               <View style={styles.divider} />
               <IconRow subtitleColor={ON_GLASS} icon="shield" title="Granice i zgoda" subtitle="Zasady rozmowy" active={title === 'Granice i zgoda'} onPress={() => close('/menu/boundaries')} />
               <IconRow subtitleColor={ON_GLASS} icon="settings" title="Ustawienia" subtitle="Konto i powiadomienia" active={title === 'Ustawienia'} onPress={() => close('/menu/settings')} />
+                </>
+              )}
             </View>
           </ScrollView>
         </Animated.View>
@@ -245,7 +273,7 @@ function MenuIsland({ rect, title, pct, onClosed }: { rect: Rect; title: string;
         <Animated.View style={[StyleSheet.absoluteFill, styles.bubbleGlass, bubbleGlass]}>
           <GlassFill {...CLOSED_GLASS} />
         </Animated.View>
-        <TypeRing pct={pct} size={BUBBLE_RING} />
+        {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
       </Animated.View>
     </Modal>
   );
