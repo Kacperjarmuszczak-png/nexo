@@ -67,4 +67,20 @@ describe('pamięć wersji demo', () => {
     expect(names.length).toBeGreaterThan(0);
     expect(new Set(names)).toEqual(new Set(['Szymon']));
   });
+
+  test('Szymon jest proponowany dalej po każdym wyborze, a iskry nie powstają', async () => {
+    const api = loadDemo();
+    await api.verifyCode('ola@przyklad.pl', '123456');
+    await api.submitAgeAndConsents({ birthdate: '1998-05-12', specialCategory: true, ageDeclaration: true });
+    await api.saveProfile({ displayName: 'Ola', bio: '', city: '', gender: 'kobieta', seeking: ['mezczyzna'], minAge: 18, maxAge: 35 });
+    await api.saveQuiz([2, 2, 2, 2, 2, 2, 2, 2, 2, 2], ['kawa']);
+    await api.markHowItWorksSeen();
+    for (const decision of ['approve', 'reject', 'approve'] as const) {
+      const [card] = await api.getDiscover();
+      expect(card?.name).toBe('Szymon');
+      expect((await api.decide(card.id, decision)).matchId).toBeNull();
+    }
+    expect((await api.getDiscover())[0]?.name).toBe('Szymon');
+    expect(await api.listSparks()).toEqual([]);
+  });
 });

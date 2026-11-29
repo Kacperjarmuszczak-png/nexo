@@ -45,7 +45,8 @@ const PEOPLE: DemoPerson[] = TRAINING_PROFILES.filter((p) => SAMPLE_IDS.has(p.id
   city: p.city,
   hue: p.hue,
   name: p.name,
-  approvesBack: true,
+  // Profil przykładowy nie odwzajemnia wyboru – w demo nie powstają iskry, karta jest tylko do wyboru.
+  approvesBack: false,
 }));
 
 const byId = new Map(PEOPLE.map((p) => [p.person.id, p]));
@@ -128,8 +129,12 @@ function restore() {
     });
     // Zapis sprzed usunięcia treningu: konto na kroku „training” kończy rejestrację.
     if (s.me.onboardingStep === 'training') s.me = { ...s.me, status: 'active', onboardingStep: 'done' };
-    // Zostawiamy tylko propozycje osób, które nadal istnieją w demo.
-    s.suggestions = new Map([...s.suggestions].filter(([id]) => byId.has(id)));
+    // Bez iskier w demo: usuwamy wszystkie dotychczasowe iskry i rozmowy.
+    s.sparks = new Map();
+    s.messages = new Map();
+    s.myRules = new Map();
+    // Zostawiamy tylko propozycje osób, które nadal istnieją w demo; profil przykładowy – tylko w Odkrywaj.
+    s.suggestions = new Map([...s.suggestions].filter(([id, x]) => byId.has(id) && !(x.kind === 'daily' && SAMPLE_IDS.has(id.replace(/^demo-/, '')))));
   } catch {
     // uszkodzony zapis – zaczynamy od nowa
   }
@@ -167,7 +172,11 @@ function ensureActive() {
 }
 
 function rank(kind: 'daily' | 'discover', limit: number, minScore = 0): Card[] {
-  const excluded = new Set<string>([...s.decisions.keys(), ...s.blocked, ...s.suggestions.keys()]);
+  // Profil przykładowy nie jest wykluczany po decyzji – Nexo proponuje go dalej.
+  const decided = [...s.decisions.keys()].filter((id) => !SAMPLE_IDS.has(id.replace(/^demo-/, '')));
+  // Profil przykładowy pokazujemy tylko w Odkrywaj (do wyboru), nie w Oczekujących.
+  const samples = kind === 'daily' ? PEOPLE.filter((p) => SAMPLE_IDS.has(p.person.id.replace(/^demo-/, ''))).map((p) => p.person.id) : [];
+  const excluded = new Set<string>([...decided, ...samples, ...s.blocked, ...s.suggestions.keys()]);
   const ranked = rankCandidates(mePerson(), myModel(), PEOPLE, { excluded, limit, minScore });
   const cards = ranked.map((r) => {
     const p = byId.get(r.id)!;
@@ -304,6 +313,8 @@ const rawDemoApi: NexoApi = {
     if (!sug) fail('NEXO_NOT_SUGGESTED');
     s.decisions.set(userId, decision);
     sug!.status = decision === 'approve' ? 'approved' : 'rejected';
+    // Profil przykładowy wraca do propozycji – Nexo proponuje go dalej (decyzja zostaje w nauce typu).
+    if (SAMPLE_IDS.has(userId.replace(/^demo-/, ''))) s.suggestions.delete(userId);
     const p = byId.get(userId)!;
     if (decision === 'approve' && p.approvesBack) {
       const matchId = `match-${userId}`;

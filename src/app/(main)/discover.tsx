@@ -24,6 +24,7 @@ export default function Discover() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [round, setRound] = useState(0);
   const insets = useSafeAreaInsets();
 
   const load = useCallback(async () => {
@@ -56,13 +57,20 @@ export default function Discover() {
 
   const decide = async (dir: SwipeDirection) => {
     if (!card) return;
-    setSeen((n) => n + 1);
+    const last = seen + 1 >= (cards?.length ?? 0);
+    // Przy ostatniej karcie nie pokazujemy pustego ekranu – od razu pobieramy kolejne propozycje
+    // (osoba może wrócić, np. jedyny profil przykładowy). Licznik rund odświeża kartę (od 1. zdjęcia).
+    if (!last) setSeen((n) => n + 1);
     try {
       const { matchId } = await api.decide(card.id, dir === 'right' ? 'approve' : 'reject');
       if (matchId) setToast(`Iskra! ${card.name} też Cię wybiera. Zajrzyj do rozmów.`);
       void refresh();
     } catch (e) {
       setError(toNexoError(e).message);
+    }
+    if (last) {
+      setRound((r) => r + 1);
+      await load();
     }
   };
 
@@ -103,7 +111,7 @@ export default function Discover() {
           const top = c === card;
           return (
             <View
-              key={c.id}
+              key={`${c.id}:${round}`}
               style={StyleSheet.absoluteFill}
               pointerEvents={top ? 'auto' : 'none'}
               importantForAccessibility={top ? 'auto' : 'no-hide-descendants'}
