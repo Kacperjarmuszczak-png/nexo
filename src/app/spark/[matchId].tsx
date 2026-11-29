@@ -136,7 +136,12 @@ export default function SparkScreen() {
         numberOfLines={1}
         onSubmitEditing={send}
         style={{ flex: 1, minHeight: MIN_TOUCH, height: inputHeight, maxHeight: 112, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingVertical: 10, fontFamily: font.regular, fontSize: 16, lineHeight: 22 }}
-        onContentSizeChange={(e) => setInputHeight(Math.min(112, Math.max(MIN_TOUCH, Math.ceil(e.nativeEvent.contentSize.height) + 2)))}
+        onContentSizeChange={(e) => {
+          // Tolerancja kilku pikseli: na webie (Safari) wysokość treści zaokrągla się w górę, a każda zmiana
+          // wysokości pola zmieniała ją znowu – nieskończona pętla aktualizacji (React #185). Nowa linia to ok. 22 px.
+          const next = Math.min(112, Math.max(MIN_TOUCH, Math.ceil(e.nativeEvent.contentSize.height) + 2));
+          setInputHeight((h) => (Math.abs(next - h) <= 4 ? h : next));
+        }}
       />
       {text.trim() ? <RoundButton icon="send" label="Wyślij" variant="accent" size={MIN_TOUCH} onPress={send} /> : null}
     </View>
