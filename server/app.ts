@@ -329,7 +329,7 @@ route('POST', '/api/konto/nowe', async (ctx) => {
   if (inviteId !== null) {
     await db.batch([
       db.prepare('UPDATE invites SET used_at = ? WHERE id = ?').bind(t, inviteId),
-      db.prepare("UPDATE tester_signups SET status = 'aktywny' WHERE id = (SELECT tester_id FROM invites WHERE id = ?)").bind(inviteId),
+      db.prepare("UPDATE testers SET status = 'aktywny' WHERE id = (SELECT tester_id FROM invites WHERE id = ?)").bind(inviteId),
     ]);
   }
   return json({ code, token: await newSession(ctx, id) });
@@ -831,19 +831,19 @@ route('POST', '/api/zgloszenie', async (ctx) => {
 route('POST', '/api/testy', async (ctx) => {
   const db = ctx.env.DB;
   const ip = clientIp(ctx.request);
-  const b = await body<{ email?: string; name?: string; platform?: string; device?: string; city?: string; motivation?: string; consent?: boolean }>(ctx.request);
+  const b = await body<{ name?: string; platform?: string; device?: string; city?: string; motivation?: string; consent?: boolean }>(ctx.request);
   if (!b.consent) fail('NEXO_CONSENT_REQUIRED');
-  const email = String(b.email ?? '').trim().toLowerCase();
-  if (!EMAIL_RE.test(email) || email.length > 200) fail('NEXO_INVALID_EMAIL');
+  const name = String(b.name ?? '').trim().slice(0, 60);
+  if (!name) fail('NEXO_NAME_REQUIRED');
   if (!['ios', 'android', 'web'].includes(String(b.platform))) fail('NEXO_INVALID_PLATFORM');
   // model telefonu (iPhone / Android) albo nazwa przeglądarki – wymagane
   if (!String(b.device ?? '').trim()) fail('NEXO_DEVICE_REQUIRED');
-  if (await tooMany(db, ip, 'testy', 10, 3600, ctx.now)) fail('NEXO_SIGNUP_LIMIT', 429);
+  // bez e-maila nie wykryjemy powtórek – chroni limit zapisów z jednego adresu
+  if (await tooMany(db, ip, 'testy', 5, 3600, ctx.now)) fail('NEXO_SIGNUP_LIMIT', 429);
   await recordAttempt(db, ip, 'testy', ctx.now);
   const s = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n) || null;
-  // ponowny zapis tym samym adresem nic nie zmienia i nie zdradza, że adres już jest
-  await db.prepare('INSERT INTO tester_signups (email, name, platform, device, city, motivation, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING')
-    .bind(email, s(b.name, 60), b.platform, s(b.device, 80), s(b.city, 60), s(b.motivation, 1000), ctx.now.toISOString()).run();
+  await db.prepare('INSERT INTO testers (name, platform, device, city, motivation, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(name, b.platform, s(b.device, 80), s(b.city, 60), s(b.motivation, 1000), ctx.now.toISOString()).run();
   return json({ ok: true });
 });
 
@@ -922,9 +922,9 @@ route('GET', '/api/panel/testerzy', async (ctx) => {
   await requireAdmin(ctx);
   const { results } = await ctx.env.DB.prepare(`SELECT t.*, (SELECT COUNT(*) FROM invites i WHERE i.tester_id = t.id) AS invites,
        (SELECT COUNT(*) FROM invites i WHERE i.tester_id = t.id AND i.used_at IS NOT NULL) AS joined
-     FROM tester_signups t ORDER BY t.created_at DESC LIMIT 2000`).all<Record<string, string | number | null>>();
+     FROM testers t ORDER BY t.created_at DESC LIMIT 2000`).all<Record<string, string | number | null>>();
   return json(results.map((r) => ({
-    id: r.id, email: r.email, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
+    id: r.id, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
     status: r.status, notes: r.admin_notes, createdAt: r.created_at, invited: Number(r.invites) > 0, joined: Number(r.joined) > 0,
   })));
 });
@@ -932,7 +932,7 @@ route('POST', '/api/panel/testerzy', async (ctx) => {
   await requireAdmin(ctx);
   const b = await body<{ id?: number; status?: string; notes?: string }>(ctx.request);
   if (!['nowy', 'zaproszony', 'aktywny', 'odrzucony'].includes(String(b.status))) fail('NEXO_INVALID_STATUS');
-  const r = await ctx.env.DB.prepare('UPDATE tester_signups SET status = ?, admin_notes = ? WHERE id = ?').bind(b.status, String(b.notes ?? '').trim().slice(0, 2000) || null, Number(b.id)).run();
+  const r = await ctx.env.DB.prepare('UPDATE testers SET status = ?, admin_notes = ? WHERE id = ?').bind(b.status, String(b.notes ?? '').trim().slice(0, 2000) || null, Number(b.id)).run();
   if (!r.meta?.changes) fail('NEXO_NOT_FOUND');
   return json({ ok: true });
 });
@@ -966,10 +966,10 @@ route('POST', '/api/panel/zaproszenie', async (ctx) => {
   await requireAdmin(ctx);
   const db = ctx.env.DB;
   const { testerId } = await body<{ testerId?: number }>(ctx.request);
-  const tester = testerId ? await db.prepare('SELECT id FROM tester_signups WHERE id = ?').bind(Number(testerId)).first<{ id: number }>() : null;
+  const tester = testerId ? await db.prepare('SELECT id FROM testers WHERE id = ?').bind(Number(testerId)).first<{ id: number }>() : null;
   const code = newInviteCode();
   await db.prepare('INSERT INTO invites (code_hash, tester_id, created_at) VALUES (?, ?, ?)').bind(await hmac(ctx.env.CODE_PEPPER, `z:${code}`), tester?.id ?? null, ctx.now.toISOString()).run();
-  if (tester) await db.prepare("UPDATE tester_signups SET status = 'zaproszony' WHERE id = ? AND status = 'nowy'").bind(tester.id).run();
+  if (tester) await db.prepare("UPDATE testers SET status = 'zaproszony' WHERE id = ? AND status = 'nowy'").bind(tester.id).run();
   return json({ code });
 });
 

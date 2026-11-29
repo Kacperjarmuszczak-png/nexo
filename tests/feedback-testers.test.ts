@@ -24,19 +24,20 @@ describe('zgłoszenia i testerzy (demo)', () => {
     await expect(api.submitFeedback({ kind: 'inne', message: ' a ', contactEmail: '', platform: '', appVersion: '' })).rejects.toMatchObject({ code: 'NEXO_FEEDBACK_EMPTY' });
   });
 
-  it('zapis testera: bez duplikatów, wymaga zgody i poprawnego e-maila', async () => {
+  it('zapis testera: bez e-maila, wymaga imienia, urządzenia i zgody', async () => {
     const api = loadDemo();
     const base = { name: 'Ala', platform: 'ios' as const, device: 'iPhone 13', city: '', motivation: '', consent: true };
     const before = (await api.admin.listTesters()).length;
-    await api.signupTester({ ...base, email: 'Nowa@Example.com' });
-    await api.signupTester({ ...base, email: 'nowa@example.com', platform: 'android' });
+    await api.signupTester(base);
     const list = await api.admin.listTesters();
     expect(list).toHaveLength(before + 1);
-    expect(list[0]).toMatchObject({ email: 'nowa@example.com', platform: 'ios', status: 'nowy' });
-    await expect(api.signupTester({ ...base, email: 'zly' })).rejects.toMatchObject({ code: 'NEXO_INVALID_EMAIL' });
-    await expect(api.signupTester({ ...base, email: 'a@b.pl', consent: false })).rejects.toMatchObject({ code: 'NEXO_CONSENT_REQUIRED' });
-    await expect(api.signupTester({ ...base, email: 'c@d.pl', device: ' ' })).rejects.toMatchObject({ code: 'NEXO_DEVICE_REQUIRED' });
+    expect(list[0]).toMatchObject({ name: 'Ala', platform: 'ios', device: 'iPhone 13', status: 'nowy' });
+    expect(list[0]).not.toHaveProperty('email');
+    await expect(api.signupTester({ ...base, name: '  ' })).rejects.toMatchObject({ code: 'NEXO_NAME_REQUIRED' });
+    await expect(api.signupTester({ ...base, consent: false })).rejects.toMatchObject({ code: 'NEXO_CONSENT_REQUIRED' });
+    await expect(api.signupTester({ ...base, device: ' ' })).rejects.toMatchObject({ code: 'NEXO_DEVICE_REQUIRED' });
   });
+
 
   it('rozpatrzona sprawa moderacji nie może być rozpatrzona drugi raz', async () => {
     const api = loadDemo();
@@ -49,8 +50,9 @@ describe('zgłoszenia i testerzy (demo)', () => {
 
 describe('pomocnicze', () => {
   it('CSV escapuje cudzysłowy i przecinki', () => {
-    const csv = testersCsv([{ email: 'a@b.pl', name: 'Ala "A", B', platform: 'ios', device: null, city: 'Łódź', status: 'nowy', createdAt: '2026-11-29T10:00:00Z' }]);
-    expect(csv.split('\n')[1]).toBe('"a@b.pl","Ala ""A"", B","ios","","Łódź","nowy","2026-11-29"');
+    const csv = testersCsv([{ name: 'Ala "A", B', platform: 'ios', device: null, city: 'Łódź', status: 'nowy', createdAt: '2026-11-29T10:00:00Z' }]);
+    expect(csv.split('\n')[0]).toBe('imie,platforma,urzadzenie,miasto,status,zapis');
+    expect(csv.split('\n')[1]).toBe('"Ala ""A"", B","ios","","Łódź","nowy","2026-11-29"');
   });
   it('czas względny', () => {
     const now = Date.parse('2026-11-29T12:00:00Z');

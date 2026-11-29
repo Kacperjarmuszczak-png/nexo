@@ -256,7 +256,7 @@ describe('zamknięte testy: konto tylko z zaproszeniem', () => {
     expect((await call('GET', '/api/rejestracja')).data).toEqual({ open: false });
     expect((await call('POST', '/api/konto/nowe')).data.blad).toBe('NEXO_INVITE_REQUIRED');
     expect((await call('POST', '/api/konto/nowe', { body: { invite: 'ZAPR-AAAA-BBBB' } })).data.blad).toBe('NEXO_INVITE_INVALID');
-    await call('POST', '/api/testy', { body: { email: 'ala@nexo.pl', device: 'iPhone 13', name: 'Ala', platform: 'ios', consent: true } });
+    await call('POST', '/api/testy', { body: { device: 'iPhone 13', name: 'Ala', platform: 'ios', consent: true } });
     const [tester] = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
     expect((await call('POST', '/api/panel/zaproszenie', { admin: 'zle', body: { testerId: tester.id } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
     const { code } = (await call('POST', '/api/panel/zaproszenie', { admin: 'haslo-panelu', body: { testerId: tester.id } })).data;
@@ -279,15 +279,16 @@ describe('zgłoszenia, testerzy, panel', () => {
   it('formularze bez logowania i panel na hasło', async () => {
     expect((await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: 'Nie działa', contactEmail: 'A@B.pl' } })).status).toBe(200);
     expect((await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: ' a ' } })).data.blad).toBe('NEXO_FEEDBACK_EMPTY');
-    await call('POST', '/api/testy', { body: { email: 'Tester@Nexo.pl', device: 'iPhone 13', platform: 'android', name: 'Ala', consent: true } });
-    await call('POST', '/api/testy', { body: { email: 'tester@nexo.pl', device: 'iPhone 13', platform: 'ios', consent: true } });
-    expect((await call('POST', '/api/testy', { body: { email: 'zly', device: 'iPhone 13', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_INVALID_EMAIL');
-    expect((await call('POST', '/api/testy', { body: { email: 'a@b.pl', device: 'iPhone 13', platform: 'ios', consent: false } })).data.blad).toBe('NEXO_CONSENT_REQUIRED');
-    expect((await call('POST', '/api/testy', { body: { email: 'b@b.pl', device: '  ', platform: 'web', consent: true } })).data.blad).toBe('NEXO_DEVICE_REQUIRED');
+    // e-mail nie jest już zbierany – nawet jeśli ktoś go wyśle, nie zapisujemy go
+    expect((await call('POST', '/api/testy', { body: { name: ' Ala ', email: 'nie@zapisuj.pl', device: 'Pixel', platform: 'android', consent: true } })).status).toBe(200);
+    expect((await call('POST', '/api/testy', { body: { name: '', device: 'iPhone 13', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_NAME_REQUIRED');
+    expect((await call('POST', '/api/testy', { body: { name: 'Ola', device: 'iPhone 13', platform: 'ios', consent: false } })).data.blad).toBe('NEXO_CONSENT_REQUIRED');
+    expect((await call('POST', '/api/testy', { body: { name: 'Ola', device: '  ', platform: 'web', consent: true } })).data.blad).toBe('NEXO_DEVICE_REQUIRED');
     expect((await call('GET', '/api/panel/testerzy', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
     const testers = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
     expect(testers).toHaveLength(1);
-    expect(testers[0]).toMatchObject({ email: 'tester@nexo.pl', platform: 'android', status: 'nowy' });
+    expect(testers[0]).toMatchObject({ name: 'Ala', platform: 'android', device: 'Pixel', status: 'nowy' });
+    expect(JSON.stringify(testers)).not.toContain('zapisuj');
     await call('POST', '/api/panel/testerzy', { admin: 'haslo-panelu', body: { id: testers[0].id, status: 'zaproszony', notes: 'link wysłany' } });
     expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'zaproszony', notes: 'link wysłany' });
     const fb = (await call('GET', '/api/panel/problemy', { admin: 'haslo-panelu' })).data;
@@ -299,7 +300,7 @@ describe('zgłoszenia, testerzy, panel', () => {
     await register('Bartek', 'mezczyzna', ['kobieta']);
     const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
     await call('POST', '/api/zdjecie', { token: a.token, raw: jpeg.buffer });
-    await call('POST', '/api/testy', { body: { email: 't@t.pl', device: 'iPhone 13', platform: 'ios', consent: true } });
+    await call('POST', '/api/testy', { body: { name: 'Tester', device: 'iPhone 13', platform: 'ios', consent: true } });
     await call('POST', '/api/zgloszenie', { token: a.token, body: { kind: 'blad', message: 'coś nie działa' } });
     expect((await call('POST', '/api/panel/usun-wszystkie-konta', { admin: 'haslo-panelu', body: { confirm: 'tak' } })).data.blad).toBe('NEXO_CONFIRM_REQUIRED');
     expect((await call('POST', '/api/panel/usun-wszystkie-konta', { admin: 'zle', body: { confirm: 'USUŃ WSZYSTKIE KONTA' } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
@@ -309,6 +310,18 @@ describe('zgłoszenia, testerzy, panel', () => {
     expect((env.ZDJECIA as ReturnType<typeof fakeR2>).files.size).toBe(0);
     expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data).toHaveLength(1);
     expect((await call('GET', '/api/panel/problemy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ fromUser: false });
+  });
+
+  it('stare zapisy testerów: przeniesione bez e-maili (te same numery), stara tabela usunięta', async () => {
+    resetSchemaFlag();
+    env.DB = fakeD1();
+    await env.DB.prepare(`CREATE TABLE tester_signups (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT, platform TEXT NOT NULL,
+      device TEXT, city TEXT, motivation TEXT, status TEXT NOT NULL DEFAULT 'nowy', admin_notes TEXT, created_at TEXT NOT NULL)`).run();
+    await env.DB.prepare("INSERT INTO tester_signups (id, email, name, platform, status, created_at) VALUES (7, 'a@b.pl', 'Ala', 'ios', 'zaproszony', '2026-11-29'), (8, 'c@d.pl', NULL, 'web', 'nowy', '2026-11-29')").run();
+    const list = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
+    expect(list.map((t: { id: number; name: string }) => [t.id, t.name]).sort()).toEqual([[7, 'Ala'], [8, '(bez imienia)']]);
+    expect(JSON.stringify(list)).not.toContain('@');
+    expect(await env.DB.prepare("SELECT name FROM sqlite_master WHERE name = 'tester_signups'").first()).toBeNull();
   });
 
   it('5 błędnych haseł panelu = blokada', async () => {

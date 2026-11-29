@@ -334,7 +334,7 @@ function InviteBox({ email, name, code }: { email: string | null; name: string |
         {email ? <Button style={{ flex: 1 }} title="Wyślij mail" onPress={() => Linking.openURL(`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`)} /> : null}
         <Button style={{ flex: 1 }} variant="secondary" title="Kopiuj" onPress={() => copy(body)} />
       </Row>
-      <Meta>Kod jest jednorazowy. Mail otworzy się w Twojej poczcie – sprawdź i wyślij.</Meta>
+      <Meta>Kod jest jednorazowy. „Kopiuj” kopiuje gotową wiadomość z kodem i linkiem – wyślij ją testerowi (np. Messengerem).</Meta>
     </View>
   );
 }
@@ -401,15 +401,15 @@ function TesterCard({ item, run }: { item: TesterSignup; run: Run }) {
   return (
     <GlassCard style={{ gap: space.sm }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T style={{ fontFamily: font.semibold, flexShrink: 1 }} selectable>{item.email}</T>
+        <T style={{ fontFamily: font.semibold, flexShrink: 1 }} selectable>{item.name}</T>
         <Badge label={PLATFORM_LABEL[item.platform] ?? item.platform} tone="accent" />
       </Row>
-      <Meta>{[item.name, item.device, item.city, timeAgo(item.createdAt)].filter(Boolean).join(' · ')}</Meta>
+      <Meta>{[item.device, item.city, timeAgo(item.createdAt)].filter(Boolean).join(' · ')}</Meta>
       {item.motivation ? <T variant="muted">„{item.motivation}”</T> : null}
-      {item.joined || item.invited ? <Row>{item.joined ? <Badge label="Ma konto" tone="success" /> : <Badge label="Zaproszenie wysłane" tone="accent" />}</Row> : null}
-      {code ? <InviteBox email={item.email} name={item.name} code={code} /> : (
+      {item.joined || item.invited ? <Row>{item.joined ? <Badge label="Ma konto" tone="success" /> : <Badge label="Ma kod zaproszenia" tone="accent" />}</Row> : null}
+      {code ? <InviteBox email={null} name={item.name} code={code} /> : (
         <Button
-          title={item.invited ? 'Nowy kod zaproszenia' : 'Zaproś (kod + e-mail)'}
+          title={item.invited ? 'Nowy kod zaproszenia' : 'Zaproś (kod do wysłania)'}
           variant={item.invited ? 'secondary' : 'primary'}
           onPress={() => run(async () => setCode(await api.admin.createInvite(item.id)))}
         />

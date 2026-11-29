@@ -22,7 +22,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (szyfrowanie płci i tego, kogo ktoś szuka – RODO art. 9), `ADMIN_KEY` (hasło panelu). Zmiana `CODE_PEPPER`
   unieważnia wszystkie kody kont, zmiana `ATTR_KEY` – zaszyfrowane dane. Nie zmieniać po starcie.
 - **Zamknięte testy (29.11.2026):** rejestracja domyślnie tylko z kodem zaproszenia `ZAPR-XXXX-XXXX` (tabela `invites`, HMAC,
-  jednorazowy). Panel → Testerzy: przełącznik „Rejestracja” i „Zaproś” (kod + gotowy mail z własnej poczty przez `mailto:`).
+  jednorazowy). Panel → Testerzy: przełącznik „Rejestracja” i „Zaproś” (kod + gotowa wiadomość do skopiowania). Nabór bez e-maila (tabela `testers`).
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
   na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.
