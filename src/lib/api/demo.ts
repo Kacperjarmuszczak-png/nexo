@@ -102,10 +102,10 @@ function sampleFeedback(): FeedbackItem[] {
 }
 function sampleTesters(): TesterSignup[] {
   return [
-    { id: 4, email: 'marta.test@example.com', name: 'Marta', platform: 'ios', device: 'iPhone 15', city: 'Kraków', motivation: 'Chcę pomóc, sama szukam kogoś na spokojnie.', status: 'nowy', notes: null, createdAt: ago(1) },
-    { id: 3, email: 'piotr.test@example.com', name: 'Piotr', platform: 'android', device: 'Pixel 8', city: 'Gdańsk', motivation: null, status: 'nowy', notes: null, createdAt: ago(5) },
-    { id: 2, email: 'zuza.test@example.com', name: 'Zuza', platform: 'android', device: 'Samsung S23', city: 'Warszawa', motivation: 'Testuję aplikacje zawodowo.', status: 'zaproszony', notes: 'Link wysłany.', createdAt: ago(30) },
-    { id: 1, email: 'adam.test@example.com', name: 'Adam', platform: 'web', device: null, city: 'Poznań', motivation: null, status: 'aktywny', notes: null, createdAt: ago(80) },
+    { id: 4, name: 'Marta', platform: 'ios', device: 'iPhone 15', city: 'Kraków', motivation: 'Chcę pomóc, sama szukam kogoś na spokojnie.', status: 'nowy', notes: null, createdAt: ago(1) },
+    { id: 3, name: 'Piotr', platform: 'android', device: 'Pixel 8', city: 'Gdańsk', motivation: null, status: 'nowy', notes: null, createdAt: ago(5) },
+    { id: 2, name: 'Zuza', platform: 'android', device: 'Samsung S23', city: 'Warszawa', motivation: 'Testuję aplikacje zawodowo.', status: 'zaproszony', notes: 'Link wysłany.', createdAt: ago(30) },
+    { id: 1, name: 'Adam', platform: 'web', device: null, city: 'Poznań', motivation: null, status: 'aktywny', notes: null, createdAt: ago(80) },
   ];
 }
 function sampleModeration(): ModerationItem[] {
@@ -162,7 +162,7 @@ function restore() {
       email: d.email ?? null, signedIn: !!d.signedIn, me: { ...freshMe(), ...d.me }, swipes: d.swipes ?? [], consents: d.consents ?? [],
       decisions: new Map(d.decisions ?? []), suggestions: new Map(d.suggestions ?? []), sparks: new Map(d.sparks ?? []),
       myRules: new Map(d.myRules ?? []), messages: new Map(d.messages ?? []), blocked: new Set(d.blocked ?? []),
-      feedback: d.feedback ?? sampleFeedback(), testers: d.testers ?? sampleTesters(), moderation: d.moderation ?? sampleModeration(),
+      feedback: d.feedback ?? sampleFeedback(), testers: (d.testers ?? sampleTesters()).map(({ email: _e, ...t }: TesterSignup & { email?: string }) => ({ ...t, name: t.name ?? '(bez imienia)' })), moderation: d.moderation ?? sampleModeration(),
     });
     // Zapis sprzed usunięcia treningu: konto na kroku „training” kończy rejestrację.
     if (s.me.onboardingStep === 'training') s.me = { ...s.me, status: 'active', onboardingStep: 'done' };
@@ -516,12 +516,11 @@ const rawDemoApi: NexoApi = {
   async signupTester(x) {
     await wait();
     if (!x.consent) fail('NEXO_CONSENT_REQUIRED');
-    const email = x.email.trim().toLowerCase();
-    if (!EMAIL_RE.test(email)) fail('NEXO_INVALID_EMAIL');
-    if (s.testers.some((t) => t.email === email)) return;
+    const name = x.name.trim().slice(0, 60);
+    if (!name) fail('NEXO_NAME_REQUIRED');
     const id = Math.max(0, ...s.testers.map((t) => t.id)) + 1;
     s.testers.unshift({
-      id, email, name: x.name.trim() || null, platform: x.platform, device: x.device.trim() || null, city: x.city.trim() || null,
+      id, name, platform: x.platform, device: x.device.trim() || null, city: x.city.trim() || null,
       motivation: x.motivation.trim() || null, status: 'nowy', notes: null, createdAt: now(),
     });
   },

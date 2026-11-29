@@ -346,10 +346,10 @@ function TesterCard({ item, run }: { item: TesterSignup; run: Run }) {
   return (
     <GlassCard style={{ gap: space.sm }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T style={{ fontFamily: font.semibold, flexShrink: 1 }} selectable>{item.email}</T>
+        <T style={{ fontFamily: font.semibold, flexShrink: 1 }} selectable>{item.name}</T>
         <Badge label={PLATFORM_LABEL[item.platform] ?? item.platform} tone="accent" />
       </Row>
-      <Meta>{[item.name, item.device, item.city, timeAgo(item.createdAt)].filter(Boolean).join(' · ')}</Meta>
+      <Meta>{[item.device, item.city, timeAgo(item.createdAt)].filter(Boolean).join(' · ')}</Meta>
       {item.motivation ? <T variant="muted">„{item.motivation}”</T> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {TESTER_STATUSES.map((s) => (

@@ -14,7 +14,6 @@ import { colors, space } from '../theme/tokens';
 export default function Testers() {
   useOwnManifest('testy', 'Nexo Testy');
   const router = useRouter();
-  const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [platform, setPlatform] = useState<TesterPlatform | null>(null);
   const [device, setDevice] = useState('');
@@ -27,14 +26,14 @@ export default function Testers() {
   const [done, setDone] = useState(false);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  const ready = email.includes('@') && platform && adult && consent;
+  const ready = name.trim().length > 0 && platform && adult && consent;
 
   const send = async () => {
     if (!platform) return;
     setError(null);
     setBusy(true);
     try {
-      await api.signupTester({ email, name, platform, device, city, motivation, consent: consent && adult });
+      await api.signupTester({ name, platform, device, city, motivation, consent: consent && adult });
       setDone(true);
     } catch (e) {
       setError(toNexoError(e).message);
@@ -47,8 +46,7 @@ export default function Testers() {
     return (
       <Screen header="Testy" menu={false} footer={<><Button title="Gotowe" onPress={back} /><Footer /></>}>
         <T variant="title" accessibilityRole="header">Jesteś na liście.</T>
-        <T variant="muted">Gdy ruszy kolejna tura testów, wyślemy zaproszenie na {email.trim().toLowerCase()}. Bez spamu – tylko wiadomości o testach.</T>
-        <T variant="small">Chcesz się wypisać? Odpisz na dowolną wiadomość od nas, a usuniemy adres.</T>
+        <T variant="muted">Dzięki! Informację o kolejnej turze testów znajdziesz tam, gdzie zobaczyłeś/aś ten nabór.</T>
       </Screen>
     );
   }
@@ -62,8 +60,7 @@ export default function Testers() {
       <T variant="title" accessibilityRole="header">Zostań testerem.</T>
       <T variant="muted">Przed startem (1 kwietnia 2027) szukamy osób 18–35, które sprawdzą Nexo na swoim telefonie i powiedzą szczerze, co działa, a co nie.</T>
       <GlassCard style={{ gap: space.md }}>
-        <Field label="E-mail" autoCapitalize="none" keyboardType="email-address" autoComplete="email" maxLength={200} value={email} onChangeText={setEmail} hint="Na ten adres wyślemy zaproszenie (TestFlight / Google Play)." />
-        <Field label="Imię (opcjonalnie)" maxLength={60} value={name} onChangeText={setName} />
+        <Field label="Imię" maxLength={60} value={name} onChangeText={setName} autoComplete="given-name" />
         <T variant="label">Na czym testujesz</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {TESTER_PLATFORMS.map((p) => <Chip key={p.id} small label={p.label} selected={platform === p.id} onPress={() => setPlatform(p.id)} />)}
@@ -74,8 +71,8 @@ export default function Testers() {
       </GlassCard>
       <GlassCard style={{ gap: space.sm }}>
         <Checkbox label="Mam 18–35 lat" checked={adult} onChange={setAdult}><T>Mam 18–35 lat.</T></Checkbox>
-        <Checkbox label="Zgoda na kontakt w sprawie testów" checked={consent} onChange={setConsent}>
-          <T>Zgadzam się, żeby Nexo napisało do mnie w sprawie testów. Zgodę mogę wycofać w każdej chwili. <Link href="/legal/prywatnosc" style={{ color: colors.accent }}>Polityka prywatności</Link></T>
+        <Checkbox label="Zgoda na zapis do testów" checked={consent} onChange={setConsent}>
+          <T>Zgadzam się na zapisanie podanych danych na liście testerów Nexo. Mogę poprosić o ich usunięcie w każdej chwili. <Link href="/legal/prywatnosc" style={{ color: colors.accent }}>Polityka prywatności</Link></T>
         </Checkbox>
       </GlassCard>
       <ErrorText>{error}</ErrorText>
