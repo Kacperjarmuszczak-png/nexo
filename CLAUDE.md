@@ -9,9 +9,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 ## Sposób pracy
 
 - Rozmowa **po polsku**. Komentarze i commity po polsku, w konwencji projektu.
-- **Przed wysłaniem na `master` ZAWSZE pytaj właściciela** (zmiana decyzji 29.11.2026). Gotową i sprawdzoną zmianę
-  (`npx tsc --noEmit`, `npx jest`, wygląd w przeglądarce 393 × 852) commituj na gałąź roboczą, opisz i zapytaj,
-  czy wysłać na `master` – strona przebudowuje się z niego sama w 1–2 minuty.
+- **Wysyłanie na `master` bez pytania** (decyzja właściciela 30.11.2026, zastępuje zasadę z 29.11.2026 „zawsze pytaj”).
+  Gotową i sprawdzoną zmianę (`npx tsc --noEmit`, `npx jest`, wygląd w przeglądarce 393 × 852) od razu commituj i wysyłaj na `master`
+  – strona przebudowuje się z niego sama w 1–2 minuty. Potem krótko opisz, co poszło.
 - Podagenci do lekkiej pracy: tańszy model (ustawione w `.claude/settings.json`).
 
 ## Backend (Cloudflare)
