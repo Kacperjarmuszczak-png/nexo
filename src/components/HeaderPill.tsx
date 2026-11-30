@@ -5,7 +5,7 @@ import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue,
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
-import { describeType } from '../lib/matching';
+import { tasteSummary } from '../lib/matching';
 import { useSession } from '../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { IconRow } from './bits';
@@ -21,7 +21,7 @@ import { BodyPortal } from './portal';
 import { goTo } from '../lib/nav';
 import { Chip } from './ui-chip';
 
-export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Czaty' | 'Czat' | 'Ty' | 'Granice i zgoda' | 'Ustawienia';
+export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Czaty' | 'Czat' | 'Ty' | 'Ustawienia';
 
 /** Pozycja pigułki na ekranie – punkt startowy animacji „wyspy”. */
 /** Osoba, z którą rozmawiasz – w czacie jej zdjęcie zastępuje w bańce pierścień typu. */
@@ -276,7 +276,9 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
     };
   });
 
-  const traits = me?.target ? describeType({ target: me.target, likedTags: me.likedTags }) : [];
+  // Twój typ = to, co zaznaczono w „Twój gust” (pokazujemy kilka pierwszych cech).
+  const taste = tasteSummary(me?.lookPrefs);
+  const traits = taste.slice(0, 6);
 
   return (
     <Overlay onClose={() => close()}>
@@ -333,13 +335,12 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
                     {traits.map((t) => <Chip key={t} label={t} selected={false} small />)}
                   </View>
                 ) : (
-                  <T variant="small" style={{ color: ON_GLASS }}>Wybieraj w Odkrywaj i Oczekujących, a Nexo opisze, kogo szukasz.</T>
+                  <T variant="small" style={{ color: ON_GLASS }}>Zaznacz w „Twój gust”, co Ci się podoba – pojawi się tutaj.</T>
                 )}
               </View>
               <View style={styles.divider} />
-              <IconRow subtitleColor={ON_GLASS} icon="heart" title="Twój gust" subtitle="Wygląd i styl życia" active={title === 'Twój gust'} onPress={() => close('/menu/gust')} />
-              <IconRow subtitleColor={ON_GLASS} icon="shield" title="Granice i zgoda" subtitle="Zasady rozmowy" active={title === 'Granice i zgoda'} onPress={() => close('/menu/boundaries')} />
-              <IconRow subtitleColor={ON_GLASS} icon="settings" title="Ustawienia" subtitle="Konto i powiadomienia" active={title === 'Ustawienia'} onPress={() => close('/menu/settings')} />
+              <IconRow subtitleColor={ON_GLASS} icon="heart" title="Twój gust" subtitle="Kogo szukasz, wygląd i styl życia" active={title === 'Twój gust'} onPress={() => close('/menu/gust')} />
+              <IconRow subtitleColor={ON_GLASS} icon="settings" title="Ustawienia" subtitle="Konto, powiadomienia i zgody" active={title === 'Ustawienia'} onPress={() => close('/menu/settings')} />
                 </>
               )}
             </View>

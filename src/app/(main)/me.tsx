@@ -6,17 +6,18 @@ import { GlassCard } from '../../components/GlassCard';
 import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { Chip, Footer, Row, Screen } from '../../components/ui';
-import { describeType, ageFromBirthdate } from '../../lib/matching';
+import { tasteSummary, ageFromBirthdate } from '../../lib/matching';
 import { useSession } from '../../lib/session';
 import { font, radius, space } from '../../theme/tokens';
 
-/** Zakładka „Ty”: profil, Twój typ, granice i ustawienia. */
+/** Zakładka „Ty”: profil, Twój typ (z gustu), gust i ustawienia. */
 export default function Me() {
   const router = useRouter();
   const { me } = useSession();
   if (!me) return null;
   const pct = Math.round(me.confidence * 100);
-  const traits = me.target ? describeType({ target: me.target, likedTags: me.likedTags }) : [];
+  // Twój typ = to, co zaznaczono w „Twój gust”.
+  const traits = tasteSummary(me.lookPrefs);
   const age = me.birthdate ? ageFromBirthdate(me.birthdate) : null;
   return (
     <Screen header="Ty" tabBar>
@@ -30,17 +31,18 @@ export default function Me() {
       <GlassCard style={{ gap: space.md }}>
         <T variant="label">Twój typ · {pct}% poznany</T>
         <ProgressRow value={pct / 100} label="" />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {traits.map((t) => <Chip key={t} label={t} selected={false} small />)}
-        </View>
+        {traits.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {traits.map((t) => <Chip key={t} label={t} selected={false} small />)}
+          </View>
+        ) : <T variant="small">Zaznacz w „Twój gust”, co Ci się podoba – pojawi się tutaj.</T>}
       </GlassCard>
       <Eyebrow>Twoje miejsce</Eyebrow>
       <View style={{ gap: space.xs }}>
         <IconRow icon="person" title="Edytuj profil" subtitle="Imię, zdjęcie, miasto, kogo szukasz" onPress={() => router.push('/onboarding/profile')} />
-        <IconRow icon="heart" title="Twój gust" subtitle="Wygląd i styl życia: Ty i co Ci się podoba" onPress={() => router.push('/menu/gust')} />
+        <IconRow icon="heart" title="Twój gust" subtitle="Kogo szukasz, wygląd i styl życia" onPress={() => router.push('/menu/gust')} />
         <IconRow icon="star" title="Podobieństwo" subtitle="Wyniki z Waszych dopasowań" onPress={() => goTo('/results', '/me')} />
-        <IconRow icon="shield" title="Granice i zgoda" subtitle="Zasady rozmowy" onPress={() => router.push('/menu/boundaries')} />
-        <IconRow icon="settings" title="Ustawienia" subtitle="Konto i powiadomienia" onPress={() => router.push('/menu/settings')} />
+        <IconRow icon="settings" title="Ustawienia" subtitle="Konto, powiadomienia i zgody" onPress={() => router.push('/menu/settings')} />
       </View>
       <Footer />
     </Screen>

@@ -69,7 +69,7 @@ export const LEGAL_SUMMARIES: Record<'regulamin' | 'prywatnosc' | 'zgoda', { tit
     paragraphs: [
       'Aby dobierać osoby, które szukają właśnie Ciebie, Nexo musi wiedzieć, kim jesteś i kogo szukasz. Te informacje mogą ujawniać Twoją orientację seksualną.',
       'Wyrażasz wyraźną zgodę (art. 9 ust. 2 lit. a RODO) na ich przetwarzanie wyłącznie w celu dopasowania. Dane są szyfrowane, nie trafiają do innych osób ani firm i nie są używane do niczego innego.',
-      'Zgodę możesz wycofać w każdej chwili w Menu → Granice i zgoda. Wtedy usuniemy te dane i wstrzymamy dobieranie osób.',
+      'Zgodę możesz wycofać w każdej chwili w Menu → Ustawienia. Wtedy usuniemy te dane i wstrzymamy dobieranie osób.',
     ],
   },
 };

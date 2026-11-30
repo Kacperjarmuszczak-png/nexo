@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
+import { SeekingCard } from '../../components/SeekingCard';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, Footer, ScoreBar, Screen } from '../../components/ui';
 import { api, toNexoError } from '../../lib/api';
@@ -88,6 +89,7 @@ export default function Gust() {
       footer={<><Button title={saved ? 'Zapisano ✓' : 'Zapisz'} loading={busy || !me} disabled={!me} onPress={save} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/me')} /></>}
     >
       <T variant="title" accessibilityRole="header">Twój gust.</T>
+      <SeekingCard />
       <T variant="muted">Wygląd i styl życia: kim jesteś i co Ci się podoba. Wszystko opcjonalne – pomiń, co chcesz. To nie filtr: osoby pasujące do Twojego gustu dostają wyższy wynik, a na karcie zobaczysz, w czym pasują.</T>
       {/* Gust wlicza się do „Twój typ poznany w X%” (do +45%) – pasek rośnie na bieżąco z każdą odpowiedzią. */}
       <GlassCard style={{ gap: space.sm }}>

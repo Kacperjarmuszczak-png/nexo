@@ -6,7 +6,7 @@
 const KEY = 'nexo-ostatni-ekran';
 const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 /** Tylko ekrany zalogowanej osoby – bez startu, logowania, rejestracji i stron otwieranych z linku. */
-const RESTORABLE = /^\/(discover|pending|sparks|me|results|spark\/[^/]+|similarity\/[^/]+|menu\/(gust|boundaries|settings))$/;
+const RESTORABLE = /^\/(discover|pending|sparks|me|results|spark\/[^/]+|similarity\/[^/]+|menu\/(gust|settings))$/;
 
 export function rememberScreen(path: string) {
   if (!RESTORABLE.test(path)) return;

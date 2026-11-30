@@ -3,6 +3,7 @@ import { backOr } from '../../lib/nav';
 import { useCallback, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import { Button } from '../../components/Button';
+import { ConsentsSection } from '../../components/ConsentsSection';
 import { GlassCard } from '../../components/GlassCard';
 import { ScreenDiagnostics } from '../../components/ScreenDiagnostics';
 import { T } from '../../components/Text';
@@ -97,6 +98,7 @@ export default function Settings() {
         <Button title="Zapisz się do testów" variant="secondary" onPress={() => openOwnApp('/testy', router.push)} />
         {moderator ? <Button title="Panel moderatora" variant="secondary" onPress={() => openOwnApp('/admin', router.push)} /> : null}
       </GlassCard>
+      <ConsentsSection />
       <ErrorText>{error}</ErrorText>
       <Button title="Wyloguj" variant="secondary" onPress={async () => { await api.signOut(); await refresh(); router.replace('/'); }} />
       <Button title="Usuń konto na zawsze" variant="danger" onPress={deleteAccount} />

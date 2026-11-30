@@ -35,7 +35,7 @@ export default function MainLayout() {
   }
   if (me.status === 'paused') {
     return (
-      <Screen header="Konto" menu={false} footer={<><Button title="Uzupełnij profil" onPress={() => router.push('/onboarding/profile')} /><Button title="Granice i zgoda" variant="secondary" onPress={() => router.push('/menu/boundaries')} /></>}>
+      <Screen header="Konto" menu={false} footer={<><Button title="Uzupełnij profil" onPress={() => router.push('/onboarding/profile')} /><Button title="Ustawienia i zgody" variant="secondary" onPress={() => router.push('/menu/settings')} /></>}>
         <T variant="title" accessibilityRole="header">Konto wstrzymane.</T>
         <T variant="muted">Wycofano zgodę potrzebną do dobierania osób. Możesz podać dane ponownie albo usunąć konto.</T>
       </Screen>

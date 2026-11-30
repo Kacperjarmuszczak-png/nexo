@@ -126,3 +126,18 @@ export function combinedConfidence(decisions: number, looks: Looks | undefined, 
   const c = 1 - (1 - Math.min(Math.max(decisions, 0), 1)) * (1 - taste);
   return Math.round(c * 100) / 100;
 }
+
+/**
+ * „Twój typ” w menu i na zakładce „Ty”: to, co zaznaczono w guście (bez „Bez znaczenia”),
+ * np. „Oczy: niebieskie, zielone”.
+ */
+export function tasteSummary(prefs: LookPrefs | undefined): string[] {
+  const out: string[] = [];
+  for (const t of LOOK_TRAITS) {
+    const want = prefs?.[t.id];
+    if (!want?.length || want.length >= t.options.length) continue;
+    const names = t.options.filter((o) => want.includes(o.id)).map((o) => o.label.toLowerCase());
+    out.push(`${t.label}: ${names.join(', ')}`);
+  }
+  return out;
+}
