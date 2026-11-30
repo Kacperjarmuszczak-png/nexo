@@ -10,7 +10,7 @@ import { T } from '../../components/Text';
 import { Chip, ErrorText, ScoreBar, Screen } from '../../components/ui';
 import { bottomOffset } from '../../components/TabBar';
 import { api, peekCard, peekSparkWith, toNexoError, type Card, type Spark } from '../../lib/api';
-import { backOr, openChat } from '../../lib/nav';
+import { backOr } from '../../lib/nav';
 import { colors, font, space } from '../../theme/tokens';
 
 const LABELS = { tempo: 'Tempo', humor: 'Humor', rozmowa: 'Rozmowa', granice: 'Granice' } as const;
@@ -48,7 +48,8 @@ export default function Profile() {
   };
 
   const footer = spark ? (
-    <><Button title="Napisz wiadomość" onPress={() => openChat(spark.matchId)} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/discover')} /></>
+    // Bez „Napisz wiadomość” (prośba właściciela 30.11.2026) – tylko powrót do miejsca, z którego otwarto profil.
+    <Button title="Wróć" variant="ghost" onPress={() => backOr('/discover')} />
   ) : card && !approved ? (
     <><ErrorText>{error}</ErrorText><Button title="Tak – daj iskrę" onPress={approve} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/discover')} /></>
   ) : (
@@ -58,7 +59,7 @@ export default function Profile() {
   // Imię zaczyna się mniej więcej w 40% wysokości – nad nim ostre zdjęcie, niżej rozmyta warstwa z kartami.
   const nameTop = Math.round(height * 0.4);
   const blurTop = nameTop + 40;
-  const footerSpace = 64 + 56 + bottomOffset(insets.bottom) + space.xl;
+  const footerSpace = (spark ? 56 : 64 + 56) + bottomOffset(insets.bottom) + space.xl;
 
   if (card === undefined) {
     // Jeszcze bez danych: od razu zdjęcie (bez napisu „Ładowanie…”), karty pojawią się po chwili.
