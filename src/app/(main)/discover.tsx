@@ -108,6 +108,22 @@ export default function Discover() {
       else if (dy > 40) scheduleOnRN(onVertical, 'down');
     },
   });
+  // Górny brzeg otwartej warstwy z informacjami: przesunięcie w dół wraca do zdjęcia (treść niżej się przewija).
+  const sheetDragY = useSharedValue(0);
+  const sheetPan = usePanGesture({
+    activeOffsetY: [-15, 15],
+    failOffsetX: [-25, 25],
+    onUpdate: (e) => {
+      'worklet';
+      sheetDragY.value = e.translationY;
+    },
+    onDeactivate: () => {
+      'worklet';
+      const dy = sheetDragY.value;
+      sheetDragY.value = 0;
+      if (dy > 40) scheduleOnRN(onVertical, 'down');
+    },
+  });
   // Zdjęcie lekko podjeżdża (jak przewijana strona), a od dołu wjeżdża rozmyta warstwa z informacjami.
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: -open.value * shift * 0.3 }] }));
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - open.value) * (shift + FADE + 40) }] }));
@@ -192,6 +208,9 @@ export default function Discover() {
                     <View style={{ flex: 1, paddingTop: FADE * 0.55 }}>
                       {stage === 2 ? <CardInfo card={c} bottomSpace={infoBottom + space.lg} onClose={() => setStage(0)} /> : null}
                     </View>
+                    <GestureDetector gesture={sheetPan}>
+                      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: FADE * 0.55 }} />
+                    </GestureDetector>
                   </Animated.View>
                 </>
               ) : renderCard(c, top)}

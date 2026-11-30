@@ -114,7 +114,7 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
           </View>
         ) : null}
       </Pressable>
-      {/* Na pełnym ekranie zamiast narożników są szerokie przyciski „Pomiń” / „Iskra” (ActionBar). */}
+      {/* Na pełnym ekranie zamiast narożników są okrągłe przyciski „Nie” / „Tak” (ActionBar). */}
       {fullBleed ? null : (
         <>
           <Animated.View style={[styles.cornerWrap, { left: 0, bottom: cornerBottom }, leftGlow]}>
