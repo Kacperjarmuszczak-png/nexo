@@ -141,6 +141,11 @@ export function withPreview(base: NexoApi): NexoApi {
       if (isPreview(userId)) return { matchId: null };
       return base.decide(userId, decision);
     },
+    // Decyzja o profilu podglądowym nie trafia na serwer, więc i cofnięcie jest tylko lokalne.
+    async undoDecision(userId) {
+      if (isPreview(userId)) return;
+      return base.undoDecision(userId);
+    },
 
     async listSparks() {
       const sparks = await base.listSparks();

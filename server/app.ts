@@ -592,6 +592,25 @@ route('GET', '/api/karta/:id', async (ctx, [id]) => {
   return json((await cardsFor(ctx, results))[0] ?? null);
 });
 
+// Cofnięcie ostatniej decyzji: tylko najnowszej i tylko gdy nie powstała z niej para (iskra).
+// Osoba wraca do propozycji (status „pending”), a model gustu liczy się bez tej decyzji.
+route('POST', '/api/cofnij', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ userId?: string }>(ctx.request);
+  const target = String(b.userId ?? '');
+  const last = await db.prepare('SELECT target_id FROM decisions WHERE actor_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').bind(uid).first<{ target_id: string }>();
+  if (!last || last.target_id !== target) fail('NEXO_UNDO_NONE', 409);
+  const [a, bb] = uid < target ? [uid, target] : [target, uid];
+  if (await db.prepare('SELECT 1 FROM matches WHERE user_a = ? AND user_b = ?').bind(a, bb).first()) fail('NEXO_UNDO_MATCHED', 409);
+  await db.batch([
+    db.prepare('DELETE FROM decisions WHERE actor_id = ? AND target_id = ?').bind(uid, target),
+    db.prepare("UPDATE suggestions SET status = 'pending' WHERE user_id = ? AND candidate_id = ?").bind(uid, target),
+  ]);
+  ctx.waitUntil(recomputeModel(ctx, uid).catch(() => undefined));
+  return json({ ok: true });
+});
+
 route('POST', '/api/decyzja', async (ctx) => {
   const uid = await requireUser(ctx);
   const db = ctx.env.DB;

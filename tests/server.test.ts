@@ -211,6 +211,24 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     expect(card).toMatchObject({ name: 'Kuba', looksMatched: ['Oczy', 'Zarost'] });
   });
 
+  it('cofnięcie ostatniej decyzji: osoba wraca do propozycji; nie po iskrze i nie starszej decyzji', async () => {
+    const a = await register('Ania', 'kobieta', ['mezczyzna']);
+    const b = await register('Bartek', 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    expect((await call('GET', '/api/oczekujace', { token: a.token })).data.map((c: { id: string }) => c.id)).toContain(b.id);
+    await call('GET', '/api/oczekujace', { token: b.token });
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'reject' } });
+    expect((await call('GET', '/api/oczekujace', { token: a.token })).data.map((c: { id: string }) => c.id)).not.toContain(b.id);
+    expect((await call('POST', '/api/cofnij', { token: a.token, body: { userId: b.id } })).status).toBe(200);
+    expect((await call('GET', '/api/oczekujace', { token: a.token })).data.map((c: { id: string }) => c.id)).toContain(b.id);
+    // drugi raz nie ma już czego cofać
+    expect((await call('POST', '/api/cofnij', { token: a.token, body: { userId: b.id } })).data.blad).toBe('NEXO_UNDO_NONE');
+    // po iskrze cofnąć się nie da
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'approve' } });
+    await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } });
+    expect((await call('POST', '/api/cofnij', { token: b.token, body: { userId: a.id } })).data.blad).toBe('NEXO_UNDO_MATCHED');
+  });
+
   it('„Znaleźliśmy się”: obie osoby potwierdzają przejście na Instagram/Messengera, konta zostają', async () => {
     const a = await register('Ania', 'kobieta', ['mezczyzna']);
     const b = await register('Bartek', 'mezczyzna', ['kobieta']);

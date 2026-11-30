@@ -211,6 +211,8 @@ export interface NexoApi {
   getPending(): Promise<Card[]>;
   getCard(userId: string): Promise<Card | null>;
   decide(userId: string, decision: 'approve' | 'reject'): Promise<{ matchId: string | null }>;
+  /** Cofa ostatnią decyzję (tylko najnowszą i tylko bez iskry) – osoba wraca do propozycji. */
+  undoDecision(userId: string): Promise<void>;
 
   listSparks(): Promise<Spark[]>;
   listMessages(matchId: string): Promise<Message[]>;

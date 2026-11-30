@@ -161,6 +161,9 @@ export const remoteApi: NexoApi = {
   async decide(userId, decision) {
     return post<{ matchId: string | null }>('/api/decyzja', { userId, decision });
   },
+  async undoDecision(userId) {
+    await post('/api/cofnij', { userId });
+  },
 
   async listSparks() {
     return (await get<Spark[]>('/api/iskry')).map(withHue);

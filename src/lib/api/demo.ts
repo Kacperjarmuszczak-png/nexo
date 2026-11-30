@@ -192,6 +192,9 @@ function ensureSampleSpark() {
 }
 ensureSampleSpark();
 
+/** Ostatnia decyzja (do cofnięcia) – tylko w pamięci tej sesji. */
+let lastDecided: { id: string; kind: 'daily' | 'discover'; card: Card } | null = null;
+
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
 const fail = (code: string) => { throw toNexoError(new Error(code)); };
@@ -420,6 +423,7 @@ const rawDemoApi: NexoApi = {
     const sug = s.suggestions.get(userId);
     if (!sug) fail('NEXO_NOT_SUGGESTED');
     s.decisions.set(userId, decision);
+    lastDecided = { id: userId, kind: sug!.kind, card: sug!.card };
     sug!.status = decision === 'approve' ? 'approved' : 'rejected';
     // Profil przykładowy wraca do propozycji – Nexo proponuje go dalej (decyzja zostaje w nauce typu).
     if (isSample(userId)) s.suggestions.delete(userId);
@@ -433,6 +437,15 @@ const rawDemoApi: NexoApi = {
       return { matchId };
     }
     return { matchId: null };
+  },
+
+  async undoDecision(userId) {
+    await wait(100);
+    if (!lastDecided || lastDecided.id !== userId) fail('NEXO_UNDO_NONE');
+    if ([...s.sparks.values()].some((x) => x.otherId === userId && x.matchId !== SAMPLE_MATCH)) fail('NEXO_UNDO_MATCHED');
+    s.decisions.delete(userId);
+    s.suggestions.set(userId, { kind: lastDecided!.kind, status: 'pending', card: lastDecided!.card });
+    lastDecided = null;
   },
 
   async listSparks() {

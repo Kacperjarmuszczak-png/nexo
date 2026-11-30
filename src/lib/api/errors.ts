@@ -12,6 +12,8 @@ const MESSAGES: Record<string, string> = {
   NEXO_ACCOUNT_NOT_ACTIVE: 'Twoje konto nie jest teraz aktywne.',
   NEXO_NOT_SUGGESTED: 'Ta osoba nie jest już dostępna.',
   NEXO_CHAT_CLOSED: 'Ta rozmowa jest zamknięta.',
+  NEXO_UNDO_NONE: 'Można cofnąć tylko ostatnią decyzję.',
+  NEXO_UNDO_MATCHED: 'Tej decyzji nie da się cofnąć – macie już iskrę.',
   NEXO_BLOCKED: 'Ta rozmowa jest zamknięta.',
   NEXO_REPORT_LIMIT: 'Osiągnięto limit zgłoszeń. Jeśli dzieje się coś złego, napisz do nas.',
   NEXO_INVALID_REPORT: 'Nie można wysłać tego zgłoszenia.',

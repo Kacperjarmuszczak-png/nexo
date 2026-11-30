@@ -128,17 +128,43 @@ export default function Discover() {
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: -open.value * shift * 0.3 }] }));
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - open.value) * (shift + FADE + 40) }] }));
 
+  // Ostatnia decyzja do cofnięcia (jeden krok wstecz; po iskrze nie da się cofnąć).
+  const [lastCard, setLastCard] = useState<Card | null>(null);
+  const undo = async () => {
+    const c = lastCard;
+    if (!c) return;
+    setLastCard(null);
+    setError(null);
+    try {
+      await api.undoDecision(c.id);
+      // Cofnięta osoba wraca jako bieżąca karta (bez dubla, gdyby była już w nowej porcji).
+      setCards((all) => {
+        const list = all ?? [];
+        const rest = list.filter((x, i) => i >= seen && x.id !== c.id);
+        return [...list.slice(0, seen), c, ...rest];
+      });
+      setRound((r) => r + 1);
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
+
   const decide = async (dir: SwipeDirection) => {
     if (!card) return;
+    setLastCard(card);
     const last = seen + 1 >= (cards?.length ?? 0);
     // Przy ostatniej karcie nie pokazujemy pustego ekranu – od razu pobieramy kolejne propozycje
     // (osoba może wrócić, np. jedyny profil przykładowy). Licznik rund odświeża kartę (od 1. zdjęcia).
     if (!last) setSeen((n) => n + 1);
     try {
       const { matchId } = await api.decide(card.id, dir === 'right' ? 'approve' : 'reject');
-      if (matchId) setToast(`Iskra! ${card.name} też Cię wybiera. Zajrzyj do rozmów.`);
+      if (matchId) {
+        setLastCard(null);
+        setToast(`Iskra! ${card.name} też Cię wybiera. Zajrzyj do rozmów.`);
+      }
       void refresh();
     } catch (e) {
+      setLastCard(null);
       setError(toNexoError(e).message);
     }
     if (last) {
@@ -237,7 +263,7 @@ export default function Discover() {
 
       {card ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: actionsBottom }}>
-          <ActionBar onNo={() => decide('left')} onYes={() => decide('right')} />
+          <ActionBar onNo={() => decide('left')} onYes={() => decide('right')} onUndo={undo} canUndo={!!lastCard} />
         </View>
       ) : null}
 
