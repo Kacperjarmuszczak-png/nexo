@@ -61,7 +61,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 
 - **Wygląd (29.11.2026): styl 6 „Grafit i złoto”** tylko dla naboru (`/testy`), zgłoszeń (`/menu/feedback`), czatu testera i panelu
   (`/admin`) – `GOLD_PALETTE` w `src/theme/palette.tsx` przez `PaletteProvider`; wspólne elementy biorą kolory z `usePalette()`.
-  Reszta aplikacji (randki): `DEFAULT_PALETTE` – od 30.11.2026 czarne tło i neutralne szarości (bez bordo i fioletu), różowy tylko jako akcent.
+  Reszta aplikacji (randki): `DEFAULT_PALETTE` – od 30.11.2026 czarne tło i neutralne szarości (bez bordo i fioletu), różowy tylko jako akcent. Tło: Z8 „Zachód nieba” – różowo-brzoskwiniowa łuna u góry (`sky` w palecie, rysuje `GlowBackground`), niżej czerń.
 
 - `/admin` – panel moderatora na hasło `ADMIN_KEY` (5 błędnych = 15 min blokady): zgłoszenia osób, problemy
   i pomysły, nabór testerów (eksport CSV), statystyki. W demo otwiera się bez hasła (przykładowe wpisy).

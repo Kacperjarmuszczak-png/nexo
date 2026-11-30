@@ -12,6 +12,8 @@ export type Palette = { [K in keyof typeof colors]: string } & {
   wordmarkTo: string;
   /** Delikatna poświata u góry tła (pusta = bez). */
   topGlow: string;
+  /** Łuna u góry tła: kolory od góry w dół i ich położenie (0–1). Pusta lista = bez. */
+  sky: readonly { color: string; at: number }[];
   /** Krój dużych nagłówków (pusty = krój aplikacji). */
   headingFont: string;
   /** Tło zaznaczonego elementu (chip, kafelek). */
@@ -26,6 +28,13 @@ export const DEFAULT_PALETTE: Palette = {
   wordmarkFrom: '#F095AC',
   wordmarkTo: '#F3AF9D',
   topGlow: '',
+  // Tło Z8 „Zachód nieba” (wybór właściciela 30.11.2026): różowo-brzoskwiniowa łuna u góry, niżej czerń.
+  sky: [
+    { color: 'rgba(255,120,160,0.55)', at: 0 },
+    { color: 'rgba(255,160,120,0.35)', at: 0.18 },
+    { color: 'rgba(255,90,140,0.12)', at: 0.38 },
+    { color: 'rgba(0,0,0,0)', at: 0.6 },
+  ],
   headingFont: '',
   accentSoft: 'rgba(255,125,176,0.16)',
   glassRim: 'rgba(255,255,255,0.34)',
@@ -59,6 +68,7 @@ export const GOLD_PALETTE: Palette = {
   wordmarkFrom: '#e2bd6f',
   wordmarkTo: '#c39340',
   topGlow: 'rgba(212,168,87,0.13)',
+  sky: [],
   accentSoft: 'rgba(212,168,87,0.14)',
   headingFont: SERIF,
   glassRim: 'rgba(212,168,87,0.24)',
