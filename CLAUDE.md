@@ -40,6 +40,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Decyzja „Nie” / „Tak” (30.11.2026):** `ActionBar` – projekt 18 (okrągłe szklane przyciski ✕ czerwone, ♥ różowe, mały biały podpis) + neonowa ramka z 17
   (świecący obrys w kolorze ikony). Pośrodku mniejszy bursztynowy „Cofnij”: cofa tylko ostatnią decyzję i tylko bez iskry
   (`POST /api/cofnij` – usuwa decyzję, propozycja wraca do `pending`; błędy `NEXO_UNDO_NONE` / `NEXO_UNDO_MATCHED`).
+- **Profil osoby (30.11.2026, projekt 4):** `src/app/similarity/[userId].tsx` (z czatu „Profil: …” i po dotknięciu karty) – jedno zdjęcie
+  na cały ekran, niżej `BlurSheet` (wspólny z Odkrywaj, `src/components/BlurSheet.tsx`), szklane karty: o mnie, dlaczego pasujecie, wspólne.
+  U góry zwykła pigułka „Profil” z kółkiem znajomości typu. „Podobieństwo” w menu (`/results`) zostało jako lista wyników.
 - **„Znaleźliśmy się” (30.11.2026):** jedna osoba proponuje przejście na Instagram / Messengera / inną aplikację (`matches.found_app`),
   druga potwierdza (`found_confirmed_at`). Konta zostają, kontaktami para wymienia się w czacie. Wcześniej funkcja usuwała oba konta.
 - **Profil podglądowy (30.11.2026):** „Szymon” (t-m09, zdjęcia za zgodą w `assets/people/szymon`, lista w `src/components/faces.ts`)

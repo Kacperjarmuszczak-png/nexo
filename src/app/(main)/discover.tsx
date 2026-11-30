@@ -1,14 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, Platform, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACTION_BAR_HEIGHT, ActionBar } from '../../components/ActionBar';
 import { Button } from '../../components/Button';
+import { BLUR_FADE as FADE, BlurSheet } from '../../components/BlurSheet';
 import { CardInfo } from '../../components/CardInfo';
 import { GlassCard } from '../../components/GlassCard';
 import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
@@ -78,7 +77,7 @@ export default function Discover() {
     open.value = withTiming(stage === 2 ? 1 : 0, { duration: 320 });
   }, [stage, open]);
 
-  // Koniec przesunięcia palcem nie może działać jak dotknięcie karty (zmiana zdjęcia / ekran Podobieństwo).
+  // Koniec przesunięcia palcem nie może działać jak dotknięcie karty (zmiana zdjęcia / ekran profilu).
   const swipedAt = useRef(0);
   const markSwipe = useCallback(() => {
     swipedAt.current = Date.now();
@@ -196,7 +195,7 @@ export default function Discover() {
       rightLabel="Iskra"
       onSwipe={top ? decide : () => undefined}
       onPress={top ? () => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } }) : undefined}
-      pressLabel="Zobacz podobieństwo"
+      pressLabel="Zobacz profil"
     />
   );
   // Pod bieżącą kartą leży już następna (z wczytanym zdjęciem), więc po wyborze pojawia się od razu.
@@ -276,34 +275,6 @@ export default function Discover() {
         <ErrorText>{error}</ErrorText>
       </View>
     </Screen>
-  );
-}
-
-/** Wysokość płynnego przejścia między ostrym zdjęciem a rozmytą warstwą informacji. */
-const FADE = 140;
-
-/** Rozmyte, przyciemnione zdjęcie pod informacjami; rozmycie narasta od zera u góry warstwy. */
-function BlurSheet() {
-  if (Platform.OS === 'web') {
-    const mask = `linear-gradient(to bottom, transparent 0px, #000 ${FADE}px)`;
-    const glass = {
-      backdropFilter: 'blur(28px) saturate(115%)', WebkitBackdropFilter: 'blur(28px) saturate(115%)',
-      maskImage: mask, WebkitMaskImage: mask, backgroundColor: 'rgba(0,0,0,0.5)',
-    } as unknown as ViewStyle;
-    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, glass]} />;
-  }
-  // Telefon: kilka pasów o rosnącym rozmyciu daje to samo płynne przejście.
-  const steps = [12, 28, 48, 70];
-  const h = FADE / steps.length;
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {steps.map((v, i) => (
-        <BlurView key={v} intensity={v} tint="dark" style={{ position: 'absolute', left: 0, right: 0, top: i * h, height: h + 1 }} />
-      ))}
-      <BlurView intensity={85} tint="dark" style={{ position: 'absolute', left: 0, right: 0, top: FADE, bottom: 0 }} />
-      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: FADE }} />
-      <View style={{ position: 'absolute', left: 0, right: 0, top: FADE, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }} />
-    </View>
   );
 }
 

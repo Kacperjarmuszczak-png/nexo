@@ -1,20 +1,29 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BLUR_FADE, BlurSheet } from '../../components/BlurSheet';
 import { Button } from '../../components/Button';
-import { Eyebrow } from '../../components/bits';
 import { GlassCard } from '../../components/GlassCard';
+import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, ScoreBar, Screen } from '../../components/ui';
+import { bottomOffset } from '../../components/TabBar';
 import { api, toNexoError, type Card, type Spark } from '../../lib/api';
 import { colors, font, space } from '../../theme/tokens';
 
 const LABELS = { tempo: 'Tempo', humor: 'Humor', rozmowa: 'Rozmowa', granice: 'Granice' } as const;
 
-/** 7. Podobieństwo – wynik w procentach (tempo, humor, rozmowa, granice) i wspólne tagi. */
-export default function Similarity() {
+/**
+ * 7. Profil osoby (projekt 4, wybór właściciela 30.11.2026): jedno zdjęcie na cały ekran, niżej płynnie rozmyte,
+ * a na nim szklane karty – o mnie, dlaczego pasujecie (podobieństwo), wspólne. Otwiera się z czatu i z karty w Odkrywaj.
+ * U góry zwykła pigułka z kółkiem „ile Nexo zna Twój typ”.
+ */
+export default function Profile() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   const [spark, setSpark] = useState<Spark | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,46 +48,70 @@ export default function Similarity() {
   const footer = spark ? (
     <Button title="Napisz wiadomość" onPress={() => router.push({ pathname: '/spark/[matchId]', params: { matchId: spark.matchId } })} />
   ) : card && !approved ? (
-    <><ErrorText>{error}</ErrorText><Button title="Zatwierdź" onPress={approve} /><Button title="Wróć" variant="ghost" onPress={() => router.back()} /></>
+    <><ErrorText>{error}</ErrorText><Button title="Tak – daj iskrę" onPress={approve} /><Button title="Wróć" variant="ghost" onPress={() => router.back()} /></>
   ) : (
     <Button title="Wróć" variant="secondary" onPress={() => router.back()} />
   );
 
+  // Imię zaczyna się mniej więcej w 40% wysokości – nad nim ostre zdjęcie, niżej rozmyta warstwa z kartami.
+  const nameTop = Math.round(height * 0.4);
+  const blurTop = nameTop + 40;
+  const footerSpace = 64 + (spark ? 0 : 56) + bottomOffset(insets.bottom) + space.xl;
+
+  if (!card) {
+    return (
+      <Screen header="Profil">
+        {card === undefined ? <T variant="muted">Ładowanie…</T> : <T variant="heading">Ta osoba nie jest już dostępna.</T>}
+        <Button title="Wróć" variant="secondary" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
+
+  const eyebrow = [card.city, card.age, `${card.score}% iskry`].filter(Boolean).join(' · ');
   return (
-    <Screen header="Podobieństwo" footer={footer}>
-      {card === undefined ? <T variant="muted">Ładowanie…</T> : null}
-      {card === null ? <T variant="heading">Ta osoba nie jest już dostępna.</T> : null}
-      {card ? (
-        <>
-          <GlassCard style={{ alignItems: 'center', gap: space.xs, paddingVertical: space.xl }}>
-            <T style={{ fontFamily: font.bold, fontSize: 84, lineHeight: 96, letterSpacing: -3, color: colors.text }} accessibilityLabel={`Iskra ${card.score} procent`}>{card.score}%</T>
-            <T variant="muted">Ty i {card.name} · podobne odpowiedzi</T>
+    <Screen header="Profil" bleed>
+      <Portrait uri={card.photoUrl} hue={card.hue} seed={card.id} style={StyleSheet.absoluteFill} large />
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: blurTop - BLUR_FADE, bottom: 0 }}>
+        <BlurSheet />
+      </View>
+      <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ paddingTop: nameTop, paddingHorizontal: space.lg, paddingBottom: footerSpace, gap: space.md }}>
+        <View style={{ gap: 2 }}>
+          <T style={styles.eyebrow}>{eyebrow}</T>
+          <T accessibilityRole="header" style={styles.name}>{card.name}</T>
+        </View>
+        {card.bio ? (
+          <GlassCard style={{ gap: space.xs }}>
+            <T variant="small">O mnie</T>
+            <T style={{ fontSize: 16, lineHeight: 23 }}>{card.bio}</T>
           </GlassCard>
-          <GlassCard style={{ gap: space.lg }}>
-            {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (
-              <ScoreBar key={k} label={LABELS[k]} value={card.breakdown[k]} />
-            ))}
+        ) : null}
+        <GlassCard style={{ gap: space.md }}>
+          <T variant="small">Dlaczego pasujecie · {card.score}% iskry</T>
+          {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (
+            <ScoreBar key={k} label={LABELS[k]} value={card.breakdown?.[k] ?? 0} />
+          ))}
+        </GlassCard>
+        {card.sharedTags.length || card.looksMatched?.length ? (
+          <GlassCard style={{ gap: space.sm }}>
+            <T variant="small">Wspólne</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              {card.sharedTags.map((t) => <Chip key={t} label={t} selected small />)}
+              {(card.looksMatched ?? []).map((t) => <Chip key={`g-${t}`} label={t} selected={false} small />)}
+            </View>
+            {card.looksMatched?.length ? <T variant="small">Obramowane – pasuje do Twojego gustu.</T> : null}
           </GlassCard>
-          {card.sharedTags.length ? (
-            <>
-              <Eyebrow>Wspólne</Eyebrow>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                {card.sharedTags.map((t) => <Chip key={t} label={t} selected small />)}
-              </View>
-            </>
-          ) : null}
-          {card.looksMatched?.length ? (
-            <>
-              <Eyebrow>Pasuje do Twojego gustu</Eyebrow>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                {card.looksMatched.map((t) => <Chip key={t} label={t} selected small />)}
-              </View>
-            </>
-          ) : null}
-          {approved ? <T style={{ color: colors.accent }}>Zatwierdzone. Iskra pojawi się, gdy {card.name} też zatwierdzi.</T> : null}
-          <T variant="small">Iskra liczy dopasowanie w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.</T>
-        </>
-      ) : null}
+        ) : null}
+        {approved ? <T style={{ color: colors.accent }}>Zatwierdzone. Iskra pojawi się, gdy {card.name} też zatwierdzi.</T> : null}
+        <T variant="small" style={styles.note}>Iskra liczy dopasowanie w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.</T>
+      </ScrollView>
+      <View style={[styles.footer, { paddingBottom: bottomOffset(insets.bottom) }]}>{footer}</View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  eyebrow: { fontFamily: font.bold, fontSize: 13, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8 },
+  name: { fontFamily: font.black, fontSize: 48, lineHeight: 54, letterSpacing: -1.5, color: colors.text, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 },
+  note: { color: 'rgba(255,255,255,0.78)' },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm, maxWidth: 520, alignSelf: 'center', width: '100%' },
+});
