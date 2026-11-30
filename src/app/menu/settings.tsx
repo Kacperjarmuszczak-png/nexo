@@ -99,7 +99,7 @@ export default function Settings() {
       <ErrorText>{error}</ErrorText>
       <Button title="Wyloguj" variant="secondary" onPress={async () => { await api.signOut(); await refresh(); router.replace('/'); }} />
       <Button title="Usuń konto na zawsze" variant="danger" onPress={deleteAccount} />
-      <T variant="small">Jeśli znaleźliście się w Nexo, możecie usunąć konta razem – w rozmowie wybierz ⋯ → „Znaleźliśmy się”.</T>
+      <T variant="small">Jeśli znaleźliście się w Nexo, w rozmowie wybierz „Znaleźliśmy się”, żeby razem potwierdzić przejście na Instagram lub Messengera. Konto usuwasz tutaj.</T>
       <Button title="Wróć" variant="ghost" onPress={() => router.back()} />
       <ScreenDiagnostics />
       <Footer />

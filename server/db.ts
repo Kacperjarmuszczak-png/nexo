@@ -96,6 +96,9 @@ const COLUMNS = [
   // 29.11.2026: cechy z gustu pasujące na karcie, nowe zasady rozmowy (głosówki, social media, noc…)
   'ALTER TABLE suggestions ADD COLUMN looks_matched TEXT',
   'ALTER TABLE match_rules ADD COLUMN extra TEXT',
+  // 30.11.2026: „Znaleźliśmy się” = obie osoby potwierdzają przejście na inną aplikację (konta zostają)
+  'ALTER TABLE matches ADD COLUMN found_app TEXT',
+  'ALTER TABLE matches ADD COLUMN found_confirmed_at TEXT',
 ];
 
 let ready = false;

@@ -14,7 +14,7 @@ import {
   type MatchPerson,
   type PreferenceModel,
 } from '../matching';
-import type { Card, Me, Message, NexoApi, Spark } from './types';
+import type { Card, FoundApp, Me, Message, NexoApi, Spark } from './types';
 
 export const PREVIEW_ID = 'demo-t-m09';
 export const PREVIEW_MATCH = 'match-demo-t-m09';
@@ -36,8 +36,8 @@ const REPLIES = [
   'Lubię nasze tempo. Bez pośpiechu.',
 ];
 
-interface PreviewState { hidden: boolean; messages: Message[]; foundByMe: boolean }
-const fresh = (): PreviewState => ({ hidden: false, messages: [], foundByMe: false });
+interface PreviewState { hidden: boolean; messages: Message[]; foundByMe: boolean; foundApp: FoundApp | null; foundConfirmed: boolean }
+const fresh = (): PreviewState => ({ hidden: false, messages: [], foundByMe: false, foundApp: null, foundConfirmed: false });
 
 function storage(): Storage | null {
   try {
@@ -110,6 +110,8 @@ function previewSpark(meId: string | null): Spark {
     status: 'active',
     score: null,
     foundRequestBy: state.foundByMe && meId ? meId : null,
+    foundApp: state.foundApp,
+    foundConfirmed: state.foundConfirmed,
   };
 }
 
@@ -173,15 +175,25 @@ export function withPreview(base: NexoApi): NexoApi {
       state.hidden = true;
       save();
     },
-    // Profil podglądowy nie odpowiada na „Znaleźliśmy się” – można tylko zaproponować i cofnąć.
-    async requestFoundEachOther(matchId) {
-      if (!isPreviewMatch(matchId)) return base.requestFoundEachOther(matchId);
+    // „Znaleźliśmy się” z profilem podglądowym: Szymon po chwili potwierdza przejście (tylko na tym urządzeniu).
+    async requestFoundEachOther(matchId, app) {
+      if (!isPreviewMatch(matchId)) return base.requestFoundEachOther(matchId, app);
       state.foundByMe = true;
+      state.foundApp = app;
+      state.foundConfirmed = false;
       save();
+      setTimeout(() => {
+        if (state.foundByMe) {
+          state.foundConfirmed = true;
+          save();
+        }
+      }, 1500);
     },
     async cancelFoundEachOther(matchId) {
       if (!isPreviewMatch(matchId)) return base.cancelFoundEachOther(matchId);
       state.foundByMe = false;
+      state.foundApp = null;
+      state.foundConfirmed = false;
       save();
     },
     async confirmFoundEachOther(matchId) {

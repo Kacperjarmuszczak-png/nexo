@@ -167,7 +167,7 @@ function restore() {
     s.sparks = new Map([...s.sparks].filter(([id]) => id === SAMPLE_MATCH));
     s.messages = new Map([...s.messages].filter(([id]) => id === SAMPLE_MATCH));
     // Zapis sprzed rezygnacji z zasad rozmowy: rozmowa czekająca na zasady jest już otwarta.
-    s.sparks = new Map([...s.sparks].map(([id, sp]) => [id, { matchId: sp.matchId, otherId: sp.otherId, name: sp.name, photoUrl: sp.photoUrl, hue: sp.hue, score: sp.score, foundRequestBy: sp.foundRequestBy, status: sp.status === 'closed' ? 'closed' : 'active' }]));
+    s.sparks = new Map([...s.sparks].map(([id, sp]) => [id, { matchId: sp.matchId, otherId: sp.otherId, name: sp.name, photoUrl: sp.photoUrl, hue: sp.hue, score: sp.score, foundRequestBy: sp.foundRequestBy, foundApp: sp.foundApp ?? null, foundConfirmed: !!sp.foundConfirmed, status: sp.status === 'closed' ? 'closed' : 'active' }]));
     // Zostawiamy tylko propozycje osób, które nadal istnieją w demo; profil przykładowy – tylko w Odkrywaj.
     // Stare (zdecydowane albo z Oczekujących) wpisy profilu przykładowego blokowałyby go – usuwamy je.
     s.suggestions = new Map([...s.suggestions].filter(([id, x]) => byId.has(id) && !(isSample(id) && (x.kind === 'daily' || x.status !== 'pending'))));
@@ -469,22 +469,23 @@ const rawDemoApi: NexoApi = {
     s.blocked.add(userId);
     for (const [id, sp] of s.sparks) if (sp.otherId === userId) s.sparks.set(id, { ...sp, status: 'closed' });
   },
-  async requestFoundEachOther(matchId) {
+  async requestFoundEachOther(matchId, app) {
     const sp = s.sparks.get(matchId);
-    if (sp) s.sparks.set(matchId, { ...sp, foundRequestBy: s.me.id });
-    // W demo druga osoba od razu odpowiada propozycją – aby pokazać ekran potwierdzenia.
+    if (sp) s.sparks.set(matchId, { ...sp, foundRequestBy: s.me.id, foundApp: app, foundConfirmed: false });
+    // W demo druga osoba po chwili potwierdza – aby pokazać cały przebieg.
     setTimeout(() => {
       const cur = s.sparks.get(matchId);
-      if (cur && cur.foundRequestBy === s.me.id) s.sparks.set(matchId, { ...cur, foundRequestBy: cur.otherId });
+      if (cur && cur.foundRequestBy === s.me.id) s.sparks.set(matchId, { ...cur, foundConfirmed: true });
       persist();
     }, 1500);
   },
   async cancelFoundEachOther(matchId) {
     const sp = s.sparks.get(matchId);
-    if (sp) s.sparks.set(matchId, { ...sp, foundRequestBy: null });
+    if (sp) s.sparks.set(matchId, { ...sp, foundRequestBy: null, foundApp: null, foundConfirmed: false });
   },
-  async confirmFoundEachOther() {
-    await this.deleteAccount();
+  async confirmFoundEachOther(matchId) {
+    const sp = s.sparks.get(matchId);
+    if (sp && sp.foundRequestBy === sp.otherId) s.sparks.set(matchId, { ...sp, foundConfirmed: true });
   },
 
   async getConsents() {

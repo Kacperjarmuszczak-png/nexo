@@ -73,7 +73,7 @@ Nie sprzedajemy danych i nie przekazujemy ich reklamodawcom.
 
 ## 9. Usunięcie konta i „Znaleźliśmy się”
 
-Konto możesz trwale usunąć w Ustawieniach. Usuwamy wtedy profil, zdjęcia, odpowiedzi, wybory, rozmowy i zgody. Funkcja „Znaleźliśmy się” pozwala parze usunąć oba konta jednocześnie – dopiero po potwierdzeniu przez obie osoby.
+Konto możesz trwale usunąć w Ustawieniach. Usuwamy wtedy profil, zdjęcia, odpowiedzi, wybory, rozmowy i zgody. Funkcja „Znaleźliśmy się” zapisuje tylko, że obie osoby potwierdziły przejście na inną aplikację (np. Instagram, Messenger) – nie usuwa kont i nie przekazuje nikomu danych kontaktowych.
 
 ## 10. Twoje prawa
 

@@ -34,6 +34,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   `NEXO_OFFLINE` (503) – działa tylko `/api/panel/...`, `/api/status`, `/api/rejestracja`, podpisane zdjęcia oraz zapisy do testów
   (`/api/testy`, `/api/tester/...`, zgłoszenia). Ekrany `/admin`, `/testy`, `/menu/feedback`, `/legal` działają (`OFFLINE_OPEN`), reszta aplikacji
   pokazuje ekran „Do zobaczenia!” (daty: testerzy 1.01.2027, premiera 1.04.2027 – `LAUNCH_DATES`) z logo „NEXO Bye!” (`OfflineScreen`, `NexoByeLogo`, krój Rozha One), co minutę sprawdzają, czy wrócić.
+- **„Znaleźliśmy się” (30.11.2026):** jedna osoba proponuje przejście na Instagram / Messengera / inną aplikację (`matches.found_app`),
+  druga potwierdza (`found_confirmed_at`). Konta zostają, kontaktami para wymienia się w czacie. Wcześniej funkcja usuwała oba konta.
 - **Profil podglądowy (30.11.2026):** „Szymon” (t-m09, zdjęcia za zgodą w `assets/people/szymon`, lista w `src/components/faces.ts`)
   jest też na prawdziwej stronie – `src/lib/api/preview.ts` (`withPreview`) dokłada go do Odkrywaj (po decyzji wraca) i jako stałą rozmowę
   w Czatach. Nie ma go w bazie: decyzje i wiadomości z nim zostają w pamięci urządzenia; „Zablokuj”/zgłoszenie ukrywa go na tym urządzeniu.

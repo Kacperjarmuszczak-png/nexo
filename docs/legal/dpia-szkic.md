@@ -30,7 +30,7 @@
 
 ## 4. Prawa osób
 
-Dostęp, sprostowanie, usunięcie (pełne usunięcie konta, „Znaleźliśmy się”), wycofanie zgody (usuwa dane art. 9), przenoszenie [do zaimplementowania: eksport danych w formacie JSON].
+Dostęp, sprostowanie, usunięcie (pełne usunięcie konta), wycofanie zgody (usuwa dane art. 9), przenoszenie [do zaimplementowania: eksport danych w formacie JSON].
 
 ## 5. Konsultacje i decyzja
 

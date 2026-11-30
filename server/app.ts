@@ -627,7 +627,7 @@ route('GET', '/api/iskry', async (ctx) => {
   const uid = await requireUser(ctx);
   const db = ctx.env.DB;
   const { results } = await db.prepare("SELECT * FROM matches WHERE (user_a = ? OR user_b = ?) AND status <> 'closed' ORDER BY created_at DESC").bind(uid, uid)
-    .all<{ id: string; user_a: string; user_b: string; status: string; found_request_by: string | null }>();
+    .all<{ id: string; user_a: string; user_b: string; status: string; found_request_by: string | null; found_app: string | null; found_confirmed_at: string | null }>();
   const out = [];
   for (const m of results) {
     const other = m.user_a === uid ? m.user_b : m.user_a;
@@ -637,6 +637,7 @@ route('GET', '/api/iskry', async (ctx) => {
       matchId: m.id, otherId: other, name: p?.display_name ?? '—', photoUrl: await photoUrl(ctx, other, p?.photo_key ?? null),
       // Pary sprzed rezygnacji z zasad rozmowy (status rules_pending) też są już otwarte.
       status: 'active', score: score?.score ?? null, foundRequestBy: m.found_request_by,
+      foundApp: m.found_app ?? null, foundConfirmed: !!m.found_confirmed_at,
     });
   }
   return json(out);
@@ -713,21 +714,26 @@ route('POST', '/api/blokuj', async (ctx) => {
   return json({ ok: true });
 });
 
-// „Znaleźliśmy się”: jedna osoba proponuje, druga potwierdza – wtedy oba konta są usuwane.
+const FOUND_APPS = ['instagram', 'messenger', 'inna'];
+
+// „Znaleźliśmy się”: jedna osoba proponuje przejście na inną aplikację (Instagram, Messenger…), druga potwierdza.
+// Konta zostają – kontaktami para wymienia się sama w czacie.
 route('POST', '/api/znalezlismy', async (ctx) => {
   const uid = await requireUser(ctx);
   const db = ctx.env.DB;
-  const b = await body<{ matchId?: string; action?: string }>(ctx.request);
+  const b = await body<{ matchId?: string; action?: string; app?: string }>(ctx.request);
   const m = await matchOf(ctx, uid, b.matchId);
+  const other = m.user_a === uid ? m.user_b : m.user_a;
   if (b.action === 'propose') {
-    await db.prepare("UPDATE matches SET found_request_by = ? WHERE id = ? AND status = 'active' AND found_request_by IS NULL").bind(uid, m.id).run();
+    const app = FOUND_APPS.includes(String(b.app)) ? String(b.app) : fail('NEXO_INVALID_ACTION');
+    const r = await db.prepare("UPDATE matches SET found_request_by = ?, found_app = ? WHERE id = ? AND status <> 'closed' AND found_request_by IS NULL AND found_confirmed_at IS NULL")
+      .bind(uid, app, m.id).run();
+    if (r.meta?.changes) ctx.waitUntil(sendPush(ctx, [other], 'Nexo', 'Ktoś proponuje przejście na inną aplikację. Potwierdź w rozmowie.', { screen: 'spark', matchId: m.id }));
   } else if (b.action === 'cancel') {
-    await db.prepare('UPDATE matches SET found_request_by = NULL WHERE id = ?').bind(m.id).run();
+    await db.prepare('UPDATE matches SET found_request_by = NULL, found_app = NULL, found_confirmed_at = NULL WHERE id = ?').bind(m.id).run();
   } else if (b.action === 'confirm') {
-    const other = m.user_a === uid ? m.user_b : m.user_a;
-    if (m.status !== 'active' || m.found_request_by !== other) fail('NEXO_NOT_REQUESTED', 409);
-    await deleteUser(ctx, other, 'found_each_other');
-    await deleteUser(ctx, uid, 'found_each_other');
+    if (m.status === 'closed' || m.found_request_by !== other) fail('NEXO_NOT_REQUESTED', 409);
+    await db.prepare('UPDATE matches SET found_confirmed_at = ? WHERE id = ?').bind(ctx.now.toISOString(), m.id).run();
   } else fail('NEXO_INVALID_ACTION');
   return json({ ok: true });
 });

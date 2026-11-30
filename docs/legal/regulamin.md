@@ -47,7 +47,7 @@ Wersja: szkic-2026-11
 ## § 7. Usunięcie konta i „Znaleźliśmy się”
 
 1. Konto możesz w każdej chwili trwale usunąć w Ustawieniach.
-2. Funkcja „Znaleźliśmy się” pozwala parze, która się poznała, usunąć oba konta jednocześnie. Usunięcie następuje dopiero po potwierdzeniu przez drugą osobę.
+2. Funkcja „Znaleźliśmy się” pozwala parze, która się poznała, wspólnie potwierdzić przejście na inną aplikację (np. Instagram, Messenger). Propozycja jednej osoby wymaga potwierdzenia drugiej. Konta nie są przy tym usuwane – każda osoba może usunąć swoje konto samodzielnie.
 3. Usunięcie konta jest nieodwracalne.
 
 ## § 8. Odpowiedzialność

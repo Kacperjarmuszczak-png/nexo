@@ -1,5 +1,8 @@
 import type { DisplayDimension, Gender, ProfileStatus } from '../matching';
 
+/** „Znaleźliśmy się”: aplikacja, na którą para przechodzi. */
+export type FoundApp = 'instagram' | 'messenger' | 'inna';
+
 export type OnboardingStep = 'age' | 'profile' | 'quiz' | 'how' | 'training' | 'done';
 
 export interface Me {
@@ -56,8 +59,12 @@ export interface Spark {
   /** Para od razu może pisać (bez ustalania zasad rozmowy). */
   status: 'active' | 'closed';
   score: number | null;
-  /** Kto zaproponował „Znaleźliśmy się” (null = nikt). */
+  /** Kto zaproponował „Znaleźliśmy się” – przejście na inną aplikację (null = nikt). */
   foundRequestBy: string | null;
+  /** Na którą aplikację para chce przejść. */
+  foundApp?: FoundApp | null;
+  /** Druga osoba potwierdziła przejście. */
+  foundConfirmed?: boolean;
 }
 
 export interface Message {
@@ -212,7 +219,8 @@ export interface NexoApi {
 
   report(userId: string, matchId: string | null, reason: ReportReason, details: string): Promise<void>;
   block(userId: string): Promise<void>;
-  requestFoundEachOther(matchId: string): Promise<void>;
+  /** „Znaleźliśmy się”: propozycja przejścia na inną aplikację; druga osoba potwierdza. Konta zostają. */
+  requestFoundEachOther(matchId: string, app: FoundApp): Promise<void>;
   cancelFoundEachOther(matchId: string): Promise<void>;
   confirmFoundEachOther(matchId: string): Promise<void>;
 

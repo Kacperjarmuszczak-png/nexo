@@ -7,8 +7,8 @@ import { GlassCard } from '../../components/GlassCard';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, Field, Screen, headerSpace } from '../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { REPORT_REASONS } from '../../content/copy';
-import { api, toNexoError, type Message, type ReportReason, type Spark } from '../../lib/api';
+import { FOUND_APP_LABELS, FOUND_APP_NAMES, REPORT_REASONS } from '../../content/copy';
+import { api, toNexoError, type FoundApp, type Message, type ReportReason, type Spark } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
 
@@ -33,6 +33,7 @@ export default function SparkScreen() {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [pickApp, setPickApp] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState<ReportReason>('obrazliwe_tresci');
   const [details, setDetails] = useState('');
@@ -80,33 +81,60 @@ export default function SparkScreen() {
     }
   };
 
+  const appName = (a?: FoundApp | null) => FOUND_APP_LABELS[a ?? 'inna'];
+
+  // „Znaleźliśmy się”: obie osoby potwierdzają przejście na inną aplikację (Instagram, Messenger…). Konta zostają.
   const foundEachOther = () => {
     if (!spark || !me) return;
     setMenu(false);
-    if (spark.foundRequestBy && spark.foundRequestBy !== me.id) {
-      confirm('Znaleźliśmy się', `${spark.name} proponuje, żebyście razem usunęli konta. Potwierdzenie trwale usunie oba konta i wszystkie dane.`, 'Usuń oba konta', async () => {
+    const app = appName(spark.foundApp);
+    if (spark.foundConfirmed) {
+      confirm('Cofnąć przejście?', `Potwierdzenie przejścia na ${app} zostanie wycofane u Was obojga.`, 'Cofnij', async () => {
+        await api.cancelFoundEachOther(matchId);
+        await loadSpark();
+      });
+    } else if (spark.foundRequestBy && spark.foundRequestBy !== me.id) {
+      confirm('Znaleźliśmy się', `${spark.name} proponuje, żebyście przeszli na ${app}. Potwierdzasz? Konta w Nexo zostają, kontaktami wymienicie się w czacie.`, 'Potwierdzam', async () => {
         await api.confirmFoundEachOther(matchId);
-        await refresh();
-        router.replace('/');
+        await loadSpark();
       });
     } else if (spark.foundRequestBy === me.id) {
-      confirm('Cofnąć propozycję?', 'Propozycja wspólnego usunięcia kont zostanie wycofana.', 'Cofnij', async () => {
+      confirm('Cofnąć propozycję?', `Propozycja przejścia na ${app} zostanie wycofana.`, 'Cofnij', async () => {
         await api.cancelFoundEachOther(matchId);
         await loadSpark();
       });
     } else {
-      confirm('Znaleźliśmy się?', `Zaproponujesz ${spark.name} wspólne usunięcie kont. Konta znikną dopiero, gdy druga osoba potwierdzi.`, 'Zaproponuj', async () => {
-        await api.requestFoundEachOther(matchId);
-        await loadSpark();
-        setTimeout(loadSpark, 1600);
-      });
+      setPickApp(true);
+    }
+  };
+
+  const propose = async (app: FoundApp) => {
+    setPickApp(false);
+    setError(null);
+    try {
+      await api.requestFoundEachOther(matchId, app);
+      await loadSpark();
+    } catch (e) {
+      setError(toNexoError(e).message);
     }
   };
 
   const active = spark?.status === 'active';
   // Gdy rozmowa trwa, nagłówek jest mniejszy – więcej miejsca na wiadomości.
   const talking = active && messages.length > 0;
-  const partnerProposed = !!spark?.foundRequestBy && spark.foundRequestBy !== me?.id;
+  const partnerProposed = !!spark?.foundRequestBy && spark.foundRequestBy !== me?.id && !spark.foundConfirmed;
+  const iProposed = !!spark?.foundRequestBy && spark.foundRequestBy === me?.id && !spark.foundConfirmed;
+
+  // Czekając na potwierdzenie drugiej osoby, co kilka sekund sprawdzamy, czy już odpowiedziała.
+  useEffect(() => {
+    if (!iProposed) return;
+    const t = setInterval(() => void loadSpark(), 5000);
+    const first = setTimeout(() => void loadSpark(), 1600);
+    return () => {
+      clearInterval(t);
+      clearTimeout(first);
+    };
+  }, [iProposed, loadSpark]);
 
   const input = active ? (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
@@ -153,7 +181,12 @@ export default function SparkScreen() {
         count={active ? messages.length : undefined}
         actions={spark ? [
           { icon: 'person', title: `Profil: ${spark.name}`, subtitle: spark.score != null ? `Zdjęcia, opis i podobieństwo ${spark.score}%` : 'Zdjęcia, opis i podobieństwo', onPress: () => router.push({ pathname: '/similarity/[userId]', params: { userId: spark.otherId } }) },
-          { icon: 'heart', title: spark.foundRequestBy === me?.id ? 'Cofnij „Znaleźliśmy się”' : 'Znaleźliśmy się', subtitle: 'Zakończcie i usuńcie konta razem', onPress: foundEachOther },
+          {
+            icon: 'heart',
+            title: spark.foundConfirmed ? `Przechodzicie na ${appName(spark.foundApp)}` : iProposed ? 'Cofnij „Znaleźliśmy się”' : 'Znaleźliśmy się',
+            subtitle: spark.foundConfirmed ? 'Oboje potwierdziliście · dotknij, aby cofnąć' : iProposed ? `Czekamy na potwierdzenie: ${FOUND_APP_NAMES[spark.foundApp ?? 'inna']}` : 'Przejdźcie razem na Instagram lub Messengera',
+            onPress: foundEachOther,
+          },
           { icon: 'x', title: 'Zgłoś lub zablokuj', subtitle: 'Natychmiast i bezpiecznie', onPress: () => setMenu(true) },
         ] : undefined}
       >
@@ -166,8 +199,18 @@ export default function SparkScreen() {
 
           {partnerProposed ? (
             <Pressable onPress={foundEachOther} accessibilityRole="button" style={{ backgroundColor: colors.accent2, borderRadius: radius.md, padding: space.md }}>
-              <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }}>{spark?.name} proponuje „Znaleźliśmy się”. Dotknij, aby odpowiedzieć.</T>
+              <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }}>{spark?.name} proponuje przejście na {appName(spark?.foundApp)}. Dotknij, aby potwierdzić.</T>
             </Pressable>
+          ) : iProposed ? (
+            <GlassCard style={{ gap: space.xs }}>
+              <T style={{ fontFamily: font.semibold }}>Znaleźliśmy się – {FOUND_APP_NAMES[spark?.foundApp ?? 'inna']}</T>
+              <T variant="small">Czekamy, aż {spark?.name} potwierdzi przejście.</T>
+            </GlassCard>
+          ) : spark?.foundConfirmed ? (
+            <GlassCard style={{ gap: space.xs }}>
+              <T style={{ fontFamily: font.semibold, color: colors.success }}>Oboje potwierdziliście: przechodzicie na {appName(spark.foundApp)}.</T>
+              <T variant="small">Wymieńcie się kontaktami tutaj w czacie. Konta w Nexo zostają – możesz je usunąć w Ustawieniach.</T>
+            </GlassCard>
           ) : null}
 
           {active ? messages.map((m) => {
@@ -188,6 +231,19 @@ export default function SparkScreen() {
             <Button title="Zgłoś" variant="danger" onPress={() => { setMenu(false); setReporting(true); }} />
             <Button title="Zablokuj" variant="danger" onPress={() => spark && confirm('Zablokować?', `${spark.name} nie będzie mogła/mógł do Ciebie pisać ani Cię zobaczyć.`, 'Zablokuj', async () => { setMenu(false); await api.block(spark.otherId); router.replace('/sparks'); })} />
             <Button title="Zamknij" variant="ghost" onPress={() => setMenu(false)} />
+          </GlassCard>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={pickApp} transparent animationType="fade" onRequestClose={() => setPickApp(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(10,2,5,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setPickApp(false)}>
+          <GlassCard intensity={70} tint="rgba(20,20,22,0.62)" style={{ gap: space.sm }}>
+            <T variant="heading">Znaleźliśmy się</T>
+            <T variant="small">Gdzie chcecie dalej rozmawiać? {spark?.name} musi to potwierdzić. Konta w Nexo zostają.</T>
+            {(['instagram', 'messenger', 'inna'] as const).map((a) => (
+              <Button key={a} title={FOUND_APP_NAMES[a]} variant="secondary" onPress={() => propose(a)} />
+            ))}
+            <Button title="Anuluj" variant="ghost" onPress={() => setPickApp(false)} />
           </GlassCard>
         </Pressable>
       </Modal>

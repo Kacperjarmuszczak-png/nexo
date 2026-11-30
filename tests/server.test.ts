@@ -211,7 +211,7 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     expect(card).toMatchObject({ name: 'Kuba', looksMatched: ['Oczy', 'Zarost'] });
   });
 
-  it('„Znaleźliśmy się” usuwa oba konta po potwierdzeniu drugiej osoby', async () => {
+  it('„Znaleźliśmy się”: obie osoby potwierdzają przejście na Instagram/Messengera, konta zostają', async () => {
     const a = await register('Ania', 'kobieta', ['mezczyzna']);
     const b = await register('Bartek', 'mezczyzna', ['kobieta']);
     now = new Date(now.getTime() + 2 * 3600e3);
@@ -219,11 +219,19 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     await call('GET', '/api/oczekujace', { token: b.token });
     await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'approve' } });
     const { matchId } = (await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } })).data;
-    await call('POST', '/api/znalezlismy', { token: a.token, body: { matchId, action: 'propose' } });
+    expect((await call('POST', '/api/znalezlismy', { token: a.token, body: { matchId, action: 'propose', app: 'tiktok' } })).data.blad).toBe('NEXO_INVALID_ACTION');
+    await call('POST', '/api/znalezlismy', { token: a.token, body: { matchId, action: 'propose', app: 'instagram' } });
+    // proponująca osoba nie może sama potwierdzić
     expect((await call('POST', '/api/znalezlismy', { token: a.token, body: { matchId, action: 'confirm' } })).data.blad).toBe('NEXO_NOT_REQUESTED');
+    expect((await call('GET', '/api/iskry', { token: b.token })).data[0]).toMatchObject({ foundRequestBy: a.id, foundApp: 'instagram', foundConfirmed: false });
     expect((await call('POST', '/api/znalezlismy', { token: b.token, body: { matchId, action: 'confirm' } })).status).toBe(200);
-    expect((await env.DB!.prepare('SELECT COUNT(*) AS n FROM profiles').first<{ n: number }>())!.n).toBe(0);
-    expect((await env.DB!.prepare("SELECT COUNT(*) AS n FROM deletion_log WHERE reason = 'found_each_other'").first<{ n: number }>())!.n).toBe(2);
+    expect((await call('GET', '/api/iskry', { token: a.token })).data[0]).toMatchObject({ foundApp: 'instagram', foundConfirmed: true, status: 'active' });
+    // konta zostają, rozmowa dalej działa
+    expect((await env.DB!.prepare('SELECT COUNT(*) AS n FROM profiles').first<{ n: number }>())!.n).toBe(2);
+    expect((await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Mój Instagram: @bartek' } })).status).toBe(200);
+    // cofnięcie czyści propozycję
+    await call('POST', '/api/znalezlismy', { token: a.token, body: { matchId, action: 'cancel' } });
+    expect((await call('GET', '/api/iskry', { token: b.token })).data[0]).toMatchObject({ foundRequestBy: null, foundApp: null, foundConfirmed: false });
   });
 
   it('zdjęcie: tylko JPEG, podpisany adres, stare zdjęcie usuwane', async () => {

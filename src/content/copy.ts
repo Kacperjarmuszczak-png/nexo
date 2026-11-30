@@ -26,6 +26,10 @@ export const HOW_IT_WORKS = [
   { title: 'Zatwierdzasz', body: 'Piszecie, gdy obie strony się zgodzą.' },
 ];
 
+/** „Znaleźliśmy się”: aplikacje, na które para może przejść – nazwa i forma po „przejście na …”. */
+export const FOUND_APP_NAMES = { instagram: 'Instagram', messenger: 'Messenger', inna: 'Inna aplikacja' } as const;
+export const FOUND_APP_LABELS = { instagram: 'Instagram', messenger: 'Messengera', inna: 'inną aplikację' } as const;
+
 export const REPORT_REASONS = [
   { id: 'obrazliwe_tresci', label: 'Obraźliwe treści' },
   { id: 'nekanie', label: 'Nękanie' },
@@ -46,7 +50,7 @@ export const LEGAL_SUMMARIES: Record<'regulamin' | 'prywatnosc' | 'zgoda', { tit
       'Z Nexo mogą korzystać wyłącznie osoby pełnoletnie w wieku 18–35 lat.',
       'Zero tolerancji dla złego traktowania: obelgi, nękanie, groźby, mowa nienawiści (w tym homofobia i transfobia) oraz treści seksualne bez zgody prowadzą do natychmiastowego zawieszenia konta do czasu weryfikacji przez moderatora.',
       'Rozmowa jest możliwa tylko po obopólnym zatwierdzeniu i ustaleniu zasad rozmowy.',
-      'Konto możesz w każdej chwili trwale usunąć – samodzielnie albo razem z drugą osobą funkcją „Znaleźliśmy się”.',
+      'Konto możesz w każdej chwili trwale usunąć w Ustawieniach. Funkcja „Znaleźliśmy się” pozwala parze potwierdzić przejście na inną aplikację (np. Instagram, Messenger) – konta zostają.',
     ],
   },
   prywatnosc: {

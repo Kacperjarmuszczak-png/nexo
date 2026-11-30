@@ -207,15 +207,14 @@ export const remoteApi: NexoApi = {
   async block(userId) {
     await post('/api/blokuj', { userId });
   },
-  async requestFoundEachOther(matchId) {
-    await post('/api/znalezlismy', { matchId, action: 'propose' });
+  async requestFoundEachOther(matchId, app) {
+    await post('/api/znalezlismy', { matchId, action: 'propose', app });
   },
   async cancelFoundEachOther(matchId) {
     await post('/api/znalezlismy', { matchId, action: 'cancel' });
   },
   async confirmFoundEachOther(matchId) {
     await post('/api/znalezlismy', { matchId, action: 'confirm' });
-    await setToken(null);
   },
 
   async getConsents() {
