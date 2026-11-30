@@ -36,6 +36,10 @@ interface Props {
   cornerBottom?: number;
   /** Gdzie (od góry) pokazać paski galerii, gdy profil ma kilka zdjęć. */
   segmentsTop?: number;
+  /** Ukrywa imię i opis na zdjęciu (np. gdy pod zdjęciem są otwarte informacje). */
+  infoHidden?: boolean;
+  /** true = to „dotknięcie” było końcem przesunięcia palcem – nie zmieniamy zdjęcia ani nie otwieramy ekranu. */
+  ignoreTap?: () => boolean;
 }
 
 const CORNER = 84;
@@ -45,13 +49,14 @@ const STROKE = 4;
  * Karta z dużym zdjęciem. Lewy dolny róg – czerwone obramowanie („nie mój typ”),
  * prawy dolny – zielone („mój typ”). Decyzja przyciskami (bez przeciągania palcem – karta stoi w miejscu).
  */
-export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0, segmentsTop = space.lg }: Props) {
+export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0, segmentsTop = space.lg, infoHidden, ignoreTap }: Props) {
   // Galeria: dotknięcie lewej / prawej części karty przełącza zdjęcia, środek – jak dotąd (np. Podobieństwo).
   const gallery = photoUrl ? null : realPhotosFor(seed);
   const count = gallery?.length ?? 1;
   const [photo, setPhoto] = useState(0);
   const [cardW, setCardW] = useState(0);
   const tap = (x: number) => {
+    if (ignoreTap?.()) return;
     if (count > 1 && cardW && x < cardW * 0.35) setPhoto((i) => Math.max(0, i - 1));
     else if (count > 1 && cardW && x > cardW * 0.65) setPhoto((i) => Math.min(count - 1, i + 1));
     else onPress?.();
@@ -89,7 +94,7 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
           <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} style={styles.topShade} pointerEvents="none" />
         ) : null}
         <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)', 'rgba(0,0,0,0.86)']} locations={[0, 0.5, 1]} style={styles.shade} pointerEvents="none" />
-        <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }]} pointerEvents="none">
+        <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }, infoHidden && { opacity: 0 }]} pointerEvents="none">
           {gallery ? (
             <View style={styles.aiLabel}>
               <T style={styles.aiLabelText}>Profil przykładowy</T>

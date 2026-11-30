@@ -1,9 +1,13 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACTION_BAR_HEIGHT, ActionBar } from '../../components/ActionBar';
 import { Button } from '../../components/Button';
+import { CardInfo } from '../../components/CardInfo';
 import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
 import { tabBarSpace } from '../../components/TabBar';
 import { T } from '../../components/Text';
@@ -14,6 +18,8 @@ import { colors, font, radius, space } from '../../theme/tokens';
 
 /**
  * 5. Odkrywaj – karta osoby z procentem iskry. Decyzja przyciskami „Pomiń” / „Iskra”.
+ * Informacje o osobie: 1. przesunięcie palcem w górę pokazuje komunikat, 2. – strona „zjeżdża” w dół
+ * do informacji (CardInfo). Przy każdej osobie od nowa. Przesunięcie w dół wraca do zdjęcia.
  * Gdy osoby się skończą – komunikat i możliwość ponownego sprawdzenia.
  */
 export default function Discover() {
@@ -26,6 +32,12 @@ export default function Discover() {
   const [checking, setChecking] = useState(false);
   const [round, setRound] = useState(0);
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // 0 – samo zdjęcie, 1 – komunikat „przesuń jeszcze raz”, 2 – informacje pod zdjęciem.
+  const [stage, setStage] = useState<0 | 1 | 2>(0);
+  const open = useSharedValue(0);
+  const dragY = useSharedValue(0);
+  const shift = Math.round(height * 0.68);
 
   const load = useCallback(async () => {
     setError(null);
@@ -54,6 +66,46 @@ export default function Discover() {
 
   const card = cards?.[seen];
   const next = cards?.[seen + 1];
+
+  // Każda kolejna osoba zaczyna od samego zdjęcia.
+  useEffect(() => {
+    setStage(0);
+  }, [card?.id, round]);
+  useEffect(() => {
+    open.value = withTiming(stage === 2 ? 1 : 0, { duration: 320 });
+  }, [stage, open]);
+
+  // Koniec przesunięcia palcem nie może działać jak dotknięcie karty (zmiana zdjęcia / ekran Podobieństwo).
+  const swipedAt = useRef(0);
+  const markSwipe = useCallback(() => {
+    swipedAt.current = Date.now();
+  }, []);
+  const ignoreTap = useCallback(() => Date.now() - swipedAt.current < 600, []);
+  const onVertical = useCallback((dir: 'up' | 'down') => {
+    if (dir === 'up') setStage((st) => (st === 0 ? 1 : 2));
+    else setStage(0);
+  }, []);
+  const pan = usePanGesture({
+    activeOffsetY: [-15, 15],
+    failOffsetX: [-25, 25],
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(markSwipe);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      dragY.value = e.translationY;
+    },
+    onDeactivate: () => {
+      'worklet';
+      scheduleOnRN(markSwipe);
+      const dy = dragY.value;
+      dragY.value = 0;
+      if (dy < -40) scheduleOnRN(onVertical, 'up');
+      else if (dy > 40) scheduleOnRN(onVertical, 'down');
+    },
+  });
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: -open.value * shift }] }));
 
   const decide = async (dir: SwipeDirection) => {
     if (!card) return;
@@ -84,6 +136,8 @@ export default function Discover() {
   const renderCard = (c: Card, top: boolean) => (
     <SwipeCard
       {...cardProps}
+      infoHidden={top && stage === 2}
+      ignoreTap={ignoreTap}
       photoUrl={c.photoUrl}
       hue={c.hue}
       seed={c.id}
@@ -117,7 +171,17 @@ export default function Discover() {
               importantForAccessibility={top ? 'auto' : 'no-hide-descendants'}
               accessibilityElementsHidden={!top}
             >
-              {renderCard(c, top)}
+              {top ? (
+                <Animated.View style={[StyleSheet.absoluteFill, slide]}>
+                  <GestureDetector gesture={pan}>
+                    <View style={StyleSheet.absoluteFill}>{renderCard(c, top)}</View>
+                  </GestureDetector>
+                  {/* Informacje „pod” zdjęciem – widać je, gdy strona zjedzie w dół. */}
+                  <View style={{ position: 'absolute', left: 0, right: 0, top: height, height: shift, backgroundColor: colors.bgTop }}>
+                    {stage === 2 ? <CardInfo card={c} bottomSpace={infoBottom + space.lg} onClose={() => setStage(0)} /> : null}
+                  </View>
+                </Animated.View>
+              ) : renderCard(c, top)}
             </View>
           );
         })
@@ -128,6 +192,16 @@ export default function Discover() {
           <Button title="Sprawdź ponownie" variant="secondary" onPress={load} loading={checking} />
         </View>
       )}
+
+      {card && stage === 1 ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: Math.round(height * 0.36), alignItems: 'center' }}>
+          <View accessibilityLiveRegion="polite" style={styles.hint}>
+            <T style={styles.hintArrows}>⇡  ⇡</T>
+            <T style={styles.hintTitle}>Odblokuj informacje o tej osobie</T>
+            <T variant="small" style={{ textAlign: 'center' }}>Przesuń palcem w górę jeszcze raz.</T>
+          </View>
+        </View>
+      ) : null}
 
       {card ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: actionsBottom }}>
@@ -149,4 +223,7 @@ export default function Discover() {
 
 const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', gap: space.lg, paddingHorizontal: space.xl },
+  hint: { width: 300, maxWidth: '86%', alignItems: 'center', gap: 6, paddingVertical: space.lg, paddingHorizontal: space.xl, borderRadius: 24, backgroundColor: 'rgba(20,8,14,0.86)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  hintArrows: { color: colors.accent, fontSize: 24, letterSpacing: 4, fontFamily: font.bold },
+  hintTitle: { fontFamily: font.bold, fontSize: 18, lineHeight: 24, textAlign: 'center', color: colors.text },
 });
