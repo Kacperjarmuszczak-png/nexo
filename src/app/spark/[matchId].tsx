@@ -227,7 +227,7 @@ export default function SparkScreen() {
 
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setMenu(false)}>
-          <GlassCard intensity={70} tint="rgba(20,20,22,0.62)" style={{ gap: space.sm }}>
+          <GlassCard style={{ gap: space.sm }}>
             <Button title="Zgłoś" variant="danger" onPress={() => { setMenu(false); setReporting(true); }} />
             <Button title="Zablokuj" variant="danger" onPress={() => spark && confirm('Zablokować?', `${spark.name} nie będzie mogła/mógł do Ciebie pisać ani Cię zobaczyć.`, 'Zablokuj', async () => { setMenu(false); await api.block(spark.otherId); router.replace('/sparks'); })} />
             <Button title="Zamknij" variant="ghost" onPress={() => setMenu(false)} />
@@ -237,7 +237,7 @@ export default function SparkScreen() {
 
       <Modal visible={pickApp} transparent animationType="fade" onRequestClose={() => setPickApp(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setPickApp(false)}>
-          <GlassCard intensity={70} tint="rgba(20,20,22,0.62)" style={{ gap: space.sm }}>
+          <GlassCard style={{ gap: space.sm }}>
             <T variant="heading">Znaleźliśmy się</T>
             <T variant="small">Gdzie chcecie dalej rozmawiać? {spark?.name} musi to potwierdzić. Konta w Nexo zostają.</T>
             {(['instagram', 'messenger', 'inna'] as const).map((a) => (
@@ -250,7 +250,7 @@ export default function SparkScreen() {
 
       <Modal visible={reporting} transparent animationType="slide" onRequestClose={() => setReporting(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end', padding: space.lg }}>
-          <GlassCard intensity={70} tint="rgba(20,20,22,0.62)" style={{ gap: space.md }}>
+          <GlassCard style={{ gap: space.md }}>
             <T variant="heading">Zgłoś: {spark?.name}</T>
             <T variant="small">Zgłoszona osoba zostaje od razu zawieszona do czasu weryfikacji przez moderatora. Rozmowa zostanie zamknięta, a osoba zablokowana.</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>

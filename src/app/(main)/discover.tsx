@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACTION_BAR_HEIGHT, ActionBar } from '../../components/ActionBar';
 import { Button } from '../../components/Button';
 import { CardInfo } from '../../components/CardInfo';
+import { GlassCard } from '../../components/GlassCard';
 import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
 import { tabBarSpace } from '../../components/TabBar';
 import { T } from '../../components/Text';
@@ -207,11 +208,11 @@ export default function Discover() {
 
       {card && stage === 1 ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: Math.round(height * 0.36), alignItems: 'center' }}>
-          <View accessibilityLiveRegion="polite" style={styles.hint}>
+          <GlassCard accessibilityLiveRegion="polite" style={styles.hint}>
             <T style={styles.hintArrows}>⇡  ⇡</T>
             <T style={styles.hintTitle}>Odblokuj informacje o tej osobie</T>
             <T variant="small" style={{ textAlign: 'center' }}>Przesuń palcem w górę jeszcze raz.</T>
-          </View>
+          </GlassCard>
         </View>
       ) : null}
 
@@ -263,7 +264,7 @@ function BlurSheet() {
 
 const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', gap: space.lg, paddingHorizontal: space.xl },
-  hint: { width: 300, maxWidth: '86%', alignItems: 'center', gap: 6, paddingVertical: space.lg, paddingHorizontal: space.xl, borderRadius: 24, backgroundColor: 'rgba(18,18,18,0.86)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  hint: { width: 300, maxWidth: '86%', alignItems: 'center', gap: 6, paddingVertical: space.lg, paddingHorizontal: space.xl, borderRadius: 24 },
   hintArrows: { color: colors.accent, fontSize: 24, letterSpacing: 4, fontFamily: font.bold },
   hintTitle: { fontFamily: font.bold, fontSize: 18, lineHeight: 24, textAlign: 'center', color: colors.text },
 });

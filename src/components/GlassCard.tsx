@@ -10,8 +10,13 @@ import { usePalette } from '../theme/palette';
  */
 /** Jasne, przejrzyste szkło (jak w iOS 26): neutralny biały odcień, bez różu i bez cieni. */
 export const LIGHT_TINT = 'rgba(255,255,255,0.09)';
+/**
+ * Jedno szkło w całej aplikacji (30.11.2026): pasek zakładek, przyciski, wyspa, pigułka, karty i komunikaty
+ * mają to samo rozmycie i tę samą jasność. Nie nadpisuj tint/blur w pojedynczych miejscach.
+ */
+export const GLASS_BLUR = 30;
 
-export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = 30 }: { intensity?: number; tint?: string; blur?: number }) {
+export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR }: { intensity?: number; tint?: string; blur?: number }) {
   return (
     <>
       {Platform.OS === 'web' && blur ? (

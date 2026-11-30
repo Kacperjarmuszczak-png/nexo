@@ -54,6 +54,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   ekranu zasad ani limitu tempa). Stare pary w `rules_pending` serwer pokazuje jako otwarte. Tabela `match_rules` i `shared/matching/rules.ts`
   zostały tylko jako pozostałość (nieużywane w aplikacji). Wiadomości bez limitu.
 
+- **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
+  mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
+
 ## Panel
 
 - **Wygląd (29.11.2026): styl 6 „Grafit i złoto”** tylko dla naboru (`/testy`), zgłoszeń (`/menu/feedback`), czatu testera i panelu

@@ -9,7 +9,7 @@ import { describeType } from '../lib/matching';
 import { useSession } from '../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { IconRow } from './bits';
-import { GlassCard, GlassFill, RIM_ALPHA } from './GlassCard';
+import { GLASS_BLUR, GlassCard, GlassFill, LIGHT_TINT, RIM_ALPHA } from './GlassCard';
 import { Icon, type IconName } from './Icon';
 import { Portrait } from './Portrait';
 import { T } from './Text';
@@ -104,17 +104,9 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
   );
 }
 
-/**
- * Jedno szkło dla zamkniętej pigułki i otwartej wyspy – otwieranie wygląda jak rozrastanie się
- * tego samego elementu (bez przeskoku koloru), a napisy są czytelne także nad jasnym zdjęciem.
- */
-const ISLAND_GLASS = { blur: 40, tint: 'rgba(40,40,42,0.45)' };
-/**
- * Zamknięta pigułka leży na przyciemnionej górze zdjęcia, a otwarta wyspa rozmywa jaśniejszą część
- * ekranu – przy tym samym odcieniu pigułka wychodziła ciemniej. Jaśniejszy odcień pigułki daje ten sam
- * kolor co otwarta wyspa; podczas otwierania wyspa przechodzi płynnie z jednego w drugi.
- */
-const CLOSED_GLASS = { blur: 40, tint: 'rgba(60,60,62,0.41)' };
+/** Pigułka i wyspa mają to samo szkło co reszta aplikacji (GLASS_BLUR, LIGHT_TINT). */
+const ISLAND_GLASS = { blur: GLASS_BLUR, tint: LIGHT_TINT };
+const CLOSED_GLASS = { blur: GLASS_BLUR, tint: LIGHT_TINT };
 
 /** Okrągła bańka obok pigułki (średnica = wysokość pigułki) i odstęp między nimi. */
 const BUBBLE = MIN_TOUCH + 12;
