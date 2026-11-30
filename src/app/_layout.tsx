@@ -16,6 +16,7 @@ import { onSiteOffline } from '../lib/siteStatus';
 import { SessionProvider } from '../lib/session';
 import { installWebAutoUpdate } from '../lib/webAutoUpdate';
 import { installWebViewportFix } from '../lib/webViewportFix';
+import { rememberScreen } from '../lib/lastScreen';
 import { colors } from '../theme/tokens';
 
 /** Ekrany dostępne przy wyłączonej stronie: panel (stamtąd się ją włącza), zapisy do testów z czatem, zgłoszenia i dokumenty. */
@@ -79,6 +80,7 @@ export default function RootLayout() {
   // Po każdej zmianie ekranu na webie też wracamy na górę (gdyby strona została przesunięta).
   useEffect(() => {
     if (typeof window !== 'undefined' && window.scrollY) window.scrollTo(0, 0);
+    rememberScreen(pathname);
   }, [pathname]);
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_200ExtraLight, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, Nunito_800ExtraBold, RozhaOne_400Regular,

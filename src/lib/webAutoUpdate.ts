@@ -3,9 +3,24 @@ import { Platform } from 'react-native';
 /**
  * Aplikacja dodana do ekranu początkowego iPhone'a potrafi długo trzymać starą wersję.
  * Przy starcie, przy powrocie do aplikacji i co 10 minut sprawdzamy index.html (bez pamięci podręcznej):
- * jeśli wskazuje inny plik aplikacji niż ten, który działa, przeładowujemy stronę.
+ * jeśli wskazuje inny plik aplikacji niż ten, który działa, przeładowujemy stronę – ale dopiero na zakładce głównej.
  */
 const ENTRY = /\/_expo\/static\/js\/web\/entry-[a-f0-9]+\.js/;
+/** Przeładowanie tylko na zakładce głównej – nie w trakcie czatu, profilu czy ustawień (nie gubimy miejsca ani wpisanego tekstu). */
+const SAFE = /^\/(discover|pending|sparks|me|results)?$/;
+
+function reloadWhenIdle() {
+  const go = () => {
+    if (!SAFE.test(window.location.pathname)) return false;
+    window.location.reload();
+    return true;
+  };
+  if (go()) return;
+  // Czekamy, aż osoba wróci do zakładki (sprawdzamy co 2 s, bez przeładowania w trakcie).
+  const t = setInterval(() => {
+    if (go()) clearInterval(t);
+  }, 2000);
+}
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 
 export function installWebAutoUpdate(): () => void {
@@ -34,7 +49,7 @@ export function installWebAutoUpdate(): () => void {
       } catch {
         // brak sessionStorage – i tak przeładowujemy raz w tej sesji
       }
-      window.location.reload();
+      reloadWhenIdle();
     } catch {
       // brak sieci – spróbujemy później
     } finally {

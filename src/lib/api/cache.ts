@@ -3,6 +3,7 @@
  * a świeże dane dochodzą w tle. Dzięki temu przy wejściu w czat czy profil nie miga pusty stan („Ładowanie…”).
  */
 import type { Card, Message, NexoApi, Spark } from './types';
+import { forgetScreen } from '../lastScreen';
 
 const cards = new Map<string, Card>();
 let sparks: Spark[] | null = null;
@@ -56,10 +57,12 @@ export function withCache(base: NexoApi): NexoApi {
     },
     async signOut() {
       cards.clear(); messages.clear(); sparks = null; discover = null; pending = null;
+      forgetScreen();
       return base.signOut();
     },
     async deleteAccount() {
       cards.clear(); messages.clear(); sparks = null; discover = null; pending = null;
+      forgetScreen();
       return base.deleteAccount();
     },
   };

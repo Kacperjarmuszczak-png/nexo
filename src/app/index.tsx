@@ -1,4 +1,4 @@
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused, useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -7,6 +7,7 @@ import { T } from '../components/Text';
 import { Footer, Screen } from '../components/ui';
 import { DEMO_MODE } from '../lib/config';
 import { routeFor } from '../lib/routing';
+import { screenToRestore } from '../lib/lastScreen';
 import { useSession } from '../lib/session';
 import { openOwnApp } from '../lib/webManifest';
 import { colors, font, space } from '../theme/tokens';
@@ -24,7 +25,10 @@ export default function Start() {
 
   // Tylko gdy start jest na wierzchu – inaczej każde odświeżenie sesji przerzucałoby z innych ekranów.
   useEffect(() => {
-    if (focused && !loading && me) router.replace(routeFor(me));
+    if (!focused || loading || !me) return;
+    // Po ponownym uruchomieniu (iPhone zamknął aplikację w tle) – powrót do ostatniego ekranu, np. czatu.
+    const back = me.onboardingStep === 'done' && me.status === 'active' ? screenToRestore() : null;
+    router.replace((back ?? routeFor(me)) as Href);
   }, [focused, loading, me, router]);
 
   return (

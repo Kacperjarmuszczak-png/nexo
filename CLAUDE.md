@@ -64,6 +64,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   czyszczą stos ekranów, ekrany menu nie nawarstwiają się, `openChat` wraca do otwartego czatu (np. z profilu), `backOr` – wstecz albo do sekcji.
   Wyspa najpierw się zwija, dopiero potem zmienia ekran (bez dwóch pigułek naraz). `src/lib/api/cache.ts` (`withCache`, `peek…`) – ostatnie
   karty, pary, wiadomości, Odkrywaj i Oczekujące: ekrany startują od razu z tym, co znane (bez „Ładowanie…”), świeże dane dochodzą w tle.
+- **Powrót z tła (30.11.2026):** iPhone zamyka aplikację z ekranu początkowego w tle i startuje ją od `/`. `src/lib/lastScreen.ts` zapamiętuje
+  ostatni ekran (czat, profil, zakładka, menu; 6 h) i `index.tsx` wraca na niego. `webAutoUpdate` przeładowuje nową wersję tylko na zakładce
+  głównej (nie w trakcie czatu, profilu, menu).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
 
