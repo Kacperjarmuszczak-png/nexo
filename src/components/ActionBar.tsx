@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { colors, font, space } from '../theme/tokens';
 import { GlassFill } from './GlassCard';
 import { Icon } from './Icon';
@@ -14,8 +14,8 @@ interface Props {
   yesLabel?: string;
 }
 
-const BUTTON = 62;
-const SMALL = 46;
+const BUTTON = 70;
+const SMALL = 50;
 const LABEL = 18;
 const NO = colors.danger;
 const YES = colors.accent;
@@ -54,17 +54,23 @@ function NeonButton({ color, label, a11y, onPress, icon, size = BUTTON, disabled
     >
       {({ pressed }) => (
         <>
-          <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, borderColor: color, shadowColor: color }, pressed && styles.pressed]}>
+          <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, borderColor: color, shadowColor: color }, neonGlow(color), pressed && styles.pressed]}>
             <View style={[styles.clip, { borderRadius: size / 2 }]}>
               <GlassFill />
             </View>
-            <Icon name={icon} size={icon === 'heart' ? 26 : icon === 'undo' ? 20 : 24} color={color} strokeWidth={2.4} filled={icon === 'heart'} />
+            <Icon name={icon} size={icon === 'heart' ? 30 : icon === 'undo' ? 22 : 28} color={color} strokeWidth={2.4} filled={icon === 'heart'} />
           </View>
           <T style={styles.label} numberOfLines={1}>{label}</T>
         </>
       )}
     </Pressable>
   );
+}
+
+/** Neon jak w projekcie 17: poświata na zewnątrz i do środka obrysu (na webie wprost w CSS, na telefonie – cień). */
+function neonGlow(color: string): ViewStyle | null {
+  if (Platform.OS !== 'web') return null;
+  return { boxShadow: `0 0 14px ${color}, 0 0 4px ${color}, inset 0 0 12px ${color}88` } as unknown as ViewStyle;
 }
 
 const styles = StyleSheet.create({
