@@ -7,9 +7,8 @@ import { GlassCard } from '../../components/GlassCard';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, Field, Screen, headerSpace } from '../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { REPORT_REASONS, TEMPO_LABELS } from '../../content/copy';
+import { REPORT_REASONS } from '../../content/copy';
 import { api, toNexoError, type Message, type ReportReason, type Spark } from '../../lib/api';
-import { DEFAULT_RULES, RULE_QUESTIONS, normalizeRules, ruleLabel, type ConversationRules } from '../../lib/matching';
 import { useSession } from '../../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
 
@@ -21,43 +20,7 @@ function confirm(title: string, message: string, ok: string, onOk: () => void) {
   Alert.alert(title, message, [{ text: 'Anuluj', style: 'cancel' }, { text: ok, style: 'destructive', onPress: onOk }]);
 }
 
-const ruleChips = (r: ConversationRules) => [
-  `Tempo: ${TEMPO_LABELS[r.tempo].title.toLowerCase()}`,
-  ruleLabel('photos', r),
-  ruleLabel('video', r),
-];
-
-/** Wszystkie zasady: co zaznaczyła każda osoba i co obowiązuje (ostrożniejsza odpowiedź). */
-function RulesSummary({ spark }: { spark: Spark }) {
-  if (!spark.myRules && !spark.theirRules) return null;
-  const merged = spark.rules ? normalizeRules(spark.rules) : null;
-  return (
-    <GlassCard style={{ gap: space.sm }}>
-      <T variant="label">Wasze zasady</T>
-      {RULE_QUESTIONS.map((q) => {
-        const mine = spark.myRules ? ruleLabel(q.key, spark.myRules) : '—';
-        const theirs = spark.theirRules ? ruleLabel(q.key, spark.theirRules) : 'jeszcze nie wybrał(a)';
-        const same = spark.myRules && spark.theirRules && mine === theirs;
-        return (
-          <View key={q.key} style={{ gap: 2, paddingVertical: 2 }}>
-            <T style={{ fontFamily: font.semibold }}>{q.title}</T>
-            {same ? (
-              <T variant="small" style={{ color: colors.success }}>{`Oboje: ${mine}`}</T>
-            ) : (
-              <>
-                <T variant="small">{`Ty: ${mine} · ${spark.name}: ${theirs}`}</T>
-                {merged ? <T variant="small" style={{ color: colors.accent }}>{`Obowiązuje: ${ruleLabel(q.key, merged)}`}</T> : null}
-              </>
-            )}
-          </View>
-        );
-      })}
-      <T variant="small">Gdy wybraliście różnie, obowiązuje ostrożniejsza odpowiedź. Wiadomości są bez limitu.</T>
-    </GlassCard>
-  );
-}
-
-/** 8. Czat – para ustala zasady rozmowy (tempo, spotkanie, zdjęcia, głosówki…), potem rozmowa. Opcje rozmowy są w wyspie. */
+/** 8. Czat – po obopólnym „tak” para od razu może pisać. Opcje rozmowy są w wyspie. */
 /** Przeglądarka z myszką i fizyczną klawiaturą (komputer), a nie telefon z klawiaturą ekranową. */
 const DESKTOP_KEYBOARD = Platform.OS === 'web' && typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches;
 
@@ -69,9 +32,6 @@ export default function SparkScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [rules, setRules] = useState<ConversationRules>(DEFAULT_RULES);
-  const [showRules, setShowRules] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState<ReportReason>('obrazliwe_tresci');
@@ -84,7 +44,6 @@ export default function SparkScreen() {
     const all = await api.listSparks();
     const found = all.find((s) => s.matchId === matchId) ?? null;
     setSpark(found);
-    if (found?.myRules) setRules(normalizeRules(found.myRules));
   }, [matchId]);
 
   useEffect(() => {
@@ -92,17 +51,6 @@ export default function SparkScreen() {
     api.listMessages(matchId).then(setMessages);
     return api.subscribeMessages(matchId, (m) => setMessages((all) => (all.some((x) => x.id === m.id) ? all : [...all, m])));
   }, [matchId, loadSpark]);
-
-  const saveRules = async () => {
-    setError(null);
-    try {
-      await api.setRules(matchId, rules);
-      setEditing(false);
-      await loadSpark();
-    } catch (e) {
-      setError(toNexoError(e).message);
-    }
-  };
 
   const send = async () => {
     const body = text.trim();
@@ -155,8 +103,9 @@ export default function SparkScreen() {
     }
   };
 
-  const active = spark?.status === 'active' && !!spark.rules;
-  const choosing = !!spark && (!spark.myRulesSet || editing);
+  const active = spark?.status === 'active';
+  // Gdy rozmowa trwa, nagłówek jest mniejszy – więcej miejsca na wiadomości.
+  const talking = active && messages.length > 0;
   const partnerProposed = !!spark?.foundRequestBy && spark.foundRequestBy !== me?.id;
 
   const input = active ? (
@@ -204,54 +153,16 @@ export default function SparkScreen() {
         count={active ? messages.length : undefined}
         actions={spark ? [
           { icon: 'person', title: `Profil: ${spark.name}`, subtitle: spark.score != null ? `Zdjęcia, opis i podobieństwo ${spark.score}%` : 'Zdjęcia, opis i podobieństwo', onPress: () => router.push({ pathname: '/similarity/[userId]', params: { userId: spark.otherId } }) },
-          { icon: 'shield', title: 'Zasady rozmowy', subtitle: spark.rules ? ruleChips(spark.rules).join(' · ') : 'Tempo, spotkanie, zdjęcia, głosówki…', onPress: () => setEditing(true) },
           { icon: 'heart', title: spark.foundRequestBy === me?.id ? 'Cofnij „Znaleźliśmy się”' : 'Znaleźliśmy się', subtitle: 'Zakończcie i usuńcie konta razem', onPress: foundEachOther },
           { icon: 'x', title: 'Zgłoś lub zablokuj', subtitle: 'Natychmiast i bezpiecznie', onPress: () => setMenu(true) },
         ] : undefined}
       >
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md, paddingTop: headerSpace(insets.top) }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           <View style={{ alignItems: 'center', gap: space.sm }}>
-            {/* Gdy rozmowa trwa, nagłówek jest mniejszy – więcej miejsca na wiadomości. */}
-            <T accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.bold, fontSize: active ? 30 : 44, lineHeight: active ? 36 : 56, letterSpacing: active ? -0.6 : -1.2, color: colors.accent }}>Jest na tak.</T>
-            <T variant={active ? 'small' : 'muted'}>{active ? `Ty i ${spark?.name ?? '…'}` : `Ty i ${spark?.name ?? '…'}. Ustalcie zasady rozmowy.`}</T>
+            <T accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.bold, fontSize: talking ? 30 : 44, lineHeight: talking ? 36 : 56, letterSpacing: talking ? -0.6 : -1.2, color: colors.accent }}>Jest na tak.</T>
+            <T variant={talking ? 'small' : 'muted'}>{talking ? `Ty i ${spark?.name ?? '…'}` : `Ty i ${spark?.name ?? '…'}. Napisz pierwszą wiadomość.`}</T>
 
           </View>
-
-          {choosing ? (
-            <GlassCard style={{ gap: space.md }}>
-              {RULE_QUESTIONS.map((q) => (
-                <View key={q.key} style={{ gap: space.sm }}>
-                  <T variant="label">{q.title}</T>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                    {q.options.map((o) => (
-                      <Chip key={String(o.value)} small label={o.label} selected={normalizeRules(rules)[q.key] === o.value} onPress={() => setRules({ ...rules, [q.key]: o.value })} />
-                    ))}
-                  </View>
-                  {q.key === 'tempo' ? <T variant="small">{TEMPO_LABELS[rules.tempo].description}</T> : null}
-                  {q.key === 'tempo' && spark?.theirRules ? <T variant="small" style={{ color: colors.accent2 }}>{`${spark.name} wybrał(a): ${ruleLabel('tempo', spark.theirRules)}`}</T> : null}
-                  {q.key !== 'tempo' && spark?.theirRules ? <T variant="small" style={{ color: colors.accent2 }}>{`${spark.name}: ${ruleLabel(q.key, spark.theirRules)}`}</T> : null}
-                </View>
-              ))}
-              <T variant="small">Obowiązują ostrożniejsze ustawienia z Waszych dwóch wyborów. Każde z Was widzi, co zaznaczyła druga osoba.</T>
-              <Button title="Zapisz zasady" onPress={saveRules} />
-              {spark?.myRulesSet ? <Button title="Anuluj" variant="ghost" onPress={() => setEditing(false)} /> : null}
-            </GlassCard>
-          ) : spark ? (
-            <View style={{ gap: space.sm }}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Pokaż wszystkie zasady" onPress={() => setShowRules((v) => !v)} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm }}>
-                {ruleChips(spark.rules ?? rules).map((c) => <Chip key={c} label={c} selected={false} small={active} />)}
-                <Chip label={showRules ? 'Ukryj zasady' : 'Wszystkie zasady'} selected={showRules} small={active} onPress={() => setShowRules((v) => !v)} />
-              </Pressable>
-              {showRules || !active ? <RulesSummary spark={spark} /> : null}
-            </View>
-          ) : null}
-
-          {spark && spark.myRulesSet && !active && !editing ? (
-            <View style={{ alignItems: 'center', gap: space.sm }}>
-              <T variant="muted" style={{ textAlign: 'center' }}>Twoje zasady są zapisane. Czat ruszy, gdy {spark.name} też je ustali.</T>
-              <Button title="Zmień swoje zasady" variant="ghost" onPress={() => setEditing(true)} />
-            </View>
-          ) : null}
 
           {partnerProposed ? (
             <Pressable onPress={foundEachOther} accessibilityRole="button" style={{ backgroundColor: colors.accent2, borderRadius: radius.md, padding: space.md }}>

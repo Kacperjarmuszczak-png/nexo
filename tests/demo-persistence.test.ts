@@ -108,16 +108,18 @@ describe('pamięć wersji demo', () => {
   });
 
   test('iskra z Szymonem jest w zakładce Czaty i zostaje po ponownym uruchomieniu (stare iskry znikają)', async () => {
-    const old = ['match-demo-t-m01', { matchId: 'match-demo-t-m01', otherId: 'demo-t-m01', name: 'Kuba', photoUrl: null, hue: 1, status: 'active', myRulesSet: true, rules: null, score: 70, foundRequestBy: null }];
+    const old = ['match-demo-t-m01', { matchId: 'match-demo-t-m01', otherId: 'demo-t-m01', name: 'Kuba', photoUrl: null, hue: 1, status: 'active', score: 70, foundRequestBy: null }];
     (globalThis as unknown as { localStorage: Storage }).localStorage.setItem('nexo-demo-v1', JSON.stringify({
       email: 'a@b.pl', signedIn: true, swipes: [], sparks: [old],
       me: { displayName: 'Ola', birthdate: '1998-01-01', gender: 'kobieta', seeking: ['mezczyzna'], onboardingStep: 'done', status: 'active', answers: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], tags: [] },
     }));
     const api = loadDemo();
     const sparks = await api.listSparks();
-    expect(sparks.map((x) => [x.name, x.otherId, x.status])).toEqual([['Szymon', 'demo-t-m09', 'rules_pending']]);
-    await api.setRules(sparks[0].matchId, { tempo: 'swobodnie', photos: true, video: false });
+    // bez ustalania zasad: rozmowa jest od razu otwarta, a wiadomości zostają po ponownym uruchomieniu
+    expect(sparks.map((x) => [x.name, x.otherId, x.status])).toEqual([['Szymon', 'demo-t-m09', 'active']]);
+    await api.sendMessage(sparks[0].matchId, 'Cześć!');
     const again = loadDemo();
-    expect((await again.listSparks())[0]?.myRulesSet).toBe(true);
+    expect((await again.listMessages(sparks[0].matchId)).map((m) => m.body)).toContain('Cześć!');
+    await new Promise((r) => setTimeout(r, 1300)); // odpowiedź Szymona (timer demo) przed końcem testu
   });
 });

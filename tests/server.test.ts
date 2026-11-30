@@ -155,22 +155,13 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     const { matchId } = (await call('POST', '/api/decyzja', { token: kuba.token, body: { userId: ola.id, decision: 'approve' } })).data;
     expect(matchId).toBeTruthy();
     expect((await call('POST', '/api/decyzja', { token: ewa.token, body: { userId: ola.id, decision: 'approve' } })).data.blad).toBe('NEXO_NOT_SUGGESTED');
-    // czat rusza po zasadach obu osób; obowiązuje wolniejsze tempo
-    expect((await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: 'Hej' } })).data.blad).toBe('NEXO_RULES_PENDING');
-    expect((await call('POST', '/api/zasady', { token: ola.token, body: { matchId, tempo: 'powoli', photos: true, video: false, voice: true, night: false, meet: 'szybko' } })).data.status).toBe('rules_pending');
-    // przed zasadami drugiej osoby: widać tylko moje, wspólnych jeszcze nie ma
-    expect((await call('GET', '/api/iskry', { token: ola.token })).data[0]).toMatchObject({ myRules: { tempo: 'powoli', voice: true }, theirRules: null, rules: null });
-    expect((await call('POST', '/api/zasady', { token: kuba.token, body: { matchId, tempo: 'szybko', photos: true, video: true, voice: true, night: true, meet: 'po_rozmowie' } })).data.status).toBe('active');
+    // bez ustalania zasad: czat działa od razu po obopólnym „tak”
     const sparks = (await call('GET', '/api/iskry', { token: kuba.token })).data;
-    // każdy widzi, co zaznaczyła druga osoba, i wspólne (ostrożniejsze) zasady
-    expect(sparks[0]).toMatchObject({
-      name: 'Ola', status: 'active', myRulesSet: true,
-      rules: { tempo: 'powoli', photos: true, video: false, voice: true, night: false, meet: 'po_rozmowie', socials: false },
-      myRules: { tempo: 'szybko', night: true, meet: 'po_rozmowie' },
-      theirRules: { tempo: 'powoli', night: false, meet: 'szybko' },
-    });
+    expect(sparks[0]).toMatchObject({ name: 'Ola', status: 'active' });
+    expect(sparks[0]).not.toHaveProperty('rules');
+    expect((await call('POST', '/api/zasady', { token: ola.token, body: { matchId, tempo: 'powoli' } })).status).toBe(404);
     expect((await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: 'Cześć! Też lubisz góry?' } })).status).toBe(200);
-    // bez limitu wiadomości, także przy tempie „powoli”
+    // bez limitu wiadomości
     for (let i = 0; i < 30; i++) await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: `msg ${i}` } });
     const msgs = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: kuba.token })).data;
     expect(msgs).toHaveLength(31);
@@ -228,7 +219,6 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     await call('GET', '/api/oczekujace', { token: b.token });
     await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'approve' } });
     const { matchId } = (await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } })).data;
-    for (const t of [a.token, b.token]) await call('POST', '/api/zasady', { token: t, body: { matchId, tempo: 'swobodnie', photos: false, video: false } });
     await call('POST', '/api/znalezlismy', { token: a.token, body: { matchId, action: 'propose' } });
     expect((await call('POST', '/api/znalezlismy', { token: a.token, body: { matchId, action: 'confirm' } })).data.blad).toBe('NEXO_NOT_REQUESTED');
     expect((await call('POST', '/api/znalezlismy', { token: b.token, body: { matchId, action: 'confirm' } })).status).toBe(200);

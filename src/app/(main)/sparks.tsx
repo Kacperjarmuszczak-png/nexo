@@ -7,13 +7,14 @@ import { Icon } from '../../components/Icon';
 import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { ErrorText, Row, Screen } from '../../components/ui';
-import { TEMPO_LABELS, messagesLabel } from '../../content/copy';
+import { messagesLabel } from '../../content/copy';
 import { api, toNexoError, type Spark } from '../../lib/api';
 import { colors, font, radius, space } from '../../theme/tokens';
 
 function stateLabel(s: Spark, count?: number): string {
-  if (s.status === 'active') return `${count !== undefined ? `${messagesLabel(count)} · ` : ''}tempo: ${s.rules ? TEMPO_LABELS[s.rules.tempo].title.toLowerCase() : '—'}`;
-  return s.myRulesSet ? 'Czekamy na zasady drugiej osoby' : 'Ustalcie zasady rozmowy';
+  if (s.status !== 'active') return 'Rozmowa zamknięta';
+  if (count === undefined) return 'Rozmowa';
+  return count === 0 ? 'Napisz pierwszą wiadomość' : messagesLabel(count);
 }
 
 /** Czaty – pary po obopólnym zatwierdzeniu (iskry) i rozmowy. */
@@ -55,7 +56,7 @@ export default function Sparks() {
               <Portrait uri={s.photoUrl} hue={s.hue} seed={s.otherId} style={{ width: 58, height: 58, borderRadius: radius.md }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T style={{ fontFamily: font.bold, fontSize: 19 }}>{s.name}</T>
-                <T variant="small" style={{ color: s.status === 'active' ? colors.textMuted : colors.accent }}>{stateLabel(s, counts[s.matchId])}</T>
+                <T variant="small" style={{ color: counts[s.matchId] === 0 ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
               </View>
               {s.score !== null ? <T style={{ color: colors.accent, fontFamily: font.bold }}>{s.score}%</T> : null}
               <Icon name="chevron-right" size={20} color={colors.textMuted} />

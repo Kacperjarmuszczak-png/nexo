@@ -7,12 +7,9 @@ import {
   GENDERS,
   TRAINING_PROFILES,
   ageFromBirthdate,
-  canSendMessage,
   detectAbuse,
   learnPreferences,
-  mergeRules,
   MAX_TAGS,
-  normalizeRules,
   cleanLooks,
   cleanLookPrefs,
   neutralModel,
@@ -20,7 +17,6 @@ import {
   seedFromString,
   toVector,
   trainingProfileById,
-  type ConversationRules,
   type Gender,
   type LearningSignal,
   type MatchPerson,
@@ -73,7 +69,6 @@ interface State {
   decisions: Map<string, 'approve' | 'reject'>;
   suggestions: Map<string, { kind: 'daily' | 'discover'; status: 'pending' | 'approved' | 'rejected'; card: Card }>;
   sparks: Map<string, Spark>;
-  myRules: Map<string, ConversationRules>;
   messages: Map<string, Message[]>;
   listeners: Map<string, Set<(m: Message) => void>>;
   consents: Consent[];
@@ -118,7 +113,7 @@ function sampleModeration(): ModerationItem[] {
 
 const s: State = {
   email: null, signedIn: false, me: freshMe(), swipes: [], decisions: new Map(), suggestions: new Map(), sparks: new Map(),
-  myRules: new Map(), messages: new Map(), listeners: new Map(), consents: [], blocked: new Set(),
+  messages: new Map(), listeners: new Map(), consents: [], blocked: new Set(),
   feedback: sampleFeedback(), testers: sampleTesters(), moderation: sampleModeration(), authListeners: new Set(),
 };
 
@@ -144,7 +139,7 @@ function persist() {
     st.setItem(STORAGE_KEY, JSON.stringify({
       email: s.email, signedIn: s.signedIn, me: s.me, swipes: s.swipes, consents: s.consents,
       decisions: [...s.decisions], suggestions: [...s.suggestions], sparks: [...s.sparks],
-      myRules: [...s.myRules], messages: [...s.messages], blocked: [...s.blocked],
+      messages: [...s.messages], blocked: [...s.blocked],
       feedback: s.feedback, testers: s.testers, moderation: s.moderation,
     }));
   } catch {
@@ -162,16 +157,17 @@ function restore() {
     Object.assign(s, {
       email: d.email ?? null, signedIn: !!d.signedIn, me: { ...freshMe(), ...d.me }, swipes: d.swipes ?? [], consents: d.consents ?? [],
       decisions: new Map(d.decisions ?? []), suggestions: new Map(d.suggestions ?? []), sparks: new Map(d.sparks ?? []),
-      myRules: new Map(d.myRules ?? []), messages: new Map(d.messages ?? []), blocked: new Set(d.blocked ?? []),
+      messages: new Map(d.messages ?? []), blocked: new Set(d.blocked ?? []),
       feedback: d.feedback ?? sampleFeedback(), testers: (d.testers ?? sampleTesters()).map(({ email: _e, ...t }: TesterSignup & { email?: string }) => ({ ...t, name: t.name ?? '(bez imienia)' })), moderation: d.moderation ?? sampleModeration(),
     });
     // Zapis sprzed usunięcia treningu: konto na kroku „training” kończy rejestrację.
     if (s.me.onboardingStep === 'training') s.me = { ...s.me, status: 'active', onboardingStep: 'done' };
     // W demo jest tylko jedna iskra – z profilem przykładowym. Pozostałe (z usuniętych profili) znikają,
-    // a rozmowa i zasady z Szymonem zostają między uruchomieniami.
+    // a rozmowa z Szymonem zostaje między uruchomieniami.
     s.sparks = new Map([...s.sparks].filter(([id]) => id === SAMPLE_MATCH));
     s.messages = new Map([...s.messages].filter(([id]) => id === SAMPLE_MATCH));
-    s.myRules = new Map([...s.myRules].filter(([id]) => id === SAMPLE_MATCH));
+    // Zapis sprzed rezygnacji z zasad rozmowy: rozmowa czekająca na zasady jest już otwarta.
+    s.sparks = new Map([...s.sparks].map(([id, sp]) => [id, { matchId: sp.matchId, otherId: sp.otherId, name: sp.name, photoUrl: sp.photoUrl, hue: sp.hue, score: sp.score, foundRequestBy: sp.foundRequestBy, status: sp.status === 'closed' ? 'closed' : 'active' }]));
     // Zostawiamy tylko propozycje osób, które nadal istnieją w demo; profil przykładowy – tylko w Odkrywaj.
     // Stare (zdecydowane albo z Oczekujących) wpisy profilu przykładowego blokowałyby go – usuwamy je.
     s.suggestions = new Map([...s.suggestions].filter(([id, x]) => byId.has(id) && !(isSample(id) && (x.kind === 'daily' || x.status !== 'pending'))));
@@ -189,10 +185,9 @@ function ensureSampleSpark() {
   if (!p || (cur && cur.status !== 'closed') || s.blocked.has(p.person.id)) return;
   // Zamknięta (np. „Znaleźliśmy się”) wraca przy następnym uruchomieniu jako nowa.
   s.messages.delete(SAMPLE_MATCH);
-  s.myRules.delete(SAMPLE_MATCH);
   s.sparks.set(SAMPLE_MATCH, {
     matchId: SAMPLE_MATCH, otherId: p.person.id, name: p.name, photoUrl: null, hue: p.hue,
-    status: 'rules_pending', myRulesSet: false, rules: null, score: null, foundRequestBy: null,
+    status: 'active', score: null, foundRequestBy: null,
   });
 }
 ensureSampleSpark();
@@ -432,7 +427,7 @@ const rawDemoApi: NexoApi = {
     if (decision === 'approve' && p.approvesBack) {
       const matchId = `match-${userId}`;
       s.sparks.set(matchId, {
-        matchId, otherId: userId, name: p.name, photoUrl: null, hue: p.hue, status: 'rules_pending', myRulesSet: false, rules: null,
+        matchId, otherId: userId, name: p.name, photoUrl: null, hue: p.hue, status: 'active',
         score: sug!.card.score, foundRequestBy: null,
       });
       return { matchId };
@@ -444,17 +439,6 @@ const rawDemoApi: NexoApi = {
     await wait(100);
     return [...s.sparks.values()].filter((x) => x.status !== 'closed');
   },
-  async setRules(matchId, rules) {
-    await wait();
-    const sp = s.sparks.get(matchId);
-    if (!sp) return fail('NEXO_NOT_MEMBER');
-    s.myRules.set(matchId, rules);
-    // Druga (przykładowa) osoba ma stałe zasady.
-    const theirs: ConversationRules = { tempo: 'swobodnie', photos: true, video: false, voice: true, socials: false, night: true, exes: false, heavyTopics: false, meet: 'po_rozmowie' };
-    const updated: Spark = { ...sp, myRulesSet: true, status: 'active', rules: mergeRules(rules, theirs), myRules: normalizeRules(rules), theirRules: theirs };
-    s.sparks.set(matchId, updated);
-    return 'active';
-  },
   async listMessages(matchId) {
     return s.messages.get(matchId) ?? [];
   },
@@ -462,9 +446,8 @@ const rawDemoApi: NexoApi = {
     await wait(100);
     ensureActive();
     const sp = s.sparks.get(matchId);
-    if (!sp || sp.status !== 'active' || !sp.rules) return fail('NEXO_RULES_PENDING');
-    const sentToday = (s.messages.get(matchId) ?? []).filter((m) => m.senderId === s.me.id).length;
-    if (!canSendMessage(sp.rules, sentToday)) fail('NEXO_TEMPO_LIMIT');
+    if (!sp) return fail('NEXO_NOT_MEMBER');
+    if (sp.status !== 'active') return fail('NEXO_CHAT_CLOSED');
     moderate(body);
     emit(matchId, { id: `${Date.now()}`, matchId, senderId: s.me.id, body, createdAt: now() });
     const n = (s.messages.get(matchId) ?? []).length;
@@ -523,7 +506,6 @@ const rawDemoApi: NexoApi = {
     s.decisions.clear();
     s.suggestions.clear();
     s.sparks.clear();
-    s.myRules.clear();
     s.messages.clear();
     s.consents = [];
     s.blocked.clear();

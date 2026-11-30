@@ -36,7 +36,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   pokazuje ekran „Do zobaczenia!” (daty: testerzy 1.01.2027, premiera 1.04.2027 – `LAUNCH_DATES`) z logo „NEXO Bye!” (`OfflineScreen`, `NexoByeLogo`, krój Rozha One), co minutę sprawdzają, czy wrócić.
 - **Profil podglądowy (30.11.2026):** „Szymon” (t-m09, zdjęcia za zgodą w `assets/people/szymon`, lista w `src/components/faces.ts`)
   jest też na prawdziwej stronie – `src/lib/api/preview.ts` (`withPreview`) dokłada go do Odkrywaj (po decyzji wraca) i jako stałą rozmowę
-  w Czatach. Nie ma go w bazie: decyzje, zasady i wiadomości z nim zostają w pamięci urządzenia; „Zablokuj”/zgłoszenie ukrywa go na tym urządzeniu.
+  w Czatach. Nie ma go w bazie: decyzje i wiadomości z nim zostają w pamięci urządzenia; „Zablokuj”/zgłoszenie ukrywa go na tym urządzeniu.
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
   na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.
@@ -45,8 +45,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - Algorytm dopasowań: `shared/matching` (wspólny dla aplikacji, demo i serwera).
 - Gust (29.11.2026): `shared/matching/looks.ts` – wygląd i styl życia (oczy, włosy, zarost, wzrost…; własne cechy
   i co się podoba, opcjonalnie). Nie filtr: zmienia wynik iskry o `LOOKS_WEIGHT`, pasujące cechy na karcie. Ekran `/menu/gust`, tabela `looks`.
-- Zasady rozmowy: `RULE_QUESTIONS` w `shared/matching/rules.ts` (tempo, spotkanie, zdjęcia, wideo, głosówki, profile,
-  noc, byli, polityka/religia); obowiązuje ostrożniejsza odpowiedź, w czacie widać, kto co zaznaczył. Wiadomości bez limitu (29.11.2026).
+- **Bez zasad rozmowy (30.11.2026):** po obopólnym „tak” para od razu może pisać (mecz od razu `active`, nie ma `/api/zasady`,
+  ekranu zasad ani limitu tempa). Stare pary w `rules_pending` serwer pokazuje jako otwarte. Tabela `match_rules` i `shared/matching/rules.ts`
+  zostały tylko jako pozostałość (nieużywane w aplikacji). Wiadomości bez limitu.
 
 ## Panel
 

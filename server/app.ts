@@ -3,8 +3,6 @@
 import {
   isGender,
   learnPreferences,
-  mergeRules,
-  canSendMessage,
   detectAbuse,
   neutralModel,
   rankCandidates,
@@ -13,25 +11,21 @@ import {
   MAX_TAGS,
   cleanLookPrefs,
   cleanLooks,
-  normalizeRules,
-  type ConversationRules,
   type Gender,
   type LearningSignal,
   type MatchPerson,
   type PreferenceModel,
-  type Tempo,
 } from '../shared/matching/index.ts';
 import { ensureSchema, USER_TABLES } from './db';
 import {
   ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
-  checkPassword, hashPassword, newAccessCode, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
+  checkPassword, hashPassword, newAccessCode, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate,
 } from './lib';
 import type { Ctx, D1Database, Env } from './types';
 
 const STEPS = ['age', 'profile', 'quiz', 'how', 'training', 'done'] as const;
 const GENDERS_ALLOWED = ['kobieta', 'mezczyzna', 'niebinarna', 'inna'];
 const REPORT_REASONS = ['obrazliwe_tresci', 'nekanie', 'grozby', 'tresci_seksualne_bez_zgody', 'falszywy_profil', 'osoba_niepelnoletnia', 'inne'];
-const TEMPOS: Tempo[] = ['powoli', 'swobodnie', 'szybko'];
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 /** Terminy moderacji czatu: trafienie ukrywa wiadomość i od razu zawiesza konto do decyzji moderatora. */
 export const MODERATION_TERMS = [
@@ -615,10 +609,11 @@ route('POST', '/api/decyzja', async (ctx) => {
   if (decision === 'approve' && (await db.prepare("SELECT 1 FROM decisions WHERE actor_id = ? AND target_id = ? AND decision = 'approve'").bind(target, uid).first()) && !(await isBlockedBetween(db, uid, target))) {
     const [a, bb] = uid < target ? [uid, target] : [target, uid];
     const id = crypto.randomUUID();
-    await db.prepare('INSERT INTO matches (id, user_a, user_b, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_a, user_b) DO NOTHING').bind(id, a, bb, ctx.now.toISOString()).run();
+    // Bez ustalania zasad: para od razu może pisać.
+    await db.prepare("INSERT INTO matches (id, user_a, user_b, status, created_at) VALUES (?, ?, ?, 'active', ?) ON CONFLICT (user_a, user_b) DO NOTHING").bind(id, a, bb, ctx.now.toISOString()).run();
     const m = await db.prepare('SELECT id FROM matches WHERE user_a = ? AND user_b = ?').bind(a, bb).first<{ id: string }>();
     matchId = m?.id ?? null;
-    if (matchId === id) ctx.waitUntil(sendPush(ctx, [target], 'Iskra! ✨', 'Ktoś, kto ma podobnie, też Cię zatwierdził. Ustalcie zasady rozmowy.', { screen: 'spark', matchId }));
+    if (matchId === id) ctx.waitUntil(sendPush(ctx, [target], 'Iskra! ✨', 'Ktoś, kto ma podobnie, też Cię zatwierdził. Napisz pierwszą wiadomość.', { screen: 'spark', matchId }));
   }
   ctx.waitUntil(recomputeModel(ctx, uid).catch(() => undefined));
   return json({ matchId });
@@ -627,25 +622,6 @@ route('POST', '/api/decyzja', async (ctx) => {
 // ---------------------------------------------------------------------------
 // Iskry i czat
 // ---------------------------------------------------------------------------
-
-type RuleRow = { user_id: string; tempo: Tempo; photos: number; video: number; extra: string | null };
-const rowToRules = (r: RuleRow): ConversationRules => normalizeRules({ ...parseJson<Partial<ConversationRules>>(r.extra, {}), tempo: r.tempo, photos: !!r.photos, video: !!r.video });
-
-/** Zasady każdej osoby z pary i wspólne (ostrożniejsze z obu). */
-async function rulesOf(db: D1Database, matchId: string, uid: string) {
-  const { results } = await db.prepare('SELECT user_id, tempo, photos, video, extra FROM match_rules WHERE match_id = ?').bind(matchId).all<RuleRow>();
-  const mine = results.find((r) => r.user_id === uid);
-  const theirs = results.find((r) => r.user_id !== uid);
-  return {
-    myRules: mine ? rowToRules(mine) : null,
-    theirRules: theirs ? rowToRules(theirs) : null,
-    rules: mine && theirs ? mergeRules(rowToRules(mine), rowToRules(theirs)) : null,
-  };
-}
-async function effectiveRules(db: D1Database, matchId: string): Promise<ConversationRules | null> {
-  const { results } = await db.prepare('SELECT user_id, tempo, photos, video, extra FROM match_rules WHERE match_id = ?').bind(matchId).all<RuleRow>();
-  return results.length < 2 ? null : mergeRules(rowToRules(results[0]), rowToRules(results[1]));
-}
 
 route('GET', '/api/iskry', async (ctx) => {
   const uid = await requireUser(ctx);
@@ -656,30 +632,14 @@ route('GET', '/api/iskry', async (ctx) => {
   for (const m of results) {
     const other = m.user_a === uid ? m.user_b : m.user_a;
     const p = await db.prepare('SELECT display_name, photo_key FROM profiles WHERE id = ?').bind(other).first<{ display_name: string | null; photo_key: string | null }>();
-    const r = await rulesOf(db, m.id, uid);
     const score = await db.prepare('SELECT score FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, other).first<{ score: number }>();
     out.push({
       matchId: m.id, otherId: other, name: p?.display_name ?? '—', photoUrl: await photoUrl(ctx, other, p?.photo_key ?? null),
-      status: m.status, myRulesSet: !!r.myRules, rules: r.rules, myRules: r.myRules, theirRules: r.theirRules, score: score?.score ?? null, foundRequestBy: m.found_request_by,
+      // Pary sprzed rezygnacji z zasad rozmowy (status rules_pending) też są już otwarte.
+      status: 'active', score: score?.score ?? null, foundRequestBy: m.found_request_by,
     });
   }
   return json(out);
-});
-
-route('POST', '/api/zasady', async (ctx) => {
-  const uid = await requireUser(ctx);
-  const db = ctx.env.DB;
-  const b = await body<ConversationRules & { matchId?: string }>(ctx.request);
-  const m = await matchOf(ctx, uid, b.matchId);
-  if (!TEMPOS.includes(b.tempo as Tempo)) fail('NEXO_INVALID_RULES');
-  const { matchId: _m, ...raw } = b;
-  const r = normalizeRules({ ...raw, meet: ['szybko', 'po_rozmowie', 'bez_presji'].includes(String(raw.meet)) ? raw.meet : undefined });
-  const extra = JSON.stringify({ meet: r.meet, voice: !!r.voice, socials: !!r.socials, night: !!r.night, exes: !!r.exes, heavyTopics: !!r.heavyTopics });
-  await db.prepare('INSERT INTO match_rules (match_id, user_id, tempo, photos, video, extra, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (match_id, user_id) DO UPDATE SET tempo = excluded.tempo, photos = excluded.photos, video = excluded.video, extra = excluded.extra, updated_at = excluded.updated_at')
-    .bind(m.id, uid, r.tempo, r.photos ? 1 : 0, r.video ? 1 : 0, extra, ctx.now.toISOString()).run();
-  await db.prepare("UPDATE matches SET status = 'active' WHERE id = ? AND status = 'rules_pending' AND (SELECT COUNT(*) FROM match_rules r WHERE r.match_id = ?) = 2").bind(m.id, m.id).run();
-  const st = await db.prepare('SELECT status FROM matches WHERE id = ?').bind(m.id).first<{ status: string }>();
-  return json({ status: st?.status });
 });
 
 route('GET', '/api/wiadomosci', async (ctx) => {
@@ -698,14 +658,9 @@ route('POST', '/api/wiadomosci', async (ctx) => {
   const m = await matchOf(ctx, uid, b.matchId);
   const text = String(b.body ?? '').trim();
   if (text.length < 1 || text.length > 2000) fail('NEXO_INVALID_MESSAGE');
-  if (m.status !== 'active') fail('NEXO_RULES_PENDING');
+  if (m.status === 'closed') fail('NEXO_CHAT_CLOSED');
   if (!(await db.prepare("SELECT 1 FROM profiles WHERE id = ? AND status = 'active'").bind(uid).first())) fail('NEXO_ACCOUNT_NOT_ACTIVE');
   if (await isBlockedBetween(db, m.user_a, m.user_b)) fail('NEXO_BLOCKED');
-  const rules = await effectiveRules(db, m.id);
-  if (rules) {
-    const sent = await db.prepare('SELECT COUNT(*) AS n FROM messages WHERE match_id = ? AND sender_id = ? AND created_at >= ?').bind(m.id, uid, warsawDayStartIso(ctx.now)).first<{ n: number }>();
-    if (!canSendMessage(rules, sent?.n ?? 0)) fail('NEXO_TEMPO_LIMIT');
-  }
   const abuse = detectAbuse(text, MODERATION_TERMS);
   const res = await db.prepare('INSERT INTO messages (match_id, sender_id, body, hidden, created_at) VALUES (?, ?, ?, ?, ?)').bind(m.id, uid, text, abuse.flagged ? 1 : 0, ctx.now.toISOString()).run();
   if (abuse.flagged) {

@@ -61,7 +61,13 @@ export function TabBar() {
   useEffect(() => {
     let alive = true;
     api.listSparks()
-      .then((list) => alive && setSparkDot(list.some((s) => s.status === 'rules_pending' && !s.myRulesSet)))
+      .then(async (list) => {
+        // Kropka: nowa para, w której jeszcze nikt nie napisał.
+        for (const s of list.filter((x) => x.status === 'active')) {
+          if ((await api.listMessages(s.matchId).catch(() => [1])).length === 0) return alive && setSparkDot(true);
+        }
+        if (alive) setSparkDot(false);
+      })
       .catch(() => undefined);
     return () => {
       alive = false;

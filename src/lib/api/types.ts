@@ -1,4 +1,4 @@
-import type { ConversationRules, DisplayDimension, Gender, ProfileStatus } from '../matching';
+import type { DisplayDimension, Gender, ProfileStatus } from '../matching';
 
 export type OnboardingStep = 'age' | 'profile' | 'quiz' | 'how' | 'training' | 'done';
 
@@ -53,13 +53,8 @@ export interface Spark {
   name: string;
   photoUrl: string | null;
   hue: number;
-  status: 'rules_pending' | 'active' | 'closed';
-  myRulesSet: boolean;
-  /** Wspólne zasady (ostrożniejsze z obu) – gdy obie osoby je ustaliły. */
-  rules: ConversationRules | null;
-  /** Co zaznaczyła każda z osób. */
-  myRules?: ConversationRules | null;
-  theirRules?: ConversationRules | null;
+  /** Para od razu może pisać (bez ustalania zasad rozmowy). */
+  status: 'active' | 'closed';
   score: number | null;
   /** Kto zaproponował „Znaleźliśmy się” (null = nikt). */
   foundRequestBy: string | null;
@@ -211,7 +206,6 @@ export interface NexoApi {
   decide(userId: string, decision: 'approve' | 'reject'): Promise<{ matchId: string | null }>;
 
   listSparks(): Promise<Spark[]>;
-  setRules(matchId: string, rules: ConversationRules): Promise<'rules_pending' | 'active' | 'closed'>;
   listMessages(matchId: string): Promise<Message[]>;
   sendMessage(matchId: string, body: string): Promise<void>;
   subscribeMessages(matchId: string, cb: (m: Message) => void): () => void;

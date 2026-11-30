@@ -165,9 +165,6 @@ export const remoteApi: NexoApi = {
   async listSparks() {
     return (await get<Spark[]>('/api/iskry')).map(withHue);
   },
-  async setRules(matchId, rules) {
-    return (await post<{ status: Spark['status'] }>('/api/zasady', { matchId, ...rules })).status;
-  },
   async listMessages(matchId) {
     return get<Message[]>(`/api/wiadomosci?match=${encodeURIComponent(matchId)}`);
   },

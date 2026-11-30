@@ -36,11 +36,11 @@ describe('profil podglądowy na prawdziwej stronie', () => {
     expect(sparks.map((s) => s.matchId)).toEqual(['m1', PREVIEW_MATCH]);
   });
 
-  test('rozmowa działa lokalnie: zasady, wiadomość i odpowiedź', async () => {
+  test('rozmowa działa od razu (bez zasad): wiadomość i odpowiedź', async () => {
     jest.useFakeTimers();
     const { base } = fakeBase();
     const api = withPreview(base);
-    expect(await api.setRules(PREVIEW_MATCH, { tempo: 'powoli', photos: true, video: false })).toBe('active');
+    expect((await api.listSparks()).find((x) => x.matchId === PREVIEW_MATCH)?.status).toBe('active');
     const got: string[] = [];
     const stop = api.subscribeMessages(PREVIEW_MATCH, (m) => got.push(m.senderId));
     await api.sendMessage(PREVIEW_MATCH, 'Cześć!');

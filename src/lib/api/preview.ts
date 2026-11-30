@@ -1,19 +1,16 @@
 /**
  * Profil podglądowy na prawdziwej stronie: „Szymon” (t-m09, zdjęcia udostępnione za zgodą – src/components/faces.ts).
  * Nie ma go w bazie – dokłada go aplikacja: zawsze w Odkrywaj (po decyzji wraca) i jako stała rozmowa w Czatach.
- * Decyzje, zasady i wiadomości z nim zostają na tym urządzeniu i nie trafiają na serwer.
+ * Decyzje i wiadomości z nim zostają na tym urządzeniu i nie trafiają na serwer.
  * Znika tylko po „Zablokuj” albo zgłoszeniu (też tylko na tym urządzeniu).
  */
 import {
   GENDERS,
   TRAINING_PROFILES,
   ageFromBirthdate,
-  mergeRules,
   neutralModel,
-  normalizeRules,
   rankCandidates,
   toVector,
-  type ConversationRules,
   type MatchPerson,
   type PreferenceModel,
 } from '../matching';
@@ -32,8 +29,6 @@ const previewPerson: MatchPerson = {
 const previewPool = [{ person: previewPerson, model: neutralModel(toVector(profile.answers)) }];
 const hue = profile.hue;
 
-/** Zasady drugiej strony – stałe, jak w demo. */
-const THEIR_RULES: ConversationRules = { tempo: 'swobodnie', photos: true, video: false, voice: true, socials: false, night: true, exes: false, heavyTopics: false, meet: 'po_rozmowie' };
 const REPLIES = [
   'Cześć! Miło, że się udało 😊',
   'Też tak mam! Opowiesz coś więcej?',
@@ -41,8 +36,8 @@ const REPLIES = [
   'Lubię nasze tempo. Bez pośpiechu.',
 ];
 
-interface PreviewState { hidden: boolean; myRules: ConversationRules | null; messages: Message[]; foundByMe: boolean }
-const fresh = (): PreviewState => ({ hidden: false, myRules: null, messages: [], foundByMe: false });
+interface PreviewState { hidden: boolean; messages: Message[]; foundByMe: boolean }
+const fresh = (): PreviewState => ({ hidden: false, messages: [], foundByMe: false });
 
 function storage(): Storage | null {
   try {
@@ -110,13 +105,9 @@ function previewCard(me: Me | null): Card {
 }
 
 function previewSpark(meId: string | null): Spark {
-  const active = !!state.myRules;
   return {
     matchId: PREVIEW_MATCH, otherId: PREVIEW_ID, name: profile.name, photoUrl: null, hue,
-    status: active ? 'active' : 'rules_pending', myRulesSet: active,
-    rules: state.myRules ? mergeRules(state.myRules, THEIR_RULES) : null,
-    myRules: state.myRules ? normalizeRules(state.myRules) : null,
-    theirRules: active ? THEIR_RULES : null,
+    status: 'active',
     score: null,
     foundRequestBy: state.foundByMe && meId ? meId : null,
   };
@@ -153,12 +144,6 @@ export function withPreview(base: NexoApi): NexoApi {
       const sparks = await base.listSparks();
       if (state.hidden) return sparks;
       return [...sparks, previewSpark((await me())?.id ?? null)];
-    },
-    async setRules(matchId, rules) {
-      if (!isPreviewMatch(matchId)) return base.setRules(matchId, rules);
-      state.myRules = rules;
-      save();
-      return 'active';
     },
     async listMessages(matchId) {
       return isPreviewMatch(matchId) ? state.messages : base.listMessages(matchId);
