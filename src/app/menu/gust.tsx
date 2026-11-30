@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { backOr } from '../../lib/nav';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
@@ -20,6 +20,15 @@ export default function Gust() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // Zaznaczenia z konta wczytujemy, gdy dane konta już są (ekran bywa otwierany zaraz po starcie aplikacji,
+  // zanim się wczytają) – inaczej pola były puste, a „Zapisz” nadpisywało gust tym, co akurat zaznaczono.
+  const loaded = useRef(!!me);
+  useEffect(() => {
+    if (loaded.current || !me) return;
+    loaded.current = true;
+    setLooks(me.looks ?? {});
+    setPrefs(me.lookPrefs ?? {});
+  }, [me]);
 
   const toggleOwn = (trait: string, option: string) => {
     setSaved(false);
@@ -42,6 +51,8 @@ export default function Gust() {
     });
   };
 
+  // Czy coś zmieniono względem zapisanego gustu (wtedy podpowiedź „zapisz”).
+  const changed = !!me && (JSON.stringify(looks) !== JSON.stringify(me.looks ?? {}) || JSON.stringify(prefs) !== JSON.stringify(me.lookPrefs ?? {}));
   const anyLike = (trait: string, all: string[]) => {
     setSaved(false);
     setPrefs((p) => {
@@ -74,14 +85,14 @@ export default function Gust() {
   return (
     <Screen
       header="Twój gust"
-      footer={<><Button title={saved ? 'Zapisano ✓' : 'Zapisz'} loading={busy} onPress={save} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/me')} /></>}
+      footer={<><Button title={saved ? 'Zapisano ✓' : 'Zapisz'} loading={busy || !me} disabled={!me} onPress={save} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/me')} /></>}
     >
       <T variant="title" accessibilityRole="header">Twój gust.</T>
       <T variant="muted">Wygląd i styl życia: kim jesteś i co Ci się podoba. Wszystko opcjonalne – pomiń, co chcesz. To nie filtr: osoby pasujące do Twojego gustu dostają wyższy wynik, a na karcie zobaczysz, w czym pasują.</T>
       {/* Gust wlicza się do „Twój typ poznany w X%” (do +45%) – pasek rośnie na bieżąco z każdą odpowiedzią. */}
       <GlassCard style={{ gap: space.sm }}>
         <ScoreBar label="Gust wypełniony" value={Math.round(tasteCompleteness(looks, prefs) * 100)} />
-        <T variant="small">Im więcej uzupełnisz, tym lepiej Nexo zna Twój typ – sam gust daje do {Math.round(TASTE_CONFIDENCE_MAX * 100)}%, resztę dokładają Twoje decyzje „Tak” / „Nie”. Teraz: Twój typ poznany w {Math.round((me?.confidence ?? 0) * 100)}%{saved ? '' : ' (zapisz, żeby zaktualizować)'}.</T>
+        <T variant="small">Im więcej uzupełnisz, tym lepiej Nexo zna Twój typ – sam gust daje do {Math.round(TASTE_CONFIDENCE_MAX * 100)}%, resztę dokładają Twoje decyzje „Tak” / „Nie”. Teraz: Twój typ poznany w {Math.round((me?.confidence ?? 0) * 100)}%{changed ? ' (zapisz, żeby zaktualizować)' : ''}.</T>
       </GlassCard>
       {LOOK_TRAITS.map((t) => (
         <GlassCard key={t.id} style={{ gap: space.sm }}>
