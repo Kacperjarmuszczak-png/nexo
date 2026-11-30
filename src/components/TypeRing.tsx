@@ -24,7 +24,7 @@ export function TypeRing({ pct, size = 46, stroke = 4, percentSign = true }: { p
             <Stop offset="1" stopColor={WORDMARK_TO} />
           </LinearGradient>
         </Defs>
-        <Circle cx={c} cy={c} r={r - stroke / 2} fill="rgba(40,18,28,0.85)" />
+        <Circle cx={c} cy={c} r={r - stroke / 2} fill="rgba(24,24,26,0.85)" />
         <Circle cx={c} cy={c} r={r} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth={stroke} />
         {value > 0 ? (
           <Circle

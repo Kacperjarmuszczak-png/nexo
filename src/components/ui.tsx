@@ -109,7 +109,7 @@ export function ToggleRow({ label, description, value, onChange, disabled }: { l
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        trackColor={{ true: p.accent, false: p === DEFAULT_PALETTE ? '#5a3442' : '#3a3833' }}
+        trackColor={{ true: p.accent, false: p === DEFAULT_PALETTE ? '#3a3a3c' : '#3a3833' }}
         thumbColor={p.text}
       />
     </View>

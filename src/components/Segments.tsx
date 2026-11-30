@@ -19,6 +19,6 @@ export function Segments({ count, index }: { count: number; index: number }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.xs + 2, alignSelf: 'center', width: 236 },
-  bar: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,244,247,0.28)' },
+  bar: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)' },
   on: { backgroundColor: colors.text },
 });

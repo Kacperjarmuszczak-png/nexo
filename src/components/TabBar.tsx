@@ -189,5 +189,5 @@ const styles = StyleSheet.create({
   tabInner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   label: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
   labelActive: { color: colors.accent, fontFamily: font.bold },
-  dot: { position: 'absolute', top: 8, left: '58%', width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent, borderWidth: 1.5, borderColor: 'rgba(18,4,8,0.9)' },
+  dot: { position: 'absolute', top: 8, left: '58%', width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent, borderWidth: 1.5, borderColor: 'rgba(0,0,0,0.9)' },
 });

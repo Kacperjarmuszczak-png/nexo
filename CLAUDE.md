@@ -35,7 +35,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`/api/testy`, `/api/tester/...`, zgłoszenia). Ekrany `/admin`, `/testy`, `/menu/feedback`, `/legal` działają (`OFFLINE_OPEN`), reszta aplikacji
   pokazuje ekran „Do zobaczenia!” (daty: testerzy 1.01.2027, premiera 1.04.2027 – `LAUNCH_DATES`) z logo „NEXO Bye!” (`OfflineScreen`, `NexoByeLogo`, krój Rozha One), co minutę sprawdzają, czy wrócić.
 - **Odkrywaj – informacje pod zdjęciem (30.11.2026):** 1. przesunięcie palcem w górę = komunikat „Odblokuj informacje o tej osobie”
-  (dymek, wariant A), 2. = strona zjeżdża do sekcji `CardInfo` (styl 1 „Szkło”: o mnie, dlaczego pasujecie, wspólne). Przy każdej osobie od nowa;
+  (dymek, wariant A), 2. = od dołu wjeżdża rozmyta warstwa ze zdjęciem (`BlurSheet`, płynne przejście bez ostrej krawędzi) z sekcją `CardInfo` (styl 1 „Szkło”: o mnie, dlaczego pasujecie, wspólne). Przy każdej osobie od nowa;
   w dół lub „Wróć do zdjęcia” wraca. Koniec przesunięcia nie działa jak dotknięcie karty (`ignoreTap` w `SwipeCard`).
 - **„Znaleźliśmy się” (30.11.2026):** jedna osoba proponuje przejście na Instagram / Messengera / inną aplikację (`matches.found_app`),
   druga potwierdza (`found_confirmed_at`). Konta zostają, kontaktami para wymienia się w czacie. Wcześniej funkcja usuwała oba konta.
@@ -58,7 +58,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 
 - **Wygląd (29.11.2026): styl 6 „Grafit i złoto”** tylko dla naboru (`/testy`), zgłoszeń (`/menu/feedback`), czatu testera i panelu
   (`/admin`) – `GOLD_PALETTE` w `src/theme/palette.tsx` przez `PaletteProvider`; wspólne elementy biorą kolory z `usePalette()`.
-  Reszta aplikacji (randki) zostaje w bordowo-różowym `DEFAULT_PALETTE`.
+  Reszta aplikacji (randki): `DEFAULT_PALETTE` – od 30.11.2026 czarne tło i neutralne szarości (bez bordo i fioletu), różowy tylko jako akcent.
 
 - `/admin` – panel moderatora na hasło `ADMIN_KEY` (5 błędnych = 15 min blokady): zgłoszenia osób, problemy
   i pomysły, nabór testerów (eksport CSV), statystyki. W demo otwiera się bez hasła (przykładowe wpisy).

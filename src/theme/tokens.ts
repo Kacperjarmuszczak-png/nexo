@@ -1,17 +1,20 @@
-/** Tokeny wyglądu Nexo. Każda para tekst/tło jest sprawdzana testem kontrastu (≥ 4,5:1). */
+/**
+ * Tokeny wyglądu Nexo. Każda para tekst/tło jest sprawdzana testem kontrastu (≥ 4,5:1).
+ * 30.11.2026: tło czarne, szarości neutralne (bez bordowych i fioletowych odcieni) – różowy został tylko jako akcent.
+ */
 export const colors = {
-  bgTop: '#120408',
-  bgBottom: '#1d0810',
+  bgTop: '#000000',
+  bgBottom: '#000000',
   glow: '#FF7DB0',
   accent: '#FF7DB0',
   accent2: '#FFB38A',
-  text: '#FFF4F7',
-  textMuted: '#D9B8C4',
-  textOnAccent: '#120408',
-  /** Szkło: 6% bieli na bordowym tle. Do kontrastu liczymy kolor wynikowy z zapasem na różową poświatę (glassSolid). */
+  text: '#FFFFFF',
+  textMuted: '#B8B8BD',
+  textOnAccent: '#000000',
+  /** Szkło: 6% bieli na czarnym tle. Do kontrastu liczymy kolor wynikowy z zapasem (glassSolid). */
   glass: 'rgba(255,255,255,0.06)',
   glassStrong: 'rgba(255,255,255,0.12)',
-  glassSolid: '#3A1A28',
+  glassSolid: '#1F1F21',
   /** Krawędź szkła – neutralna, jak w iOS 26. */
   glassBorder: 'rgba(255,255,255,0.2)',
   track: 'rgba(255,255,255,0.14)',
@@ -21,7 +24,7 @@ export const colors = {
   cornerNo: '#F2546A',
   cornerYes: '#3FD07F',
   sun: '#FFC15E',
-  tabBar: 'rgba(29,8,16,0.82)',
+  tabBar: 'rgba(18,18,18,0.82)',
 } as const;
 
 export const radius = { sm: 12, md: 18, lg: 26, pill: 999 } as const;

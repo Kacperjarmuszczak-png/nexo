@@ -64,7 +64,7 @@ export function Portrait({ uri, hue, seed, style, large, photoIndex = 0 }: { uri
 }
 
 const styles = StyleSheet.create({
-  wrap: { overflow: 'hidden', backgroundColor: '#2a1a20' },
+  wrap: { overflow: 'hidden', backgroundColor: '#1a1a1a' },
   // Na dużej karcie postać stoi u dołu, jak na zdjęciu portretowym.
   large: { top: '12%', left: '-10%', right: '-10%', bottom: '26%' },
   // Pełny rozmiar wprost: na webie obraz z require() inaczej przyjmuje swoje naturalne wymiary (640 px).

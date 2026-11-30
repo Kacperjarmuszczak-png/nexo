@@ -31,8 +31,8 @@ manifest = {
     'scope': f'{base}/',
     'display': 'standalone',
     'orientation': 'portrait',
-    'background_color': '#120408',
-    'theme_color': '#120408',
+    'background_color': '#000000',
+    'theme_color': '#000000',
     'icons': [
         {'src': f'{base}/icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
         {'src': f'{base}/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
@@ -80,7 +80,7 @@ html = re.sub(r'<title>.*?</title>', '<title>Nexo – Ktoś, kto ma podobnie.</t
 html = re.sub(r'<meta name="viewport"[^>]*/>', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />', html)
 html = html.replace('href="/favicon.ico"', f'href="{base}/favicon.ico"')
 extra = (
-    '<meta name="theme-color" content="#120408" />\n'
+    '<meta name="theme-color" content="#000000" />\n'
     '    <meta name="description" content="Nexo – ' + opis.lower() + ' Ktoś, kto ma podobnie." />\n'
     '    <meta name="apple-mobile-web-app-capable" content="yes" />\n'
     '    <meta name="mobile-web-app-capable" content="yes" />\n'
@@ -89,7 +89,7 @@ extra = (
     f'    <link rel="manifest" href="{base}/manifest.webmanifest" />\n'
     # Przezroczysty pasek statusu: zdjęcie sięga pod godzinę i baterię (od krawędzi do krawędzi).
     '    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />\n'
-    '    <style>html, body { background: #120408; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }\n'
+    '    <style>html, body { background: #000000; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }\n'
     '      /* Strona nie może się przewijać jako całość (iOS podsuwa ją przy klawiaturze i nie wraca). */\n'
     '      html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }\n'
     # iOS 26 (błąd WebKit 301108): aplikacja z ekranu początkowego dostaje okno niższe o pasek statusu

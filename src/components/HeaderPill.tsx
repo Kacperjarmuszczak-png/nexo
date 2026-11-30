@@ -108,13 +108,13 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
  * Jedno szkło dla zamkniętej pigułki i otwartej wyspy – otwieranie wygląda jak rozrastanie się
  * tego samego elementu (bez przeskoku koloru), a napisy są czytelne także nad jasnym zdjęciem.
  */
-const ISLAND_GLASS = { blur: 40, tint: 'rgba(48,40,42,0.45)' };
+const ISLAND_GLASS = { blur: 40, tint: 'rgba(40,40,42,0.45)' };
 /**
  * Zamknięta pigułka leży na przyciemnionej górze zdjęcia, a otwarta wyspa rozmywa jaśniejszą część
  * ekranu – przy tym samym odcieniu pigułka wychodziła ciemniej. Jaśniejszy odcień pigułki daje ten sam
  * kolor co otwarta wyspa; podczas otwierania wyspa przechodzi płynnie z jednego w drugi.
  */
-const CLOSED_GLASS = { blur: 40, tint: 'rgba(69,58,60,0.41)' };
+const CLOSED_GLASS = { blur: 40, tint: 'rgba(60,60,62,0.41)' };
 
 /** Okrągła bańka obok pigułki (średnica = wysokość pigułki) i odstęp między nimi. */
 const BUBBLE = MIN_TOUCH + 12;
@@ -368,5 +368,5 @@ const styles = StyleSheet.create({
   countHero: { alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   ringFly: { position: 'absolute', width: BUBBLE, height: BUBBLE, alignItems: 'center', justifyContent: 'center' },
   bubbleGlass: { borderRadius: BUBBLE / 2, overflow: 'hidden', borderWidth: 1 },
-  divider: { height: 1, backgroundColor: 'rgba(255,214,228,0.14)', marginVertical: space.xs, marginHorizontal: space.sm },
+  divider: { height: 1, backgroundColor: 'rgba(255,255,255,0.14)', marginVertical: space.xs, marginHorizontal: space.sm },
 });

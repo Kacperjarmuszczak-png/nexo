@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ActivityIndicator, Platform, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -105,7 +107,9 @@ export default function Discover() {
       else if (dy > 40) scheduleOnRN(onVertical, 'down');
     },
   });
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: -open.value * shift }] }));
+  // Zdjęcie lekko podjeżdża (jak przewijana strona), a od dołu wjeżdża rozmyta warstwa z informacjami.
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: -open.value * shift * 0.3 }] }));
+  const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - open.value) * (shift + FADE + 40) }] }));
 
   const decide = async (dir: SwipeDirection) => {
     if (!card) return;
@@ -172,15 +176,23 @@ export default function Discover() {
               accessibilityElementsHidden={!top}
             >
               {top ? (
-                <Animated.View style={[StyleSheet.absoluteFill, slide]}>
-                  <GestureDetector gesture={pan}>
-                    <View style={StyleSheet.absoluteFill}>{renderCard(c, top)}</View>
-                  </GestureDetector>
-                  {/* Informacje „pod” zdjęciem – widać je, gdy strona zjedzie w dół. */}
-                  <View style={{ position: 'absolute', left: 0, right: 0, top: height, height: shift, backgroundColor: colors.bgTop }}>
-                    {stage === 2 ? <CardInfo card={c} bottomSpace={infoBottom + space.lg} onClose={() => setStage(0)} /> : null}
-                  </View>
-                </Animated.View>
+                <>
+                  <Animated.View style={[StyleSheet.absoluteFill, slide]}>
+                    <GestureDetector gesture={pan}>
+                      <View style={StyleSheet.absoluteFill}>{renderCard(c, top)}</View>
+                    </GestureDetector>
+                  </Animated.View>
+                  {/* Informacje na rozmytym zdjęciu; górna krawędź przechodzi w zdjęcie płynnie (bez ostrej linii). */}
+                  <Animated.View
+                    pointerEvents={stage === 2 ? 'auto' : 'none'}
+                    style={[{ position: 'absolute', left: 0, right: 0, top: height - shift - FADE, height: shift + FADE }, sheet]}
+                  >
+                    <BlurSheet />
+                    <View style={{ flex: 1, paddingTop: FADE * 0.55 }}>
+                      {stage === 2 ? <CardInfo card={c} bottomSpace={infoBottom + space.lg} onClose={() => setStage(0)} /> : null}
+                    </View>
+                  </Animated.View>
+                </>
               ) : renderCard(c, top)}
             </View>
           );
@@ -221,9 +233,37 @@ export default function Discover() {
   );
 }
 
+/** Wysokość płynnego przejścia między ostrym zdjęciem a rozmytą warstwą informacji. */
+const FADE = 140;
+
+/** Rozmyte, przyciemnione zdjęcie pod informacjami; rozmycie narasta od zera u góry warstwy. */
+function BlurSheet() {
+  if (Platform.OS === 'web') {
+    const mask = `linear-gradient(to bottom, transparent 0px, #000 ${FADE}px)`;
+    const glass = {
+      backdropFilter: 'blur(28px) saturate(115%)', WebkitBackdropFilter: 'blur(28px) saturate(115%)',
+      maskImage: mask, WebkitMaskImage: mask, backgroundColor: 'rgba(0,0,0,0.5)',
+    } as unknown as ViewStyle;
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, glass]} />;
+  }
+  // Telefon: kilka pasów o rosnącym rozmyciu daje to samo płynne przejście.
+  const steps = [12, 28, 48, 70];
+  const h = FADE / steps.length;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {steps.map((v, i) => (
+        <BlurView key={v} intensity={v} tint="dark" style={{ position: 'absolute', left: 0, right: 0, top: i * h, height: h + 1 }} />
+      ))}
+      <BlurView intensity={85} tint="dark" style={{ position: 'absolute', left: 0, right: 0, top: FADE, bottom: 0 }} />
+      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']} locations={[0, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: FADE }} />
+      <View style={{ position: 'absolute', left: 0, right: 0, top: FADE, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', gap: space.lg, paddingHorizontal: space.xl },
-  hint: { width: 300, maxWidth: '86%', alignItems: 'center', gap: 6, paddingVertical: space.lg, paddingHorizontal: space.xl, borderRadius: 24, backgroundColor: 'rgba(20,8,14,0.86)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  hint: { width: 300, maxWidth: '86%', alignItems: 'center', gap: 6, paddingVertical: space.lg, paddingHorizontal: space.xl, borderRadius: 24, backgroundColor: 'rgba(18,18,18,0.86)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   hintArrows: { color: colors.accent, fontSize: 24, letterSpacing: 4, fontFamily: font.bold },
   hintTitle: { fontFamily: font.bold, fontSize: 18, lineHeight: 24, textAlign: 'center', color: colors.text },
 });
