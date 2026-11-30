@@ -135,6 +135,8 @@ export function TabBar() {
 
   const lensStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }, { scaleX: 1 + drag.value * 0.14 }, { scaleY: 1 + drag.value * 0.2 }],
+    // Do pierwszego ustawienia na aktywnej zakładce niewidoczna – bez mignięcia na „Odkrywaj” po powrocie z czatu.
+    opacity: placed.value ? 1 : 0,
     // Aktywna kapsułka: przejrzysta soczewka z jasną krawędzią; przy przeciąganiu jeszcze jaśniejsza krawędź.
     backgroundColor: `rgba(255,255,255,${0.12 - drag.value * 0.08})`,
     // Jednolita ramka dookoła; przy przeciąganiu jaśniejsza.

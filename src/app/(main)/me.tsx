@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { goTo } from '../../lib/nav';
 import { View } from 'react-native';
 import { Eyebrow, IconRow, ProgressRow } from '../../components/bits';
 import { GlassCard } from '../../components/GlassCard';
@@ -37,7 +38,7 @@ export default function Me() {
       <View style={{ gap: space.xs }}>
         <IconRow icon="person" title="Edytuj profil" subtitle="Imię, zdjęcie, miasto, kogo szukasz" onPress={() => router.push('/onboarding/profile')} />
         <IconRow icon="heart" title="Twój gust" subtitle="Wygląd i styl życia: Ty i co Ci się podoba" onPress={() => router.push('/menu/gust')} />
-        <IconRow icon="star" title="Podobieństwo" subtitle="Wyniki z Waszych dopasowań" onPress={() => router.push('/results')} />
+        <IconRow icon="star" title="Podobieństwo" subtitle="Wyniki z Waszych dopasowań" onPress={() => goTo('/results', '/me')} />
         <IconRow icon="shield" title="Granice i zgoda" subtitle="Zasady rozmowy" onPress={() => router.push('/menu/boundaries')} />
         <IconRow icon="settings" title="Ustawienia" subtitle="Konto i powiadomienia" onPress={() => router.push('/menu/settings')} />
       </View>

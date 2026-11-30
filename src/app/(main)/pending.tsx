@@ -7,13 +7,13 @@ import { Icon } from '../../components/Icon';
 import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { ErrorText, Row, Screen } from '../../components/ui';
-import { api, toNexoError, type Card } from '../../lib/api';
+import { api, peekPending, toNexoError, type Card } from '../../lib/api';
 import { colors, font, radius, space } from '../../theme/tokens';
 
 /** 6. Oczekujące – propozycje, które Nexo znajduje na bieżąco w tle. */
 export default function Pending() {
   const router = useRouter();
-  const [cards, setCards] = useState<Card[] | null>(null);
+  const [cards, setCards] = useState<Card[] | null>(() => peekPending());
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 

@@ -9,7 +9,8 @@ import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, ScoreBar, Screen } from '../../components/ui';
 import { bottomOffset } from '../../components/TabBar';
-import { api, toNexoError, type Card, type Spark } from '../../lib/api';
+import { api, peekCard, peekSparkWith, toNexoError, type Card, type Spark } from '../../lib/api';
+import { backOr, openChat } from '../../lib/nav';
 import { colors, font, space } from '../../theme/tokens';
 
 const LABELS = { tempo: 'Tempo', humor: 'Humor', rozmowa: 'Rozmowa', granice: 'Granice' } as const;
@@ -24,13 +25,14 @@ export default function Profile() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const [card, setCard] = useState<Card | null | undefined>(undefined);
-  const [spark, setSpark] = useState<Spark | null>(null);
+  // Karta zwykle jest już znana (Odkrywaj, czat) – ekran od razu ma zdjęcie i dane, bez „Ładowanie…”.
+  const [card, setCard] = useState<Card | null | undefined>(() => peekCard(userId) ?? undefined);
+  const [spark, setSpark] = useState<Spark | null>(() => peekSparkWith(userId));
   const [error, setError] = useState<string | null>(null);
   const [approved, setApproved] = useState(false);
 
   useEffect(() => {
-    api.getCard(userId).then(setCard).catch(() => setCard(null));
+    api.getCard(userId).then(setCard).catch(() => setCard((c) => c ?? null));
     api.listSparks().then((all) => setSpark(all.find((s) => s.otherId === userId) ?? null)).catch(() => undefined);
   }, [userId]);
 
@@ -46,23 +48,31 @@ export default function Profile() {
   };
 
   const footer = spark ? (
-    <Button title="Napisz wiadomość" onPress={() => router.push({ pathname: '/spark/[matchId]', params: { matchId: spark.matchId } })} />
+    <><Button title="Napisz wiadomość" onPress={() => openChat(spark.matchId)} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/discover')} /></>
   ) : card && !approved ? (
-    <><ErrorText>{error}</ErrorText><Button title="Tak – daj iskrę" onPress={approve} /><Button title="Wróć" variant="ghost" onPress={() => router.back()} /></>
+    <><ErrorText>{error}</ErrorText><Button title="Tak – daj iskrę" onPress={approve} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/discover')} /></>
   ) : (
-    <Button title="Wróć" variant="secondary" onPress={() => router.back()} />
+    <Button title="Wróć" variant="secondary" onPress={() => backOr('/discover')} />
   );
 
   // Imię zaczyna się mniej więcej w 40% wysokości – nad nim ostre zdjęcie, niżej rozmyta warstwa z kartami.
   const nameTop = Math.round(height * 0.4);
   const blurTop = nameTop + 40;
-  const footerSpace = 64 + (spark ? 0 : 56) + bottomOffset(insets.bottom) + space.xl;
+  const footerSpace = 64 + 56 + bottomOffset(insets.bottom) + space.xl;
 
+  if (card === undefined) {
+    // Jeszcze bez danych: od razu zdjęcie (bez napisu „Ładowanie…”), karty pojawią się po chwili.
+    return (
+      <Screen header="Profil" bleed>
+        <Portrait uri={spark?.photoUrl ?? null} hue={spark?.hue ?? 0} seed={userId} style={StyleSheet.absoluteFill} large />
+      </Screen>
+    );
+  }
   if (!card) {
     return (
       <Screen header="Profil">
-        {card === undefined ? <T variant="muted">Ładowanie…</T> : <T variant="heading">Ta osoba nie jest już dostępna.</T>}
-        <Button title="Wróć" variant="secondary" onPress={() => router.back()} />
+        <T variant="heading">Ta osoba nie jest już dostępna.</T>
+        <Button title="Wróć" variant="secondary" onPress={() => backOr('/discover')} />
       </Screen>
     );
   }
@@ -91,11 +101,11 @@ export default function Profile() {
             <ScoreBar key={k} label={LABELS[k]} value={card.breakdown?.[k] ?? 0} />
           ))}
         </GlassCard>
-        {card.sharedTags.length || card.looksMatched?.length ? (
+        {(card.sharedTags ?? []).length || card.looksMatched?.length ? (
           <GlassCard style={{ gap: space.sm }}>
             <T variant="small">Wspólne</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-              {card.sharedTags.map((t) => <Chip key={t} label={t} selected small />)}
+              {(card.sharedTags ?? []).map((t) => <Chip key={t} label={t} selected small />)}
               {(card.looksMatched ?? []).map((t) => <Chip key={`g-${t}`} label={t} selected={false} small />)}
             </View>
             {card.looksMatched?.length ? <T variant="small">Obramowane – pasuje do Twojego gustu.</T> : null}

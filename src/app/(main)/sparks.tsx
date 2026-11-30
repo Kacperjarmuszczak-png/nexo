@@ -8,7 +8,7 @@ import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { ErrorText, Row, Screen } from '../../components/ui';
 import { messagesLabel } from '../../content/copy';
-import { api, toNexoError, type Spark } from '../../lib/api';
+import { api, peekMessages, peekSparks, toNexoError, type Spark } from '../../lib/api';
 import { colors, font, radius, space } from '../../theme/tokens';
 
 function stateLabel(s: Spark, count?: number): string {
@@ -20,10 +20,10 @@ function stateLabel(s: Spark, count?: number): string {
 /** Czaty – pary po obopólnym zatwierdzeniu (iskry) i rozmowy. */
 export default function Sparks() {
   const router = useRouter();
-  const [sparks, setSparks] = useState<Spark[] | null>(null);
+  const [sparks, setSparks] = useState<Spark[] | null>(() => peekSparks());
   const [error, setError] = useState<string | null>(null);
   // Liczba wymienionych wiadomości w każdej rozmowie.
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [counts, setCounts] = useState<Record<string, number>>(() => Object.fromEntries((peekSparks() ?? []).map((s) => [s.matchId, peekMessages(s.matchId)?.length]).filter(([, n]) => n !== undefined)));
 
   useFocusEffect(
     useCallback(() => {

@@ -1,4 +1,4 @@
-import { useRouter, type Href } from 'expo-router';
+import { usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -18,6 +18,7 @@ import { Wordmark } from './Wordmark';
 import { usePalette } from '../theme/palette';
 import { messagesLabel } from '../content/copy';
 import { BodyPortal } from './portal';
+import { goTo } from '../lib/nav';
 import { Chip } from './ui-chip';
 
 export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Czaty' | 'Czat' | 'Ty' | 'Granice i zgoda' | 'Ustawienia';
@@ -42,6 +43,17 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
   const [rect, setRect] = useState<Rect | null>(null);
   // Pigułkę chowamy dopiero, gdy wyspa jest już narysowana (inaczej przez klatkę nie ma nic – mrugnięcie).
   const [hidden, setHidden] = useState(false);
+  // Web: bańka (zdjęcie / pierścień) znika kilka klatek po pigułce – aż kopia w wyspie się narysuje
+  // (inaczej przez moment w miejscu bańki był pusty, ciemny krąg).
+  const [bubbleGone, setBubbleGone] = useState(false);
+  useEffect(() => {
+    if (!INLINE || !rect) {
+      setBubbleGone(false);
+      return undefined;
+    }
+    const t = setTimeout(() => setBubbleGone(true), 160);
+    return () => clearTimeout(t);
+  }, [rect]);
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const titleW = useRef(0);
   const enabled = menu && me?.onboardingStep === 'done' && me.status === 'active';
@@ -57,8 +69,8 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
   return (
     <View style={styles.wrap}>
       {/* Wyspa rozrasta się z pigułki, a pierścień z bańki wlatuje do niej osobno. */}
-      <View style={[styles.group, hidden || (INLINE && rect) ? { opacity: 0 } : null]}>
-        <View ref={ref} collapsable={false}>
+      <View style={[styles.group, hidden ? { opacity: 0 } : null]}>
+        <View ref={ref} collapsable={false} style={INLINE && rect ? { opacity: 0 } : null}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
           accessibilityLabel={enabled ? `Menu. Teraz: ${title}` : title}
@@ -76,7 +88,7 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
         </Pressable>
         </View>
         {enabled ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={person ? `Opcje rozmowy: ${title}` : `Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu}>
+          <Pressable style={bubbleGone ? { opacity: 0 } : null} accessibilityRole="button" accessibilityLabel={person ? `Opcje rozmowy: ${title}` : `Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
               {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
             </GlassCard>
@@ -152,11 +164,21 @@ function Avatar({ person, size }: { person: IslandPerson; size: number }) {
 }
 
 const OPEN = { damping: 10, stiffness: 71.4, mass: 1.1 };
-const CLOSE = { damping: 17.4, stiffness: 127.3, mass: 0.9, overshootClamping: true };
+// Zamykanie szybsze (ok. 0,3 s) – po nim dopiero zmienia się ekran.
+const CLOSE = { damping: 24, stiffness: 230, mass: 0.9, overshootClamping: true };
 const PANEL_RADIUS = 30;
 
 function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClosed }: { rect: Rect; title: string; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; onShown: () => void; onClosed: () => void }) {
-  const router = useRouter();
+  const pathname = usePathname();
+  // Co zrobić po zwinięciu wyspy (przejście na inny ekran, akcja rozmowy). Dopiero gdy wyspa jest zamknięta,
+  // inaczej nowy ekran pojawia się pod zwijającą się wyspą i przez chwilę widać dwie pigułki (mignięcie).
+  const afterClose = useRef<(() => void) | null>(null);
+  const finished = () => {
+    onClosed();
+    const next = afterClose.current;
+    afterClose.current = null;
+    if (next) requestAnimationFrame(next);
+  };
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
   const { me } = useSession();
@@ -180,16 +202,14 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p]);
 
-  // Akcja z wyspy: wyspa się zwija, a akcja rusza od razu.
-  const act = (a: IslandAction) => {
-    close();
-    a.onPress();
-  };
-  const close = (after?: Href) => {
+  // Akcja z wyspy: wyspa się zwija, a akcja rusza zaraz po zwinięciu.
+  const act = (a: IslandAction) => close(a.onPress);
+  const close = (after?: string | (() => void)) => {
+    if (closing.value) return;
     closing.value = 1;
-    if (after) router.push(after);
+    afterClose.current = typeof after === 'string' ? () => goTo(after, pathname) : after ?? null;
     p.value = withSpring(0, CLOSE, (done) => {
-      if (done) scheduleOnRN(onClosed);
+      if (done) scheduleOnRN(finished);
     });
   };
 
@@ -225,7 +245,7 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
   const smallCountOut = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.35], [1, 0], Extrapolation.CLAMP), transform: [{ scale: interpolate(p.value, [0, 0.35], [1, 0.6], Extrapolation.CLAMP) }] }));
   const backdrop = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
   const body = useAnimatedStyle(() => ({
-    opacity: interpolate(p.value, [0.45, 1], [0, 1], Extrapolation.CLAMP),
+    opacity: interpolate(p.value, [0.36, 0.8], [0, 1], Extrapolation.CLAMP),
     transform: [{ translateY: interpolate(p.value, [0, 1], [-14, 0], Extrapolation.CLAMP) }, { scale: interpolate(p.value, [0, 1], [0.96, 1], Extrapolation.CLAMP) }],
   }));
   // Napis z nazwą widoku przesuwa się z prawej strony pigułki na środek nagłówka, strzałka obraca się w górę.

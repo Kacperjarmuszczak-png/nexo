@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import { backOr } from '../../lib/nav';
 import { useCallback, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import { Button } from '../../components/Button';
@@ -100,7 +101,7 @@ export default function Settings() {
       <Button title="Wyloguj" variant="secondary" onPress={async () => { await api.signOut(); await refresh(); router.replace('/'); }} />
       <Button title="Usuń konto na zawsze" variant="danger" onPress={deleteAccount} />
       <T variant="small">Jeśli znaleźliście się w Nexo, w rozmowie wybierz „Znaleźliśmy się”, żeby razem potwierdzić przejście na Instagram lub Messengera. Konto usuwasz tutaj.</T>
-      <Button title="Wróć" variant="ghost" onPress={() => router.back()} />
+      <Button title="Wróć" variant="ghost" onPress={() => backOr('/me')} />
       <ScreenDiagnostics />
       <Footer />
     </Screen>

@@ -14,8 +14,9 @@ import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
 import { tabBarSpace } from '../../components/TabBar';
 import { T } from '../../components/Text';
 import { ErrorText, Screen, headerSpace } from '../../components/ui';
-import { api, toNexoError, type Card } from '../../lib/api';
+import { api, peekDiscover, toNexoError, type Card } from '../../lib/api';
 import { useSession } from '../../lib/session';
+import { goTo } from '../../lib/nav';
 import { colors, font, radius, space } from '../../theme/tokens';
 
 /**
@@ -27,7 +28,8 @@ import { colors, font, radius, space } from '../../theme/tokens';
 export default function Discover() {
   const router = useRouter();
   const { refresh } = useSession();
-  const [cards, setCards] = useState<Card[] | null>(null);
+  // Po powrocie do Odkrywaj od razu ostatnie karty (bez kręcącego się kółka); świeże dochodzą w tle.
+  const [cards, setCards] = useState<Card[] | null>(() => peekDiscover());
   const [seen, setSeen] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -269,7 +271,7 @@ export default function Discover() {
       <View pointerEvents="box-none" style={{ position: 'absolute', left: space.lg, right: space.lg, top: headerSpace(insets.top) - space.sm, gap: space.sm }}>
         {toast ? (
           <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.accent, padding: space.md, borderRadius: radius.md }}>
-            <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }} onPress={() => router.push('/sparks')}>{toast}</T>
+            <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }} onPress={() => goTo('/sparks', '/discover')}>{toast}</T>
           </View>
         ) : null}
         <ErrorText>{error}</ErrorText>

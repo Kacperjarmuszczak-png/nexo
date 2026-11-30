@@ -14,7 +14,7 @@ const LABELS = { tempo: 'Tempo', humor: 'Humor', rozmowa: 'Rozmowa', granice: 'G
  */
 export function CardInfo({ card, bottomSpace, onClose }: { card: Card; bottomSpace: number; onClose: () => void }) {
   const eyebrow = [card.city, card.age, `${card.score}% iskry`].filter(Boolean).join(' · ');
-  const shared = [...card.sharedTags];
+  const shared = [...(card.sharedTags ?? [])];
   const looks = card.looksMatched ?? [];
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: bottomSpace, gap: space.md }}>

@@ -8,8 +8,9 @@ import { T } from '../../components/Text';
 import { Chip, ErrorText, Field, Screen, headerSpace } from '../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FOUND_APP_LABELS, FOUND_APP_NAMES, REPORT_REASONS } from '../../content/copy';
-import { api, toNexoError, type FoundApp, type Message, type ReportReason, type Spark } from '../../lib/api';
+import { api, peekMessages, peekSpark, toNexoError, type FoundApp, type Message, type ReportReason, type Spark } from '../../lib/api';
 import { useSession } from '../../lib/session';
+import { goTo } from '../../lib/nav';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
 
 function confirm(title: string, message: string, ok: string, onOk: () => void) {
@@ -28,8 +29,9 @@ export default function SparkScreen() {
   const { matchId } = useLocalSearchParams<{ matchId: string }>();
   const router = useRouter();
   const { me, refresh } = useSession();
-  const [spark, setSpark] = useState<Spark | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  // Start z zapamiętanych danych – bez mignięcia pustego czatu; świeże dochodzą w tle.
+  const [spark, setSpark] = useState<Spark | null>(() => peekSpark(matchId));
+  const [messages, setMessages] = useState<Message[]>(() => peekMessages(matchId) ?? []);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -45,6 +47,8 @@ export default function SparkScreen() {
     const all = await api.listSparks();
     const found = all.find((s) => s.matchId === matchId) ?? null;
     setSpark(found);
+    // Profil z wyspy otwiera się od razu z danymi – pobieramy go zawczasu.
+    if (found) api.getCard(found.otherId).catch(() => undefined);
   }, [matchId]);
 
   useEffect(() => {
@@ -67,7 +71,7 @@ export default function SparkScreen() {
       setError(err.message);
     }
     const updated = await refresh();
-    if (updated?.status === 'suspended') router.replace('/discover');
+    if (updated?.status === 'suspended') goTo('/discover', `/spark/${matchId}`);
   };
 
   const submitReport = async () => {
@@ -75,7 +79,7 @@ export default function SparkScreen() {
     try {
       await api.report(spark.otherId, matchId, reason, details);
       setReporting(false);
-      router.replace('/sparks');
+      goTo('/sparks', `/spark/${matchId}`);
     } catch (e) {
       setError(toNexoError(e).message);
     }
@@ -229,7 +233,7 @@ export default function SparkScreen() {
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setMenu(false)}>
           <GlassCard style={{ gap: space.sm }}>
             <Button title="Zgłoś" variant="danger" onPress={() => { setMenu(false); setReporting(true); }} />
-            <Button title="Zablokuj" variant="danger" onPress={() => spark && confirm('Zablokować?', `${spark.name} nie będzie mogła/mógł do Ciebie pisać ani Cię zobaczyć.`, 'Zablokuj', async () => { setMenu(false); await api.block(spark.otherId); router.replace('/sparks'); })} />
+            <Button title="Zablokuj" variant="danger" onPress={() => spark && confirm('Zablokować?', `${spark.name} nie będzie mogła/mógł do Ciebie pisać ani Cię zobaczyć.`, 'Zablokuj', async () => { setMenu(false); await api.block(spark.otherId); goTo('/sparks', `/spark/${matchId}`); })} />
             <Button title="Zamknij" variant="ghost" onPress={() => setMenu(false)} />
           </GlassCard>
         </Pressable>

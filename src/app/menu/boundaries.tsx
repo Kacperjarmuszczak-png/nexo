@@ -1,4 +1,5 @@
 import { Link, useFocusEffect, useRouter } from 'expo-router';
+import { backOr } from '../../lib/nav';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import { Button } from '../../components/Button';
@@ -60,7 +61,7 @@ export default function Boundaries() {
     });
 
   return (
-    <Screen header="Granice i zgoda" footer={<Button title="Wróć" variant="secondary" onPress={() => router.back()} />}>
+    <Screen header="Granice i zgoda" footer={<Button title="Wróć" variant="secondary" onPress={() => backOr('/me')} />}>
       <T variant="title" accessibilityRole="header">Twoje granice.</T>
 
       <GlassCard style={{ gap: space.sm }}>

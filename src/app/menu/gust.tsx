@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { backOr } from '../../lib/nav';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '../../components/Button';
@@ -58,7 +59,7 @@ export default function Gust() {
   return (
     <Screen
       header="Twój gust"
-      footer={<><Button title={saved ? 'Zapisano ✓' : 'Zapisz'} loading={busy} onPress={save} /><Button title="Wróć" variant="ghost" onPress={() => router.back()} /></>}
+      footer={<><Button title={saved ? 'Zapisano ✓' : 'Zapisz'} loading={busy} onPress={save} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/me')} /></>}
     >
       <T variant="title" accessibilityRole="header">Twój gust.</T>
       <T variant="muted">Wygląd i styl życia: kim jesteś i co Ci się podoba. Wszystko opcjonalne – pomiń, co chcesz. To nie filtr: osoby pasujące do Twojego gustu dostają wyższy wynik, a na karcie zobaczysz, w czym pasują.</T>
