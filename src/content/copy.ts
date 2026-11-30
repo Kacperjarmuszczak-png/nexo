@@ -1,4 +1,4 @@
-import { tasteSummary, type Gender, type Tempo } from '../lib/matching';
+import type { Gender, Tempo } from '../lib/matching';
 
 export const GENDER_LABELS: Record<Gender, string> = {
   kobieta: 'Kobieta',
@@ -79,14 +79,59 @@ export function messagesLabel(n: number): string {
   return `${n} ${n === 1 ? 'wiadomość' : 'wiadomości'}`;
 }
 
-/**
- * „Twój typ” (wyspa, zakładka „Ty”): kogo szukasz i w jakim wieku, a potem zaznaczony gust,
- * np. „Szukam: kobiet”, „Wiek: 20–30”, „Oczy: niebieskie, zielone”.
- */
-export function typeSummary(me: { seeking: Gender[]; minAge: number; maxAge: number; lookPrefs?: Record<string, string[]> } | null | undefined): string[] {
-  if (!me) return [];
+/** Fragmenty zdań do opisu typu – dla każdej odpowiedzi z gustu (w odpowiedniej formie). */
+const TASTE_PHRASES: Record<string, { join?: (parts: string) => string; options: Record<string, string> }> = {
+  oczy: { join: (p) => `z ${p} oczami`, options: { niebieskie: 'niebieskimi', zielone: 'zielonymi', szare: 'szarymi', piwne: 'piwnymi', brazowe: 'brązowymi' } },
+  wlosy: { join: (p) => `z ${p} włosami`, options: { blond: 'blond', rude: 'rudymi', brazowe: 'brązowymi', czarne: 'czarnymi', farbowane: 'farbowanymi' } },
+  dlugosc: { join: (p) => `z ${p} włosami`, options: { bardzo_krotkie: 'bardzo krótkimi', krotkie: 'krótkimi', srednie: 'średniej długości', dlugie: 'długimi' } },
+  zarost: { options: { brak: 'gładko ogolone', lekki: 'z lekkim zarostem', broda: 'z brodą', wasy: 'z wąsami' } },
+  wzrost: { join: (p) => `o wzroście ${p}`, options: { niski: 'do 165 cm', sredni: '165–180 cm', wysoki: 'ponad 180 cm' } },
+  sylwetka: { join: (p) => `o ${p} sylwetce`, options: { szczupla: 'szczupłej', wysportowana: 'wysportowanej', przecietna: 'przeciętnej', pelniejsza: 'pełniejszej' } },
+  okulary: { options: { tak: 'w okularach', nie: 'bez okularów' } },
+  tatuaze: { options: { brak: 'bez tatuaży', kilka: 'z kilkoma tatuażami', duzo: 'z wieloma tatuażami' } },
+  kolczyki: { options: { brak: 'bez kolczyków', uszy: 'z kolczykami tylko w uszach', piercing: 'z piercingiem' } },
+  styl: { join: (p) => `ubierające się w ${p} stylu`, options: { sportowy: 'sportowym', casual: 'luźnym', elegancki: 'eleganckim', alternatywny: 'alternatywnym' } },
+  palenie: { options: { nie: 'niepalące', okazjonalnie: 'palące okazjonalnie', tak: 'palące' } },
+  alkohol: { options: { nie: 'niepijące alkoholu', okazjonalnie: 'pijące okazjonalnie', czesto: 'pijące często' } },
+  sport: { options: { rzadko: 'rzadko uprawiające sport', czasem: 'czasem uprawiające sport', regularnie: 'regularnie uprawiające sport' } },
+  dzieci: { options: { chce: 'chcące mieć dzieci', nie_chce: 'niechcące dzieci', nie_wiem: 'jeszcze niezdecydowane w sprawie dzieci' } },
+  zwierzeta: { options: { mam: 'mające zwierzaka', lubie: 'lubiące zwierzęta', nie_przepadam: 'nieprzepadające za zwierzętami' } },
+};
+const LOOK_IDS = ['oczy', 'wlosy', 'dlugosc', 'zarost', 'wzrost', 'sylwetka', 'okulary', 'tatuaze', 'kolczyki', 'styl'];
+const LIFE_IDS = ['palenie', 'alkohol', 'sport', 'dzieci', 'zwierzeta'];
+
+/** „a, b lub c” / „a, b i c”. */
+function list(parts: string[], last: string): string {
+  return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} ${last} ${parts[parts.length - 1]}`;
+}
+
+function clauses(ids: string[], prefs: Record<string, string[]> | undefined): string[] {
   const out: string[] = [];
-  if (me.seeking.length) out.push(`Szukam: ${me.seeking.map((g) => SEEKING_LABELS[g].toLowerCase()).join(', ')}`);
-  out.push(`Wiek: ${me.minAge}–${Math.min(me.maxAge, 35)}`);
-  return [...out, ...tasteSummary(me.lookPrefs)];
+  for (const id of ids) {
+    const p = TASTE_PHRASES[id];
+    const want = prefs?.[id] ?? [];
+    const all = Object.keys(p.options);
+    // pomijamy cechy bez odpowiedzi i „Bez znaczenia” (wszystkie odpowiedzi)
+    if (!want.length || want.length >= all.length) continue;
+    const words = all.filter((o) => want.includes(o)).map((o) => p.options[o]);
+    out.push(p.join ? p.join(list(words, 'lub')) : list(words, 'lub'));
+  }
+  return out;
+}
+
+/**
+ * „Twój typ” (wyspa, zakładka „Ty”): Nexo opisuje zwykłymi zdaniami, kogo szukasz – na podstawie „Kogo szukam”
+ * i zaznaczonego gustu, np. „Szukasz kobiet w wieku 20–30 lat. Podobają Ci się osoby z długimi włosami i w okularach.”
+ * Pusty tekst, gdy nie ma czego opisać.
+ */
+export function describeSeeking(me: { seeking: Gender[]; minAge: number; maxAge: number; lookPrefs?: Record<string, string[]> } | null | undefined): string {
+  if (!me) return '';
+  const out: string[] = [];
+  const who = me.seeking.length ? list(me.seeking.map((g) => SEEKING_LABELS[g].toLowerCase()), 'i') : 'osób';
+  out.push(`Szukasz ${who} w wieku ${me.minAge}–${Math.min(me.maxAge, 35)} lat.`);
+  const looks = clauses(LOOK_IDS, me.lookPrefs);
+  if (looks.length) out.push(`Podobają Ci się osoby ${list(looks, 'i')}.`);
+  const life = clauses(LIFE_IDS, me.lookPrefs);
+  if (life.length) out.push(`${looks.length ? 'Najlepiej' : 'Najlepiej osoby'} ${list(life, 'i')}.`);
+  return out.join(' ');
 }

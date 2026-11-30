@@ -7,7 +7,7 @@ import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { Chip, Footer, Row, Screen } from '../../components/ui';
 import { ageFromBirthdate } from '../../lib/matching';
-import { typeSummary } from '../../content/copy';
+import { describeSeeking } from '../../content/copy';
 import { useSession } from '../../lib/session';
 import { font, radius, space } from '../../theme/tokens';
 
@@ -18,7 +18,8 @@ export default function Me() {
   if (!me) return null;
   const pct = Math.round(me.confidence * 100);
   // Twój typ = to, co zaznaczono w „Twój gust”.
-  const traits = typeSummary(me);
+  const typeText = describeSeeking(me);
+  const hasTaste = Object.keys(me.lookPrefs ?? {}).length > 0;
   const age = me.birthdate ? ageFromBirthdate(me.birthdate) : null;
   return (
     <Screen header="Ty" tabBar>
@@ -32,11 +33,8 @@ export default function Me() {
       <GlassCard style={{ gap: space.md }}>
         <T variant="label">Twój typ · {pct}% poznany</T>
         <ProgressRow value={pct / 100} label="" />
-        {traits.length ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            {traits.map((t) => <Chip key={t} label={t} selected={false} small />)}
-          </View>
-        ) : <T variant="small">Zaznacz w „Twój gust”, co Ci się podoba – pojawi się tutaj.</T>}
+        {typeText ? <T style={{ fontSize: 16, lineHeight: 23 }}>{typeText}</T> : null}
+        {!hasTaste ? <T variant="small">Zaznacz w „Twój gust”, co Ci się podoba – Nexo opisze tu Twój typ dokładniej.</T> : null}
       </GlassCard>
       <Eyebrow>Twoje miejsce</Eyebrow>
       <View style={{ gap: space.xs }}>

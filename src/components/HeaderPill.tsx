@@ -15,7 +15,7 @@ import { T } from './Text';
 import { TypeRing } from './TypeRing';
 import { Wordmark } from './Wordmark';
 import { usePalette } from '../theme/palette';
-import { messagesLabel, typeSummary } from '../content/copy';
+import { describeSeeking, messagesLabel } from '../content/copy';
 import { BodyPortal } from './portal';
 import { goTo } from '../lib/nav';
 import { Chip } from './ui-chip';
@@ -277,7 +277,9 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
 
   // Twój typ = to, co zaznaczono w „Twój gust” (pokazujemy kilka pierwszych cech).
   // Twój typ = kogo szukasz, wiek i zaznaczony gust (kilka pierwszych).
-  const traits = typeSummary(me).slice(0, 7);
+  // Twój typ opisany zdaniami (z „Kogo szukam” i zaznaczonego gustu) – zawija się, nic nie jest ucięte.
+  const typeText = describeSeeking(me);
+  const hasTaste = Object.keys(me?.lookPrefs ?? {}).length > 0;
 
   return (
     <Overlay onClose={() => close()}>
@@ -329,13 +331,8 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
               <View style={styles.divider} />
               <View style={{ gap: space.sm, paddingHorizontal: space.sm, paddingVertical: space.xs }}>
                 <T variant="label" style={{ color: ON_GLASS }}>Twój typ · {pct}% poznany</T>
-                {traits.length ? (
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                    {traits.map((t) => <Chip key={t} label={t} selected={false} small />)}
-                  </View>
-                ) : (
-                  <T variant="small" style={{ color: ON_GLASS }}>Zaznacz w „Twój gust”, co Ci się podoba – pojawi się tutaj.</T>
-                )}
+                {typeText ? <T style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>{typeText}</T> : null}
+                {!hasTaste ? <T variant="small" style={{ color: ON_GLASS }}>Zaznacz w „Twój gust”, co Ci się podoba – Nexo opisze tu Twój typ dokładniej.</T> : null}
               </View>
               <View style={styles.divider} />
               <IconRow subtitleColor={ON_GLASS} icon="heart" title="Twój gust" subtitle="Kogo szukasz, wygląd i styl życia" active={title === 'Twój gust'} onPress={() => close('/menu/gust')} />
