@@ -231,6 +231,16 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     expect((await call('POST', '/api/cofnij', { token: b.token, body: { userId: a.id } })).data.blad).toBe('NEXO_UNDO_MATCHED');
   });
 
+  it('gust: wszystko, co zaznaczono (także „Bez znaczenia” = wszystkie odpowiedzi), wraca po ponownym wczytaniu', async () => {
+    const a = await register('Gosia', 'kobieta', ['mezczyzna']);
+    const looks = { oczy: 'niebieskie', wlosy: 'blond', wzrost: 'sredni', okulary: 'nie' };
+    const lookPrefs = { oczy: ['niebieskie', 'zielone', 'szare', 'piwne', 'brazowe'], wlosy: ['blond', 'rude'], okulary: ['tak', 'nie'], zarost: ['broda'] };
+    await call('POST', '/api/gust', { token: a.token, body: { looks, lookPrefs } });
+    const me = (await call('GET', '/api/ja', { token: a.token })).data;
+    expect(me.looks).toEqual(looks);
+    expect(me.lookPrefs).toEqual(lookPrefs);
+  });
+
   it('„Znaleźliśmy się”: obie osoby potwierdzają przejście na Instagram/Messengera, konta zostają', async () => {
     const a = await register('Ania', 'kobieta', ['mezczyzna']);
     const b = await register('Bartek', 'mezczyzna', ['kobieta']);

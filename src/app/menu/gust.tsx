@@ -57,7 +57,12 @@ export default function Gust() {
     setError(null);
     try {
       await api.saveLooks(looks, prefs);
-      await refresh();
+      // Pokazujemy to, co faktycznie zapisało się na serwerze – bez niespodzianek po ponownym wejściu.
+      const fresh = await refresh();
+      if (fresh) {
+        setLooks(fresh.looks ?? {});
+        setPrefs(fresh.lookPrefs ?? {});
+      }
       setSaved(true);
     } catch (e) {
       setError(toNexoError(e).message);
