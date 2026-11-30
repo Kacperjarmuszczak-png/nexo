@@ -21,11 +21,12 @@ export const TABS: { href: Href; path: string; label: string; icon: IconName }[]
 const BAR_HEIGHT = 66;
 
 /**
- * Odstęp paska od dołu ekranu: cały margines bezpieczeństwa, więc pasek kończy się nad paskiem „home” iPhone'a
- * i nie nachodzi na niego (jak w Tinderze). Bez marginesu (komputer, Android z przyciskami) – mały odstęp.
+ * Odstęp paska od dołu ekranu. Kreska „home” iPhone'a leży ok. 8–14 pt od dołu, a margines bezpieczeństwa to 34 pt.
+ * Pasek kończy się 12 pt poniżej marginesu (ok. 22 pt od dołu), więc kreska jest dokładnie pośrodku między paskiem
+ * a dolną krawędzią ekranu – tyle samo miejsca nad nią i pod nią. Bez marginesu (komputer) – mały odstęp.
  */
 export function bottomOffset(insetBottom: number): number {
-  return insetBottom > 0 ? insetBottom : space.sm;
+  return insetBottom > 0 ? Math.max(insetBottom - 12, space.sm) : space.sm;
 }
 
 /** Ile miejsca treść ekranu musi zostawić wolnego nad pływającym paskiem. */
