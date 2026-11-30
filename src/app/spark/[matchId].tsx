@@ -185,7 +185,6 @@ export default function SparkScreen() {
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(10,2,5,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setMenu(false)}>
           <GlassCard intensity={70} tint="rgba(20,20,22,0.62)" style={{ gap: space.sm }}>
-            <Button title={spark?.foundRequestBy === me?.id ? 'Cofnij „Znaleźliśmy się”' : 'Znaleźliśmy się'} variant="secondary" onPress={foundEachOther} />
             <Button title="Zgłoś" variant="danger" onPress={() => { setMenu(false); setReporting(true); }} />
             <Button title="Zablokuj" variant="danger" onPress={() => spark && confirm('Zablokować?', `${spark.name} nie będzie mogła/mógł do Ciebie pisać ani Cię zobaczyć.`, 'Zablokuj', async () => { setMenu(false); await api.block(spark.otherId); router.replace('/sparks'); })} />
             <Button title="Zamknij" variant="ghost" onPress={() => setMenu(false)} />
