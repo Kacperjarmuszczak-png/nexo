@@ -19,7 +19,7 @@ export const LOOK_TRAITS: readonly LookTrait[] = [
     { id: 'piwne', label: 'Piwne' }, { id: 'brazowe', label: 'Brązowe' }] },
   { id: 'wlosy', label: 'Włosy', own: 'Kolor Twoich włosów', likes: 'Jaki kolor włosów Ci się podoba?', options: [
     { id: 'blond', label: 'Blond' }, { id: 'rude', label: 'Rude' }, { id: 'brazowe', label: 'Brązowe' },
-    { id: 'czarne', label: 'Czarne' }, { id: 'farbowane', label: 'Kolorowe / farbowane' }] },
+    { id: 'czarne', label: 'Czarne' }] },
   { id: 'dlugosc', label: 'Długość włosów', own: 'Twoje włosy są…', likes: 'Jakie włosy lubisz?', options: [
     { id: 'bardzo_krotkie', label: 'Bardzo krótkie / brak' }, { id: 'krotkie', label: 'Krótkie' }, { id: 'srednie', label: 'Średnie' }, { id: 'dlugie', label: 'Długie' }] },
   { id: 'zarost', label: 'Zarost', own: 'Twój zarost', likes: 'Zarost u drugiej osoby', options: [

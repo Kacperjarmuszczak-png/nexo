@@ -82,7 +82,7 @@ export function messagesLabel(n: number): string {
 /** Fragmenty zdań do opisu typu – dla każdej odpowiedzi z gustu (w odpowiedniej formie). */
 const TASTE_PHRASES: Record<string, { join?: (parts: string) => string; options: Record<string, string> }> = {
   oczy: { join: (p) => `z ${p} oczami`, options: { niebieskie: 'niebieskimi', zielone: 'zielonymi', szare: 'szarymi', piwne: 'piwnymi', brazowe: 'brązowymi' } },
-  wlosy: { join: (p) => `z ${p} włosami`, options: { blond: 'blond', rude: 'rudymi', brazowe: 'brązowymi', czarne: 'czarnymi', farbowane: 'farbowanymi' } },
+  wlosy: { join: (p) => `z ${p} włosami`, options: { blond: 'blond', rude: 'rudymi', brazowe: 'brązowymi', czarne: 'czarnymi' } },
   dlugosc: { join: (p) => `z ${p} włosami`, options: { bardzo_krotkie: 'bardzo krótkimi', krotkie: 'krótkimi', srednie: 'średniej długości', dlugie: 'długimi' } },
   zarost: { options: { brak: 'gładko ogolone', lekki: 'z lekkim zarostem', broda: 'z brodą', wasy: 'z wąsami' } },
   wzrost: { join: (p) => `o wzroście ${p}`, options: { niski: 'do 165 cm', sredni: '165–180 cm', wysoki: 'ponad 180 cm' } },

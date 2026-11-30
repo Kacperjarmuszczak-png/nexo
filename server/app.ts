@@ -399,7 +399,8 @@ route('GET', '/api/ja', async (ctx) => {
   const model = parseJson<PreferenceModel | null>(p!.model as string | null, null);
   const lk = await db.prepare('SELECT own, likes FROM looks WHERE user_id = ?').bind(uid).first<{ own: string; likes: string }>();
   return json({
-    looks: parseJson(lk?.own, {}), lookPrefs: parseJson(lk?.likes, {}),
+    // Przy odczycie też czyścimy – usunięte odpowiedzi (np. „farbowane” włosy, 30.11.2026) znikają ze starych zapisów.
+    looks: cleanLooks(parseJson(lk?.own, {})), lookPrefs: cleanLookPrefs(parseJson(lk?.likes, {})),
     id: uid,
     displayName: p!.display_name, bio: p!.bio, city: p!.city, photoUrl: await photoUrl(ctx, uid, p!.photo_key as string | null),
     status: p!.status, onboardingStep: p!.onboarding_step, birthdate: p!.birthdate ?? null,
@@ -408,7 +409,7 @@ route('GET', '/api/ja', async (ctx) => {
     seeking: s ? (await decrypt(ctx.env.ATTR_KEY, s.seeking_enc)).split(',') : [],
     answers: parseJson(p!.answers as string | null, null), tags: parseJson(p!.tags as string | null, []),
     // Znajomość typu: decyzje + wypełniony gust (combinedConfidence).
-    target: model?.target ?? null, likedTags: model?.likedTags ?? [], confidence: combinedConfidence(model?.confidence ?? 0, parseJson(lk?.own, {}), parseJson(lk?.likes, {})), samples: model?.samples ?? 0,
+    target: model?.target ?? null, likedTags: model?.likedTags ?? [], confidence: combinedConfidence(model?.confidence ?? 0, cleanLooks(parseJson(lk?.own, {})), cleanLookPrefs(parseJson(lk?.likes, {}))), samples: model?.samples ?? 0,
     trainingCount: Number(p!.training_count ?? 0),
   });
 });
