@@ -96,3 +96,31 @@ export function looksFit(prefs: LookPrefs | undefined, looks: Looks | undefined)
   }
   return { fit: n ? matched.length / n : null, matched };
 }
+
+/** Ile procent „znajomości typu” może dać sam wypełniony gust (reszta rośnie z decyzji „Tak” / „Nie”). */
+export const TASTE_CONFIDENCE_MAX = 0.45;
+
+/**
+ * Jak dobrze Nexo zna Twój gust z ekranu „Twój gust” (0..1). Bardziej liczy się to, co Ci się podoba (60%),
+ * mniej – Twoje własne cechy (40%). Każda cecha z odpowiedzią coś dokłada.
+ */
+export function tasteCompleteness(looks: Looks | undefined, prefs: LookPrefs | undefined): number {
+  const n = LOOK_TRAITS.length;
+  let own = 0;
+  let likes = 0;
+  for (const t of LOOK_TRAITS) {
+    if (looks?.[t.id]) own++;
+    if (prefs?.[t.id]?.length) likes++;
+  }
+  return (0.4 * own + 0.6 * likes) / n;
+}
+
+/**
+ * „Twój typ poznany w X%”: decyzje i gust razem. Gust sam daje najwyżej TASTE_CONFIDENCE_MAX,
+ * decyzje dopełniają do 100% – wypełnienie gustu nigdy nie obniża wyniku.
+ */
+export function combinedConfidence(decisions: number, looks: Looks | undefined, prefs: LookPrefs | undefined): number {
+  const taste = TASTE_CONFIDENCE_MAX * tasteCompleteness(looks, prefs);
+  const c = 1 - (1 - Math.min(Math.max(decisions, 0), 1)) * (1 - taste);
+  return Math.round(c * 100) / 100;
+}

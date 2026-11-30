@@ -206,6 +206,8 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     await call('POST', '/api/gust', { token: kuba.token, body: { looks: { oczy: 'zielone', zarost: 'broda', nieznane: 'x', wzrost: 'olbrzym' }, lookPrefs: {} } });
     await call('POST', '/api/gust', { token: ola.token, body: { looks: { oczy: 'piwne' }, lookPrefs: { oczy: ['zielone', 'niebieskie'], zarost: ['broda'], wzrost: ['wysoki'] } } });
     expect((await call('GET', '/api/ja', { token: kuba.token })).data.looks).toEqual({ oczy: 'zielone', zarost: 'broda' });
+    // wypełniony gust podnosi „Twój typ poznany w X%” (bez żadnych decyzji)
+    expect((await call('GET', '/api/ja', { token: ola.token })).data.confidence).toBeGreaterThan(0);
     expect((await call('GET', '/api/ja', { token: ola.token })).data.lookPrefs).toEqual({ oczy: ['zielone', 'niebieskie'], zarost: ['broda'], wzrost: ['wysoki'] });
     const card = (await call('GET', '/api/odkrywaj', { token: ola.token })).data[0] ?? (await call('GET', '/api/oczekujace', { token: ola.token })).data[0];
     expect(card).toMatchObject({ name: 'Kuba', looksMatched: ['Oczy', 'Zarost'] });

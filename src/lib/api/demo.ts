@@ -12,6 +12,7 @@ import {
   MAX_TAGS,
   cleanLooks,
   cleanLookPrefs,
+  combinedConfidence,
   neutralModel,
   rankCandidates,
   seedFromString,
@@ -338,7 +339,7 @@ const rawDemoApi: NexoApi = {
     if (!s.signedIn) return null;
     if (!s.me.answers) return { ...s.me };
     const model = myModel();
-    return { ...s.me, target: model.target, likedTags: model.likedTags, confidence: model.confidence, samples: model.samples, trainingCount: s.swipes.length };
+    return { ...s.me, target: model.target, likedTags: model.likedTags, confidence: combinedConfidence(model.confidence, s.me.looks, s.me.lookPrefs), samples: model.samples, trainingCount: s.swipes.length };
   },
   async submitAgeAndConsents({ birthdate, specialCategory, ageDeclaration }) {
     await wait();

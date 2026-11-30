@@ -5,9 +5,9 @@ import { View } from 'react-native';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
 import { T } from '../../components/Text';
-import { Chip, ErrorText, Footer, Screen } from '../../components/ui';
+import { Chip, ErrorText, Footer, ScoreBar, Screen } from '../../components/ui';
 import { api, toNexoError } from '../../lib/api';
-import { LOOK_TRAITS, type LookPrefs, type Looks } from '../../lib/matching';
+import { LOOK_TRAITS, TASTE_CONFIDENCE_MAX, tasteCompleteness, type LookPrefs, type Looks } from '../../lib/matching';
 import { useSession } from '../../lib/session';
 import { colors, space } from '../../theme/tokens';
 
@@ -63,6 +63,11 @@ export default function Gust() {
     >
       <T variant="title" accessibilityRole="header">Twój gust.</T>
       <T variant="muted">Wygląd i styl życia: kim jesteś i co Ci się podoba. Wszystko opcjonalne – pomiń, co chcesz. To nie filtr: osoby pasujące do Twojego gustu dostają wyższy wynik, a na karcie zobaczysz, w czym pasują.</T>
+      {/* Gust wlicza się do „Twój typ poznany w X%” (do +45%) – pasek rośnie na bieżąco z każdą odpowiedzią. */}
+      <GlassCard style={{ gap: space.sm }}>
+        <ScoreBar label="Gust wypełniony" value={Math.round(tasteCompleteness(looks, prefs) * 100)} />
+        <T variant="small">Im więcej uzupełnisz, tym lepiej Nexo zna Twój typ – sam gust daje do {Math.round(TASTE_CONFIDENCE_MAX * 100)}%, resztę dokładają Twoje decyzje „Tak” / „Nie”. Teraz: Twój typ poznany w {Math.round((me?.confidence ?? 0) * 100)}%{saved ? '' : ' (zapisz, żeby zaktualizować)'}.</T>
+      </GlassCard>
       {LOOK_TRAITS.map((t) => (
         <GlassCard key={t.id} style={{ gap: space.sm }}>
           <T variant="label">{t.label}</T>

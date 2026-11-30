@@ -11,6 +11,7 @@ import {
   MAX_TAGS,
   cleanLookPrefs,
   cleanLooks,
+  combinedConfidence,
   type Gender,
   type LearningSignal,
   type MatchPerson,
@@ -406,7 +407,8 @@ route('GET', '/api/ja', async (ctx) => {
     gender: s ? await decrypt(ctx.env.ATTR_KEY, s.gender_enc) : null,
     seeking: s ? (await decrypt(ctx.env.ATTR_KEY, s.seeking_enc)).split(',') : [],
     answers: parseJson(p!.answers as string | null, null), tags: parseJson(p!.tags as string | null, []),
-    target: model?.target ?? null, likedTags: model?.likedTags ?? [], confidence: model?.confidence ?? 0, samples: model?.samples ?? 0,
+    // Znajomość typu: decyzje + wypełniony gust (combinedConfidence).
+    target: model?.target ?? null, likedTags: model?.likedTags ?? [], confidence: combinedConfidence(model?.confidence ?? 0, parseJson(lk?.own, {}), parseJson(lk?.likes, {})), samples: model?.samples ?? 0,
     trainingCount: Number(p!.training_count ?? 0),
   });
 });

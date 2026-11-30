@@ -56,6 +56,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - Algorytm dopasowań: `shared/matching` (wspólny dla aplikacji, demo i serwera).
 - Gust (29.11.2026): `shared/matching/looks.ts` – wygląd i styl życia (oczy, włosy, zarost, wzrost…; własne cechy
   i co się podoba, opcjonalnie). Nie filtr: zmienia wynik iskry o `LOOKS_WEIGHT`, pasujące cechy na karcie. Ekran `/menu/gust`, tabela `looks`.
+  Od 30.11.2026 gust wlicza się też do „Twój typ poznany w X%”: `combinedConfidence` (decyzje + `tasteCompleteness`, sam gust do 45%).
 - **Bez zasad rozmowy (30.11.2026):** po obopólnym „tak” para od razu może pisać (mecz od razu `active`, nie ma `/api/zasady`,
   ekranu zasad ani limitu tempa). Stare pary w `rules_pending` serwer pokazuje jako otwarte. Tabela `match_rules` i `shared/matching/rules.ts`
   zostały tylko jako pozostałość (nieużywane w aplikacji). Wiadomości bez limitu.

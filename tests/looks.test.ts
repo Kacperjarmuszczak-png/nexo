@@ -25,3 +25,20 @@ describe('gust (wygląd i styl życia)', () => {
     expect(misses.score).toBeLessThan(base);
   });
 });
+
+describe('gust w znajomości typu', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { combinedConfidence, tasteCompleteness, LOOK_TRAITS: T, TASTE_CONFIDENCE_MAX: MAX } = require('../shared/matching/index.ts');
+  test('pusty gust nic nie dodaje, pełny daje maksimum, decyzje dopełniają', () => {
+    expect(tasteCompleteness({}, {})).toBe(0);
+    const own = Object.fromEntries(T.map((t: { id: string; options: { id: string }[] }) => [t.id, t.options[0].id]));
+    const likes = Object.fromEntries(T.map((t: { id: string; options: { id: string }[] }) => [t.id, [t.options[0].id]]));
+    expect(tasteCompleteness(own, likes)).toBe(1);
+    expect(combinedConfidence(0, own, likes)).toBe(MAX);
+    expect(combinedConfidence(0.5, {}, {})).toBe(0.5);
+    expect(combinedConfidence(0.5, own, likes)).toBeGreaterThan(0.5);
+    expect(combinedConfidence(1, own, likes)).toBe(1);
+    // gust nigdy nie obniża wyniku
+    expect(combinedConfidence(0.3, { oczy: 'zielone' }, {})).toBeGreaterThanOrEqual(0.3);
+  });
+});
