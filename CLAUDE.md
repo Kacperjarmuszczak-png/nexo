@@ -37,8 +37,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Odkrywaj – informacje pod zdjęciem (30.11.2026):** 1. przesunięcie palcem w górę = komunikat „Odblokuj informacje o tej osobie”
   (dymek, wariant A), 2. = od dołu wjeżdża rozmyta warstwa ze zdjęciem (`BlurSheet`, płynne przejście bez ostrej krawędzi) z sekcją `CardInfo` (styl 1 „Szkło”: o mnie, dlaczego pasujecie, wspólne). Przy każdej osobie od nowa;
   w dół (na zdjęciu albo na górnym brzegu warstwy) lub „Wróć do zdjęcia” wraca. Koniec przesunięcia nie działa jak dotknięcie karty (`ignoreTap` w `SwipeCard`).
-- **Decyzja „Nie” / „Tak” (30.11.2026):** `ActionBar` – dwa okrągłe szklane przyciski ze świecącym obrysem (✕ czerwony, ♥ różowy)
-  i podpisem pod spodem (projekty 17 + 18).
+- **Decyzja „Nie” / „Tak” (30.11.2026):** `ActionBar` – projekt 18 (okrągłe szklane przyciski ✕ czerwone, ♥ różowe, mały biały podpis) + neonowa ramka z 17
+  (świecący obrys w kolorze ikony).
 - **„Znaleźliśmy się” (30.11.2026):** jedna osoba proponuje przejście na Instagram / Messengera / inną aplikację (`matches.found_app`),
   druga potwierdza (`found_confirmed_at`). Konta zostają, kontaktami para wymienia się w czacie. Wcześniej funkcja usuwała oba konta.
 - **Profil podglądowy (30.11.2026):** „Szymon” (t-m09, zdjęcia za zgodą w `assets/people/szymon`, lista w `src/components/faces.ts`)
