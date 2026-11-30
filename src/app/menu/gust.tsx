@@ -42,6 +42,16 @@ export default function Gust() {
     });
   };
 
+  const anyLike = (trait: string, all: string[]) => {
+    setSaved(false);
+    setPrefs((p) => {
+      const next = { ...p };
+      if ((p[trait]?.length ?? 0) >= all.length) delete next[trait];
+      else next[trait] = all;
+      return next;
+    });
+  };
+
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -79,7 +89,10 @@ export default function Gust() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {t.options.map((o) => <Chip key={o.id} small label={o.label} selected={!!prefs[t.id]?.includes(o.id)} onPress={() => toggleLike(t.id, o.id)} />)}
           </View>
-          {!prefs[t.id]?.length ? <T variant="small" style={{ color: colors.textMuted }}>Bez znaczenia</T> : null}
+          {/* „Bez znaczenia” to też odpowiedź: zaznacza wszystko, zapisuje się i liczy do wypełnienia gustu. */}
+          <View style={{ flexDirection: 'row' }}>
+            <Chip small label="Bez znaczenia" selected={(prefs[t.id]?.length ?? 0) >= t.options.length} onPress={() => anyLike(t.id, t.options.map((o) => o.id))} />
+          </View>
         </GlassCard>
       ))}
       <ErrorText>{error}</ErrorText>

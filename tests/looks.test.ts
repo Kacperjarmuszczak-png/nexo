@@ -6,9 +6,9 @@ describe('gust (wygląd i styl życia)', () => {
     expect(LOOK_TRAITS.map((t) => t.id)).toEqual(expect.arrayContaining(['oczy', 'zarost', 'wlosy', 'wzrost']));
     for (const t of LOOK_TRAITS) expect(t.options.length).toBeGreaterThanOrEqual(2);
   });
-  test('czyszczenie: nieznane cechy i odpowiedzi znikają, „wszystko” = bez znaczenia', () => {
+  test('czyszczenie: nieznane cechy i odpowiedzi znikają, „wszystko” (bez znaczenia) zostaje zapisane', () => {
     expect(cleanLooks({ oczy: 'zielone', zarost: 'kot', x: 'y' })).toEqual({ oczy: 'zielone' });
-    expect(cleanLookPrefs({ oczy: ['zielone', 'zielone', 'kot'], okulary: ['tak', 'nie'] })).toEqual({ oczy: ['zielone'] });
+    expect(cleanLookPrefs({ oczy: ['zielone', 'zielone', 'kot'], okulary: ['tak', 'nie'] })).toEqual({ oczy: ['zielone'], okulary: ['tak', 'nie'] });
   });
   test('dopasowanie liczy tylko cechy z gustem i podane przez drugą osobę', () => {
     expect(looksFit({ oczy: ['zielone'], zarost: ['broda'], wzrost: ['wysoki'] }, { oczy: 'zielone', zarost: 'brak' })).toEqual({ fit: 0.5, matched: ['Oczy'] });
@@ -40,5 +40,17 @@ describe('gust w znajomości typu', () => {
     expect(combinedConfidence(1, own, likes)).toBe(1);
     // gust nigdy nie obniża wyniku
     expect(combinedConfidence(0.3, { oczy: 'zielone' }, {})).toBeGreaterThanOrEqual(0.3);
+  });
+});
+
+describe('„Bez znaczenia” w guście', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { cleanLookPrefs, looksFit, tasteCompleteness, LOOK_TRAITS: T } = require('../shared/matching/index.ts');
+  test('wszystkie odpowiedzi zapisują się (liczą do wypełnienia), ale nie zmieniają dopasowania', () => {
+    const all = T[0].options.map((o: { id: string }) => o.id);
+    const prefs = cleanLookPrefs({ [T[0].id]: all });
+    expect(prefs[T[0].id]).toEqual(all);
+    expect(tasteCompleteness({}, prefs)).toBeGreaterThan(0);
+    expect(looksFit(prefs, { [T[0].id]: all[0] }).fit).toBeNull();
   });
 });

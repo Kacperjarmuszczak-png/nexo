@@ -73,8 +73,9 @@ export function cleanLookPrefs(raw: unknown): LookPrefs {
     const v = (raw as Record<string, unknown>)[t.id];
     if (!Array.isArray(v)) continue;
     const ok = [...new Set(v.filter((x): x is string => typeof x === 'string' && t.options.some((o) => o.id === x)))];
-    // zaznaczenie wszystkich odpowiedzi = bez znaczenia
-    if (ok.length && ok.length < t.options.length) out[t.id] = ok;
+    // Zaznaczenie wszystkich odpowiedzi = „Bez znaczenia” – zapisujemy (to też odpowiedź i liczy się do wypełnienia gustu),
+    // a przy porównaniu (looksFit) taka cecha nic nie zmienia.
+    if (ok.length) out[t.id] = ok;
   }
   return out;
 }
@@ -90,7 +91,8 @@ export function looksFit(prefs: LookPrefs | undefined, looks: Looks | undefined)
   for (const t of LOOK_TRAITS) {
     const want = prefs[t.id];
     const has = looks[t.id];
-    if (!want?.length || !has) continue;
+    // brak gustu albo „Bez znaczenia” (wszystkie odpowiedzi) – nie ma czego porównać
+    if (!want?.length || want.length >= t.options.length || !has) continue;
     n++;
     if (want.includes(has)) matched.push(t.label);
   }
