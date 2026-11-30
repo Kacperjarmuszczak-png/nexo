@@ -1,4 +1,4 @@
-import type { Gender, Tempo } from '../lib/matching';
+import { tasteSummary, type Gender, type Tempo } from '../lib/matching';
 
 export const GENDER_LABELS: Record<Gender, string> = {
   kobieta: 'Kobieta',
@@ -77,4 +77,16 @@ export const LEGAL_SUMMARIES: Record<'regulamin' | 'prywatnosc' | 'zgoda', { tit
 /** „1 wiadomość”, „2 wiadomości”, „5 wiadomości” (w polszczyźnie tylko 1 ma inną formę). */
 export function messagesLabel(n: number): string {
   return `${n} ${n === 1 ? 'wiadomość' : 'wiadomości'}`;
+}
+
+/**
+ * „Twój typ” (wyspa, zakładka „Ty”): kogo szukasz i w jakim wieku, a potem zaznaczony gust,
+ * np. „Szukam: kobiet”, „Wiek: 20–30”, „Oczy: niebieskie, zielone”.
+ */
+export function typeSummary(me: { seeking: Gender[]; minAge: number; maxAge: number; lookPrefs?: Record<string, string[]> } | null | undefined): string[] {
+  if (!me) return [];
+  const out: string[] = [];
+  if (me.seeking.length) out.push(`Szukam: ${me.seeking.map((g) => SEEKING_LABELS[g].toLowerCase()).join(', ')}`);
+  out.push(`Wiek: ${me.minAge}–${Math.min(me.maxAge, 35)}`);
+  return [...out, ...tasteSummary(me.lookPrefs)];
 }

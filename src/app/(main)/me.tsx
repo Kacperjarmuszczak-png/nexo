@@ -6,7 +6,8 @@ import { GlassCard } from '../../components/GlassCard';
 import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { Chip, Footer, Row, Screen } from '../../components/ui';
-import { tasteSummary, ageFromBirthdate } from '../../lib/matching';
+import { ageFromBirthdate } from '../../lib/matching';
+import { typeSummary } from '../../content/copy';
 import { useSession } from '../../lib/session';
 import { font, radius, space } from '../../theme/tokens';
 
@@ -17,7 +18,7 @@ export default function Me() {
   if (!me) return null;
   const pct = Math.round(me.confidence * 100);
   // Twój typ = to, co zaznaczono w „Twój gust”.
-  const traits = tasteSummary(me.lookPrefs);
+  const traits = typeSummary(me);
   const age = me.birthdate ? ageFromBirthdate(me.birthdate) : null;
   return (
     <Screen header="Ty" tabBar>

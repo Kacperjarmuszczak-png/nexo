@@ -5,7 +5,6 @@ import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue,
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
-import { tasteSummary } from '../lib/matching';
 import { useSession } from '../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { IconRow } from './bits';
@@ -16,7 +15,7 @@ import { T } from './Text';
 import { TypeRing } from './TypeRing';
 import { Wordmark } from './Wordmark';
 import { usePalette } from '../theme/palette';
-import { messagesLabel } from '../content/copy';
+import { messagesLabel, typeSummary } from '../content/copy';
 import { BodyPortal } from './portal';
 import { goTo } from '../lib/nav';
 import { Chip } from './ui-chip';
@@ -277,8 +276,8 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
   });
 
   // Twój typ = to, co zaznaczono w „Twój gust” (pokazujemy kilka pierwszych cech).
-  const taste = tasteSummary(me?.lookPrefs);
-  const traits = taste.slice(0, 6);
+  // Twój typ = kogo szukasz, wiek i zaznaczony gust (kilka pierwszych).
+  const traits = typeSummary(me).slice(0, 7);
 
   return (
     <Overlay onClose={() => close()}>

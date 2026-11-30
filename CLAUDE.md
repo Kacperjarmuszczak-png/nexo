@@ -70,7 +70,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   głównej (nie w trakcie czatu, profilu, menu).
 - **Bez ekranu „Granice i zgoda” (30.11.2026):** „Kogo szukam” (płeć, kogo szukasz, przedział wieku – `SeekingCard`) jest na górze
   „Twój gust”, zgody RODO z wycofaniem i „zero tolerancji” (`ConsentsSection`) w Ustawieniach; `/menu/boundaries` przekierowuje do Ustawień.
-  „Twój typ” w wyspie i na zakładce „Ty” = zaznaczony gust (`tasteSummary`), bez cech z quizu (np. „Powoli”).
+  „Twój typ” w wyspie i na zakładce „Ty” = kogo szukasz, wiek i zaznaczony gust (`typeSummary` w `copy.ts`), bez cech z quizu (np. „Powoli”).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
 
