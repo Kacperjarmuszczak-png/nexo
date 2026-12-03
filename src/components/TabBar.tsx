@@ -206,12 +206,13 @@ const TAB_ZOOM = 0.16;
 const web = <S,>(style: object): S => (Platform.OS === 'web' ? style : null) as unknown as S;
 /** Web / Safari na iOS: bez zaznaczania tekstu i szarego podświetlenia dotyku. */
 const WEB_TOUCH = web<ViewStyle>({ userSelect: 'none', WebkitUserSelect: 'none', WebkitTapHighlightColor: 'transparent', WebkitTouchCallout: 'none', cursor: 'pointer' });
-/** Brzeg kropli: rozszczepione światło (róż, błękit, żółć) jak w szklanej kropli. */
+/** Złota obwódka suwaka (decyzja właściciela 3.12.2026). */
+const GOLD = '#E3B95F';
+/** Brzeg kropli: złota obwódka z ciepłym blaskiem (jaśniejszy u góry), miękki cień. */
 const WEB_PRISM = web<ViewStyle>({
   boxShadow: [
-    'inset 3px 0 4px -1px rgba(255,80,200,0.55)', 'inset -3px 0 4px -1px rgba(60,200,255,0.55)',
-    'inset 0 3px 4px -1px rgba(255,240,140,0.5)', 'inset 0 -3px 4px -1px rgba(120,255,200,0.4)',
-    'inset 0 0 0 1px rgba(255,255,255,0.55)', '0 6px 18px rgba(0,0,0,0.35)',
+    'inset 0 0 0 1.5px rgba(227,185,95,0.95)', 'inset 0 2px 3px -1px rgba(255,226,150,0.75)',
+    'inset 0 -2px 4px -1px rgba(190,140,50,0.55)', '0 0 10px rgba(227,185,95,0.35)', '0 6px 18px rgba(0,0,0,0.35)',
   ].join(', '),
 });
 
@@ -221,10 +222,10 @@ const styles = StyleSheet.create({
   // Przezroczyste szkło: zdjęcie karty widać pod paskiem.
   glass: { borderRadius: 32 },
   lens: { position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 27 },
-  // Kapsułka w spoczynku – jak było: przejrzysta, z jasną ramką.
-  pill: { borderWidth: 1, backgroundColor: 'rgba(255,255,255,0.12)', borderColor: 'rgba(255,255,255,0.34)' },
-  // Kropla przy przeciąganiu: przejrzysta, z tęczowym brzegiem (na telefonie jasna obwódka).
-  drop: { backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: Platform.OS === 'web' ? 0 : 1, borderColor: 'rgba(255,255,255,0.6)' },
+  // Kapsułka w spoczynku – jak było: przejrzysta, ze złotą ramką.
+  pill: { borderWidth: 1, backgroundColor: 'rgba(255,255,255,0.12)', borderColor: GOLD },
+  // Kropla przy przeciąganiu: przejrzysta, ze złotą obwódką.
+  drop: { backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: Platform.OS === 'web' ? 0 : 1.5, borderColor: GOLD },
   tab: { flex: 1, minHeight: BAR_HEIGHT - PAD * 2, minWidth: MIN_TOUCH, borderRadius: 24 },
   tabPress: { flex: 1, ...web<ViewStyle>({ transitionProperty: 'transform', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' }) },
   pressed: { transform: [{ scale: 0.95 }] },

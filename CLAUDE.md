@@ -77,7 +77,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
   Pasek zakładek – przeciąganie (3.12.2026): wygląd bez zmian, ale przy przeciąganiu kapsułka znika, a w jej miejscu przejrzysta kropla
-  z tęczowym brzegiem (powiększenie 1,32, wychodzi nad i pod pasek); zakładka pod nią rośnie (bez osobnej kopii – na iPhonie się rozjeżdżała),
+  ze złotą obwódką (kapsułka też złota, `GOLD`) (powiększenie 1,32, wychodzi nad i pod pasek); zakładka pod nią rośnie (bez osobnej kopii – na iPhonie się rozjeżdżała),
   przy dotknięciu ugięcie 0,95. W `useAnimatedStyle` wartości wpisywać wprost, nie przez pomocniczą funkcję – na webie inaczej ich nie śledzi.
   Odrzucone 3.12.2026: Liquid Glass na przyciskach i pasku, zorza, kopia „jak iOS 26”, szklany przełącznik z kroplą.
 
