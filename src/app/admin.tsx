@@ -112,7 +112,7 @@ function AdminInner() {
         <Stat label="Nowe zgłoszenia" value={newReports} highlight={newReports > 0} active={tab === 'zgloszenia'} onPress={() => setTab('zgloszenia')} />
       </Row>
       <ErrorText>{error}</ErrorText>
-      {tab === 'testerzy' ? <TesterList items={testers} /> : null}
+      {tab === 'testerzy' ? <TesterList items={testers} run={run} /> : null}
       {tab === 'czat' ? <GroupChat /> : null}
       {tab === 'zgloszenia' ? <FeedbackList items={feedback} run={run} /> : null}
       <Settings run={run} />
@@ -224,7 +224,7 @@ function TesterCodeCard({ info, run }: { info: TesterCodeInfo; run: Run }) {
 
 /* ---------------------------- Testerzy ---------------------------- */
 
-function TesterList({ items }: { items: TesterSignup[] }) {
+function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
   const [filter, setFilter] = useState<'all' | 'yes' | 'no'>('all');
   const shown = items.filter((t) => filter === 'all' || (filter === 'yes') === !!t.joined);
   const yes = items.filter((t) => t.joined).length;
@@ -244,6 +244,15 @@ function TesterList({ items }: { items: TesterSignup[] }) {
           </Row>
           <Meta>{[PLATFORM_LABEL[t.platform] ?? t.platform, t.device, t.city, `zapis ${timeAgo(t.createdAt)}`].filter(Boolean).join(' · ')}</Meta>
           {t.motivation ? <T variant="muted">„{t.motivation}”</T> : null}
+          <Button
+            title="Usuń z zapisu"
+            variant="ghost"
+            style={{ alignSelf: 'flex-end', minHeight: 36, paddingHorizontal: space.sm }}
+            onPress={() => {
+              const ok = Platform.OS !== 'web' || globalThis.confirm?.(`Usunąć ${t.name} z zapisu do testów? Znikną też wiadomości tej osoby na czacie. Konto w aplikacji zostaje.`);
+              if (ok) run(() => api.admin.deleteTester(t.id));
+            }}
+          />
         </GlassCard>
       ))}
     </>

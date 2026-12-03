@@ -88,7 +88,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Reszta aplikacji (randki): `DEFAULT_PALETTE` – od 30.11.2026 czarne tło i neutralne szarości (bez bordo i fioletu), różowy tylko jako akcent. Tło: Z8 „Zachód nieba” – różowo-brzoskwiniowa łuna u góry (`sky` w palecie, rysuje `GlowBackground`), niżej czerń.
 
 - `/admin` – panel na hasło `ADMIN_KEY` (5 błędnych = 15 min blokady), uproszczony 3.12.2026: kod dla testerów z kontami nim
-  założonymi, Testerzy (czy mają konto), Czat (wspólny), Zgłoszenia, na dole Ustawienia (strona, rejestracja). Moderacja zgłoszeń osób,
+  założonymi, Testerzy (czy mają konto; „Usuń z zapisu” – `POST /api/panel/testerzy/usun`: zapis, przepustki i wiadomości na czatach,
+  konto w aplikacji zostaje), Czat (wspólny), Zgłoszenia, na dole Ustawienia (strona, rejestracja). Moderacja zgłoszeń osób,
   statystyki i usuwanie wszystkich kont zostały tylko w API (bez ekranu). W demo otwiera się bez hasła (przykładowe wpisy).
 - `/testy` – publiczny zapis do testów (po zapisie czat i „Zgłoś problem lub pomysł”), `/menu/feedback` – zgłoszenie problemu (tylko testerzy:
   przepustka z zapisu albo zalogowane konto)

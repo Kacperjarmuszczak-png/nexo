@@ -348,5 +348,8 @@ export const remoteApi: NexoApi = {
     async setTesterStatus(id, status, notes) {
       await admin('POST', 'testerzy', { id, status, notes });
     },
+    async deleteTester(id) {
+      await admin('POST', 'testerzy/usun', { id });
+    },
   },
 };

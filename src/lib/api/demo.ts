@@ -641,6 +641,10 @@ const rawDemoApi: NexoApi = {
       Object.assign(item!, { status, notes: notes.trim() || null });
       persist();
     },
+    async deleteTester(id) {
+      s.testers = s.testers.filter((t) => t.id !== id);
+      persist();
+    },
   },
 };
 

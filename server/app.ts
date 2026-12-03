@@ -1116,6 +1116,25 @@ route('POST', '/api/panel/testerzy', async (ctx) => {
   return json({ ok: true });
 });
 
+// Usunięcie osoby z zapisu do testów (3.12.2026): zapis, przepustki, wiadomości na czatach. Konto w aplikacji zostaje
+// (tylko traci powiązanie z zapisem), zgłoszenia błędów zostają bez imienia.
+route('POST', '/api/panel/testerzy/usun', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  const id = Number((await body<{ id?: number }>(ctx.request)).id);
+  if (!(await db.prepare('SELECT 1 FROM testers WHERE id = ?').bind(id).first())) fail('NEXO_NOT_FOUND', 404);
+  await db.batch([
+    db.prepare('DELETE FROM group_messages WHERE tester_id = ?').bind(id),
+    db.prepare('DELETE FROM tester_messages WHERE tester_id = ?').bind(id),
+    db.prepare('DELETE FROM tester_sessions WHERE tester_id = ?').bind(id),
+    db.prepare('UPDATE profiles SET tester_id = NULL WHERE tester_id = ?').bind(id),
+    db.prepare('UPDATE feedback SET tester_id = NULL WHERE tester_id = ?').bind(id),
+    db.prepare('UPDATE access_codes SET tester_id = NULL WHERE tester_id = ?').bind(id),
+    db.prepare('DELETE FROM testers WHERE id = ?').bind(id),
+  ]);
+  return json({ ok: true });
+});
+
 // Usunięcie WSZYSTKICH kont (np. po testach przed startem). Zostają zapisy testerów i zgłoszenia problemów.
 export const WIPE_CONFIRM = 'USUŃ WSZYSTKIE KONTA';
 route('POST', '/api/panel/usun-wszystkie-konta', async (ctx) => {

@@ -172,6 +172,8 @@ export interface AdminApi {
   setFeedbackStatus(id: number, status: FeedbackStatus, notes: string): Promise<void>;
   listTesters(): Promise<TesterSignup[]>;
   setTesterStatus(id: number, status: TesterStatus, notes: string): Promise<void>;
+  /** Usuwa osobę z zapisu do testów (z jej wiadomościami na czacie); konto w aplikacji zostaje. */
+  deleteTester(id: number): Promise<void>;
 }
 
 /** Błąd z kodem z bazy (NEXO_*) przetłumaczonym na polski komunikat. */

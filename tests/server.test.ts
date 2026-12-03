@@ -350,6 +350,14 @@ describe('wspólny czat testerów', () => {
     // tylko nowsze wiadomości
     expect((await call('GET', `/api/tester/czat?po=${seenByPiotr[2].id}`, { tester: marta })).data.messages).toEqual([]);
     expect((await call('POST', '/api/tester/czat', { tester: marta, body: { body: '  ' } })).data.blad).toBe('NEXO_INVALID_MESSAGE');
+    // usunięcie Marty z zapisu: znika z listy i z czatu, jej przepustka przestaje działać
+    const martaId = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data.find((t: { name: string }) => t.name === 'Marta').id;
+    expect((await call('POST', '/api/panel/testerzy/usun', { admin: 'zle', body: { id: martaId } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    await call('POST', '/api/panel/testerzy/usun', { admin: 'haslo-panelu', body: { id: martaId } });
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data.map((t: { name: string }) => t.name)).toEqual(['Piotr']);
+    expect((await call('GET', '/api/panel/grupa', { admin: 'haslo-panelu' })).data.map((m: { body: string }) => m.body)).toEqual(['1 stycznia!', 'Super']);
+    expect((await call('GET', '/api/tester/czat', { tester: marta })).data.blad).toBe('NEXO_TESTER_UNKNOWN');
+    expect((await call('POST', '/api/panel/testerzy/usun', { admin: 'haslo-panelu', body: { id: martaId } })).status).toBe(404);
   });
 });
 
