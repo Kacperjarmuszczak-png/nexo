@@ -327,6 +327,12 @@ export const remoteApi: NexoApi = {
     async groupSend(text) {
       await admin('POST', 'grupa', { body: text });
     },
+    async deleteGroupMessage(id) {
+      await admin('POST', 'grupa/usun', { id });
+    },
+    async muteTester(id, muted) {
+      await admin('POST', 'testerzy/wycisz', { id, muted });
+    },
     async deleteAllAccounts(confirm) {
       return (await admin<{ deleted: number }>('POST', 'usun-wszystkie-konta', { confirm })).deleted;
     },

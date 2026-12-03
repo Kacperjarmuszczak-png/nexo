@@ -42,7 +42,7 @@ export default function Sparks() {
       <Eyebrow>Obopólnie zatwierdzone</Eyebrow>
       <ErrorText>{error}</ErrorText>
       {sparks && sparks.length === 0 ? (
-        <GlassCard><T variant="muted">Jeszcze nie ma żadnej Química. Zatwierdzaj osoby w Odkrywaj i Oczekujących – rozmowa zacznie się, gdy obie strony się zgodzą.</T></GlassCard>
+        <GlassCard><T variant="muted">Química jeszcze przed Tobą. Zatwierdzaj osoby w Odkrywaj i Oczekujących – rozmowa zacznie się, gdy obie strony się zgodzą.</T></GlassCard>
       ) : null}
       {(sparks ?? []).map((s) => (
         <Pressable

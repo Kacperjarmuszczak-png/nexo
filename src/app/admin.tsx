@@ -6,20 +6,23 @@ import { GlassCard } from '../components/GlassCard';
 import { isVideoUrl, MediaThumb } from '../components/MediaThumb';
 import { T } from '../components/Text';
 import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow } from '../components/ui';
-import { api, toNexoError, type FeedbackItem, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
+import { api, toNexoError, type FeedbackItem, type ModerationItem, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
+import { REPORT_REASONS } from '../content/copy';
 import { useOwnManifest } from '../lib/webManifest';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, timeAgo } from '../lib/feedback';
 import { font, radius, space } from '../theme/tokens';
 import { GOLD_PALETTE as colors, PaletteProvider } from '../theme/palette';
 
-type Tab = 'testerzy' | 'czat' | 'zgloszenia';
+type Tab = 'testerzy' | 'czat' | 'zgloszenia' | 'osoby';
+const REASON_LABEL = Object.fromEntries(REPORT_REASONS.map((r) => [r.id, r.label])) as Record<string, string>;
 const PLATFORM_LABEL = Object.fromEntries(TESTER_PLATFORMS.map((p) => [p.id, p.label])) as Record<string, string>;
 const ACCOUNT_LABEL: Record<string, string> = { onboarding: 'w trakcie rejestracji', active: 'aktywne', paused: 'wstrzymane', suspended: 'zawieszone', banned: 'zablokowane' };
 
 /**
  * Panel (uproszczony 3.12.2026): wspólny kod dla testerów z listą założonych nim kont, osoby zapisane do testów
- * (czy mają konto w aplikacji), wspólny czat testerów i zgłoszenia błędów (opis + zdjęcia / nagrania).
+ * (czy mają konto w aplikacji), wspólny czat testerów (z usuwaniem wiadomości i wyciszaniem), zgłoszenia błędów
+ * (opis + zdjęcia / nagrania) i od 3.12.2026 zgłoszone osoby (moderacja kont: zablokuj / w porządku).
  */
 export default function Admin() {
   return <PaletteProvider value={colors}><AdminInner /></PaletteProvider>;
@@ -35,6 +38,7 @@ function AdminInner() {
   const [testers, setTesters] = useState<TesterSignup[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [code, setCode] = useState<TesterCodeInfo | null>(null);
+  const [moderation, setModeration] = useState<ModerationItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -45,10 +49,11 @@ function AdminInner() {
       const ok = await api.admin.isModerator();
       setAllowed(ok);
       if (!ok) return;
-      const [t, f, c] = await Promise.all([api.admin.listTesters(), api.admin.listFeedback(), api.admin.testerCode()]);
+      const [t, f, c, m] = await Promise.all([api.admin.listTesters(), api.admin.listFeedback(), api.admin.testerCode(), api.admin.listModeration()]);
       setTesters(t);
       setFeedback(f);
       setCode(c);
+      setModeration(m);
     } catch (e) {
       setError(toNexoError(e).message);
     } finally {
@@ -97,6 +102,7 @@ function AdminInner() {
 
   const withAccount = testers.filter((t) => t.joined).length;
   const newReports = feedback.filter((f) => f.status === 'nowe').length;
+  const openCases = moderation.filter((m) => m.status === 'open').length;
 
   return (
     <Screen header="Panel" menu={false}>
@@ -109,12 +115,16 @@ function AdminInner() {
       <Row style={{ gap: space.sm }}>
         <Stat label={`Testerzy · ${withAccount} z kontem`} value={testers.length} highlight={false} active={tab === 'testerzy'} onPress={() => setTab('testerzy')} />
         <Stat label="Czat" value={null} active={tab === 'czat'} onPress={() => setTab('czat')} />
-        <Stat label="Nowe zgłoszenia" value={newReports} highlight={newReports > 0} active={tab === 'zgloszenia'} onPress={() => setTab('zgloszenia')} />
+      </Row>
+      <Row style={{ gap: space.sm }}>
+        <Stat label="Nowe błędy i pomysły" value={newReports} highlight={newReports > 0} active={tab === 'zgloszenia'} onPress={() => setTab('zgloszenia')} />
+        <Stat label="Zgłoszone osoby" value={openCases} highlight={openCases > 0} active={tab === 'osoby'} onPress={() => setTab('osoby')} />
       </Row>
       <ErrorText>{error}</ErrorText>
       {tab === 'testerzy' ? <TesterList items={testers} run={run} /> : null}
-      {tab === 'czat' ? <GroupChat /> : null}
+      {tab === 'czat' ? <GroupChat testers={testers} run={run} /> : null}
       {tab === 'zgloszenia' ? <FeedbackList items={feedback} run={run} /> : null}
+      {tab === 'osoby' ? <ModerationList items={moderation} run={run} /> : null}
       <Settings run={run} />
       {!api.demo ? <Button title="Zablokuj panel na tym urządzeniu" variant="ghost" onPress={async () => { await api.admin.lock(); setAllowed(false); }} /> : null}
       <Button title="Wróć" variant="ghost" onPress={back} />
@@ -242,17 +252,26 @@ function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
             <T style={{ fontFamily: font.semibold, flexShrink: 1 }} selectable>{t.name}</T>
             {t.joined ? <Badge label={t.accountName && t.accountName !== t.name ? `Ma konto · ${t.accountName}` : 'Ma konto'} tone="success" /> : <Badge label="Bez konta" />}
           </Row>
+          {t.muted ? <View style={{ alignSelf: 'flex-start' }}><Badge label="Wyciszony na czacie" tone="danger" /></View> : null}
           <Meta>{[PLATFORM_LABEL[t.platform] ?? t.platform, t.device, t.city, `zapis ${timeAgo(t.createdAt)}`].filter(Boolean).join(' · ')}</Meta>
           {t.motivation ? <T variant="muted">„{t.motivation}”</T> : null}
+          <Row style={{ justifyContent: 'flex-end', gap: space.sm }}>
+          <Button
+            title={t.muted ? 'Przywróć pisanie' : 'Wycisz na czacie'}
+            variant="ghost"
+            style={{ minHeight: 36, paddingHorizontal: space.sm }}
+            onPress={() => run(() => api.admin.muteTester(t.id, !t.muted))}
+          />
           <Button
             title="Usuń z zapisu"
             variant="ghost"
-            style={{ alignSelf: 'flex-end', minHeight: 36, paddingHorizontal: space.sm }}
+            style={{ minHeight: 36, paddingHorizontal: space.sm }}
             onPress={() => {
               const ok = Platform.OS !== 'web' || globalThis.confirm?.(`Usunąć ${t.name} z zapisu do testów? Znikną też wiadomości tej osoby na czacie. Konto w aplikacji zostaje.`);
               if (ok) run(() => api.admin.deleteTester(t.id));
             }}
           />
+          </Row>
         </GlassCard>
       ))}
     </>
@@ -261,7 +280,8 @@ function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
 
 /* ---------------------------- Czat testerów ---------------------------- */
 
-function GroupChat() {
+function GroupChat({ testers, run }: { testers: TesterSignup[]; run: Run }) {
+  const muted = new Set(testers.filter((t) => t.muted).map((t) => t.id));
   const [messages, setMessages] = useState<TesterChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -279,8 +299,22 @@ function GroupChat() {
   return (
     <GlassCard style={{ gap: space.md }}>
       <T variant="label">Czat testerów</T>
-      <T variant="small">Wszyscy zapisani do testów piszą tu razem i widzą każdą wiadomość. Twoje wiadomości podpisane są „Nexo”.</T>
-      <TesterChatList messages={messages} me="admin" />
+      <T variant="small">Wszyscy zapisani do testów piszą tu razem i widzą każdą wiadomość. Twoje wiadomości podpisane są „Nexo”. Pod wiadomościami: „Usuń” (znika u wszystkich) i „Wycisz” (osoba dalej czyta, ale nie pisze).</T>
+      <TesterChatList
+        messages={messages}
+        me="admin"
+        moderate={{
+          muted,
+          onDelete: (m) => {
+            const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość u wszystkich?');
+            if (ok) void api.admin.deleteGroupMessage(m.id).then(load).catch((e) => setError(toNexoError(e).message));
+          },
+          onMute: (m, mute) => {
+            const ok = !mute || Platform.OS !== 'web' || globalThis.confirm?.(`Wyciszyć ${m.author ?? 'tę osobę'}? Będzie czytać czat, ale nie napisze nic, dopóki nie przywrócisz pisania.`);
+            if (ok && m.testerId != null) void run(() => api.admin.muteTester(m.testerId!, mute));
+          },
+        }}
+      />
       <TesterChatInput onSend={async (body) => { await api.admin.groupSend(body); await load(); }} />
       <ErrorText>{error}</ErrorText>
     </GlassCard>
@@ -319,6 +353,69 @@ function FeedbackList({ items, run }: { items: FeedbackItem[]; run: Run }) {
               <Chip key={s.id} small label={s.label} selected={item.status === s.id} onPress={() => run(() => api.admin.setFeedbackStatus(item.id, s.id, item.notes ?? ''))} />
             ))}
           </View>
+        </GlassCard>
+      ))}
+    </>
+  );
+}
+
+/* ---------------------------- Zgłoszone osoby ---------------------------- */
+
+const DECISION_LABEL: Record<ModerationItem['status'], string> = { open: 'Czeka na decyzję', cleared: 'W porządku', banned: 'Zablokowane' };
+
+/**
+ * Zgłoszenia osób z aplikacji („Zgłoś” w rozmowie) i wiadomości zatrzymane automatycznie (obelgi, groźby).
+ * Zgłoszone konto jest od razu zawieszone – nie widać go w Odkrywaj ani nie pisze – do decyzji tutaj.
+ */
+function ModerationList({ items, run }: { items: ModerationItem[]; run: Run }) {
+  const [filter, setFilter] = useState<'open' | 'all'>('open');
+  const shown = items.filter((i) => filter === 'all' || i.status === 'open');
+  const open = items.filter((i) => i.status === 'open').length;
+  const decide = (item: ModerationItem, decision: 'cleared' | 'banned', flagReporter = false) => {
+    const who = item.userName ?? 'to konto';
+    const q = decision === 'banned'
+      ? `Zablokować ${who} na stałe? Nie będzie się już nikomu pojawiać ani pisać.`
+      : flagReporter ? `Uznać zgłoszenie za fałszywe? ${who} wraca do aplikacji, a zgłaszający dostaje ostrzeżenie (po 3 nie może już zgłaszać).` : `Wszystko w porządku? ${who} wraca do aplikacji.`;
+    const ok = Platform.OS !== 'web' || globalThis.confirm?.(q);
+    if (ok) run(() => api.admin.resolveModeration(item.id, decision, '', flagReporter));
+  };
+  return (
+    <>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <Chip small label={`Czekają · ${open}`} selected={filter === 'open'} onPress={() => setFilter('open')} />
+        <Chip small label={`Wszystkie · ${items.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
+      </View>
+      <T variant="small">Zgłoszona osoba jest od razu zawieszona (nie pojawia się innym i nie pisze), dopóki tu nie zdecydujesz.</T>
+      {shown.length === 0 ? <Empty>{filter === 'open' ? 'Nic nie czeka na decyzję.' : 'Nie było jeszcze żadnych zgłoszeń.'}</Empty> : shown.map((item) => (
+        <GlassCard key={item.id} style={{ gap: space.sm }}>
+          <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+            <Badge label={item.source === 'auto' ? 'Zatrzymane automatycznie' : REASON_LABEL[item.reason ?? ''] ?? 'Zgłoszenie'} tone="danger" />
+            <Meta>{timeAgo(item.createdAt)}</Meta>
+          </Row>
+          <T style={{ fontFamily: font.semibold }} selectable>{item.userName ?? 'Konto bez imienia'}</T>
+          <Meta>{[ACCOUNT_LABEL[item.userStatus ?? ''] ?? item.userStatus, item.reporterName ? `zgłasza: ${item.reporterName}` : null, `#${item.id}`].filter(Boolean).join(' · ')}</Meta>
+          {item.details ? <T variant="muted" selectable>„{item.details}”</T> : null}
+          {item.message ? (
+            <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, padding: space.md, gap: 4 }}>
+              <Meta>Zatrzymana wiadomość</Meta>
+              <T selectable>{item.message}</T>
+              {item.matchedTerms?.length ? <Meta>{`wykryte: ${item.matchedTerms.join(', ')}`}</Meta> : null}
+            </View>
+          ) : null}
+          {item.status === 'open' ? (
+            <View style={{ gap: space.sm }}>
+              <Button title="Zablokuj konto" onPress={() => decide(item, 'banned')} />
+              <Row style={{ gap: space.sm }}>
+                <Button title="W porządku" variant="secondary" style={{ flex: 1 }} onPress={() => decide(item, 'cleared')} />
+                {item.source === 'report' ? <Button title="Fałszywe zgłoszenie" variant="ghost" style={{ flex: 1 }} onPress={() => decide(item, 'cleared', true)} /> : null}
+              </Row>
+            </View>
+          ) : (
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Badge label={DECISION_LABEL[item.status]} tone={item.status === 'banned' ? 'danger' : 'success'} />
+              {item.reviewedAt ? <Meta>{`decyzja ${timeAgo(item.reviewedAt)}`}</Meta> : null}
+            </Row>
+          )}
         </GlassCard>
       ))}
     </>

@@ -8,14 +8,14 @@ import { MediaThumb } from '../../components/MediaThumb';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, Field, Footer, Screen } from '../../components/ui';
 import { api, toNexoError, type FeedbackKind, type FeedbackMedia } from '../../lib/api';
-import { APP_VERSION, FEEDBACK_KINDS, PLATFORM } from '../../lib/feedback';
+import { APP_VERSION, FEEDBACK_KINDS, mediaRequired, PLATFORM } from '../../lib/feedback';
 import { useSession } from '../../lib/session';
 import { space } from '../../theme/tokens';
 import { GOLD_PALETTE as colors, PaletteProvider } from '../../theme/palette';
 
 /**
- * Zgłoszenie błędu / problemu ze stroną (tylko testerzy). Od 3.12.2026 wymagane: opis (min. 10 znaków)
- * i co najmniej jedno zdjęcie albo nagranie ekranu (do 3 plików; nagranie do 50 MB).
+ * Zgłoszenie błędu / pomysłu (tylko testerzy). Wymagany opis (min. 10 znaków); przy błędzie także co najmniej
+ * jedno zdjęcie albo nagranie ekranu (do 3 plików; nagranie do 50 MB). Pomysł czy pytanie – pliki opcjonalne.
  */
 export default function Feedback() {
   return <PaletteProvider value={colors}><FeedbackInner /></PaletteProvider>;
@@ -46,7 +46,8 @@ function FeedbackInner() {
     setMedia((m) => [...m, ...picked.filter((p) => !(p.video && p.size > 50 * 1024 * 1024)).map(({ uri, video }) => ({ uri, video }))].slice(0, 3));
   };
   const back = (): void => (router.canGoBack() ? router.back() : router.replace('/testy'));
-  const ready = message.trim().length >= 10 && media.length > 0;
+  const needMedia = mediaRequired(kind);
+  const ready = message.trim().length >= 10 && (!needMedia || media.length > 0);
 
   const send = async () => {
     setError(null);
@@ -86,15 +87,15 @@ function FeedbackInner() {
       header="Zgłoś błąd"
       footer={<><Button title="Wyślij zgłoszenie" loading={busy || allowed === null} disabled={!ready} onPress={send} /><Button title="Wróć" variant="ghost" onPress={() => back()} /></>}
     >
-      <T variant="title" accessibilityRole="header">Coś nie działa?</T>
-      <T variant="muted">Opisz błąd albo problem ze stroną i dołącz zrzut ekranu lub nagranie ekranu – bez tego nie wyślesz zgłoszenia. Jeśli chodzi o zachowanie konkretnej osoby, użyj „Zgłoś” w rozmowie.</T>
+      <T variant="title" accessibilityRole="header">Coś nie działa? Masz pomysł?</T>
+      <T variant="muted">Opisz błąd i dołącz zrzut lub nagranie ekranu – przy błędzie to wymagane. Pomysł albo pytanie możesz wysłać bez plików. Jeśli chodzi o zachowanie konkretnej osoby, użyj „Zgłoś” w rozmowie.</T>
       <GlassCard style={{ gap: space.md }}>
         <T variant="label">Czego dotyczy</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {FEEDBACK_KINDS.map((k) => <Chip key={k.id} small label={k.label} selected={kind === k.id} onPress={() => setKind(k.id)} />)}
         </View>
         <Field label="Opis (wymagany)" multiline maxLength={2000} value={message} onChangeText={setMessage} placeholder="Co się stało? Na którym ekranie? Co robisz, żeby to powtórzyć?" hint={message.trim().length > 0 && message.trim().length < 10 ? 'Jeszcze kilka słów – co najmniej 10 znaków.' : undefined} />
-        <T variant="label">Zdjęcia lub nagrania ekranu (wymagane, 1–3)</T>
+        <T variant="label">{needMedia ? 'Zdjęcia lub nagrania ekranu (wymagane, 1–3)' : 'Zdjęcia lub nagrania ekranu (opcjonalnie, do 3)'}</T>
         <T variant="small">Zrzut ekranu albo nagranie ekranu z telefonu (nagranie do 50 MB).</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {media.map((m, i) => (

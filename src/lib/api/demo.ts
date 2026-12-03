@@ -109,7 +109,7 @@ function sampleTesters(): TesterSignup[] {
 /** Wspólny czat testerów w demo (tylko w pamięci). */
 const group: TesterChatMessage[] = [
   { id: 1, from: 'admin', author: 'Nexo', body: 'Cześć wszystkim! Tu piszemy o testach – pytania, wrażenia, co nie działa.', accessCode: null, createdAt: ago(30) },
-  { id: 2, from: 'tester', author: 'Zuza', body: 'Hej! Kiedy dostaniemy kod?', accessCode: null, createdAt: ago(26) },
+  { id: 2, from: 'tester', testerId: 2, author: 'Zuza', body: 'Hej! Kiedy dostaniemy kod?', accessCode: null, createdAt: ago(26) },
   { id: 3, from: 'admin', author: 'Nexo', body: '1 stycznia – kod pojawi się tutaj.', accessCode: null, createdAt: ago(25) },
 ];
 let demoTester: string | null = null;
@@ -542,7 +542,7 @@ const rawDemoApi: NexoApi = {
   async submitFeedback(f, media) {
     await wait();
     if (f.message.trim().length < 10) fail('NEXO_FEEDBACK_EMPTY');
-    if (!media.length) fail('NEXO_FEEDBACK_MEDIA');
+    if (f.kind === 'blad' && !media.length) fail('NEXO_FEEDBACK_MEDIA');
     const id = Math.max(0, ...s.feedback.map((x) => x.id)) + 1;
     s.feedback.unshift({
       id, kind: f.kind, message: f.message.trim(), contactEmail: f.contactEmail.trim().toLowerCase() || null, platform: f.platform || null,
@@ -555,10 +555,11 @@ const rawDemoApi: NexoApi = {
   },
   // W demo wspólny czat testerów działa tylko w pamięci tej karty.
   async testerChat() {
-    return demoTester ? { name: demoTester, joined: s.signedIn, hasPassword: true, messages: groupFor(demoTester) } : null;
+    return demoTester ? { name: demoTester, joined: s.signedIn, hasPassword: true, muted: !!s.testers.find((t) => t.name === demoTester)?.muted, messages: groupFor(demoTester) } : null;
   },
   async testerSend(body) {
-    group.push({ id: group.length + 1, from: 'tester', author: demoTester ?? 'Tester', body, accessCode: null, createdAt: now() });
+    if (s.testers.find((t) => t.name === demoTester)?.muted) fail('NEXO_TESTER_MUTED');
+    group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'tester', testerId: s.testers.find((t) => t.name === demoTester)?.id ?? null, author: demoTester ?? 'Tester', body, accessCode: null, createdAt: now() });
   },
   async testerLogin(name) {
     demoTester = name!;
@@ -602,8 +603,18 @@ const rawDemoApi: NexoApi = {
     async groupChat() {
       return groupFor('admin');
     },
+    async deleteGroupMessage(id) {
+      const i = group.findIndex((m) => m.id === id);
+      if (i >= 0) group.splice(i, 1);
+    },
+    async muteTester(id, muted) {
+      const item = s.testers.find((t) => t.id === id);
+      if (!item) fail('NEXO_NOT_FOUND');
+      item!.muted = muted;
+      persist();
+    },
     async groupSend(body) {
-      group.push({ id: group.length + 1, from: 'admin', author: 'Nexo', body, accessCode: null, createdAt: now() });
+      group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'admin', author: 'Nexo', body, accessCode: null, createdAt: now() });
     },
     async deleteAllAccounts() {
       return 0;

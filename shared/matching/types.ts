@@ -63,25 +63,3 @@ export interface SparkResult {
 }
 
 export type Tempo = 'powoli' | 'swobodnie' | 'szybko';
-export type MeetWhen = 'szybko' | 'po_rozmowie' | 'bez_presji';
-/**
- * Wspólne zasady rozmowy. Pola od „voice” są nowsze (29.11.2026) – w starszych zapisach mogą nie istnieć,
- * wtedy liczą się jako ostrożniejsza odpowiedź (normalizeRules).
- */
-export interface ConversationRules {
-  tempo: Tempo;
-  photos: boolean;
-  video: boolean;
-  /** Wiadomości głosowe. */
-  voice?: boolean;
-  /** Wymiana Instagrama / innych profili. */
-  socials?: boolean;
-  /** Pisanie późnym wieczorem i w nocy. */
-  night?: boolean;
-  /** Rozmowy o byłych związkach. */
-  exes?: boolean;
-  /** Polityka i religia. */
-  heavyTopics?: boolean;
-  /** Kiedy spotkanie na żywo. */
-  meet?: MeetWhen;
-}

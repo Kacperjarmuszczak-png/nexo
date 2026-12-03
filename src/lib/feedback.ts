@@ -9,6 +9,9 @@ export const FEEDBACK_KINDS: { id: FeedbackKind; label: string }[] = [
   { id: 'pytanie', label: 'Pytanie' },
   { id: 'inne', label: 'Inne' },
 ];
+/** Zdjęcie albo nagranie wymagane tylko przy błędzie (3.12.2026); pomysły, pytania itd. mogą być bez plików. */
+export const mediaRequired = (kind: FeedbackKind) => kind === 'blad';
+
 export const FEEDBACK_KIND_LABEL = Object.fromEntries(FEEDBACK_KINDS.map((k) => [k.id, k.label])) as Record<FeedbackKind, string>;
 
 export const FEEDBACK_STATUSES: { id: FeedbackStatus; label: string }[] = [

@@ -13,7 +13,7 @@ const MESSAGES: Record<string, string> = {
   NEXO_NOT_SUGGESTED: 'Ta osoba nie jest już dostępna.',
   NEXO_CHAT_CLOSED: 'Ta rozmowa jest zamknięta.',
   NEXO_UNDO_NONE: 'Można cofnąć tylko ostatnią decyzję.',
-  NEXO_UNDO_MATCHED: 'Tej decyzji nie da się cofnąć – macie już Química.',
+  NEXO_UNDO_MATCHED: 'Tej decyzji nie da się cofnąć – między Wami już jest Química.',
   NEXO_BLOCKED: 'Ta rozmowa jest zamknięta.',
   NEXO_REPORT_LIMIT: 'Osiągnięto limit zgłoszeń. Jeśli dzieje się coś złego, napisz do nas.',
   NEXO_INVALID_REPORT: 'Nie można wysłać tego zgłoszenia.',
@@ -50,6 +50,7 @@ const MESSAGES: Record<string, string> = {
   NEXO_TESTER_REQUIRED: 'Zgłoszenia przyjmujemy od testerów. Zapisz się do testów, a potem wyślij zgłoszenie.',
   NEXO_PASSWORD_SHORT: 'Hasło musi mieć co najmniej 6 znaków.',
   NEXO_TESTER_EXISTS: 'Ktoś o tym imieniu ma już takie hasło – jeśli to Ty, wejdź imieniem i hasłem.',
+  NEXO_TESTER_MUTED: 'Moderator wyłączył Ci pisanie na czacie testerów. Nadal możesz czytać i wysyłać zgłoszenia.',
   NEXO_TESTER_LOGIN: 'Nie pasuje imię albo hasło.',
   NEXO_QUEUE_ITEM_NOT_OPEN: 'Ta sprawa została już rozpatrzona.',
 };

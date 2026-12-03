@@ -21,7 +21,7 @@ export default function Testers() {
 function TestersInner() {
   const router = useRouter();
   // Po zapisie: przejście do aplikacji i zgłoszenie błędu (opis + zdjęcie lub nagranie); „Wróć” wraca tutaj.
-  const report = <Button title="Zgłoś błąd" variant="secondary" onPress={() => router.push('/menu/feedback')} />;
+  const report = <Button title="Zgłoś błąd lub pomysł" variant="secondary" onPress={() => router.push('/menu/feedback')} />;
   const openApp = <Button title="Otwórz aplikację" onPress={() => router.push('/')} />;
   useOwnManifest('testy', 'Nexo Testy');
   const [name, setName] = useState('');
@@ -73,7 +73,9 @@ function TestersInner() {
 
   if (chat) {
     return (
-      <Screen header="Testy" menu={false} footer={<TesterChatInput onSend={async (body) => { await api.testerSend(body); await loadChat(); }} />}>
+      <Screen header="Testy" menu={false} footer={chat.muted
+        ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na czacie. Nadal możesz czytać i wysyłać zgłoszenia.</T>
+        : <TesterChatInput onSend={async (body) => { await api.testerSend(body); await loadChat(); }} />}>
         <T variant="title" accessibilityRole="header">{`Cześć, ${chat.name}.`}</T>
         <T variant="muted">{chat.joined
           ? 'Masz już konto w aplikacji. Testuj śmiało – a gdy coś nie działa, zgłoś to ze zrzutem albo nagraniem ekranu.'

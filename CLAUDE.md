@@ -29,7 +29,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Wspólny czat testerów (3.12.2026, zastępuje czaty 1:1):** po zapisie `/testy` pokazuje „Otwórz aplikację”, „Zgłoś błąd” i jedną rozmowę
   wszystkich testerów z moderatorem (tabela `group_messages`; tester `GET/POST /api/tester/czat` z `X-Tester-Token`, panel `/api/panel/grupa`
   – podpis „Nexo”). Konto założone z przepustką testera na urządzeniu (albo wejście na `/testy` zalogowanym) ustawia `profiles.tester_id`
-  → w panelu „Ma konto”. Stara tabela `tester_messages` została, nieużywana.
+  → w panelu „Ma konto”. Moderacja (3.12.2026): pod wiadomościami w panelu „Usuń” (`POST /api/panel/grupa/usun`) i „Wycisz”
+  / „Przywróć pisanie” (`POST /api/panel/testerzy/wycisz`, `testers.muted`; wyciszony czyta, pisanie = `NEXO_TESTER_MUTED`).
+  Dawną tabelę `tester_messages` (czaty 1:1) usunięto 3.12.2026.
 - **Hasło testera (29.11.2026):** wymagane przy zapisie (min. 6 znaków; PBKDF2 10 000 iteracji + sól + pieprz `CODE_PEPPER`,
   `testers.password_hash`). Imieniem i hasłem wejście do czatu na innym urządzeniu (`/api/tester/wejdz`, tabela `tester_sessions`,
   8 złych prób = 15 min blokady); w czacie można ustawić/zmienić hasło.
@@ -56,7 +58,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   jest też na prawdziwej stronie – `src/lib/api/preview.ts` (`withPreview`) dokłada go do Odkrywaj (po decyzji wraca) i jako stałą rozmowę
   w Czatach. Nie ma go w bazie: decyzje i wiadomości z nim zostają w pamięci urządzenia; „Zablokuj”/zgłoszenie ukrywa go na tym urządzeniu.
 - **„Química” zamiast „iskra” (3.12.2026):** w całej aplikacji obopólne „tak” i procent dopasowania nazywają się „Química”
-  (teksty, etykiety dostępności, powiadomienie „Química! ✨”). Nazwy wewnętrzne (`/api/iskry`, `iskry` w statystykach, komentarze) bez zmian.
+  (teksty, etykiety dostępności, powiadomienie „Química! ✨”). Słowo się nie odmienia – zdania układać tak, by stało w mianowniku
+  („Química jeszcze przed Tobą”, „między Wami już jest Química”). Nazwy wewnętrzne (`/api/iskry`, `iskry` w statystykach, komentarze) bez zmian.
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
   na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.
@@ -69,8 +72,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   karta „Twój typ według Nexo” aktualizuje się na żywo.
   Od 30.11.2026 gust wlicza się też do „Twój typ poznany w X%”: `combinedConfidence` (decyzje + `tasteCompleteness`, sam gust do 45%).
 - **Bez zasad rozmowy (30.11.2026):** po obopólnym „tak” para od razu może pisać (mecz od razu `active`, nie ma `/api/zasady`,
-  ekranu zasad ani limitu tempa). Stare pary w `rules_pending` serwer pokazuje jako otwarte. Tabela `match_rules` i `shared/matching/rules.ts`
-  zostały tylko jako pozostałość (nieużywane w aplikacji). Wiadomości bez limitu.
+  ekranu zasad ani limitu tempa). Stare pary w `rules_pending` serwer pokazuje jako otwarte. Tabelę `match_rules` i `shared/matching/rules.ts`
+  usunięto 3.12.2026 (`DROP TABLE IF EXISTS` w `ensureSchema`). Wiadomości bez limitu.
 
 - **Płynność i nawigacja (30.11.2026):** `src/lib/nav.ts` – sekcje główne (`goTo`: Odkrywaj, Oczekujące, Czaty, Ty, Podobieństwo)
   czyszczą stos ekranów, ekrany menu nie nawarstwiają się, `openChat` wraca do otwartego czatu (np. z profilu), `backOr` – wstecz albo do sekcji.
@@ -93,10 +96,13 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Reszta aplikacji (randki): `DEFAULT_PALETTE` – od 30.11.2026 czarne tło i neutralne szarości (bez bordo i fioletu), różowy tylko jako akcent. Tło: Z8 „Zachód nieba” – różowo-brzoskwiniowa łuna u góry (`sky` w palecie, rysuje `GlowBackground`), niżej czerń.
 
 - `/admin` – panel na hasło `ADMIN_KEY` (5 błędnych = 15 min blokady), uproszczony 3.12.2026: kod dla testerów z kontami nim
-  założonymi, Testerzy (czy mają konto; „Usuń z zapisu” – `POST /api/panel/testerzy/usun`: zapis, przepustki i wiadomości na czatach,
-  konto w aplikacji zostaje), Czat (wspólny), Zgłoszenia, na dole Ustawienia (strona, rejestracja). Moderacja zgłoszeń osób,
-  statystyki i usuwanie wszystkich kont zostały tylko w API (bez ekranu). W demo otwiera się bez hasła (przykładowe wpisy).
+  założonymi, Testerzy (czy mają konto; „Wycisz na czacie”; „Usuń z zapisu” – `POST /api/panel/testerzy/usun`: zapis, przepustki i wiadomości na czatach,
+  konto w aplikacji zostaje), Czat (wspólny, z moderacją), Błędy i pomysły, Zgłoszone osoby (od 3.12.2026 ekran dla `/api/panel/moderacja`:
+  zgłoszenia „Zgłoś” z rozmów i wiadomości zatrzymane automatycznie; zgłoszony jest od razu `suspended`; „Zablokuj konto” = `banned`,
+  „W porządku” wraca do `active`, „Fałszywe zgłoszenie” dodatkowo `false_reports` zgłaszającemu – po 3 nie zgłasza), na dole Ustawienia
+  (strona, rejestracja). Statystyki i usuwanie wszystkich kont zostały tylko w API (bez ekranu). W demo otwiera się bez hasła (przykładowe wpisy).
 - `/testy` – publiczny zapis do testów (po zapisie czat i „Zgłoś problem lub pomysł”), `/menu/feedback` – zgłoszenie problemu (tylko testerzy:
   przepustka z zapisu albo zalogowane konto)
-  – wymagany opis (min. 10 znaków) i 1–3 zdjęcia lub nagrania ekranu (JPEG/PNG do 3 MB, MP4/MOV/WebM do 50 MB; R2 `f/<zgłoszenie>/…`,
+  – wymagany opis (min. 10 znaków); przy rodzaju „Błąd” także 1–3 zdjęcia lub nagrania ekranu, pomysł/pytanie/inne – pliki opcjonalne
+  (`mediaRequired` w `src/lib/feedback.ts`; JPEG/PNG do 3 MB, MP4/MOV/WebM do 50 MB; R2 `f/<zgłoszenie>/…`,
   wysyłka z przepustką `uploadToken`, podgląd w panelu przez podpisany adres z obsługą Range dla wideo).

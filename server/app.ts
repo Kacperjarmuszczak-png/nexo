@@ -280,7 +280,7 @@ async function deleteUser(ctx: Ctx, uid: string, reason: 'self' | 'found_each_ot
   const { results: ms } = await db.prepare('SELECT id FROM matches WHERE user_a = ? OR user_b = ?').bind(uid, uid).all<{ id: string }>();
   const stmts = [
     ...USER_TABLES.map(([t, c]) => db.prepare(`DELETE FROM ${t} WHERE ${c} = ?`).bind(uid)),
-    ...ms.flatMap((m) => [db.prepare('DELETE FROM messages WHERE match_id = ?').bind(m.id), db.prepare('DELETE FROM match_rules WHERE match_id = ?').bind(m.id)]),
+    ...ms.map((m) => db.prepare('DELETE FROM messages WHERE match_id = ?').bind(m.id)),
     db.prepare('DELETE FROM matches WHERE user_a = ? OR user_b = ?').bind(uid, uid),
     db.prepare('UPDATE reports SET reporter_id = NULL WHERE reporter_id = ?').bind(uid),
     db.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?').bind(uid),
@@ -832,10 +832,11 @@ route('POST', '/api/zgloszenie', async (ctx) => {
   if (await tooMany(db, ip, 'zgloszenie', 10, 86400, ctx.now)) fail('NEXO_FEEDBACK_LIMIT', 429);
   const b = await body<{ kind?: string; message?: string; contactEmail?: string; platform?: string; appVersion?: string; files?: number }>(ctx.request);
   const message = String(b.message ?? '').trim();
-  // 3.12.2026: zgłoszenie wymaga opisu i co najmniej jednego zdjęcia albo nagrania (dosyłane zaraz potem)
+  // 3.12.2026: zgłoszenie wymaga opisu; błąd – także co najmniej jednego zdjęcia albo nagrania (dosyłane zaraz potem).
+  // Pomysły, pytania i reszta mogą być bez plików.
   if (message.length < 10) fail('NEXO_FEEDBACK_EMPTY');
-  if (!(Number(b.files) >= 1)) fail('NEXO_FEEDBACK_MEDIA');
   const kind = FEEDBACK_KINDS.includes(String(b.kind)) ? String(b.kind) : 'inne';
+  if (kind === 'blad' && !(Number(b.files) >= 1)) fail('NEXO_FEEDBACK_MEDIA');
   const contact = String(b.contactEmail ?? '').trim().toLowerCase();
   if (contact && !EMAIL_RE.test(contact)) fail('NEXO_INVALID_EMAIL');
   await recordAttempt(db, ip, 'zgloszenie', ctx.now);
@@ -944,7 +945,7 @@ route('POST', '/api/testy', async (ctx) => {
 
 type GroupRow = { id: number; tester_id: number | null; sender: string; body: string; created_at: string; author: string | null };
 const groupOut = (r: GroupRow, me: number | null) => ({
-  id: r.id, from: r.sender, author: r.sender === 'admin' ? 'Nexo' : r.author ?? 'Tester', mine: r.sender === 'admin' ? me === null : r.tester_id === me,
+  id: r.id, from: r.sender, testerId: r.tester_id, author: r.sender === 'admin' ? 'Nexo' : r.author ?? 'Tester', mine: r.sender === 'admin' ? me === null : r.tester_id === me,
   body: r.body, accessCode: null, createdAt: r.created_at,
 });
 /** Ostatnie 300 wiadomości albo tylko nowsze niż `after`. me – tester, który patrzy (null = panel). */
@@ -962,7 +963,7 @@ async function testerHasAccount(db: D1Database, testerId: number): Promise<boole
 
 async function requireTester(ctx: Ctx) {
   const id = await testerFromToken(ctx);
-  const row = id ? await ctx.env.DB.prepare('SELECT id, name, status, password_hash FROM testers WHERE id = ?').bind(id).first<{ id: number; name: string; status: string; password_hash: string | null }>() : null;
+  const row = id ? await ctx.env.DB.prepare('SELECT id, name, status, password_hash, muted FROM testers WHERE id = ?').bind(id).first<{ id: number; name: string; status: string; password_hash: string | null; muted: number }>() : null;
   if (!row) fail('NEXO_TESTER_UNKNOWN', 401);
   return row!;
 }
@@ -982,7 +983,7 @@ route('GET', '/api/tester/czat', async (ctx) => {
   // zalogowana w aplikacji osoba z przepustką testera → połącz konto z zapisem (widać w panelu)
   const uid = await sessionUser(ctx);
   if (uid) await db.prepare('UPDATE profiles SET tester_id = ? WHERE id = ? AND tester_id IS NULL').bind(me.id, uid).run();
-  return json({ name: me.name, hasPassword: !!me.password_hash, joined: await testerHasAccount(db, me.id), messages: await groupMessages(db, Number(ctx.url.searchParams.get('po') ?? 0) || 0, me.id) });
+  return json({ name: me.name, hasPassword: !!me.password_hash, muted: !!me.muted, joined: await testerHasAccount(db, me.id), messages: await groupMessages(db, Number(ctx.url.searchParams.get('po') ?? 0) || 0, me.id) });
 });
 // Wejście do czatu imieniem i hasłem (inne urządzenie). 8 błędnych prób z jednego adresu = 15 minut blokady.
 route('POST', '/api/tester/wejdz', async (ctx) => {
@@ -1017,6 +1018,7 @@ route('POST', '/api/tester/czat', async (ctx) => {
   const db = ctx.env.DB;
   const text = String((await body<{ body?: string }>(ctx.request)).body ?? '').trim();
   if (text.length < 1 || text.length > 2000) fail('NEXO_INVALID_MESSAGE');
+  if (me.muted) fail('NEXO_TESTER_MUTED', 403);
   const recent = await db.prepare("SELECT COUNT(*) AS n FROM group_messages WHERE tester_id = ? AND created_at > ?").bind(me.id, new Date(ctx.now.getTime() - 3600e3).toISOString()).first<{ n: number }>();
   if ((recent?.n ?? 0) >= 30) fail('NEXO_LIMIT', 429);
   await db.prepare("INSERT INTO group_messages (tester_id, sender, body, created_at) VALUES (?, 'tester', ?, ?)").bind(me.id, text, ctx.now.toISOString()).run();
@@ -1102,7 +1104,7 @@ route('POST', '/api/panel/problemy', async (ctx) => {
 
 route('GET', '/api/panel/testerzy', async (ctx) => {
   await requireAdmin(ctx);
-  const { results } = await ctx.env.DB.prepare(`SELECT t.id, t.name, t.platform, t.device, t.city, t.motivation, t.status, t.admin_notes, t.created_at,
+  const { results } = await ctx.env.DB.prepare(`SELECT t.id, t.name, t.platform, t.device, t.city, t.motivation, t.status, t.admin_notes, t.created_at, t.muted,
        (SELECT p.display_name FROM profiles p WHERE p.tester_id = t.id ORDER BY p.created_at LIMIT 1) AS account_name,
        (SELECT COUNT(*) FROM profiles p WHERE p.tester_id = t.id) AS accounts,
        (SELECT COUNT(*) FROM access_codes c WHERE c.tester_id = t.id AND c.used_at IS NOT NULL) AS joined
@@ -1110,7 +1112,7 @@ route('GET', '/api/panel/testerzy', async (ctx) => {
   return json(results.map((r) => ({
     id: r.id, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
     status: r.status, notes: r.admin_notes, createdAt: r.created_at,
-    joined: Number(r.accounts) > 0 || Number(r.joined) > 0, accountName: r.account_name ?? null,
+    joined: Number(r.accounts) > 0 || Number(r.joined) > 0, accountName: r.account_name ?? null, muted: !!r.muted,
   })));
 });
 route('POST', '/api/panel/testerzy', async (ctx) => {
@@ -1131,7 +1133,6 @@ route('POST', '/api/panel/testerzy/usun', async (ctx) => {
   if (!(await db.prepare('SELECT 1 FROM testers WHERE id = ?').bind(id).first())) fail('NEXO_NOT_FOUND', 404);
   await db.batch([
     db.prepare('DELETE FROM group_messages WHERE tester_id = ?').bind(id),
-    db.prepare('DELETE FROM tester_messages WHERE tester_id = ?').bind(id),
     db.prepare('DELETE FROM tester_sessions WHERE tester_id = ?').bind(id),
     db.prepare('UPDATE profiles SET tester_id = NULL WHERE tester_id = ?').bind(id),
     db.prepare('UPDATE feedback SET tester_id = NULL WHERE tester_id = ?').bind(id),
@@ -1152,7 +1153,7 @@ route('POST', '/api/panel/usun-wszystkie-konta', async (ctx) => {
   const count = (await db.prepare('SELECT COUNT(*) AS n FROM profiles').first<{ n: number }>())?.n ?? 0;
   await db.batch([
     ...['sessions', 'profile_private', 'sensitive_attributes', 'consents', 'quiz_responses', 'training_swipes', 'preference_models',
-      'suggestions', 'decisions', 'match_rules', 'messages', 'matches', 'blocks', 'reports', 'moderation_queue', 'push_tokens', 'looks', 'profiles']
+      'suggestions', 'decisions', 'messages', 'matches', 'blocks', 'reports', 'moderation_queue', 'push_tokens', 'looks', 'profiles']
       .map((tbl) => db.prepare(`DELETE FROM ${tbl}`)),
     db.prepare('UPDATE feedback SET user_id = NULL'),
   ]);
@@ -1216,6 +1217,22 @@ route('POST', '/api/panel/grupa', async (ctx) => {
   if (text.length < 1 || text.length > 2000) fail('NEXO_INVALID_MESSAGE');
   await ctx.env.DB.prepare("INSERT INTO group_messages (tester_id, sender, body, created_at) VALUES (NULL, 'admin', ?, ?)").bind(text, ctx.now.toISOString()).run();
   return json({ ok: true });
+});
+
+// Moderacja wspólnego czatu (3.12.2026): usunięcie wiadomości i wyciszenie osoby (nadal czyta, nie może pisać).
+route('POST', '/api/panel/grupa/usun', async (ctx) => {
+  await requireAdmin(ctx);
+  const id = Number((await body<{ id?: number }>(ctx.request)).id);
+  const r = await ctx.env.DB.prepare('DELETE FROM group_messages WHERE id = ?').bind(id).run();
+  if (!r.meta?.changes) fail('NEXO_NOT_FOUND', 404);
+  return json({ ok: true });
+});
+route('POST', '/api/panel/testerzy/wycisz', async (ctx) => {
+  await requireAdmin(ctx);
+  const b = await body<{ id?: number; muted?: boolean }>(ctx.request);
+  const r = await ctx.env.DB.prepare('UPDATE testers SET muted = ? WHERE id = ?').bind(b.muted ? 1 : 0, Number(b.id)).run();
+  if (!r.meta?.changes) fail('NEXO_NOT_FOUND', 404);
+  return json({ ok: true, muted: !!b.muted });
 });
 
 // Statystyki do panelu (bez danych osobowych).

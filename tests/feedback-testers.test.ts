@@ -20,6 +20,9 @@ describe('zgłoszenia i testerzy (demo)', () => {
     expect(first).toMatchObject({ kind: 'blad', message: 'Nie działa czat', contactEmail: 'ja@example.com', status: 'nowe', photos: ['blob:zrzut'] });
     await api.admin.setFeedbackStatus(first.id, 'zamkniete', 'Naprawione');
     expect((await api.admin.listFeedback())[0]).toMatchObject({ status: 'zamkniete', notes: 'Naprawione' });
+    // pomysł bez plików przechodzi
+    await api.submitFeedback({ kind: 'pomysl', message: 'Tryb ciemny w panelu', contactEmail: '', platform: 'web', appVersion: '0.1.0' }, []);
+    expect((await api.admin.listFeedback())[0]).toMatchObject({ kind: 'pomysl', photos: [] });
   });
 
   it('zgłoszenie bez opisu (min. 10 znaków) jest odrzucane', async () => {

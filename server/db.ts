@@ -34,8 +34,6 @@ const SCHEMA = [
      id TEXT PRIMARY KEY, user_a TEXT NOT NULL, user_b TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'rules_pending',
      found_request_by TEXT, created_at TEXT NOT NULL, UNIQUE (user_a, user_b))`,
   `CREATE INDEX IF NOT EXISTS ix_matches_b ON matches (user_b)`,
-  `CREATE TABLE IF NOT EXISTS match_rules (match_id TEXT NOT NULL, user_id TEXT NOT NULL, tempo TEXT NOT NULL, photos INTEGER NOT NULL,
-     video INTEGER NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (match_id, user_id))`,
   `CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL, sender_id TEXT NOT NULL,
      body TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS ix_messages ON messages (match_id, id)`,
@@ -65,12 +63,6 @@ const SCHEMA = [
 SCHEMA.push(`CREATE TABLE IF NOT EXISTS access_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, code_hash TEXT UNIQUE NOT NULL, hint TEXT NOT NULL,
   note TEXT, created_at TEXT NOT NULL, used_at TEXT, revoked_at TEXT)`);
 
-// 29.11.2026: czat z osobami zapisanymi do testów (jak czat na stronie fotograficznej). Wiadomość z kodem dostępu
-// ma kod w access_code – tester widzi go jako kartę „Załóż konto”.
-SCHEMA.push(`CREATE TABLE IF NOT EXISTS tester_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, tester_id INTEGER NOT NULL, sender TEXT NOT NULL,
-  body TEXT NOT NULL, access_code TEXT, read_by_admin INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`);
-SCHEMA.push('CREATE INDEX IF NOT EXISTS ix_tester_messages ON tester_messages (tester_id, id)');
-
 // 29.11.2026: sesje testerów (wejście imieniem i hasłem na kolejnych urządzeniach)
 SCHEMA.push('CREATE TABLE IF NOT EXISTS tester_sessions (token_hash TEXT PRIMARY KEY, tester_id INTEGER NOT NULL, created_at TEXT NOT NULL)');
 
@@ -99,13 +91,17 @@ const COLUMNS = [
   'DROP TABLE tester_signups',
   // 29.11.2026: cechy z gustu pasujące na karcie, nowe zasady rozmowy (głosówki, social media, noc…)
   'ALTER TABLE suggestions ADD COLUMN looks_matched TEXT',
-  'ALTER TABLE match_rules ADD COLUMN extra TEXT',
   // 30.11.2026: „Znaleźliśmy się” = obie osoby potwierdzają przejście na inną aplikację (konta zostają)
   'ALTER TABLE matches ADD COLUMN found_app TEXT',
   'ALTER TABLE matches ADD COLUMN found_confirmed_at TEXT',
   // 3.12.2026: jeden wspólny kod dla testerów – którym kodem powstało konto i z którego zapisu do testów
   'ALTER TABLE profiles ADD COLUMN joined_via TEXT',
   'ALTER TABLE profiles ADD COLUMN tester_id INTEGER',
+  // 3.12.2026: porządki – nieużywane od 30.11 zasady rozmowy i od 3.12 czaty 1:1 z testerami
+  'DROP TABLE IF EXISTS match_rules',
+  'DROP TABLE IF EXISTS tester_messages',
+  // 3.12.2026: moderator może wyciszyć osobę na wspólnym czacie testerów
+  'ALTER TABLE testers ADD COLUMN muted INTEGER NOT NULL DEFAULT 0',
 ];
 
 let ready = false;
@@ -133,6 +129,6 @@ export const USER_TABLES: [string, string][] = [
   ['sessions', 'user_id'], ['profile_private', 'user_id'], ['sensitive_attributes', 'user_id'], ['consents', 'user_id'],
   ['quiz_responses', 'user_id'], ['training_swipes', 'user_id'], ['preference_models', 'user_id'],
   ['suggestions', 'user_id'], ['suggestions', 'candidate_id'], ['decisions', 'actor_id'], ['decisions', 'target_id'],
-  ['match_rules', 'user_id'], ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
+  ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
   ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'], ['looks', 'user_id'],
 ];

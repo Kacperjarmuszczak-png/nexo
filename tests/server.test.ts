@@ -350,6 +350,19 @@ describe('wspólny czat testerów', () => {
     // tylko nowsze wiadomości
     expect((await call('GET', `/api/tester/czat?po=${seenByPiotr[2].id}`, { tester: marta })).data.messages).toEqual([]);
     expect((await call('POST', '/api/tester/czat', { tester: marta, body: { body: '  ' } })).data.blad).toBe('NEXO_INVALID_MESSAGE');
+    // moderacja czatu: usunięcie wiadomości u wszystkich i wyciszenie osoby (czyta, nie pisze)
+    const superMsg = panel.find((m: { body: string }) => m.body === 'Super');
+    expect(superMsg.testerId).toBeGreaterThan(0);
+    expect((await call('POST', '/api/panel/grupa/usun', { admin: 'zle', body: { id: superMsg.id } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    await call('POST', '/api/panel/grupa/usun', { admin: 'haslo-panelu', body: { id: superMsg.id } });
+    expect((await call('GET', '/api/tester/czat', { tester: marta })).data.messages.map((m: { body: string }) => m.body)).toEqual(['Kiedy start?', '1 stycznia!']);
+    expect((await call('POST', '/api/panel/grupa/usun', { admin: 'haslo-panelu', body: { id: superMsg.id } })).status).toBe(404);
+    await call('POST', '/api/panel/testerzy/wycisz', { admin: 'haslo-panelu', body: { id: superMsg.testerId, muted: true } });
+    expect((await call('POST', '/api/tester/czat', { tester: piotr, body: { body: 'Halo?' } })).data.blad).toBe('NEXO_TESTER_MUTED');
+    expect((await call('GET', '/api/tester/czat', { tester: piotr })).data).toMatchObject({ muted: true });
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data.find((t: { id: number }) => t.id === superMsg.testerId).muted).toBe(true);
+    await call('POST', '/api/panel/testerzy/wycisz', { admin: 'haslo-panelu', body: { id: superMsg.testerId, muted: false } });
+    expect((await call('POST', '/api/tester/czat', { tester: piotr, body: { body: 'Super' } })).status).toBe(200);
     // usunięcie Marty z zapisu: znika z listy i z czatu, jej przepustka przestaje działać
     const martaId = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data.find((t: { name: string }) => t.name === 'MartaK24').id;
     expect((await call('POST', '/api/panel/testerzy/usun', { admin: 'zle', body: { id: martaId } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
@@ -403,9 +416,11 @@ describe('zgłoszenia, testerzy, panel', () => {
     const signup = await call('POST', '/api/testy', { body: { password: 'tajne123', name: ' ala b 22 ', email: 'nie@zapisuj.pl', device: 'Pixel', platform: 'android', consent: true } });
     expect(signup.status).toBe(200);
     expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: 'Nie działa przycisk', contactEmail: 'A@B.pl', files: 1 } })).status).toBe(200);
-    // wymagany opis (min. 10 znaków) i co najmniej jedno zdjęcie albo nagranie
+    // wymagany opis (min. 10 znaków); przy błędzie co najmniej jedno zdjęcie albo nagranie
     expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: ' krótko ', files: 1 } })).data.blad).toBe('NEXO_FEEDBACK_EMPTY');
     expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: 'Nie działa przycisk' } })).data.blad).toBe('NEXO_FEEDBACK_MEDIA');
+    // pomysł (i inne niż błąd) – bez zdjęć i nagrań
+    expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'pomysl', message: 'Dodajcie tryb ciemny w panelu' } })).status).toBe(200);
     expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: '', device: 'iPhone 13', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_NAME_REQUIRED');
     // nick: imię + litera nazwiska + wiek 18–35
     for (const bad of ['Ola', 'OlaW', 'OlaW17', 'OlaW36', 'O W20', 'OlaWW2']) {

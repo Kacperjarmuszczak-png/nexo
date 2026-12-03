@@ -122,11 +122,13 @@ export interface TesterSignup {
   joined?: boolean;
   /** Imię z konta w aplikacji, jeśli już je wpisał(a). */
   accountName?: string | null;
+  /** Wyciszony na wspólnym czacie (czyta, nie pisze). */
+  muted?: boolean;
 }
 
 /** Wiadomość na wspólnym czacie testerów. author – imię (moderator to „Nexo”), mine – moja wiadomość. */
-export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; author?: string; mine?: boolean; body: string; accessCode: string | null; createdAt: string }
-export interface TesterChat { name: string; joined: boolean; hasPassword?: boolean; messages: TesterChatMessage[] }
+export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; testerId?: number | null; author?: string; mine?: boolean; body: string; accessCode: string | null; createdAt: string }
+export interface TesterChat { name: string; joined: boolean; hasPassword?: boolean; /** Moderator wyłączył tej osobie pisanie na czacie. */ muted?: boolean; messages: TesterChatMessage[] }
 
 export interface ModerationItem {
   id: number; source: 'report' | 'auto'; status: 'open' | 'cleared' | 'banned'; createdAt: string; reviewedAt: string | null; notes: string | null;
@@ -166,6 +168,10 @@ export interface AdminApi {
   /** Wspólny czat testerów – moderator pisze jako „Nexo”. */
   groupChat(after?: number): Promise<TesterChatMessage[]>;
   groupSend(body: string): Promise<void>;
+  /** Moderacja czatu: usuwa wiadomość u wszystkich. */
+  deleteGroupMessage(id: number): Promise<void>;
+  /** Wycisza osobę na czacie (dalej czyta) albo przywraca pisanie. */
+  muteTester(id: number, muted: boolean): Promise<void>;
   listModeration(): Promise<ModerationItem[]>;
   resolveModeration(id: number, decision: 'cleared' | 'banned', notes: string, flagReporter: boolean): Promise<void>;
   listFeedback(): Promise<FeedbackItem[]>;

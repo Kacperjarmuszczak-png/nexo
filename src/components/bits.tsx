@@ -30,7 +30,7 @@ export function ProgressRow({ value, label }: { value: number; label: string }) 
 /** Pasek „Química” (dopasowania) pod imieniem na karcie. */
 export function SparkBar({ score, width = 190 }: { score: number; width?: number }) {
   return (
-    <View style={{ alignItems: 'center', gap: space.sm }} accessible accessibilityLabel={`${score} procent Química`}>
+    <View style={{ alignItems: 'center', gap: space.sm }} accessible accessibilityLabel={`Química: ${score} procent`}>
       <View style={[styles.track, { width, height: 5 }]}>
         <View style={[styles.fill, { width: `${score}%`, height: 5 }]} />
       </View>
