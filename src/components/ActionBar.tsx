@@ -1,50 +1,47 @@
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { colors, font, space } from '../theme/tokens';
 import { GlassFill } from './GlassCard';
 import { Icon } from './Icon';
+import { T } from './Text';
 
 interface Props {
   onNo: () => void;
   onYes: () => void;
-  /** Cofnięcie ostatniej decyzji – mały przycisk pośrodku (wyszarzona ikona, gdy nie ma czego cofnąć). */
+  /** Cofnięcie ostatniej decyzji – mały przycisk pośrodku (nieaktywny, gdy nie ma czego cofnąć). */
   onUndo?: () => void;
   canUndo?: boolean;
   noLabel?: string;
   yesLabel?: string;
 }
 
-const BUTTON = 66;
+const BUTTON = 70;
 const SMALL = 50;
-/** Różowe serce „Tak” (Liquid Glass, 3.12.2026). */
-export const YES_PINK = '#FF6BB5';
+const LABEL = 18;
+const NO = colors.danger;
+const YES = colors.accent;
+const UNDO = colors.sun;
 
-/** Wysokość rzędu przycisków – do układania opisu nad nim. */
-export const ACTION_BAR_HEIGHT = BUTTON + 8;
+/** Wysokość rzędu przycisków (kółko + podpis + odstępy) – do układania opisu nad nim. */
+export const ACTION_BAR_HEIGHT = BUTTON + LABEL + 6 + 8;
 
 /**
- * Decyzja pod kartą w stylu Liquid Glass z iOS 26 (wzór właściciela 3.12.2026): okrągłe, neutralne szklane
- * przyciski bez neonu – rozmyte zdjęcie pod spodem, cienka jasna krawędź i połysk od góry. Pełne ikony:
- * grube białe ✕, różowe serce. Pośrodku mniejszy „Cofnij” (ikona szara, gdy nie ma czego cofnąć). Bez podpisów –
- * nazwy są w etykietach dostępności.
+ * Decyzja pod kartą (projekt 18 + neonowa ramka z 17, wybór właściciela 30.11.2026): dwa okrągłe szklane przyciski
+ * (✕ czerwone, ♥ różowe) ze świecącą ramką i małym białym podpisem „Nie” / „Tak” pod spodem.
+ * Pośrodku mniejszy przycisk „Cofnij” (bursztynowy) – cofa ostatnią decyzję.
  */
 export function ActionBar({ onNo, onYes, onUndo, canUndo = false, noLabel = 'Nie', yesLabel = 'Tak' }: Props) {
   return (
     <View style={styles.row}>
-      <GlassButton a11y={`${noLabel} – pomiń tę osobę`} onPress={onNo}>
-        <Icon name="x" size={30} color="#FFFFFF" strokeWidth={4} />
-      </GlassButton>
+      <NeonButton color={NO} label={noLabel} a11y={`${noLabel} – pomiń tę osobę`} onPress={onNo} icon="x" />
       {onUndo ? (
-        <GlassButton a11y="Cofnij ostatnią decyzję" onPress={onUndo} size={SMALL} disabled={!canUndo}>
-          <Icon name="undo" size={22} color={canUndo ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.32)'} strokeWidth={2.8} />
-        </GlassButton>
+        <NeonButton color={UNDO} label="Cofnij" a11y="Cofnij ostatnią decyzję" onPress={onUndo} icon="undo" size={SMALL} disabled={!canUndo} />
       ) : null}
-      <GlassButton a11y={`${yesLabel} – daj iskrę`} onPress={onYes}>
-        <Icon name="heart" size={32} color={YES_PINK} strokeWidth={1.2} filled />
-      </GlassButton>
+      <NeonButton color={YES} label={yesLabel} a11y={`${yesLabel} – daj iskrę`} onPress={onYes} icon="heart" />
     </View>
   );
 }
 
-function GlassButton({ a11y, onPress, size = BUTTON, disabled, children }: { a11y: string; onPress: () => void; size?: number; disabled?: boolean; children: React.ReactNode }) {
+function NeonButton({ color, label, a11y, onPress, icon, size = BUTTON, disabled }: { color: string; label: string; a11y: string; onPress: () => void; icon: 'x' | 'heart' | 'undo'; size?: number; disabled?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -53,36 +50,39 @@ function GlassButton({ a11y, onPress, size = BUTTON, disabled, children }: { a11
       disabled={disabled}
       onPress={onPress}
       hitSlop={6}
-      style={WEB_TOUCH}
+      style={[styles.item, disabled && styles.disabled]}
     >
       {({ pressed }) => (
-        <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2 }, WEB_GLASS, pressed && styles.pressed]}>
-          <View style={[styles.clip, { borderRadius: size / 2 }]}>
-            <GlassFill blur={22} saturate={160} brightness={1.05} tint="rgba(255,255,255,0.10)" />
+        <>
+          <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, borderColor: color, shadowColor: color }, neonGlow(color), pressed && styles.pressed]}>
+            <View style={[styles.clip, { borderRadius: size / 2 }]}>
+              <GlassFill />
+            </View>
+            <Icon name={icon} size={icon === 'heart' ? 30 : icon === 'undo' ? 22 : 28} color={color} strokeWidth={2.4} filled={icon === 'heart'} />
           </View>
-          {children}
-        </View>
+          <T style={styles.label} numberOfLines={1}>{label}</T>
+        </>
       )}
     </Pressable>
   );
 }
 
-const web = <S,>(style: object): S => (Platform.OS === 'web' ? style : null) as unknown as S;
-/** Web / Safari na iOS: bez zaznaczania tekstu i szarego podświetlenia dotyku. */
-const WEB_TOUCH = web<ViewStyle>({ userSelect: 'none', WebkitUserSelect: 'none', WebkitTapHighlightColor: 'transparent', WebkitTouchCallout: 'none', cursor: 'pointer' });
-/** Krawędź szkła: jasne światło u góry, ciemny obrys na zewnątrz i miękki cień pod spodem. */
-const WEB_GLASS = web<ViewStyle>({
-  boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.28), inset 0 -1px 1px rgba(255,255,255,0.06), 0 0 0 0.5px rgba(0,0,0,0.55), 0 6px 18px rgba(0,0,0,0.28)',
-  transitionProperty: 'transform', transitionDuration: '160ms', transitionTimingFunction: 'ease-out',
-});
+/** Neon jak w projekcie 17: poświata na zewnątrz i do środka obrysu (na webie wprost w CSS, na telefonie – cień). */
+function neonGlow(color: string): ViewStyle | null {
+  if (Platform.OS !== 'web') return null;
+  return { boxShadow: `0 0 14px ${color}, 0 0 4px ${color}, inset 0 0 12px ${color}88` } as unknown as ViewStyle;
+}
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 26, paddingVertical: 4, width: '100%' },
+  row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 34, paddingVertical: 4, width: '100%' },
+  item: { alignItems: 'center', gap: 6 },
   circle: {
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.30)',
-    shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 6,
+    borderWidth: 2, alignItems: 'center', justifyContent: 'center',
+    // Neonowa poświata wokół obrysu.
+    shadowOpacity: 0.9, shadowRadius: 14, shadowOffset: { width: 0, height: 0 }, elevation: 8,
   },
   clip: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
-  pressed: { transform: [{ scale: 0.95 }] },
+  label: { fontFamily: font.medium, fontSize: 13, lineHeight: LABEL, color: 'rgba(255,255,255,0.86)', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6 },
+  disabled: { opacity: 0.35 },
+  pressed: { transform: [{ scale: 0.94 }], opacity: 0.9 },
 });
