@@ -76,7 +76,7 @@ function webBackdrop(on: boolean) {
 }
 
 /**
- * Wariant I „Puls” (wybór właściciela 3.12.2026): ekran pod spodem się rozmywa, w wyspie pojawia się „¡Es un match!”,
+ * Wariant I „Puls” (wybór właściciela 3.12.2026): ekran pod spodem się rozmywa, wyspa rozbłyska różową ramką i pokazuje „¡Es un match!”,
  * a kółko z procentem obok niej rozbłyska różowym pierścieniem. Z kółka wypada serce i łukiem spada do prawego brzegu,
  * stamtąd przez ekran biegnie linia pulsu (jak EKG) – na jej skoku pośrodku pojawiają się dwa zdjęcia z bijącym sercem
  * (w tej chwili telefon krótko wibruje); niżej napis, podpis i przyciski. Przy włączonym „Ogranicz ruch” bez animacji.
@@ -175,13 +175,17 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
       ) : <View pointerEvents="none" style={[StyleSheet.absoluteFill, webBackdrop(blurOn)]} />}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tint, { opacity: v.bg }]} />
 
-      {/* Wyspa: w środku „¡Es un match!” */}
+      {/* Wyspa: rozbłyska różową ramką, w środku „¡Es un match!” */}
       <View pointerEvents="none" style={{ position: 'absolute', left: pill.x, top: pill.y, width: pill.w, height: pill.h }}>
         <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.pill]}>
           <Animated.View style={[styles.pillCenter, { opacity: v.chip, transform: [{ scale: v.chip.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] }]}>
             <T style={styles.chip} numberOfLines={1}>¡Es un match!</T>
           </Animated.View>
         </GlassCard>
+        {/* Różowa świecąca ramka wokół całej wyspy – nad szkłem (pod nim rozmycie łapało poświatę w prostokąt) */}
+        <Animated.View style={[StyleSheet.absoluteFill, styles.glow, {
+          opacity: v.glow.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 0.35] }),
+        }]} />
       </View>
 
       {/* Kółko z procentem: pierścień dopełnia się na różowo i rozbłyska (obwódka nad szkłem – pod nim rozmycie łapało poświatę) */}
