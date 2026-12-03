@@ -60,13 +60,14 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **„Química” zamiast „iskra” (3.12.2026):** w całej aplikacji obopólne „tak” i procent dopasowania nazywają się „Química”
   (teksty, etykiety dostępności, powiadomienie „Química! ✨”). Słowo się nie odmienia – zdania układać tak, by stało w mianowniku
   („Química jeszcze przed Tobą”, „między Wami już jest Química”). Nazwy wewnętrzne (`/api/iskry`, `iskry` w statystykach, komentarze) bez zmian.
-- **„¡Es un match!” (3.12.2026, wariant O „Kropla z wyspy”):** po obopólnym „tak” w Odkrywaj i Oczekujących (`celebrateMatch` w `src/lib/celebrate.ts`)
+- **„¡Es un match!” (3.12.2026, wariant I „Puls”, zastąpił O „Kropla z wyspy”):** po obopólnym „tak” w Odkrywaj i Oczekujących (`celebrateMatch` w `src/lib/celebrate.ts`)
   nad całą aplikacją (`MatchCelebrationHost` w `_layout.tsx`): ekran pod spodem się rozmywa (web: CSS `backdrop-filter` z transition – nie pod
-  rodzicem z animowaną przezroczystością, bo Chrome wtedy nie rozmywa), wyspa u góry rozbłyska na różowo i pokazuje „¡Es un match!”
-  (pozycję podaje `HeaderPill` przez `registerIsland`), spada z niej kropla, rozpryskuje się falą i rozdziela na dwa zdjęcia z bijącym sercem,
-  napis „¡Es un match!” (czcionka Pacifico), potem „Napisz pierwszą wiadomość” (`openChat`) / „Odkrywaj dalej”.
-  Animacje RN `Animated`; przy „Ogranicz ruch” bez animacji. Zastępuje dawny komunikat „Química! … też Cię wybiera”.
-  W chwili rozprysku kropli telefon krótko wibruje (`expo-haptics`, „sukces”; w przeglądarce `navigator.vibrate`, Safari na iPhonie nie wibruje).
+  rodzicem z animowaną przezroczystością, bo Chrome wtedy nie rozmywa), w wyspie u góry „¡Es un match!” (pozycję podaje `HeaderPill`
+  przez `registerIsland`), kółko z procentem obok niej rozbłyska różowym pierścieniem, wypada z niego serce i łukiem spada do prawego brzegu,
+  stamtąd przez ekran biegnie linia pulsu (EKG) – na jej skoku pośrodku dwa zdjęcia z bijącym sercem, napis „¡Es un match!” (czcionka Pacifico),
+  potem „Napisz pierwszą wiadomość” (`openChat`) / „Odkrywaj dalej”. Animacje RN `Animated` (linia pulsu – szerokość, bez sterownika natywnego);
+  przy „Ogranicz ruch” bez animacji. Propozycje A–L do wyboru były w artefakcie „Nexo – „¡Es un match!” z kółka (A–L)”.
+  Na skoku pulsu telefon krótko wibruje (`expo-haptics`, „sukces”; w przeglądarce `navigator.vibrate`, Safari na iPhonie nie wibruje).
 - **Nieprzeczytane (3.12.2026):** przy zakładce „Czaty” i przy rozmowie na liście różowy licznik (`src/lib/unread.ts`, „9+” powyżej 9)
   zamiast dawnej kropki. Serwer pamięta, do której wiadomości każda strona przeczytała rozmowę (`matches.read_a` / `read_b`, NULL = nie otwierała),
   `GET /api/iskry` zwraca `unread` (wiadomości drugiej osoby po przeczytanych; nowa, nieotwarta para = 1), otwarta rozmowa woła

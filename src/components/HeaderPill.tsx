@@ -64,7 +64,7 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
   // Po rejestracji obok pigułki stoi osobna okrągła bańka z pierścieniem „ile Nexo zna Twój typ”.
   const pillW = enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW;
   const pct = Math.round((me?.confidence ?? 0) * 100);
-  // Animacja „¡Es un match!” startuje z miejsca tej pigułki.
+  // Animacja „¡Es un match!” startuje z tej pigułki i kółka obok niej.
   useEffect(() => registerIsland((cb) => {
     if (!ref.current) cb(null);
     else ref.current.measureInWindow((x: number, y: number, w: number, h: number) => cb(w > 0 ? { x, y, w, h } : null));

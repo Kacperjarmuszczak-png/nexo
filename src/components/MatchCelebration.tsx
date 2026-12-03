@@ -17,11 +17,30 @@ import { t } from '../i18n';
 
 const native = Platform.OS !== 'web';
 const AV = 100;
-const DROP = 18;
 const HEART = 40;
+const PULSE_H = 80;
+const HEART_PATH = 'M50 88 C20 66 4 48 6 30 C8 12 30 4 50 24 C70 4 92 12 94 30 C96 48 80 66 50 88Z';
+/** Chwila, w której linia pulsu dochodzi do środka (skok) – wtedy zdjęcia, fala i wibracja. */
+const HIT = 1250;
+
+/** Ruch po punktach (względem startu) – serce spada łukiem. */
+function along(val: Animated.Value, pts: [number, number][]) {
+  const inputRange = pts.map((_, i) => i / (pts.length - 1));
+  return [
+    { translateX: val.interpolate({ inputRange, outputRange: pts.map((q) => q[0]) }) },
+    { translateY: val.interpolate({ inputRange, outputRange: pts.map((q) => q[1]) }) },
+  ];
+}
+/** Kwadratowa krzywa Béziera od (0,0) przez punkt kontrolny c do e. */
+function curve(c: [number, number], e: [number, number], n = 12): [number, number][] {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const k = i / n;
+    return [2 * (1 - k) * k * c[0] + k * k * e[0], 2 * (1 - k) * k * c[1] + k * k * e[1]];
+  });
+}
 
 /**
- * Wyczuwalne „puknięcie” w chwili, gdy kropla się rozpryskuje: na iPhonie i Androidzie wibracja „sukces”,
+ * Wyczuwalne „puknięcie” w chwili skoku pulsu (pojawiają się zdjęcia): na iPhonie i Androidzie wibracja „sukces”,
  * w przeglądarce krótka wibracja tam, gdzie ją obsługuje (Android; Safari na iPhonie – nie).
  */
 function buzz() {
@@ -57,9 +76,10 @@ function webBackdrop(on: boolean) {
 }
 
 /**
- * Wariant O „Kropla z wyspy” (3.12.2026): ekran pod spodem się rozmywa, wyspa u góry rozbłyska na różowo
- * i pokazuje „¡Es un match!”, spada z niej kropla, na środku rozpryskuje się (fala) i rozdziela na dwa zdjęcia
- * z bijącym sercem (w tej chwili telefon krótko wibruje); niżej napis, podpis i przyciski. Przy włączonym „Ogranicz ruch” bez animacji.
+ * Wariant I „Puls” (wybór właściciela 3.12.2026): ekran pod spodem się rozmywa, w wyspie pojawia się „¡Es un match!”,
+ * a kółko z procentem obok niej rozbłyska różowym pierścieniem. Z kółka wypada serce i łukiem spada do prawego brzegu,
+ * stamtąd przez ekran biegnie linia pulsu (jak EKG) – na jej skoku pośrodku pojawiają się dwa zdjęcia z bijącym sercem
+ * (w tej chwili telefon krótko wibruje); niżej napis, podpis i przyciski. Przy włączonym „Ogranicz ruch” bez animacji.
  */
 function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandRect | null }) {
   const { me } = useSession();
@@ -71,14 +91,22 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
     bg: new Animated.Value(0), glow: new Animated.Value(0), chip: new Animated.Value(0), drop: new Animated.Value(0),
     ripple: new Animated.Value(0), split: new Animated.Value(0), heart: new Animated.Value(0), beat: new Animated.Value(0),
     title: new Animated.Value(0), sub: new Animated.Value(0), buttons: new Animated.Value(0),
+    // Linia pulsu zmienia szerokość i położenie – to animuje JS, nie sterownik natywny (osobna wartość).
+    pulse: new Animated.Value(0),
   }), []);
 
   // Wyspa: zmierzona pigułka albo (gdy jej nie ma) miejsce, w którym zwykle stoi.
   const pillW = Math.min(W - space.xl * 2, 440);
   const pill = island ?? { x: (W - pillW) / 2, y: insets.top + space.sm, w: pillW, h: 56 };
   const cy = Math.max(pill.y + pill.h + 150, Math.round(H * 0.36));
-  const dropTop = pill.y + pill.h - DROP / 2;
-  const fall = cy - DROP / 2 - dropTop;
+  // Kółko z procentem stoi tuż za pigułką (średnica = wysokość pigułki). Bez niego (np. przed końcem rejestracji)
+  // pigułka zajmuje całą szerokość – wtedy serce wypada ze środka pigułki.
+  const hasBubble = pill.x + pill.w + 8 + pill.h <= W + 1;
+  const bub = hasBubble ? { x: pill.x + pill.w + 8, y: pill.y, s: pill.h } : { x: W / 2 - pill.h / 2, y: pill.y, s: pill.h };
+  const bcx = bub.x + bub.s / 2;
+  const bcy = bub.y + bub.s / 2;
+  const heartPath = curve([-10, (cy - bcy) * 0.2], [W - 22 - bcx, cy - bcy]);
+  const ekg = `M0 ${PULSE_H / 2} L${W * 0.18} 40 L${W * 0.21} 33 L${W * 0.24} 40 L${W / 2 - 30} 40 L${W / 2 - 18} 52 L${W / 2 - 6} 4 L${W / 2 + 6} 76 L${W / 2 + 16} 40 L${W * 0.76} 40 L${W * 0.79} 33 L${W * 0.82} 40 L${W} 40`;
 
   useEffect(() => {
     let alive = true;
@@ -94,21 +122,23 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
         setReduce(true);
         buzz();
         [v.bg, v.glow, v.chip, v.split, v.heart, v.title, v.sub, v.buttons].forEach((x) => x.setValue(1));
+        v.ripple.setValue(1);
         return;
       }
-      // Kropla dolatuje na środek po ok. 1,15 s (opóźnienie 0,45 s + 70% spadania).
-      buzzTimer = setTimeout(buzz, 1150);
+      // Serce spada 0,3–0,85 s, linia pulsu biegnie od prawej 0,85–1,6 s i mija środek po ok. 1,25 s.
+      buzzTimer = setTimeout(buzz, HIT);
+      Animated.timing(v.pulse, { toValue: 1, duration: 750, delay: 850, easing: Easing.linear, useNativeDriver: false }).start();
       Animated.parallel([
         ease(v.bg, 600),
         ease(v.glow, 1300, 100, Easing.linear),
         ease(v.chip, 300, 300),
-        ease(v.drop, 1000, 450, Easing.bezier(0.5, 0, 0.3, 1)),
-        ease(v.ripple, 1000, 1150),
-        spring(v.split, 1150, 5),
-        spring(v.heart, 1600, 4),
-        spring(v.title, 1700, 5),
-        ease(v.sub, 600, 2000),
-        ease(v.buttons, 500, 2300),
+        ease(v.drop, 550, 300, Easing.in(Easing.quad)),
+        ease(v.ripple, 1000, HIT),
+        spring(v.split, HIT, 5),
+        spring(v.heart, HIT + 450, 4),
+        spring(v.title, HIT + 550, 5),
+        ease(v.sub, 600, HIT + 850),
+        ease(v.buttons, 500, HIT + 1150),
       ]).start(() => {
         if (!alive) return;
         // Serce bije dalej, dopóki ekran jest otwarty.
@@ -145,29 +175,49 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
       ) : <View pointerEvents="none" style={[StyleSheet.absoluteFill, webBackdrop(blurOn)]} />}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tint, { opacity: v.bg }]} />
 
-      {/* Wyspa: rozbłysk na różowo, w środku „¡Es un match!” */}
+      {/* Wyspa: w środku „¡Es un match!” */}
       <View pointerEvents="none" style={{ position: 'absolute', left: pill.x, top: pill.y, width: pill.w, height: pill.h }}>
         <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.pill]}>
           <Animated.View style={[styles.pillCenter, { opacity: v.chip, transform: [{ scale: v.chip.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] }]}>
             <T style={styles.chip} numberOfLines={1}>¡Es un match!</T>
           </Animated.View>
         </GlassCard>
-        {/* Obwódka nad szkłem (pod nim rozmycie szkła łapało poświatę w prostokąt) */}
-        <Animated.View style={[StyleSheet.absoluteFill, styles.glow, {
-          opacity: v.glow.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 0.35] }),
-        }]} />
       </View>
 
-      {/* Kropla spada z wyspy i rozpryskuje się na środku */}
+      {/* Kółko z procentem: pierścień dopełnia się na różowo i rozbłyska (obwódka nad szkłem – pod nim rozmycie łapało poświatę) */}
+      {hasBubble ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: bub.x, top: bub.y, width: bub.s, height: bub.s }}>
+          <GlassCard padded={false} style={[StyleSheet.absoluteFill, { borderRadius: bub.s / 2 }]}>
+            <Animated.View style={[styles.bubRing, { opacity: v.chip, transform: [{ scale: v.chip.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]} />
+          </GlassCard>
+          <Animated.View style={[StyleSheet.absoluteFill, styles.glow, { borderRadius: bub.s / 2,
+            opacity: v.glow.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 0.35] }) }]} />
+        </View>
+      ) : null}
+
       {reduce ? null : (
         <>
-          <Animated.View pointerEvents="none" style={[styles.drop, { left: W / 2 - DROP / 2, top: dropTop,
-            opacity: v.drop.interpolate({ inputRange: [0, 0.02, 0.7, 1], outputRange: [0, 1, 1, 0] }),
-            transform: [
-              { translateY: v.drop.interpolate({ inputRange: [0, 0.55, 0.7, 1], outputRange: [0, fall * 0.9, fall, fall] }) },
-              { scaleX: v.drop.interpolate({ inputRange: [0, 0.55, 0.7, 1], outputRange: [1, 1, 1.6, 9] }) },
-              { scaleY: v.drop.interpolate({ inputRange: [0, 0.55, 0.7, 1], outputRange: [1.4, 1.5, 0.7, 9] }) },
-            ] }]} />
+          {/* Serce wypada z kółka i łukiem spada do prawego brzegu; znika, gdy rusza linia pulsu */}
+          <Animated.View pointerEvents="none" style={[styles.fallHeart, { left: bcx - 12, top: bcy - 12,
+            opacity: v.drop.interpolate({ inputRange: [0, 0.05, 1], outputRange: [0, 1, 1] }), transform: along(v.drop, heartPath) }]}>
+            <Animated.View style={{ opacity: v.pulse.interpolate({ inputRange: [0, 0.01], outputRange: [1, 0], extrapolate: 'clamp' }) }}>
+              <Svg width={24} height={24} viewBox="0 0 100 100"><Path d={HEART_PATH} fill={YES_PINK} /></Svg>
+            </Animated.View>
+          </Animated.View>
+          {/* Linia pulsu rysuje się od prawej (odsłanianie szerokością), po skoku gaśnie */}
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: cy - PULSE_H / 2, height: PULSE_H,
+            opacity: v.ripple.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.6, 0] }) }}>
+            <Animated.View style={{ position: 'absolute', right: 0, top: 0, height: PULSE_H, overflow: 'hidden',
+              width: v.pulse.interpolate({ inputRange: [0, 1], outputRange: [0, W] }) }}>
+              <Svg width={W} height={PULSE_H} style={{ position: 'absolute', right: 0, top: 0 }}>
+                <Path d={ekg} stroke={YES_PINK} strokeWidth={3} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+              </Svg>
+            </Animated.View>
+          </Animated.View>
+          {/* Świecący punkt na czele linii */}
+          <Animated.View pointerEvents="none" style={[styles.spark, { top: cy - 6,
+            left: v.pulse.interpolate({ inputRange: [0, 1], outputRange: [W - 6, -6] }),
+            opacity: v.pulse.interpolate({ inputRange: [0, 0.01, 0.97, 1], outputRange: [0, 1, 1, 0] }) }]} />
           <Animated.View pointerEvents="none" style={[styles.ripple, { left: W / 2 - 90, top: cy - 90,
             opacity: v.ripple.interpolate({ inputRange: [0, 0.01, 1], outputRange: [0, 0.9, 0] }),
             transform: [{ scale: v.ripple.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1.6] }) }] }]} />
@@ -187,7 +237,7 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
         <Animated.View style={[styles.heart, { opacity: v.heart.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
           transform: [{ scale: Animated.multiply(v.heart, v.beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] })) }] }]}>
           <Svg width={HEART} height={HEART} viewBox="0 0 100 100">
-            <Path d="M50 88 C20 66 4 48 6 30 C8 12 30 4 50 24 C70 4 92 12 94 30 C96 48 80 66 50 88Z" fill={YES_PINK} stroke="#fff" strokeWidth={5} />
+            <Path d={HEART_PATH} fill={YES_PINK} stroke="#fff" strokeWidth={5} />
           </Svg>
         </Animated.View>
         <Animated.View style={{ opacity: v.title.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
@@ -215,8 +265,10 @@ const styles = StyleSheet.create({
   pill: { borderRadius: radius.pill },
   pillCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   chip: { fontFamily: 'Pacifico_400Regular', fontSize: 19, lineHeight: 34, color: YES_PINK },
-  drop: { position: 'absolute', width: DROP, height: DROP, borderRadius: DROP / 2, backgroundColor: YES_PINK,
-    shadowColor: YES_PINK, shadowOpacity: 1, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
+  bubRing: { position: 'absolute', left: 5, top: 5, right: 5, bottom: 5, borderRadius: 999, borderWidth: 3, borderColor: YES_PINK },
+  fallHeart: { position: 'absolute', width: 24, height: 24 },
+  spark: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff',
+    shadowColor: YES_PINK, shadowOpacity: 1, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
   ripple: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 2, borderColor: YES_PINK },
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   duo: { flexDirection: 'row', gap: 14 },
