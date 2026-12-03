@@ -38,8 +38,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (dymek, wariant A), 2. = od dołu wjeżdża rozmyta warstwa ze zdjęciem (`BlurSheet`, płynne przejście bez ostrej krawędzi) z sekcją `CardInfo` (styl 1 „Szkło”: o mnie, dlaczego pasujecie, wspólne). Przy każdej osobie od nowa;
   w dół (na zdjęciu albo na górnym brzegu warstwy) lub „Wróć do zdjęcia” wraca. Koniec przesunięcia nie działa jak dotknięcie karty (`ignoreTap` w `SwipeCard`).
 - **Decyzja „Nie” / „Tak” (30.11.2026):** `ActionBar` – projekt 18 (okrągłe szklane przyciski ✕ czerwone, ♥ różowe, mały biały podpis) + neonowa ramka z 17
-  (świecący obrys w kolorze ikony). Od 3.12.2026 „Liquid Glass”: szkło przycisków blur 22 px + saturate 160%, ✕ białe w koralowej
-  poświacie, serce pełne `#FF6BB5` (`YES_PINK`), „Cofnij” mniejszy z pierścieniem `rgba(255,185,65,0.45)`. Pośrodku mniejszy bursztynowy „Cofnij”: cofa tylko ostatnią decyzję i tylko bez iskry
+  (świecący obrys w kolorze ikony). Od 3.12.2026 „Liquid Glass” jak w iOS 26 (wzór właściciela – zrzuty):
+  neutralne szare szklane kółka bez neonu i bez podpisów (nazwy w etykietach dostępności), grube białe ✕, pełne serce `#FF6BB5` (`YES_PINK`),
+  mniejszy „Cofnij” z szarą ikoną, gdy nie ma czego cofnąć. Pośrodku mniejszy bursztynowy „Cofnij”: cofa tylko ostatnią decyzję i tylko bez iskry
   (`POST /api/cofnij` – usuwa decyzję, propozycja wraca do `pending`; błędy `NEXO_UNDO_NONE` / `NEXO_UNDO_MATCHED`).
 - **Profil osoby (30.11.2026, projekt 4):** `src/app/similarity/[userId].tsx` (z czatu „Profil: …” i po dotknięciu karty) – jedno zdjęcie
   na cały ekran, niżej `BlurSheet` (wspólny z Odkrywaj, `src/components/BlurSheet.tsx`), szklane karty: o mnie, dlaczego pasujecie, wspólne.
@@ -77,8 +78,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   („Bez znaczenia” pomijane), bez cech z quizu (np. „Powoli”).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
-  Wyjątki (3.12.2026, decyzja właściciela): przyciski `ActionBar` (blur 22) i pasek zakładek – ciemna, ciepła kapsuła
-  `rgba(44,38,35,0.62)`, blur 28 + saturate 170%, krawędź `rgba(255,255,255,0.16)`, aktywna zakładka różowa `#FF6BB5` z poświatą.
+  Wyjątki (3.12.2026, decyzja właściciela): przyciski `ActionBar` (blur 22) i pasek zakładek – neutralna szara kapsuła (blur 28 + saturate 170%),
+  aktywna zakładka biała, pogrubiona, w ciemnej pigułce; przy przeciąganiu pigułka zmienia się w przejrzystą soczewkę (powiększenie 1,32,
+  powiększona kopia zakładek w środku, tęczowy brzeg na webie).
 
 ## Panel
 
