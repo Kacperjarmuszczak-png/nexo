@@ -38,7 +38,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (dymek, wariant A), 2. = od dołu wjeżdża rozmyta warstwa ze zdjęciem (`BlurSheet`, płynne przejście bez ostrej krawędzi) z sekcją `CardInfo` (styl 1 „Szkło”: o mnie, dlaczego pasujecie, wspólne). Przy każdej osobie od nowa;
   w dół (na zdjęciu albo na górnym brzegu warstwy) lub „Wróć do zdjęcia” wraca. Koniec przesunięcia nie działa jak dotknięcie karty (`ignoreTap` w `SwipeCard`).
 - **Decyzja „Nie” / „Tak” (30.11.2026):** `ActionBar` – projekt 18 (okrągłe szklane przyciski ✕ czerwone, ♥ różowe, mały biały podpis) + neonowa ramka z 17
-  (świecący obrys w kolorze ikony). Pośrodku mniejszy bursztynowy „Cofnij”: cofa tylko ostatnią decyzję i tylko bez iskry
+  (świecący obrys w kolorze ikony). Od 3.12.2026 (wybór właściciela ze zrzutu): neutralne szare szklane kółka bez neonu i bez podpisów
+  (nazwy w etykietach dostępności), grube białe ✕, pełne serce `#FF6BB5` (`YES_PINK`), mniejszy „Cofnij” z szarą ikoną, gdy nie ma czego cofnąć
+  (szkło: `GlassFill` blur 22, saturate 160%). Pośrodku mniejszy „Cofnij”: cofa tylko ostatnią decyzję i tylko bez iskry
   (`POST /api/cofnij` – usuwa decyzję, propozycja wraca do `pending`; błędy `NEXO_UNDO_NONE` / `NEXO_UNDO_MATCHED`).
 - **Profil osoby (30.11.2026, projekt 4):** `src/app/similarity/[userId].tsx` (z czatu „Profil: …” i po dotknięciu karty) – jedno zdjęcie
   na cały ekran, niżej `BlurSheet` (wspólny z Odkrywaj, `src/components/BlurSheet.tsx`), szklane karty: o mnie, dlaczego pasujecie, wspólne.
@@ -79,7 +81,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Pasek zakładek – przeciąganie (3.12.2026): wygląd bez zmian, ale przy przeciąganiu kapsułka znika, a w jej miejscu przejrzysta kropla
   z brzegiem w złocie i srebrze (zamiast różu i błękitu) (powiększenie 1,32, wychodzi nad i pod pasek); zakładka pod nią rośnie (bez osobnej kopii – na iPhonie się rozjeżdżała),
   przy dotknięciu ugięcie 0,95. W `useAnimatedStyle` wartości wpisywać wprost, nie przez pomocniczą funkcję – na webie inaczej ich nie śledzi.
-  Odrzucone 3.12.2026: Liquid Glass na przyciskach i pasku, zorza, kopia „jak iOS 26”, szklany przełącznik z kroplą.
+  Odrzucone 3.12.2026: Liquid Glass na pasku, zorza, kopia „jak iOS 26”, szklany przełącznik z kroplą.
 
 ## Panel
 

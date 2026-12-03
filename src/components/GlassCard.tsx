@@ -16,28 +16,34 @@ export const LIGHT_TINT = 'rgba(255,255,255,0.09)';
  */
 export const GLASS_BLUR = 30;
 
-export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR }: { intensity?: number; tint?: string; blur?: number }) {
+export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR, saturate = 160, brightness = 1.12, sheen = true }: {
+  intensity?: number; tint?: string; blur?: number;
+  /** Tylko web: nasycenie i jasność tła pod szkłem (CSS backdrop-filter). */
+  saturate?: number; brightness?: number;
+  /** Połysk od góry i odbicie przy dolnej krawędzi. */
+  sheen?: boolean;
+}) {
   return (
     <>
       {Platform.OS === 'web' && blur ? (
         // Na webie BlurView rozmywa najwyżej o 20 px – mocniejsze rozmycie (jak w pasku iOS 26) wprost w CSS.
-        <View style={[StyleSheet.absoluteFill, webBlur(blur)]} />
+        <View style={[StyleSheet.absoluteFill, webBlur(blur, saturate, brightness)]} />
       ) : (
         <BlurView intensity={blur ? Math.min(100, blur * 5) : intensity} tint="dark" style={StyleSheet.absoluteFill} />
       )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
-      <LinearGradient
+      {sheen ? <LinearGradient
         pointerEvents="none"
         colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.05)']}
         locations={[0, 0.32, 0.7, 1]}
         style={StyleSheet.absoluteFill}
-      />
+      /> : null}
     </>
   );
 }
 
-function webBlur(px: number) {
-  const filter = `blur(${px}px) saturate(160%) brightness(1.12)`;
+function webBlur(px: number, saturate: number, brightness: number) {
+  const filter = `blur(${px}px) saturate(${saturate}%)${brightness !== 1 ? ` brightness(${brightness})` : ''}`;
   return { backdropFilter: filter, WebkitBackdropFilter: filter } as unknown as ViewStyle;
 }
 
