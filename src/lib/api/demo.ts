@@ -25,6 +25,7 @@ import {
 } from '../matching';
 import { reportSiteOffline } from '../siteStatus';
 import { NexoError } from './types';
+import { normalizeTesterNick } from '../../../shared/testerNick.ts';
 import type { Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
 import { toNexoError } from './errors';
 
@@ -560,7 +561,7 @@ const rawDemoApi: NexoApi = {
     group.push({ id: group.length + 1, from: 'tester', author: demoTester ?? 'Tester', body, accessCode: null, createdAt: now() });
   },
   async testerLogin(name) {
-    demoTester = name;
+    demoTester = name!;
   },
   async testerSetPassword() {},
   async testerLogout() {
@@ -569,15 +570,16 @@ const rawDemoApi: NexoApi = {
   async signupTester(x) {
     await wait();
     if (!x.consent) fail('NEXO_CONSENT_REQUIRED');
-    const name = x.name.trim().slice(0, 60);
-    if (!name) fail('NEXO_NAME_REQUIRED');
+    if (!x.name.trim()) fail('NEXO_NAME_REQUIRED');
+    const name = normalizeTesterNick(x.name);
+    if (!name) fail('NEXO_NICK_FORMAT');
     if (!x.device.trim()) fail('NEXO_DEVICE_REQUIRED');
     const id = Math.max(0, ...s.testers.map((t) => t.id)) + 1;
     s.testers.unshift({
-      id, name, platform: x.platform, device: x.device.trim() || null, city: x.city.trim() || null,
+      id, name: name!, platform: x.platform, device: x.device.trim() || null, city: x.city.trim() || null,
       motivation: x.motivation.trim() || null, status: 'nowy', notes: null, createdAt: now(),
     });
-    demoTester = name;
+    demoTester = name!;
   },
 
   // W demo każda osoba może obejrzeć panel moderatora (z przykładowymi wpisami).

@@ -133,7 +133,7 @@ describe('rejestracja', () => {
     await call('POST', '/api/wiek', { token: t, body: { birthdate: '1998-01-01', specialCategory: true, ageDeclaration: true } });
     expect((await call('POST', '/api/profil', { token: t, body: { displayName: 'A', gender: 'kot', seeking: ['kobieta'], minAge: 18, maxAge: 35 } })).data.blad).toBe('NEXO_INVALID_GENDER');
     expect((await call('POST', '/api/profil', { token: t, body: { displayName: 'A', gender: 'kobieta', seeking: ['kobieta'], minAge: 18, maxAge: 40 } })).data.blad).toBe('NEXO_INVALID_AGE_RANGE');
-    await call('POST', '/api/profil', { token: t, body: { displayName: 'Ala', gender: 'kobieta', seeking: ['mezczyzna', 'kobieta'], minAge: 20, maxAge: 30 } });
+    await call('POST', '/api/profil', { token: t, body: { displayName: 'AlaB22', gender: 'kobieta', seeking: ['mezczyzna', 'kobieta'], minAge: 20, maxAge: 30 } });
     const raw = await env.DB!.prepare('SELECT gender_enc, seeking_enc FROM sensitive_attributes').first<{ gender_enc: string; seeking_enc: string }>();
     expect(raw!.gender_enc).not.toContain('kobieta');
     expect((await call('GET', '/api/ja', { token: t })).data).toMatchObject({ gender: 'kobieta', seeking: ['kobieta', 'mezczyzna'], minAge: 20, onboardingStep: 'quiz' });
@@ -145,7 +145,7 @@ describe('rejestracja', () => {
 
 describe('dopasowania, iskra, czat, moderacja', () => {
   it('pełny scenariusz dwóch osób', async () => {
-    const ola = await register('Ola', 'kobieta', ['mezczyzna']);
+    const ola = await register('OlaW21', 'kobieta', ['mezczyzna']);
     const kuba = await register('Kuba', 'mezczyzna', ['kobieta']);
     const ewa = await register('Ewa', 'kobieta', ['kobieta']);
     // karencja nowych kont jest na czas testów wyłączona – propozycje od razu
@@ -162,7 +162,7 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     expect((await call('POST', '/api/decyzja', { token: ewa.token, body: { userId: ola.id, decision: 'approve' } })).data.blad).toBe('NEXO_NOT_SUGGESTED');
     // bez ustalania zasad: czat działa od razu po obopólnym „tak”
     const sparks = (await call('GET', '/api/iskry', { token: kuba.token })).data;
-    expect(sparks[0]).toMatchObject({ name: 'Ola', status: 'active' });
+    expect(sparks[0]).toMatchObject({ name: 'OlaW21', status: 'active' });
     expect(sparks[0]).not.toHaveProperty('rules');
     expect((await call('POST', '/api/zasady', { token: ola.token, body: { matchId, tempo: 'powoli' } })).status).toBe(404);
     expect((await call('POST', '/api/wiadomosci', { token: ola.token, body: { matchId, body: 'Cześć! Też lubisz góry?' } })).status).toBe(200);
@@ -186,7 +186,7 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     expect((await call('GET', '/api/iskry', { token: ola.token })).data).toEqual([]);
     expect((await call('GET', '/api/ja', { token: kuba.token })).data.status).toBe('suspended');
     const q2 = (await call('GET', '/api/panel/moderacja', { admin: 'haslo-panelu' })).data;
-    expect(q2[0]).toMatchObject({ source: 'report', reason: 'nekanie', reporterName: 'Ola', details: 'Pisze mimo prośby' });
+    expect(q2[0]).toMatchObject({ source: 'report', reason: 'nekanie', reporterName: 'OlaW21', details: 'Pisze mimo prośby' });
     await call('POST', '/api/panel/moderacja', { admin: 'haslo-panelu', body: { id: q2[0].id, decision: 'banned' } });
     expect((await call('GET', '/api/ja', { token: kuba.token })).data.status).toBe('banned');
     // usunięcie konta czyści dane
@@ -206,7 +206,7 @@ describe('dopasowania, iskra, czat, moderacja', () => {
   });
 
   it('gust: zapis, walidacja, wpływ na wynik i lista pasujących cech na karcie', async () => {
-    const ola = await register('Ola', 'kobieta', ['mezczyzna']);
+    const ola = await register('OlaW21', 'kobieta', ['mezczyzna']);
     const kuba = await register('Kuba', 'mezczyzna', ['kobieta']);
     await call('POST', '/api/gust', { token: kuba.token, body: { looks: { oczy: 'zielone', zarost: 'broda', nieznane: 'x', wzrost: 'olbrzym' }, lookPrefs: {} } });
     await call('POST', '/api/gust', { token: ola.token, body: { looks: { oczy: 'piwne' }, lookPrefs: { oczy: ['zielone', 'niebieskie'], zarost: ['broda'], wzrost: ['wysoki'] } } });
@@ -298,16 +298,16 @@ describe('zamknięte testy: jeden wspólny kod dla testerów', () => {
     // ten sam kod przy kolejnym wejściu do panelu
     expect((await call('GET', '/api/panel/kod-testow', { admin: 'haslo-panelu' })).data.code).toBe(info.code);
     // kod działa wiele razy (małe litery, bez myślników też)
-    const tt = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Marta', device: 'iPhone 15', platform: 'ios', consent: true } })).data.token;
+    const tt = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'MartaK24', device: 'iPhone 15', platform: 'ios', consent: true } })).data.token;
     const first = (await call('POST', '/api/konto/nowe', { tester: tt, body: { access: info.code.toLowerCase().replace(/-/g, ' ') } })).data;
     expect(first.code).toMatch(/^NEXO-/);
     expect((await call('POST', '/api/konto/nowe', { body: { access: info.code }, ip: '2.2.2.2' })).data.code).toMatch(/^NEXO-/);
     await call('POST', '/api/profil', { token: first.token, body: { displayName: 'Marta K', bio: '', city: 'Gdańsk', gender: 'kobieta', seeking: ['mezczyzna'], minAge: 18, maxAge: 35 } });
     const after = (await call('GET', '/api/panel/kod-testow', { admin: 'haslo-panelu' })).data;
     expect(after).toMatchObject({ count: 2, total: 3 });
-    expect(after.accounts.map((x: { testerName: string | null }) => x.testerName).sort()).toEqual(['Marta', null].sort());
+    expect(after.accounts.map((x: { testerName: string | null }) => x.testerName).sort()).toEqual(['MartaK24', null].sort());
     // osoba z zapisów: w panelu „ma konto” (konto założone z przepustką z /testy)
-    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ name: 'Marta', joined: true, status: 'aktywny' });
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ name: 'MartaK24', joined: true, status: 'aktywny' });
     expect((await call('GET', '/api/tester/czat', { tester: tt })).data.joined).toBe(true);
     // nowy kod: stary nie działa, konta zostają
     const renewed = (await call('POST', '/api/panel/kod-testow', { admin: 'haslo-panelu' })).data;
@@ -322,7 +322,7 @@ describe('zamknięte testy: jeden wspólny kod dla testerów', () => {
   });
 
   it('tester zalogowany w aplikacji, który wchodzi na /testy, łączy konto z zapisem', async () => {
-    const tt = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: 'Pixel', platform: 'android', consent: true } })).data.token;
+    const tt = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'OlaW21', device: 'Pixel', platform: 'android', consent: true } })).data.token;
     const acc = (await call('POST', '/api/konto/nowe')).data;
     expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0].joined).toBe(false);
     await handle(new Request('https://nexo.test/api/tester/czat', { headers: { 'X-Tester-Token': tt, Authorization: `Bearer ${acc.token}` } }), env, () => undefined, now);
@@ -332,17 +332,17 @@ describe('zamknięte testy: jeden wspólny kod dla testerów', () => {
 
 describe('wspólny czat testerów', () => {
   it('wszyscy zapisani i moderator piszą w jednej rozmowie i widzą każdą wiadomość', async () => {
-    const marta = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Marta', device: 'iPhone 15', platform: 'ios', consent: true } })).data.token;
-    const piotr = (await call('POST', '/api/testy', { body: { password: 'tajne456', name: 'Piotr', device: 'Pixel', platform: 'android', consent: true } })).data.token;
+    const marta = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'MartaK24', device: 'iPhone 15', platform: 'ios', consent: true } })).data.token;
+    const piotr = (await call('POST', '/api/testy', { body: { password: 'tajne456', name: 'PiotrZ30', device: 'Pixel', platform: 'android', consent: true } })).data.token;
     expect((await call('GET', '/api/tester/czat', { tester: 'zla' })).data.blad).toBe('NEXO_TESTER_UNKNOWN');
-    expect((await call('GET', '/api/tester/czat', { tester: marta })).data).toMatchObject({ name: 'Marta', joined: false, messages: [] });
+    expect((await call('GET', '/api/tester/czat', { tester: marta })).data).toMatchObject({ name: 'MartaK24', joined: false, messages: [] });
     await call('POST', '/api/tester/czat', { tester: marta, body: { body: 'Kiedy start?' } });
     expect((await call('GET', '/api/panel/grupa', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
     await call('POST', '/api/panel/grupa', { admin: 'haslo-panelu', body: { body: '1 stycznia!' } });
     await call('POST', '/api/tester/czat', { tester: piotr, body: { body: 'Super' } });
     const seenByPiotr = (await call('GET', '/api/tester/czat', { tester: piotr })).data.messages;
     expect(seenByPiotr.map((m: { author: string; body: string; mine: boolean }) => [m.author, m.body, m.mine])).toEqual([
-      ['Marta', 'Kiedy start?', false], ['Nexo', '1 stycznia!', false], ['Piotr', 'Super', true],
+      ['MartaK24', 'Kiedy start?', false], ['Nexo', '1 stycznia!', false], ['PiotrZ30', 'Super', true],
     ]);
     const panel = (await call('GET', '/api/panel/grupa', { admin: 'haslo-panelu' })).data;
     expect(panel.map((m: { mine: boolean }) => m.mine)).toEqual([false, true, false]);
@@ -351,10 +351,10 @@ describe('wspólny czat testerów', () => {
     expect((await call('GET', `/api/tester/czat?po=${seenByPiotr[2].id}`, { tester: marta })).data.messages).toEqual([]);
     expect((await call('POST', '/api/tester/czat', { tester: marta, body: { body: '  ' } })).data.blad).toBe('NEXO_INVALID_MESSAGE');
     // usunięcie Marty z zapisu: znika z listy i z czatu, jej przepustka przestaje działać
-    const martaId = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data.find((t: { name: string }) => t.name === 'Marta').id;
+    const martaId = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data.find((t: { name: string }) => t.name === 'MartaK24').id;
     expect((await call('POST', '/api/panel/testerzy/usun', { admin: 'zle', body: { id: martaId } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
     await call('POST', '/api/panel/testerzy/usun', { admin: 'haslo-panelu', body: { id: martaId } });
-    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data.map((t: { name: string }) => t.name)).toEqual(['Piotr']);
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data.map((t: { name: string }) => t.name)).toEqual(['PiotrZ30']);
     expect((await call('GET', '/api/panel/grupa', { admin: 'haslo-panelu' })).data.map((m: { body: string }) => m.body)).toEqual(['1 stycznia!', 'Super']);
     expect((await call('GET', '/api/tester/czat', { tester: marta })).data.blad).toBe('NEXO_TESTER_UNKNOWN');
     expect((await call('POST', '/api/panel/testerzy/usun', { admin: 'haslo-panelu', body: { id: martaId } })).status).toBe(404);
@@ -363,34 +363,34 @@ describe('wspólny czat testerów', () => {
 
 describe('hasło testera', () => {
   it('zapis wymaga hasła; imieniem i hasłem wchodzi się do czatu na innym urządzeniu', async () => {
-    expect((await call('POST', '/api/testy', { body: { name: 'Marta', password: '123', device: 'iPhone', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_PASSWORD_SHORT');
-    const first = (await call('POST', '/api/testy', { body: { name: 'Marta', password: 'tajne123', device: 'iPhone', platform: 'ios', consent: true } })).data;
+    expect((await call('POST', '/api/testy', { body: { name: 'MartaK24', password: '123', device: 'iPhone', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_PASSWORD_SHORT');
+    const first = (await call('POST', '/api/testy', { body: { name: 'MartaK24', password: 'tajne123', device: 'iPhone', platform: 'ios', consent: true } })).data;
     // ta sama osoba nie zapisze się drugi raz z tym samym hasłem
-    expect((await call('POST', '/api/testy', { body: { name: 'marta', password: 'tajne123', device: 'iPhone', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_TESTER_EXISTS');
+    expect((await call('POST', '/api/testy', { body: { name: 'martak24', password: 'tajne123', device: 'iPhone', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_TESTER_EXISTS');
     // inna Marta z innym hasłem – można
-    expect((await call('POST', '/api/testy', { body: { name: 'Marta', password: 'inne-haslo', device: 'Pixel', platform: 'android', consent: true } })).status).toBe(200);
+    expect((await call('POST', '/api/testy', { body: { name: 'MartaK24', password: 'inne-haslo', device: 'Pixel', platform: 'android', consent: true } })).status).toBe(200);
     await call('POST', '/api/tester/czat', { tester: first.token, body: { body: 'Pierwsza wiadomość' } });
     // złe hasło
-    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'Marta', password: 'zle-haslo' } })).data.blad).toBe('NEXO_TESTER_LOGIN');
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'MartaK24', password: 'zle-haslo' } })).data.blad).toBe('NEXO_TESTER_LOGIN');
     // inne urządzenie: imię (dowolna wielkość liter) + hasło → ten sam czat
-    const { token } = (await call('POST', '/api/tester/wejdz', { body: { name: ' MARTA ', password: 'tajne123' } })).data;
+    const { token } = (await call('POST', '/api/tester/wejdz', { body: { name: ' martak 24 ', password: 'tajne123' } })).data;
     const chat = (await call('GET', '/api/tester/czat', { tester: token })).data;
-    expect(chat).toMatchObject({ name: 'Marta', hasPassword: true });
+    expect(chat).toMatchObject({ name: 'MartaK24', hasPassword: true });
     expect(chat.messages.map((m: { body: string }) => m.body)).toContain('Pierwsza wiadomość');
     // zgłoszenia z nowego urządzenia też działają
     expect((await call('POST', '/api/zgloszenie', { tester: token, body: { kind: 'blad', message: 'Z drugiego telefonu', files: 1 } })).status).toBe(200);
     // zmiana hasła z czatu
     await call('POST', '/api/tester/haslo', { tester: token, body: { password: 'nowe-haslo' } });
-    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'Marta', password: 'tajne123' } })).data.blad).toBe('NEXO_TESTER_LOGIN');
-    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'Marta', password: 'nowe-haslo' } })).status).toBe(200);
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'MartaK24', password: 'tajne123' } })).data.blad).toBe('NEXO_TESTER_LOGIN');
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'MartaK24', password: 'nowe-haslo' } })).status).toBe(200);
     // hasło nie wychodzi z panelu
     expect(JSON.stringify((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data)).not.toContain('pbkdf2');
   });
 
   it('8 złych haseł z jednego adresu = blokada', async () => {
-    await call('POST', '/api/testy', { body: { name: 'Ola', password: 'tajne123', device: 'iPhone', platform: 'ios', consent: true } });
-    for (let i = 0; i < 8; i++) await call('POST', '/api/tester/wejdz', { body: { name: 'Ola', password: 'zle-haslo' }, ip: '5.5.5.5' });
-    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'Ola', password: 'tajne123' }, ip: '5.5.5.5' })).data.blad).toBe('NEXO_LIMIT');
+    await call('POST', '/api/testy', { body: { name: 'OlaW21', password: 'tajne123', device: 'iPhone', platform: 'ios', consent: true } });
+    for (let i = 0; i < 8; i++) await call('POST', '/api/tester/wejdz', { body: { name: 'OlaW21', password: 'zle-haslo' }, ip: '5.5.5.5' });
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'OlaW21', password: 'tajne123' }, ip: '5.5.5.5' })).data.blad).toBe('NEXO_LIMIT');
   });
 });
 
@@ -400,24 +400,28 @@ describe('zgłoszenia, testerzy, panel', () => {
     expect((await call('POST', '/api/zgloszenie', { body: { kind: 'blad', message: 'Nie działa' } })).data.blad).toBe('NEXO_TESTER_REQUIRED');
     expect((await call('POST', '/api/zgloszenie', { tester: 'zla', body: { kind: 'blad', message: 'Nie działa' } })).data.blad).toBe('NEXO_TESTER_REQUIRED');
     // e-mail nie jest już zbierany – nawet jeśli ktoś go wyśle, nie zapisujemy go
-    const signup = await call('POST', '/api/testy', { body: { password: 'tajne123', name: ' Ala ', email: 'nie@zapisuj.pl', device: 'Pixel', platform: 'android', consent: true } });
+    const signup = await call('POST', '/api/testy', { body: { password: 'tajne123', name: ' ala b 22 ', email: 'nie@zapisuj.pl', device: 'Pixel', platform: 'android', consent: true } });
     expect(signup.status).toBe(200);
     expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: 'Nie działa przycisk', contactEmail: 'A@B.pl', files: 1 } })).status).toBe(200);
     // wymagany opis (min. 10 znaków) i co najmniej jedno zdjęcie albo nagranie
     expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: ' krótko ', files: 1 } })).data.blad).toBe('NEXO_FEEDBACK_EMPTY');
     expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: 'Nie działa przycisk' } })).data.blad).toBe('NEXO_FEEDBACK_MEDIA');
     expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: '', device: 'iPhone 13', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_NAME_REQUIRED');
-    expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: 'iPhone 13', platform: 'ios', consent: false } })).data.blad).toBe('NEXO_CONSENT_REQUIRED');
-    expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: '  ', platform: 'web', consent: true } })).data.blad).toBe('NEXO_DEVICE_REQUIRED');
+    // nick: imię + litera nazwiska + wiek 18–35
+    for (const bad of ['Ola', 'OlaW', 'OlaW17', 'OlaW36', 'O W20', 'OlaWW2']) {
+      expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: bad, device: 'iPhone 13', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_NICK_FORMAT');
+    }
+    expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'OlaW21', device: 'iPhone 13', platform: 'ios', consent: false } })).data.blad).toBe('NEXO_CONSENT_REQUIRED');
+    expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'OlaW21', device: '  ', platform: 'web', consent: true } })).data.blad).toBe('NEXO_DEVICE_REQUIRED');
     expect((await call('GET', '/api/panel/testerzy', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
     const testers = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
     expect(testers).toHaveLength(1);
-    expect(testers[0]).toMatchObject({ name: 'Ala', platform: 'android', device: 'Pixel', status: 'nowy' });
+    expect(testers[0]).toMatchObject({ name: 'AlaB22', platform: 'android', device: 'Pixel', status: 'nowy' });
     expect(JSON.stringify(testers)).not.toContain('zapisuj');
     await call('POST', '/api/panel/testerzy', { admin: 'haslo-panelu', body: { id: testers[0].id, status: 'zaproszony', notes: 'link wysłany' } });
     expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'zaproszony', notes: 'link wysłany' });
     const fb = (await call('GET', '/api/panel/problemy', { admin: 'haslo-panelu' })).data;
-    expect(fb[0]).toMatchObject({ kind: 'blad', contactEmail: 'a@b.pl', fromUser: false, testerName: 'Ala', status: 'nowe' });
+    expect(fb[0]).toMatchObject({ kind: 'blad', contactEmail: 'a@b.pl', fromUser: false, testerName: 'AlaB22', status: 'nowe' });
   });
 
   it('usunięcie wszystkich kont: tylko z hasłem i zdaniem potwierdzającym; testerzy i zgłoszenia zostają', async () => {
@@ -425,7 +429,7 @@ describe('zgłoszenia, testerzy, panel', () => {
     await register('Bartek', 'mezczyzna', ['kobieta']);
     const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
     await call('POST', '/api/zdjecie', { token: a.token, raw: jpeg.buffer });
-    await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Tester', device: 'iPhone 13', platform: 'ios', consent: true } });
+    await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'TomekT25', device: 'iPhone 13', platform: 'ios', consent: true } });
     await call('POST', '/api/zgloszenie', { token: a.token, body: { kind: 'blad', message: 'coś nie działa', files: 1 } });
     expect((await call('POST', '/api/panel/usun-wszystkie-konta', { admin: 'haslo-panelu', body: { confirm: 'tak' } })).data.blad).toBe('NEXO_CONFIRM_REQUIRED');
     expect((await call('POST', '/api/panel/usun-wszystkie-konta', { admin: 'zle', body: { confirm: 'USUŃ WSZYSTKIE KONTA' } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
@@ -442,15 +446,15 @@ describe('zgłoszenia, testerzy, panel', () => {
     env.DB = fakeD1();
     await env.DB.prepare(`CREATE TABLE tester_signups (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT, platform TEXT NOT NULL,
       device TEXT, city TEXT, motivation TEXT, status TEXT NOT NULL DEFAULT 'nowy', admin_notes TEXT, created_at TEXT NOT NULL)`).run();
-    await env.DB.prepare("INSERT INTO tester_signups (id, email, name, platform, status, created_at) VALUES (7, 'a@b.pl', 'Ala', 'ios', 'zaproszony', '2026-11-29'), (8, 'c@d.pl', NULL, 'web', 'nowy', '2026-11-29')").run();
+    await env.DB.prepare("INSERT INTO tester_signups (id, email, name, platform, status, created_at) VALUES (7, 'a@b.pl', 'AlaB22', 'ios', 'zaproszony', '2026-11-29'), (8, 'c@d.pl', NULL, 'web', 'nowy', '2026-11-29')").run();
     const list = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
-    expect(list.map((t: { id: number; name: string }) => [t.id, t.name]).sort()).toEqual([[7, 'Ala'], [8, '(bez imienia)']]);
+    expect(list.map((t: { id: number; name: string }) => [t.id, t.name]).sort()).toEqual([[7, 'AlaB22'], [8, '(bez imienia)']]);
     expect(JSON.stringify(list)).not.toContain('@');
     expect(await env.DB.prepare("SELECT name FROM sqlite_master WHERE name = 'tester_signups'").first()).toBeNull();
   });
 
   it('zgłoszenie ze zdjęciami i nagraniami: do 3, tylko z przepustką, podgląd w panelu', async () => {
-    const { token: tt } = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: 'iPhone', platform: 'ios', consent: true } })).data;
+    const { token: tt } = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'OlaW21', device: 'iPhone', platform: 'ios', consent: true } })).data;
     const r = (await call('POST', '/api/zgloszenie', { tester: tt, body: { kind: 'blad', message: 'Przycisk nie działa', files: 3 } })).data;
     expect(r).toMatchObject({ ok: true });
     const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
@@ -509,10 +513,10 @@ describe('wyłączenie strony przez programistę', () => {
     expect(await call('GET', '/api/ja', { token: anna.token })).toEqual({ status: 503, data: { blad: 'NEXO_OFFLINE' } });
     expect((await call('POST', '/api/konto/nowe')).data.blad).toBe('NEXO_OFFLINE');
     // zapisy do testów, czat testera i zgłoszenia działają
-    const zapis = await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: 'iPhone', platform: 'ios', consent: true } });
+    const zapis = await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'OlaW21', device: 'iPhone', platform: 'ios', consent: true } });
     expect(zapis.status).toBe(200);
     expect((await call('GET', '/api/tester/czat', { tester: zapis.data.token })).status).toBe(200);
-    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'Ola', password: 'tajne123' } })).status).toBe(200);
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'OlaW21', password: 'tajne123' } })).status).toBe(200);
     expect((await call('POST', '/api/zgloszenie', { tester: zapis.data.token, body: { kind: 'problem', message: 'Nie działa przycisk', platform: 'ios', files: 1 } })).status).toBe(200);
     // panel działa
     expect((await call('GET', '/api/panel/statystyki', { admin: 'haslo-panelu' })).data.konta).toBe(1);

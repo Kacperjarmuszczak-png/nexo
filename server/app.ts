@@ -18,6 +18,7 @@ import {
   type PreferenceModel,
 } from '../shared/matching/index.ts';
 import { ensureSchema, USER_TABLES } from './db';
+import { normalizeTesterNick } from '../shared/testerNick.ts';
 import {
   ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
   checkPassword, hashPassword, newAccessCode, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate,
@@ -911,8 +912,11 @@ route('POST', '/api/testy', async (ctx) => {
   const ip = clientIp(ctx.request);
   const b = await body<{ name?: string; platform?: string; device?: string; city?: string; motivation?: string; consent?: boolean; password?: string }>(ctx.request);
   if (!b.consent) fail('NEXO_CONSENT_REQUIRED');
-  const name = String(b.name ?? '').trim().slice(0, 60);
-  if (!name) fail('NEXO_NAME_REQUIRED');
+  const raw = String(b.name ?? '').trim();
+  if (!raw) fail('NEXO_NAME_REQUIRED');
+  // nick: imię + pierwsza litera nazwiska + wiek, np. WiktoriaN20
+  const name = normalizeTesterNick(raw);
+  if (!name) fail('NEXO_NICK_FORMAT');
   if (!['ios', 'android', 'web'].includes(String(b.platform))) fail('NEXO_INVALID_PLATFORM');
   // model telefonu (iPhone / Android) albo nazwa przeglądarki – wymagane
   if (!String(b.device ?? '').trim()) fail('NEXO_DEVICE_REQUIRED');
@@ -986,7 +990,9 @@ route('POST', '/api/tester/wejdz', async (ctx) => {
   const ip = clientIp(ctx.request);
   if (await tooMany(db, ip, 'tester-haslo', 8, 900, ctx.now)) fail('NEXO_LIMIT', 429);
   const b = await body<{ name?: string; password?: string }>(ctx.request);
-  const { results } = await db.prepare('SELECT id, password_hash FROM testers WHERE lower(name) = lower(?)').bind(String(b.name ?? '').trim()).all<{ id: number; password_hash: string | null }>();
+  // nick wpisany dowolnie („martak 24”) → postać z zapisu; stare zapisy (samo imię) – tak, jak wpisano
+  const login = normalizeTesterNick(String(b.name ?? '')) ?? String(b.name ?? '').trim();
+  const { results } = await db.prepare('SELECT id, password_hash FROM testers WHERE lower(name) = lower(?)').bind(login).all<{ id: number; password_hash: string | null }>();
   let found: number | null = null;
   for (const r of results) if (await checkPassword(ctx.env.CODE_PEPPER, String(b.password ?? ''), r.password_hash)) found = r.id;
   if (found === null) {

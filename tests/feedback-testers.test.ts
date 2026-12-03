@@ -29,12 +29,12 @@ describe('zgłoszenia i testerzy (demo)', () => {
 
   it('zapis testera: bez e-maila, wymaga imienia, urządzenia i zgody', async () => {
     const api = loadDemo();
-    const base = { name: 'Ala', password: 'tajne123', platform: 'ios' as const, device: 'iPhone 13', city: '', motivation: '', consent: true };
+    const base = { name: 'ala b 22', password: 'tajne123', platform: 'ios' as const, device: 'iPhone 13', city: '', motivation: '', consent: true };
     const before = (await api.admin.listTesters()).length;
     await api.signupTester(base);
     const list = await api.admin.listTesters();
     expect(list).toHaveLength(before + 1);
-    expect(list[0]).toMatchObject({ name: 'Ala', platform: 'ios', device: 'iPhone 13', status: 'nowy' });
+    expect(list[0]).toMatchObject({ name: 'AlaB22', platform: 'ios', device: 'iPhone 13', status: 'nowy' });
     expect(list[0]).not.toHaveProperty('email');
     await expect(api.signupTester({ ...base, name: '  ' })).rejects.toMatchObject({ code: 'NEXO_NAME_REQUIRED' });
     await expect(api.signupTester({ ...base, consent: false })).rejects.toMatchObject({ code: 'NEXO_CONSENT_REQUIRED' });
@@ -62,5 +62,15 @@ describe('pomocnicze', () => {
     expect(timeAgo('2026-11-29T11:59:50Z', now)).toBe('przed chwilą');
     expect(timeAgo('2026-11-29T09:00:00Z', now)).toBe('3 godz. temu');
     expect(timeAgo('2026-11-28T12:00:00Z', now)).toBe('wczoraj');
+  });
+});
+
+describe('nick testera', () => {
+  const { normalizeTesterNick } = require('../shared/testerNick.ts');
+  it('imię + litera nazwiska + wiek, dowolna wielkość liter i spacje', () => {
+    expect(normalizeTesterNick('WiktoriaN20')).toBe('WiktoriaN20');
+    expect(normalizeTesterNick(' wiktoria n 20 ')).toBe('WiktoriaN20');
+    expect(normalizeTesterNick('ŁUCJAŻ35')).toBe('ŁucjaŻ35');
+    for (const bad of ['Wiktoria', 'WiktoriaN', 'WiktoriaN17', 'WiktoriaN36', 'WiktoriaN2', 'W N20', 'Wiktoria N 20 lat']) expect(normalizeTesterNick(bad)).toBeNull();
   });
 });
