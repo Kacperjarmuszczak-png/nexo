@@ -26,7 +26,7 @@ export function CardInfo({ card, bottomSpace, onClose }: { card: Card; bottomSpa
       </Pressable>
       <View style={{ gap: 2 }}>
         <T style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent }}>{eyebrow}</T>
-        <T accessibilityRole="header" style={{ fontFamily: font.black, fontSize: 44, lineHeight: 50, letterSpacing: -1.4, color: colors.text }}>{card.name}</T>
+        <T accessibilityRole="header" style={{ fontFamily: font.black, fontSize: 44, lineHeight: 58, marginVertical: -4, letterSpacing: -1.4, color: colors.text }}>{card.name}</T>
       </View>
       {card.bio ? (
         <GlassCard style={{ gap: space.xs }}>

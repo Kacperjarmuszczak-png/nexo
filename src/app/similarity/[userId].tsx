@@ -124,7 +124,7 @@ export default function Profile() {
 
 const styles = StyleSheet.create({
   eyebrow: { fontFamily: font.bold, fontSize: 13, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8 },
-  name: { fontFamily: font.black, fontSize: 48, lineHeight: 54, letterSpacing: -1.5, color: colors.text, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 },
+  name: { fontFamily: font.black, fontSize: 48, lineHeight: 62, marginVertical: -4, letterSpacing: -1.5, color: colors.text, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 },
   note: { color: 'rgba(255,255,255,0.78)' },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm, maxWidth: 520, alignSelf: 'center', width: '100%' },
 });

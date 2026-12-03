@@ -140,7 +140,8 @@ const styles = StyleSheet.create({
   aiLabelText: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
   segments: { position: 'absolute', left: space.xl, right: space.xl, alignItems: 'center' },
   eyebrow: { fontFamily: font.bold, fontSize: 14, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent },
-  name: { fontFamily: font.black, fontSize: 60, lineHeight: 66, letterSpacing: -1.8, color: colors.text },
+  // Wysoki wiersz (ok. 1,3 × czcionka), żeby przy numberOfLines={1} nie ucinało ogonków liter (y, j, g) – na iPhonie w Safari ucinało.
+  name: { fontFamily: font.black, fontSize: 60, lineHeight: 78, marginVertical: -6, letterSpacing: -1.8, color: colors.text },
   age: { fontFamily: font.regular, fontSize: 40, letterSpacing: -1, color: colors.text },
   subtitle: { fontFamily: font.medium, fontSize: 16, lineHeight: 23, color: colors.text, opacity: 0.92 },
   cornerWrap: { position: 'absolute', bottom: 0, width: CORNER, height: CORNER },
