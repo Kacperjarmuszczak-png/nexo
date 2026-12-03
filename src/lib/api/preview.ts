@@ -155,6 +155,10 @@ export function withPreview(base: NexoApi): NexoApi {
     async listMessages(matchId) {
       return isPreviewMatch(matchId) ? state.messages : base.listMessages(matchId);
     },
+    // Rozmowa z profilem podglądowym jest tylko na urządzeniu – nie liczy się do nieprzeczytanych.
+    async markRead(matchId) {
+      if (!isPreviewMatch(matchId)) return base.markRead(matchId);
+    },
     async sendMessage(matchId, body) {
       if (!isPreviewMatch(matchId)) return base.sendMessage(matchId, body);
       const meId = (await me())?.id ?? 'ja';

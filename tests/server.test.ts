@@ -269,6 +269,31 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     expect((await call('GET', '/api/iskry', { token: b.token })).data[0]).toMatchObject({ foundRequestBy: null, foundApp: null, foundConfirmed: false });
   });
 
+  it('nieprzeczytane: nowa para = 1, wiadomości drugiej osoby, „przeczytane” zeruje licznik', async () => {
+    const a = await register('Celina', 'kobieta', ['mezczyzna']);
+    const b = await register('Dawid', 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/oczekujace', { token: a.token });
+    await call('GET', '/api/oczekujace', { token: b.token });
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'approve' } });
+    const { matchId } = (await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } })).data;
+    const unread = async (t: string) => (await call('GET', '/api/iskry', { token: t })).data.find((x: { matchId: string }) => x.matchId === matchId).unread;
+    expect(await unread(a.token)).toBe(1);
+    expect(await unread(b.token)).toBe(1);
+    // otwarcie pustej rozmowy kasuje „nową parę”
+    await call('POST', '/api/przeczytane', { token: a.token, body: { matchId } });
+    expect(await unread(a.token)).toBe(0);
+    for (const t of ['Hej!', 'Co słychać?']) await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: t } });
+    expect(await unread(a.token)).toBe(2);
+    // własne wiadomości się nie liczą
+    expect(await unread(b.token)).toBe(0);
+    await call('POST', '/api/przeczytane', { token: a.token, body: { matchId } });
+    expect(await unread(a.token)).toBe(0);
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Jesteś?' } });
+    expect(await unread(a.token)).toBe(1);
+    expect((await call('POST', '/api/przeczytane', { token: (await register('Ewa', 'kobieta', ['mezczyzna'])).token, body: { matchId } })).data.blad).toBe('NEXO_NOT_MEMBER');
+  });
+
   it('zdjęcie: tylko JPEG, podpisany adres, stare zdjęcie usuwane', async () => {
     const { data } = await call('POST', '/api/konto/nowe');
     const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;

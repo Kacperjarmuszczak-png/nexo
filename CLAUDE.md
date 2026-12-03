@@ -66,6 +66,11 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (pozycję podaje `HeaderPill` przez `registerIsland`), spada z niej kropla, rozpryskuje się falą i rozdziela na dwa zdjęcia z bijącym sercem,
   napis „¡Es un match!” (czcionka Pacifico), potem „Napisz pierwszą wiadomość” (`openChat`) / „Odkrywaj dalej”.
   Animacje RN `Animated`; przy „Ogranicz ruch” bez animacji. Zastępuje dawny komunikat „Química! … też Cię wybiera”.
+  W chwili rozprysku kropli telefon krótko wibruje (`expo-haptics`, „sukces”; w przeglądarce `navigator.vibrate`, Safari na iPhonie nie wibruje).
+- **Nieprzeczytane (3.12.2026):** przy zakładce „Czaty” i przy rozmowie na liście różowy licznik (`src/lib/unread.ts`, „9+” powyżej 9)
+  zamiast dawnej kropki. Serwer pamięta, do której wiadomości każda strona przeczytała rozmowę (`matches.read_a` / `read_b`, NULL = nie otwierała),
+  `GET /api/iskry` zwraca `unread` (wiadomości drugiej osoby po przeczytanych; nowa, nieotwarta para = 1), otwarta rozmowa woła
+  `POST /api/przeczytane`. Licznik odświeża się przy zmianie ekranu, co 30 s i po przeczytaniu.
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
   na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.

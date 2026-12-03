@@ -102,6 +102,9 @@ const COLUMNS = [
   'DROP TABLE IF EXISTS tester_messages',
   // 3.12.2026: moderator może wyciszyć osobę na wspólnym czacie testerów
   'ALTER TABLE testers ADD COLUMN muted INTEGER NOT NULL DEFAULT 0',
+  // 3.12.2026: do której wiadomości każda strona przeczytała rozmowę (NULL = jeszcze jej nie otworzyła) – licznik przy „Czaty”
+  'ALTER TABLE matches ADD COLUMN read_a INTEGER',
+  'ALTER TABLE matches ADD COLUMN read_b INTEGER',
 ];
 
 let ready = false;

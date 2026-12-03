@@ -660,13 +660,13 @@ route('GET', '/api/iskry', async (ctx) => {
   const uid = await requireUser(ctx);
   const db = ctx.env.DB;
   const { results } = await db.prepare("SELECT * FROM matches WHERE (user_a = ? OR user_b = ?) AND status <> 'closed' ORDER BY created_at DESC").bind(uid, uid)
-    .all<{ id: string; user_a: string; user_b: string; status: string; found_request_by: string | null; found_app: string | null; found_confirmed_at: string | null }>();
+    .all<{ id: string; user_a: string; user_b: string; status: string; found_request_by: string | null; found_app: string | null; found_confirmed_at: string | null; read_a: number | null; read_b: number | null }>();
   const out = [];
   for (const m of results) {
     const other = m.user_a === uid ? m.user_b : m.user_a;
     const p = await db.prepare('SELECT display_name, photo_key FROM profiles WHERE id = ?').bind(other).first<{ display_name: string | null; photo_key: string | null }>();
     const score = await db.prepare('SELECT score FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, other).first<{ score: number }>();
-    out.push({
+    out.push({ unread: await unreadIn(db, m, uid),
       matchId: m.id, otherId: other, name: p?.display_name ?? '—', photoUrl: await photoUrl(ctx, other, p?.photo_key ?? null),
       // Pary sprzed rezygnacji z zasad rozmowy (status rules_pending) też są już otwarte.
       status: 'active', score: score?.score ?? null, foundRequestBy: m.found_request_by,
@@ -674,6 +674,29 @@ route('GET', '/api/iskry', async (ctx) => {
     });
   }
   return json(out);
+});
+
+/**
+ * Nieprzeczytane w rozmowie: wiadomości drugiej osoby po ostatnio przeczytanej. Nowa para, której jeszcze
+ * nie otwarto i w której nikt nie napisał, liczy się jako 1 (tak jak dawna kropka przy „Czaty”).
+ */
+async function unreadIn(db: D1Database, m: { id: string; user_a: string; read_a: number | null; read_b: number | null }, uid: string): Promise<number> {
+  const read = m.user_a === uid ? m.read_a : m.read_b;
+  const row = await db.prepare('SELECT COUNT(*) AS n FROM messages WHERE match_id = ? AND sender_id <> ? AND hidden = 0 AND id > ?')
+    .bind(m.id, uid, read ?? 0).first<{ n: number }>();
+  const n = row?.n ?? 0;
+  if (n > 0 || read !== null) return n;
+  return (await db.prepare('SELECT 1 FROM messages WHERE match_id = ? AND hidden = 0 LIMIT 1').bind(m.id).first()) ? 0 : 1;
+}
+
+route('POST', '/api/przeczytane', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ matchId?: string }>(ctx.request);
+  const m = await matchOf(ctx, uid, b.matchId);
+  const col = m.user_a === uid ? 'read_a' : 'read_b';
+  await db.prepare(`UPDATE matches SET ${col} = (SELECT COALESCE(MAX(id), 0) FROM messages WHERE match_id = ?) WHERE id = ?`).bind(m.id, m.id).run();
+  return json({ ok: true });
 });
 
 route('GET', '/api/wiadomosci', async (ctx) => {

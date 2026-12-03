@@ -176,6 +176,9 @@ export const remoteApi: NexoApi = {
   async sendMessage(matchId, body) {
     await post('/api/wiadomosci', { matchId, body });
   },
+  async markRead(matchId) {
+    await post('/api/przeczytane', { matchId });
+  },
   // Nowe wiadomości: zapytanie co 3 sekundy, tylko gdy rozmowa jest otwarta (jak czat na stronie fotograficznej).
   subscribeMessages(matchId, cb) {
     const q = `/api/wiadomosci?match=${encodeURIComponent(matchId)}`;

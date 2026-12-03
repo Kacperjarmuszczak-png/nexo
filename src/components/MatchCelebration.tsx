@@ -1,4 +1,5 @@
 import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -17,6 +18,22 @@ const native = Platform.OS !== 'web';
 const AV = 100;
 const DROP = 18;
 const HEART = 40;
+
+/**
+ * Wyczuwalne „puknięcie” w chwili, gdy kropla się rozpryskuje: na iPhonie i Androidzie wibracja „sukces”,
+ * w przeglądarce krótka wibracja tam, gdzie ją obsługuje (Android; Safari na iPhonie – nie).
+ */
+function buzz() {
+  if (native) {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    return;
+  }
+  try {
+    (globalThis.navigator as Navigator | undefined)?.vibrate?.([30, 60, 40]);
+  } catch {
+    // przeglądarka bez wibracji
+  }
+}
 
 /** Nasłuchuje `celebrateMatch`, mierzy wyspę u góry i pokazuje ekran nad aplikacją. */
 export function MatchCelebrationHost() {
@@ -41,7 +58,7 @@ function webBackdrop(on: boolean) {
 /**
  * Wariant O „Kropla z wyspy” (3.12.2026): ekran pod spodem się rozmywa, wyspa u góry rozbłyska na różowo
  * i pokazuje „¡Es un match!”, spada z niej kropla, na środku rozpryskuje się (fala) i rozdziela na dwa zdjęcia
- * z bijącym sercem; niżej napis, podpis i przyciski. Przy włączonym „Ogranicz ruch” bez animacji.
+ * z bijącym sercem (w tej chwili telefon krótko wibruje); niżej napis, podpis i przyciski. Przy włączonym „Ogranicz ruch” bez animacji.
  */
 function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandRect | null }) {
   const { me } = useSession();
@@ -65,6 +82,7 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
   useEffect(() => {
     let alive = true;
     const blurTimer = setTimeout(() => setBlurOn(true), 16);
+    let buzzTimer: ReturnType<typeof setTimeout> | undefined;
     const t = (value: Animated.Value, ms: number, delay = 0, easing = Easing.out(Easing.cubic)) =>
       Animated.timing(value, { toValue: 1, duration: ms, delay, easing, useNativeDriver: native });
     const spring = (value: Animated.Value, delay = 0, friction = 5) =>
@@ -73,9 +91,12 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
       if (!alive) return;
       if (r) {
         setReduce(true);
+        buzz();
         [v.bg, v.glow, v.chip, v.split, v.heart, v.title, v.sub, v.buttons].forEach((x) => x.setValue(1));
         return;
       }
+      // Kropla dolatuje na środek po ok. 1,15 s (opóźnienie 0,45 s + 70% spadania).
+      buzzTimer = setTimeout(buzz, 1150);
       Animated.parallel([
         t(v.bg, 600),
         t(v.glow, 1300, 100, Easing.linear),
@@ -100,7 +121,7 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
       });
     });
     AccessibilityInfo.announceForAccessibility?.(`Es un match! Ty i ${match.name} wybraliście siebie nawzajem.`);
-    return () => { alive = false; clearTimeout(blurTimer); };
+    return () => { alive = false; clearTimeout(blurTimer); clearTimeout(buzzTimer); };
   }, [v, match.name]);
 
   const close = () => closeCelebration();

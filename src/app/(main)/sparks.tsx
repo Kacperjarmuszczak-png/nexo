@@ -48,7 +48,7 @@ export default function Sparks() {
         <Pressable
           key={s.matchId}
           accessibilityRole="button"
-          accessibilityLabel={`${s.name}. ${stateLabel(s, counts[s.matchId])}`}
+          accessibilityLabel={`${s.name}. ${stateLabel(s, counts[s.matchId])}${s.unread ? `. Nieprzeczytane: ${s.unread}` : ''}`}
           onPress={() => router.push({ pathname: '/spark/[matchId]', params: { matchId: s.matchId } })}
         >
           <GlassCard padded={false} style={{ padding: space.md }}>
@@ -58,7 +58,11 @@ export default function Sparks() {
                 <T style={{ fontFamily: font.bold, fontSize: 19 }}>{s.name}</T>
                 <T variant="small" style={{ color: counts[s.matchId] === 0 ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
               </View>
-              {s.score !== null ? <T style={{ color: colors.accent, fontFamily: font.bold }}>{s.score}%</T> : null}
+              {s.unread ? (
+                <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>
+                  <T style={{ fontFamily: font.bold, fontSize: 13, lineHeight: 16, color: '#1a0610' }}>{s.unread > 9 ? '9+' : s.unread}</T>
+                </View>
+              ) : s.score !== null ? <T style={{ color: colors.accent, fontFamily: font.bold }}>{s.score}%</T> : null}
               <Icon name="chevron-right" size={20} color={colors.textMuted} />
             </Row>
           </GlassCard>

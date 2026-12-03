@@ -72,6 +72,8 @@ interface State {
   suggestions: Map<string, { kind: 'daily' | 'discover'; status: 'pending' | 'approved' | 'rejected'; card: Card }>;
   sparks: Map<string, Spark>;
   messages: Map<string, Message[]>;
+  /** Ile wiadomości w rozmowie już przeczytano (brak = rozmowy jeszcze nie otwarto). */
+  read: Map<string, number>;
   listeners: Map<string, Set<(m: Message) => void>>;
   consents: Consent[];
   blocked: Set<string>;
@@ -122,9 +124,17 @@ function sampleModeration(): ModerationItem[] {
   ];
 }
 
+/** Nieprzeczytane w demo – jak na serwerze: wiadomości drugiej osoby po przeczytanych, nowa nieotwarta para = 1. */
+function demoUnread(matchId: string): number {
+  const all = s.messages.get(matchId) ?? [];
+  const read = s.read.get(matchId);
+  const n = all.slice(read ?? 0).filter((m) => m.senderId !== s.me.id).length;
+  return n > 0 || read !== undefined || all.length ? n : 1;
+}
+
 const s: State = {
   email: null, signedIn: false, me: freshMe(), swipes: [], decisions: new Map(), suggestions: new Map(), sparks: new Map(),
-  messages: new Map(), listeners: new Map(), consents: [], blocked: new Set(),
+  messages: new Map(), read: new Map(), listeners: new Map(), consents: [], blocked: new Set(),
   feedback: sampleFeedback(), testers: sampleTesters(), moderation: sampleModeration(), authListeners: new Set(),
 };
 
@@ -150,7 +160,7 @@ function persist() {
     st.setItem(STORAGE_KEY, JSON.stringify({
       email: s.email, signedIn: s.signedIn, me: s.me, swipes: s.swipes, consents: s.consents,
       decisions: [...s.decisions], suggestions: [...s.suggestions], sparks: [...s.sparks],
-      messages: [...s.messages], blocked: [...s.blocked],
+      messages: [...s.messages], read: [...s.read], blocked: [...s.blocked],
       feedback: s.feedback, testers: s.testers, moderation: s.moderation,
     }));
   } catch {
@@ -168,7 +178,7 @@ function restore() {
     Object.assign(s, {
       email: d.email ?? null, signedIn: !!d.signedIn, me: { ...freshMe(), ...d.me }, swipes: d.swipes ?? [], consents: d.consents ?? [],
       decisions: new Map(d.decisions ?? []), suggestions: new Map(d.suggestions ?? []), sparks: new Map(d.sparks ?? []),
-      messages: new Map(d.messages ?? []), blocked: new Set(d.blocked ?? []),
+      messages: new Map(d.messages ?? []), read: new Map(d.read ?? []), blocked: new Set(d.blocked ?? []),
       feedback: d.feedback ?? sampleFeedback(), testers: (d.testers ?? sampleTesters()).map(({ email: _e, ...t }: TesterSignup & { email?: string }) => ({ ...t, name: t.name ?? '(bez imienia)' })), moderation: d.moderation ?? sampleModeration(),
     });
     // Zapis sprzed usunięcia treningu: konto na kroku „training” kończy rejestrację.
@@ -461,7 +471,11 @@ const rawDemoApi: NexoApi = {
 
   async listSparks() {
     await wait(100);
-    return [...s.sparks.values()].filter((x) => x.status !== 'closed');
+    return [...s.sparks.values()].filter((x) => x.status !== 'closed').map((x) => ({ ...x, unread: demoUnread(x.matchId) }));
+  },
+  async markRead(matchId) {
+    s.read.set(matchId, (s.messages.get(matchId) ?? []).length);
+    persist();
   },
   async listMessages(matchId) {
     return s.messages.get(matchId) ?? [];

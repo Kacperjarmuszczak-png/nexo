@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, type SharedValu
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, space } from '../theme/tokens';
-import { api } from '../lib/api';
+import { refreshUnread, unreadLabel, useUnread } from '../lib/unread';
 import { GlassCard } from './GlassCard';
 import { Icon, type IconName } from './Icon';
 import { T } from './Text';
@@ -47,13 +47,13 @@ function activeIndex(pathname: string): number {
  * Pływający, szklany pasek zakładek w stylu iOS 26: zaznaczenie to szklana „soczewka”, którą można
  * przeciągać palcem po pasku (podczas przeciągania lekko rośnie i robi się przezroczysta), a po puszczeniu
  * dociąga sprężyście do najbliższej zakładki i ją otwiera. Dotknięcie zakładki przesuwa soczewkę płynnie.
- * Kropka przy „Czaty”, gdy jakaś Química (para) czeka na Twój ruch (ustalenie zasad).
+ * Przy „Czaty” różowy licznik nieprzeczytanych wiadomości i nowych par (`useUnread`).
  */
 export function TabBar() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [sparkDot, setSparkDot] = useState(false);
+  const unread = useUnread();
   const [width, setWidth] = useState(0);
   const current = activeIndex(pathname);
   const tabW = width > 0 ? (width - PAD * 2) / TABS.length : 0;
@@ -63,19 +63,7 @@ export function TabBar() {
   const startX = useSharedValue(0);
 
   useEffect(() => {
-    let alive = true;
-    api.listSparks()
-      .then(async (list) => {
-        // Kropka: nowa para, w której jeszcze nikt nie napisał.
-        for (const s of list.filter((x) => x.status === 'active')) {
-          if ((await api.listMessages(s.matchId).catch(() => [1])).length === 0) return alive && setSparkDot(true);
-        }
-        if (alive) setSparkDot(false);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
+    void refreshUnread();
   }, [pathname]);
 
   // Soczewka jedzie do aktywnej zakładki (pierwszy pomiar – bez animacji).
@@ -150,7 +138,7 @@ export function TabBar() {
           <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.glass]} />
           {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, { width: tabW }, lensStyle]} /> : null}
           {TABS.map((t, i) => (
-            <TabItem key={t.path} tab={t} index={i} active={i === current} x={x} tabW={tabW} dot={t.path === '/sparks' && sparkDot} onPress={() => tap(i)} />
+            <TabItem key={t.path} tab={t} index={i} active={i === current} x={x} tabW={tabW} badge={t.path === '/sparks' ? unread : 0} onPress={() => tap(i)} />
           ))}
         </View>
       </GestureDetector>
@@ -162,8 +150,8 @@ export function TabBar() {
  * Zakładka: biała ikona i podpis, a nad nimi różowa wersja, której widoczność zależy od tego, jak blisko
  * jest soczewka – kolor przechodzi płynnie przy przeciąganiu, bez przerenderowania paska (gest trwa dalej).
  */
-function TabItem({ tab, index, active, x, tabW, dot, onPress }: {
-  tab: (typeof TABS)[number]; index: number; active: boolean; x: SharedValue<number>; tabW: number; dot: boolean; onPress: () => void;
+function TabItem({ tab, index, active, x, tabW, badge, onPress }: {
+  tab: (typeof TABS)[number]; index: number; active: boolean; x: SharedValue<number>; tabW: number; badge: number; onPress: () => void;
 }) {
   const lit = useAnimatedStyle(() => ({
     opacity: tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / (tabW * 0.6)) : active ? 1 : 0,
@@ -175,10 +163,14 @@ function TabItem({ tab, index, active, x, tabW, dot, onPress }: {
     </>
   );
   return (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={tab.label} onPress={onPress} style={styles.tab}>
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={badge ? `${tab.label}, nieprzeczytane: ${badge}` : tab.label} onPress={onPress} style={styles.tab}>
       <View style={styles.tabInner}>{content(colors.text, false)}</View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabInner, lit]}>{content(colors.accent, true)}</Animated.View>
-      {dot ? <View style={styles.dot} accessibilityLabel="Nowa Química" /> : null}
+      {badge ? (
+        <View style={styles.badge} pointerEvents="none">
+          <T style={styles.badgeText}>{unreadLabel(badge)}</T>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -195,5 +187,7 @@ const styles = StyleSheet.create({
   tabInner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   label: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
   labelActive: { color: colors.accent, fontFamily: font.bold },
-  dot: { position: 'absolute', top: 8, left: '58%', width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent, borderWidth: 1.5, borderColor: 'rgba(0,0,0,0.9)' },
+  badge: { position: 'absolute', top: 4, left: '54%', minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.accent, borderWidth: 1.5, borderColor: 'rgba(0,0,0,0.9)' },
+  badgeText: { fontFamily: font.bold, fontSize: 11, lineHeight: 13, color: '#1a0610' },
 });

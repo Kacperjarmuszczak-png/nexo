@@ -11,6 +11,7 @@ import { FOUND_APP_LABELS, FOUND_APP_NAMES, REPORT_REASONS } from '../../content
 import { api, peekMessages, peekSpark, toNexoError, type FoundApp, type Message, type ReportReason, type Spark } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { goTo } from '../../lib/nav';
+import { markChatRead } from '../../lib/unread';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
 
 function confirm(title: string, message: string, ok: string, onOk: () => void) {
@@ -53,8 +54,15 @@ export default function SparkScreen() {
 
   useEffect(() => {
     void loadSpark();
-    api.listMessages(matchId).then(setMessages);
-    return api.subscribeMessages(matchId, (m) => setMessages((all) => (all.some((x) => x.id === m.id) ? all : [...all, m])));
+    // Otwarta rozmowa = przeczytana; nowe wiadomości przy otwartej rozmowie też od razu przeczytane.
+    api.listMessages(matchId).then((list) => {
+      setMessages(list);
+      markChatRead(matchId);
+    });
+    return api.subscribeMessages(matchId, (m) => {
+      setMessages((all) => (all.some((x) => x.id === m.id) ? all : [...all, m]));
+      markChatRead(matchId);
+    });
   }, [matchId, loadSpark]);
 
   const send = async () => {

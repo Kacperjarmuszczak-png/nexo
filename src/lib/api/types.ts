@@ -65,6 +65,8 @@ export interface Spark {
   foundApp?: FoundApp | null;
   /** Druga osoba potwierdziła przejście. */
   foundConfirmed?: boolean;
+  /** Nieprzeczytane wiadomości od drugiej osoby (nowa, jeszcze nieotwarta para = 1). */
+  unread?: number;
 }
 
 export interface Message {
@@ -229,6 +231,8 @@ export interface NexoApi {
   listSparks(): Promise<Spark[]>;
   listMessages(matchId: string): Promise<Message[]>;
   sendMessage(matchId: string, body: string): Promise<void>;
+  /** Rozmowa przeczytana do ostatniej wiadomości (zeruje licznik przy „Czaty”). */
+  markRead(matchId: string): Promise<void>;
   subscribeMessages(matchId: string, cb: (m: Message) => void): () => void;
 
   report(userId: string, matchId: string | null, reason: ReportReason, details: string): Promise<void>;
