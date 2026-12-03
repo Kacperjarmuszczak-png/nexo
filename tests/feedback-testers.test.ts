@@ -12,16 +12,19 @@ function loadDemo() {
 describe('zgłoszenia i testerzy (demo)', () => {
   it('nowe zgłoszenie trafia na górę listy w panelu', async () => {
     const api = loadDemo();
-    await api.submitFeedback({ kind: 'blad', message: 'Nie działa czat', contactEmail: ' Ja@Example.com ', platform: 'web', appVersion: '0.1.0' });
+    const shot = [{ uri: 'blob:zrzut', video: false }];
+    // bez zdjęcia ani nagrania – odmowa
+    await expect(api.submitFeedback({ kind: 'blad', message: 'Nie działa czat', contactEmail: '', platform: 'web', appVersion: '0.1.0' }, [])).rejects.toMatchObject({ code: 'NEXO_FEEDBACK_MEDIA' });
+    await api.submitFeedback({ kind: 'blad', message: 'Nie działa czat', contactEmail: ' Ja@Example.com ', platform: 'web', appVersion: '0.1.0' }, shot);
     const [first] = await api.admin.listFeedback();
-    expect(first).toMatchObject({ kind: 'blad', message: 'Nie działa czat', contactEmail: 'ja@example.com', status: 'nowe' });
+    expect(first).toMatchObject({ kind: 'blad', message: 'Nie działa czat', contactEmail: 'ja@example.com', status: 'nowe', photos: ['blob:zrzut'] });
     await api.admin.setFeedbackStatus(first.id, 'zamkniete', 'Naprawione');
     expect((await api.admin.listFeedback())[0]).toMatchObject({ status: 'zamkniete', notes: 'Naprawione' });
   });
 
-  it('puste zgłoszenie jest odrzucane', async () => {
+  it('zgłoszenie bez opisu (min. 10 znaków) jest odrzucane', async () => {
     const api = loadDemo();
-    await expect(api.submitFeedback({ kind: 'inne', message: ' a ', contactEmail: '', platform: '', appVersion: '' })).rejects.toMatchObject({ code: 'NEXO_FEEDBACK_EMPTY' });
+    await expect(api.submitFeedback({ kind: 'inne', message: ' krótko ', contactEmail: '', platform: '', appVersion: '' }, [{ uri: 'x', video: true }])).rejects.toMatchObject({ code: 'NEXO_FEEDBACK_EMPTY' });
   });
 
   it('zapis testera: bez e-maila, wymaga imienia, urządzenia i zgody', async () => {

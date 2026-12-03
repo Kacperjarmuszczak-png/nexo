@@ -20,11 +20,13 @@ export interface D1Database {
 export interface R2Object {
   body: ReadableStream | ArrayBuffer | Uint8Array;
   httpMetadata?: { contentType?: string };
+  /** Pełny rozmiar pliku (także przy pobieraniu fragmentu). */
+  size?: number;
 }
 
 export interface R2Bucket {
   put(key: string, value: ArrayBuffer | Uint8Array, opts?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
-  get(key: string): Promise<R2Object | null>;
+  get(key: string, opts?: { range?: { offset: number; length?: number } }): Promise<R2Object | null>;
   delete(keys: string | string[]): Promise<void>;
 }
 

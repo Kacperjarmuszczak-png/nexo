@@ -25,7 +25,7 @@ import {
 } from '../matching';
 import { reportSiteOffline } from '../siteStatus';
 import { NexoError } from './types';
-import type { Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
+import type { Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
 import { toNexoError } from './errors';
 
 const DEMO_TERMS = ['kurw', 'chuj', 'jeban', 'pierdol', 'spierdalaj', 'cwel', 'zabije cie', 'zgwalc', 'zdechnij'];
@@ -99,12 +99,21 @@ function sampleFeedback(): FeedbackItem[] {
 }
 function sampleTesters(): TesterSignup[] {
   return [
-    { id: 4, name: 'Marta', platform: 'ios', device: 'iPhone 15', city: 'Kraków', motivation: 'Chcę pomóc, sama szukam kogoś na spokojnie.', status: 'nowy', notes: null, createdAt: ago(1) },
+    { id: 4, name: 'Marta', platform: 'ios', device: 'iPhone 15', city: 'Kraków', motivation: 'Chcę pomóc, sama szukam kogoś na spokojnie.', status: 'aktywny', notes: null, createdAt: ago(1), joined: true, accountName: 'Marta' },
     { id: 3, name: 'Piotr', platform: 'android', device: 'Pixel 8', city: 'Gdańsk', motivation: null, status: 'nowy', notes: null, createdAt: ago(5) },
     { id: 2, name: 'Zuza', platform: 'android', device: 'Samsung S23', city: 'Warszawa', motivation: 'Testuję aplikacje zawodowo.', status: 'zaproszony', notes: 'Link wysłany.', createdAt: ago(30) },
-    { id: 1, name: 'Adam', platform: 'web', device: null, city: 'Poznań', motivation: null, status: 'aktywny', notes: null, createdAt: ago(80) },
+    { id: 1, name: 'Adam', platform: 'web', device: null, city: 'Poznań', motivation: null, status: 'aktywny', notes: null, createdAt: ago(80), joined: true, accountName: null },
   ];
 }
+/** Wspólny czat testerów w demo (tylko w pamięci). */
+const group: TesterChatMessage[] = [
+  { id: 1, from: 'admin', author: 'Nexo', body: 'Cześć wszystkim! Tu piszemy o testach – pytania, wrażenia, co nie działa.', accessCode: null, createdAt: ago(30) },
+  { id: 2, from: 'tester', author: 'Zuza', body: 'Hej! Kiedy dostaniemy kod?', accessCode: null, createdAt: ago(26) },
+  { id: 3, from: 'admin', author: 'Nexo', body: '1 stycznia – kod pojawi się tutaj.', accessCode: null, createdAt: ago(25) },
+];
+let demoTester: string | null = null;
+const groupFor = (mine: 'admin' | string) => group.map((m) => ({ ...m, mine: mine === 'admin' ? m.from === 'admin' : m.from === 'tester' && m.author === mine }));
+
 function sampleModeration(): ModerationItem[] {
   return [
     { id: 2, source: 'report', status: 'open', createdAt: ago(3), reviewedAt: null, notes: null, userId: 'demo-x1', userName: 'Konto testowe A', userStatus: 'suspended', reason: 'nekanie', details: 'Pisze mimo prośby, żeby przestał.', reporterName: 'Konto testowe B', matchedTerms: null, message: null },
@@ -529,26 +538,34 @@ const rawDemoApi: NexoApi = {
     s.authListeners.forEach((cb) => cb());
   },
 
-  async submitFeedback(f, photoUris = []) {
+  async submitFeedback(f, media) {
     await wait();
-    if (f.message.trim().length < 3) fail('NEXO_FEEDBACK_EMPTY');
+    if (f.message.trim().length < 10) fail('NEXO_FEEDBACK_EMPTY');
+    if (!media.length) fail('NEXO_FEEDBACK_MEDIA');
     const id = Math.max(0, ...s.feedback.map((x) => x.id)) + 1;
     s.feedback.unshift({
       id, kind: f.kind, message: f.message.trim(), contactEmail: f.contactEmail.trim().toLowerCase() || null, platform: f.platform || null,
-      appVersion: f.appVersion || null, fromUser: s.signedIn, status: 'nowe', notes: null, createdAt: now(), photos: photoUris.slice(0, 3),
+      appVersion: f.appVersion || null, fromUser: s.signedIn, status: 'nowe', notes: null, createdAt: now(), photos: media.slice(0, 3).map((m) => m.uri),
+      testerName: demoTester,
     });
   },
   async canReport() {
     return true;
   },
-  // W demo czat z testerem nie działa (bez serwera).
+  // W demo wspólny czat testerów działa tylko w pamięci tej karty.
   async testerChat() {
-    return null;
+    return demoTester ? { name: demoTester, joined: s.signedIn, hasPassword: true, messages: groupFor(demoTester) } : null;
   },
-  async testerSend() {},
-  async testerLogin() {},
+  async testerSend(body) {
+    group.push({ id: group.length + 1, from: 'tester', author: demoTester ?? 'Tester', body, accessCode: null, createdAt: now() });
+  },
+  async testerLogin(name) {
+    demoTester = name;
+  },
   async testerSetPassword() {},
-  async testerLogout() {},
+  async testerLogout() {
+    demoTester = null;
+  },
   async signupTester(x) {
     await wait();
     if (!x.consent) fail('NEXO_CONSENT_REQUIRED');
@@ -560,6 +577,7 @@ const rawDemoApi: NexoApi = {
       id, name, platform: x.platform, device: x.device.trim() || null, city: x.city.trim() || null,
       motivation: x.motivation.trim() || null, status: 'nowy', notes: null, createdAt: now(),
     });
+    demoTester = name;
   },
 
   // W demo każda osoba może obejrzeć panel moderatora (z przykładowymi wpisami).
@@ -573,17 +591,18 @@ const rawDemoApi: NexoApi = {
       writeDemoOffline(offline);
       reportSiteOffline(offline);
     },
-    async createAccessCode() {
-      return 'DOST-DEMO-0000';
+    async testerCode() {
+      return { code: 'DOST-DEMO-2027', total: 3, count: 2, accounts: [
+        { id: 'demo-a', name: 'Marta', status: 'active', createdAt: ago(1), testerName: 'Marta' },
+        { id: 'demo-b', name: null, status: 'onboarding', createdAt: ago(3), testerName: null },
+      ] };
     },
-    async listAccessCodes() {
-      return [];
+    async groupChat() {
+      return groupFor('admin');
     },
-    async revokeAccessCode() {},
-    async testerChat() {
-      return [];
+    async groupSend(body) {
+      group.push({ id: group.length + 1, from: 'admin', author: 'Nexo', body, accessCode: null, createdAt: now() });
     },
-    async testerSend() {},
     async deleteAllAccounts() {
       return 0;
     },

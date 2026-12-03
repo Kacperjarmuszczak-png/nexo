@@ -19,8 +19,9 @@ export default function Testers() {
 
 function TestersInner() {
   const router = useRouter();
-  // Zgłoszenie problemu (ze zrzutami ekranu) – tylko po zapisie; jedyne przejście z naboru, „Wróć” wraca tutaj.
-  const report = <Button title="Zgłoś problem lub pomysł" variant="secondary" onPress={() => router.push('/menu/feedback')} />;
+  // Po zapisie: przejście do aplikacji i zgłoszenie błędu (opis + zdjęcie lub nagranie); „Wróć” wraca tutaj.
+  const report = <Button title="Zgłoś błąd" variant="secondary" onPress={() => router.push('/menu/feedback')} />;
+  const openApp = <Button title="Otwórz aplikację" onPress={() => router.push('/')} />;
   useOwnManifest('testy', 'Nexo Testy');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -36,7 +37,7 @@ function TestersInner() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  // Czat z Nexo: po zapisie telefon pamięta przepustkę – kod dostępu przychodzi prosto do rozmowy.
+  // Wspólny czat testerów: po zapisie telefon pamięta przepustkę (albo wejście imieniem i hasłem).
   const [chat, setChat] = useState<TesterChat | null | undefined>(undefined);
   const loadChat = useCallback(async () => {
     try {
@@ -70,15 +71,18 @@ function TestersInner() {
 
   if (chat) {
     return (
-      <Screen header="Testy" menu={false} footer={<><TesterChatInput onSend={async (body) => { await api.testerSend(body); await loadChat(); }} />{report}</>}>
+      <Screen header="Testy" menu={false} footer={<TesterChatInput onSend={async (body) => { await api.testerSend(body); await loadChat(); }} />}>
         <T variant="title" accessibilityRole="header">{`Cześć, ${chat.name}.`}</T>
-        <T variant="muted">Jesteś na liście testerów. Tu dostaniesz kod dostępu, gdy ruszy Twoja tura – możesz też do nas pisać.</T>
-        <TesterChatList
-          messages={chat.messages}
-          me="tester"
-          joined={chat.joined}
-          onCreateAccount={(code) => router.push({ pathname: '/auth/login', params: { mode: 'signup', kod: code } })}
-        />
+        <T variant="muted">{chat.joined
+          ? 'Masz już konto w aplikacji. Testuj śmiało – a gdy coś nie działa, zgłoś to ze zrzutem albo nagraniem ekranu.'
+          : 'Jesteś na liście testerów. Kod dostępu do założenia konta dostaniesz 1 stycznia – wpiszesz go po „Otwórz aplikację”.'}</T>
+        {openApp}
+        {report}
+        <GlassCard style={{ gap: space.md }}>
+          <T variant="label">Czat testerów</T>
+          <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość.</T>
+          <TesterChatList messages={chat.messages} me="tester" />
+        </GlassCard>
         {!chat.hasPassword ? (
           <GlassCard style={{ gap: space.sm }}>
             <T variant="label">Ustaw hasło</T>
@@ -114,7 +118,7 @@ function TestersInner() {
         footer={<><Button title="Wejdź" loading={busy} disabled={!name.trim() || password.length < 6} onPress={login} /><Button title="Nie mam zapisu – zapisz mnie" variant="ghost" onPress={() => { setLoginMode(false); setError(null); }} /></>}
       >
         <T variant="title" accessibilityRole="header">Masz już zapis?</T>
-        <T variant="muted">Wpisz imię i hasło z zapisu do testów – wejdziesz do swojego czatu z kodem dostępu.</T>
+        <T variant="muted">Wpisz imię i hasło z zapisu do testów – wejdziesz do czatu testerów.</T>
         <GlassCard style={{ gap: space.md }}>
           <Field label="Imię" maxLength={60} value={name} onChangeText={setName} autoComplete="given-name" />
           <Field label="Hasło" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" maxLength={100} value={password} onChangeText={setPassword} onSubmitEditing={login} />
@@ -128,7 +132,8 @@ function TestersInner() {
     return (
       <Screen header="Testy" menu={false} footer={<Footer />}>
         <T variant="title" accessibilityRole="header">Jesteś na liście.</T>
-        <T variant="muted">Dzięki! Kod dostępu dostaniesz tutaj, na tej stronie.</T>
+        <T variant="muted">Dzięki! Kod dostępu dostaniesz 1 stycznia na czacie testerów.</T>
+        {openApp}
         {report}
       </Screen>
     );
@@ -145,7 +150,7 @@ function TestersInner() {
       <T variant="muted">Przed startem (1 kwietnia 2027) szukamy osób 18–35, które sprawdzą Nexo na swoim telefonie i powiedzą szczerze, co działa, a co nie.</T>
       <GlassCard style={{ gap: space.md }}>
         <Field label="Imię" maxLength={60} value={name} onChangeText={setName} autoComplete="given-name" />
-        <Field label="Hasło (min. 6 znaków)" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={password} onChangeText={setPassword} hint="Imieniem i hasłem wejdziesz do swojego czatu na innym telefonie." />
+        <Field label="Hasło (min. 6 znaków)" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={password} onChangeText={setPassword} hint="Imieniem i hasłem wejdziesz do czatu testerów na innym telefonie." />
         <T variant="label">Na czym testujesz</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {TESTER_PLATFORMS.map((p) => <Chip key={p.id} small label={p.label} selected={platform === p.id} onPress={() => setPlatform(p.id)} />)}

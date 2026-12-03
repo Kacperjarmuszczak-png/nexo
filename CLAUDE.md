@@ -21,12 +21,14 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - Sekrety w Cloudflare (Settings → Variables and Secrets): `CODE_PEPPER` (skróty kodów kont i sesji), `ATTR_KEY`
   (szyfrowanie płci i tego, kogo ktoś szuka – RODO art. 9), `ADMIN_KEY` (hasło panelu). Zmiana `CODE_PEPPER`
   unieważnia wszystkie kody kont, zmiana `ATTR_KEY` – zaszyfrowane dane. Nie zmieniać po starcie.
-- **Zamknięte testy (29.11.2026):** rejestracja domyślnie zamknięta – nowe konto tylko z jednorazowym kodem dostępu
-  `DOST-XXXX-XXXX` (panel → Testerzy → Kody dostępu; tabela `access_codes`, HMAC + ostatnie 4 znaki). Przełącznik otwiera rejestrację
-  dla wszystkich. Nabór bez e-maila (tabela `testers`, wymagane imię i urządzenie).
-- **Czat z testerem (29.11.2026):** po zapisie strona `/testy` pokazuje rozmowę z Nexo (przepustka `X-Tester-Token` w pamięci
-  urządzenia, w bazie HMAC `testers.token_hash`; tabela `tester_messages`). W panelu przy osobie „Czat” i „Wyślij kod dostępu na czat”
-  – tester widzi kartę z kodem i „Załóż konto”. Zapisy sprzed czatu: kod do wysłania np. Messengerem.
+- **Zamknięte testy (3.12.2026, wcześniej kody jednorazowe):** rejestracja domyślnie zamknięta – nowe konto tylko z **jednym wspólnym
+  kodem testerów** `DOST-XXXX-XXXX` (ustawienie `kod_testow`, widoczny w panelu, działa wiele razy; „Nowy kod” unieważnia stary).
+  Konta nim założone mają `profiles.joined_via = 'wspolny'` – panel pokazuje ich liczbę i listę. Dawne jednorazowe kody (`access_codes`) nadal działają.
+  Przełącznik otwiera rejestrację dla wszystkich. Nabór bez e-maila (tabela `testers`, wymagane imię i urządzenie).
+- **Wspólny czat testerów (3.12.2026, zastępuje czaty 1:1):** po zapisie `/testy` pokazuje „Otwórz aplikację”, „Zgłoś błąd” i jedną rozmowę
+  wszystkich testerów z moderatorem (tabela `group_messages`; tester `GET/POST /api/tester/czat` z `X-Tester-Token`, panel `/api/panel/grupa`
+  – podpis „Nexo”). Konto założone z przepustką testera na urządzeniu (albo wejście na `/testy` zalogowanym) ustawia `profiles.tester_id`
+  → w panelu „Ma konto”. Stara tabela `tester_messages` została, nieużywana.
 - **Hasło testera (29.11.2026):** wymagane przy zapisie (min. 6 znaków; PBKDF2 10 000 iteracji + sól + pieprz `CODE_PEPPER`,
   `testers.password_hash`). Imieniem i hasłem wejście do czatu na innym urządzeniu (`/api/tester/wejdz`, tabela `tester_sessions`,
   8 złych prób = 15 min blokady); w czacie można ustawić/zmienić hasło.
@@ -85,8 +87,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`/admin`) – `GOLD_PALETTE` w `src/theme/palette.tsx` przez `PaletteProvider`; wspólne elementy biorą kolory z `usePalette()`.
   Reszta aplikacji (randki): `DEFAULT_PALETTE` – od 30.11.2026 czarne tło i neutralne szarości (bez bordo i fioletu), różowy tylko jako akcent. Tło: Z8 „Zachód nieba” – różowo-brzoskwiniowa łuna u góry (`sky` w palecie, rysuje `GlowBackground`), niżej czerń.
 
-- `/admin` – panel moderatora na hasło `ADMIN_KEY` (5 błędnych = 15 min blokady): zgłoszenia osób, problemy
-  i pomysły, nabór testerów (eksport CSV), statystyki. W demo otwiera się bez hasła (przykładowe wpisy).
+- `/admin` – panel na hasło `ADMIN_KEY` (5 błędnych = 15 min blokady), uproszczony 3.12.2026: kod dla testerów z kontami nim
+  założonymi, Testerzy (czy mają konto), Czat (wspólny), Zgłoszenia, na dole Ustawienia (strona, rejestracja). Moderacja zgłoszeń osób,
+  statystyki i usuwanie wszystkich kont zostały tylko w API (bez ekranu). W demo otwiera się bez hasła (przykładowe wpisy).
 - `/testy` – publiczny zapis do testów (po zapisie czat i „Zgłoś problem lub pomysł”), `/menu/feedback` – zgłoszenie problemu (tylko testerzy:
   przepustka z zapisu albo zalogowane konto)
-  z maks. 3 zrzutami ekranu (R2 `f/<zgłoszenie>/…`, wysyłka z przepustką `uploadToken`, podgląd w panelu przez podpisany adres).
+  – wymagany opis (min. 10 znaków) i 1–3 zdjęcia lub nagrania ekranu (JPEG/PNG do 3 MB, MP4/MOV/WebM do 50 MB; R2 `f/<zgłoszenie>/…`,
+  wysyłka z przepustką `uploadToken`, podgląd w panelu przez podpisany adres z obsługą Range dla wideo).

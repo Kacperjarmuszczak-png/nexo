@@ -7,26 +7,22 @@ import { Button } from './Button';
 import { T } from './Text';
 
 /**
- * Czat z testerem – wspólny dla strony naboru i panelu. `me` = kto patrzy (jego wiadomości po prawej).
- * Wiadomość z kodem dostępu pokazuje kartę z kodem (i u testera przycisk „Załóż konto”).
+ * Wspólny czat testerów (3.12.2026) – ta sama rozmowa na stronie /testy i w panelu. `me` = kto patrzy:
+ * moje wiadomości po prawej (serwer oznacza je `mine`), przy cudzych imię autora (moderator to „Nexo”).
  */
-export function TesterChatList({ messages, me, onCreateAccount, joined }: {
-  messages: TesterChatMessage[]; me: 'tester' | 'admin'; onCreateAccount?: (code: string) => void; joined?: boolean;
-}) {
+export function TesterChatList({ messages, me }: { messages: TesterChatMessage[]; me: 'tester' | 'admin' }) {
+  if (!messages.length) return <T variant="muted" style={{ textAlign: 'center' }}>Nikt jeszcze nie napisał. Zacznij rozmowę!</T>;
   return (
     <View style={{ gap: space.sm }}>
       {messages.map((m) => {
-        const mine = m.from === me;
+        const mine = m.mine ?? m.from === me;
+        const nexo = m.from === 'admin';
         return (
-          <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', gap: space.sm, backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderWidth: mine ? 0 : 1, borderColor: colors.glassBorder }}>
-            <T style={{ color: mine ? colors.textOnAccent : colors.text }}>{m.body}</T>
-            {m.accessCode ? (
-              <View style={{ gap: space.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: mine ? colors.textOnAccent : colors.accent, padding: space.md, alignItems: 'center' }}>
-                <T variant="small" style={{ color: mine ? colors.textOnAccent : colors.textMuted }}>Kod dostępu</T>
-                <T selectable style={{ fontFamily: font.bold, fontSize: 18, letterSpacing: 1, color: mine ? colors.textOnAccent : colors.accent }}>{m.accessCode}</T>
-                {onCreateAccount ? (joined ? <T variant="small">Konto założone ✓</T> : <Button title="Załóż konto" onPress={() => onCreateAccount(m.accessCode!)} />) : null}
-              </View>
-            ) : null}
+          <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', gap: 2 }}>
+            {!mine ? <T variant="small" style={{ fontFamily: font.semibold, fontSize: 12, color: nexo ? colors.accent : colors.textMuted, marginLeft: space.sm }}>{m.author ?? (nexo ? 'Nexo' : 'Tester')}</T> : null}
+            <View style={{ backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderWidth: mine ? 0 : 1, borderColor: nexo ? colors.accent : colors.glassBorder }}>
+              <T selectable style={{ color: mine ? colors.textOnAccent : colors.text }}>{m.body}</T>
+            </View>
           </View>
         );
       })}
@@ -35,7 +31,7 @@ export function TesterChatList({ messages, me, onCreateAccount, joined }: {
 }
 
 /** Pole wiadomości z przyciskiem „Wyślij”. */
-export function TesterChatInput({ onSend, placeholder = 'Napisz wiadomość' }: { onSend: (text: string) => Promise<void>; placeholder?: string }) {
+export function TesterChatInput({ onSend, placeholder = 'Napisz do wszystkich' }: { onSend: (text: string) => Promise<void>; placeholder?: string }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async () => {

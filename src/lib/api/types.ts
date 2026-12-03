@@ -100,6 +100,8 @@ export type TesterPlatform = 'ios' | 'android' | 'web';
 export type TesterStatus = 'nowy' | 'zaproszony' | 'aktywny' | 'odrzucony';
 
 export interface FeedbackInput { kind: FeedbackKind; message: string; contactEmail: string; platform: string; appVersion: string }
+/** Plik do zgłoszenia: zdjęcie / zrzut ekranu albo nagranie ekranu. */
+export interface FeedbackMedia { uri: string; video: boolean }
 export interface TesterInput { name: string; password: string; platform: TesterPlatform; device: string; city: string; motivation: string; consent: boolean }
 
 export interface FeedbackItem {
@@ -107,7 +109,7 @@ export interface FeedbackItem {
   /** Czy zgłoszenie wysłała zalogowana osoba. */
   fromUser: boolean;
   status: FeedbackStatus; notes: string | null; createdAt: string;
-  /** Zrzuty ekranu (adresy do podglądu). */
+  /** Zdjęcia i nagrania (adresy do podglądu; nagrania kończą się na .mp4 / .mov / .webm w parametrze k). */
   photos?: string[];
   /** Imię testera, jeśli zgłosiła osoba z zapisów. */
   testerName?: string | null;
@@ -116,16 +118,14 @@ export interface FeedbackItem {
 export interface TesterSignup {
   id: number; name: string; platform: TesterPlatform; device: string | null; city: string | null; motivation: string | null;
   status: TesterStatus; notes: string | null; createdAt: string;
-  /** Dostał(a) kod dostępu / założył(a) nim konto. */
-  hasCode?: boolean;
+  /** Ma konto w aplikacji (założone z tego urządzenia albo dawnym kodem dla tej osoby). */
   joined?: boolean;
-  /** Nowe wiadomości od tej osoby na czacie / czy ma czat (zapis po 29.11.2026). */
-  unread?: number;
-  hasChat?: boolean;
+  /** Imię z konta w aplikacji, jeśli już je wpisał(a). */
+  accountName?: string | null;
 }
 
-/** Wiadomość na czacie z testerem. accessCode – wiadomość z kodem dostępu (karta „Załóż konto”). */
-export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; body: string; accessCode: string | null; createdAt: string }
+/** Wiadomość na wspólnym czacie testerów. author – imię (moderator to „Nexo”), mine – moja wiadomość. */
+export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; author?: string; mine?: boolean; body: string; accessCode: string | null; createdAt: string }
 export interface TesterChat { name: string; joined: boolean; hasPassword?: boolean; messages: TesterChatMessage[] }
 
 export interface ModerationItem {
@@ -135,8 +135,14 @@ export interface ModerationItem {
   matchedTerms: string[] | null; message: string | null;
 }
 
-/** Kod dostępu na liście w panelu: tylko ostatnie 4 znaki. */
-export interface AccessCode { id: number; hint: string; note: string | null; createdAt: string; usedAt: string | null; revoked: boolean }
+/** Wspólny kod testerów i konta nim założone. */
+export interface TesterCodeInfo {
+  code: string;
+  /** Wszystkie konta w aplikacji / założone tym kodem. */
+  total: number;
+  count: number;
+  accounts: { id: string; name: string | null; status: string; createdAt: string; testerName: string | null }[];
+}
 
 export interface AdminStats { konta: number; aktywne: number; iskry: number; wiadomosci: number; usuniete: number }
 
@@ -155,13 +161,11 @@ export interface AdminApi {
   setRegistrationOpen(open: boolean): Promise<void>;
   /** Wyłącza / włącza stronę dla użytkowników (panel działa zawsze). */
   setSiteOffline(offline: boolean): Promise<void>;
-  /** Nowy jednorazowy kod dostępu (pełny kod tylko teraz). */
-  createAccessCode(note?: string, testerId?: number): Promise<string>;
-  listAccessCodes(): Promise<AccessCode[]>;
-  revokeAccessCode(id: number): Promise<void>;
-  /** Czat z osobą z zapisów; withCode – dołącz nowy kod dostępu. */
-  testerChat(testerId: number, after?: number): Promise<TesterChatMessage[]>;
-  testerSend(testerId: number, body: string, withCode?: boolean): Promise<void>;
+  /** Wspólny kod testerów (wielokrotny) i konta nim założone; renew – nowy kod zamiast starego. */
+  testerCode(renew?: boolean): Promise<TesterCodeInfo>;
+  /** Wspólny czat testerów – moderator pisze jako „Nexo”. */
+  groupChat(after?: number): Promise<TesterChatMessage[]>;
+  groupSend(body: string): Promise<void>;
   listModeration(): Promise<ModerationItem[]>;
   resolveModeration(id: number, decision: 'cleared' | 'banned', notes: string, flagReporter: boolean): Promise<void>;
   listFeedback(): Promise<FeedbackItem[]>;
@@ -235,7 +239,7 @@ export interface NexoApi {
   canReport(): Promise<boolean>;
   /** Zgłoszenie problemu / pomysłu – tylko testerzy (zapis do testów albo konto). */
   /** photoUris: do 3 zrzutów ekranu z urządzenia (zmniejszane, bez metadanych). */
-  submitFeedback(input: FeedbackInput, photoUris?: string[]): Promise<void>;
+  submitFeedback(input: FeedbackInput, media: FeedbackMedia[]): Promise<void>;
   /** Zapis do naboru testerów – bez logowania. Zapamiętuje na urządzeniu przepustkę do czatu. */
   signupTester(input: TesterInput): Promise<void>;
   /** Czat zapisanej osoby z Tobą (null = na tym urządzeniu nikt się nie zapisał). */

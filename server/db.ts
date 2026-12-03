@@ -74,6 +74,10 @@ SCHEMA.push('CREATE INDEX IF NOT EXISTS ix_tester_messages ON tester_messages (t
 // 29.11.2026: sesje testerów (wejście imieniem i hasłem na kolejnych urządzeniach)
 SCHEMA.push('CREATE TABLE IF NOT EXISTS tester_sessions (token_hash TEXT PRIMARY KEY, tester_id INTEGER NOT NULL, created_at TEXT NOT NULL)');
 
+// 3.12.2026: wspólny czat wszystkich osób zapisanych do testów i moderatora (zastępuje czaty 1:1 w panelu)
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS group_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, tester_id INTEGER, sender TEXT NOT NULL,
+  body TEXT NOT NULL, created_at TEXT NOT NULL)`);
+
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
   // 29.11.2026: hasło testera (PBKDF2 z solą i pieprzem)
@@ -99,6 +103,9 @@ const COLUMNS = [
   // 30.11.2026: „Znaleźliśmy się” = obie osoby potwierdzają przejście na inną aplikację (konta zostają)
   'ALTER TABLE matches ADD COLUMN found_app TEXT',
   'ALTER TABLE matches ADD COLUMN found_confirmed_at TEXT',
+  // 3.12.2026: jeden wspólny kod dla testerów – którym kodem powstało konto i z którego zapisu do testów
+  'ALTER TABLE profiles ADD COLUMN joined_via TEXT',
+  'ALTER TABLE profiles ADD COLUMN tester_id INTEGER',
 ];
 
 let ready = false;

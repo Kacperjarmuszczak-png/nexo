@@ -40,7 +40,12 @@ function fakeR2(): R2Bucket & { files: Map<string, Uint8Array> } {
   return {
     files,
     async put(k, v) { files.set(k, new Uint8Array(v as ArrayBuffer)); },
-    async get(k) { const b = files.get(k); return b ? { body: b } : null; },
+    async get(k, o) {
+      const b = files.get(k);
+      if (!b) return null;
+      const r = o?.range;
+      return { body: r ? b.slice(r.offset, r.length !== undefined ? r.offset + r.length : undefined) : b, size: b.length };
+    },
     async delete(k) { for (const x of Array.isArray(k) ? k : [k]) files.delete(x); },
   };
 }
@@ -279,73 +284,72 @@ describe('dopasowania, iskra, czat, moderacja', () => {
   });
 });
 
-describe('zamknięte testy: konto tylko z kodem dostępu', () => {
-  it('bez kodu nie da się założyć konta; kod z panelu działa raz; unieważniony nie działa; po otwarciu bez kodu', async () => {
+describe('zamknięte testy: jeden wspólny kod dla testerów', () => {
+  it('bez kodu nie da się założyć konta; wspólny kod działa wiele razy; panel widzi konta; nowy kod unieważnia stary', async () => {
     const { data } = await call('POST', '/api/konto/nowe');
     await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: false } });
     expect((await call('GET', '/api/rejestracja')).data).toEqual({ open: false });
     expect((await call('POST', '/api/konto/nowe')).data.blad).toBe('NEXO_ACCESS_REQUIRED');
     expect((await call('POST', '/api/konto/nowe', { body: { access: 'DOST-AAAA-BBBB' } })).data.blad).toBe('NEXO_ACCESS_INVALID');
-    expect((await call('POST', '/api/panel/kody', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
-    const { code } = (await call('POST', '/api/panel/kody', { admin: 'haslo-panelu', body: { note: 'Kolega Bartek' } })).data;
-    expect(code).toMatch(/^DOST-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-    const list = (await call('GET', '/api/panel/kody', { admin: 'haslo-panelu' })).data;
-    expect(list[0]).toMatchObject({ hint: code.slice(-4), note: 'Kolega Bartek', usedAt: null, revoked: false });
-    expect(JSON.stringify(list)).not.toContain(code);
-    // kod można wpisać małymi literami i bez myślników
-    expect((await call('POST', '/api/konto/nowe', { body: { access: code.toLowerCase().replace(/-/g, ' ') } })).data.code).toMatch(/^NEXO-/);
-    expect((await call('POST', '/api/konto/nowe', { body: { access: code } })).data.blad).toBe('NEXO_ACCESS_INVALID');
-    expect((await call('GET', '/api/panel/kody', { admin: 'haslo-panelu' })).data[0].usedAt).toBeTruthy();
-    // unieważniony kod nie działa
-    const second = (await call('POST', '/api/panel/kody', { admin: 'haslo-panelu' })).data.code;
-    const id = (await call('GET', '/api/panel/kody', { admin: 'haslo-panelu' })).data[0].id;
-    await call('POST', '/api/panel/kody/uniewaznij', { admin: 'haslo-panelu', body: { id } });
-    expect((await call('POST', '/api/konto/nowe', { body: { access: second } })).data.blad).toBe('NEXO_ACCESS_INVALID');
-    // kod dla osoby z zapisów: status „zaproszony”, po założeniu konta „aktywny”
-    await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Marta', device: 'iPhone 15', platform: 'ios', consent: true } });
-    const marta = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0];
-    expect(marta).toMatchObject({ name: 'Marta', hasCode: false, joined: false });
-    const forMarta = (await call('POST', '/api/panel/kody', { admin: 'haslo-panelu', body: { testerId: marta.id } })).data.code;
-    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'zaproszony', hasCode: true, joined: false });
-    expect((await call('GET', '/api/panel/kody', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ note: 'Marta' });
-    await call('POST', '/api/konto/nowe', { body: { access: forMarta } });
-    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'aktywny', joined: true });
-    // istniejące konto loguje się normalnie
+    expect((await call('GET', '/api/panel/kod-testow', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    const info = (await call('GET', '/api/panel/kod-testow', { admin: 'haslo-panelu' })).data;
+    expect(info.code).toMatch(/^DOST-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect(info).toMatchObject({ count: 0, total: 1, accounts: [] });
+    // ten sam kod przy kolejnym wejściu do panelu
+    expect((await call('GET', '/api/panel/kod-testow', { admin: 'haslo-panelu' })).data.code).toBe(info.code);
+    // kod działa wiele razy (małe litery, bez myślników też)
+    const tt = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Marta', device: 'iPhone 15', platform: 'ios', consent: true } })).data.token;
+    const first = (await call('POST', '/api/konto/nowe', { tester: tt, body: { access: info.code.toLowerCase().replace(/-/g, ' ') } })).data;
+    expect(first.code).toMatch(/^NEXO-/);
+    expect((await call('POST', '/api/konto/nowe', { body: { access: info.code }, ip: '2.2.2.2' })).data.code).toMatch(/^NEXO-/);
+    await call('POST', '/api/profil', { token: first.token, body: { displayName: 'Marta K', bio: '', city: 'Gdańsk', gender: 'kobieta', seeking: ['mezczyzna'], minAge: 18, maxAge: 35 } });
+    const after = (await call('GET', '/api/panel/kod-testow', { admin: 'haslo-panelu' })).data;
+    expect(after).toMatchObject({ count: 2, total: 3 });
+    expect(after.accounts.map((x: { testerName: string | null }) => x.testerName).sort()).toEqual(['Marta', null].sort());
+    // osoba z zapisów: w panelu „ma konto” (konto założone z przepustką z /testy)
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ name: 'Marta', joined: true, status: 'aktywny' });
+    expect((await call('GET', '/api/tester/czat', { tester: tt })).data.joined).toBe(true);
+    // nowy kod: stary nie działa, konta zostają
+    const renewed = (await call('POST', '/api/panel/kod-testow', { admin: 'haslo-panelu' })).data;
+    expect(renewed.code).not.toBe(info.code);
+    expect(renewed.count).toBe(2);
+    expect((await call('POST', '/api/konto/nowe', { body: { access: info.code }, ip: '3.3.3.3' })).data.blad).toBe('NEXO_ACCESS_INVALID');
+    expect((await call('POST', '/api/konto/nowe', { body: { access: renewed.code }, ip: '3.3.3.3' })).status).toBe(200);
+    // istniejące konto loguje się normalnie; po otwarciu rejestracji kod niepotrzebny
     expect((await call('POST', '/api/konto/wejdz', { body: { code: data.code } })).status).toBe(200);
     await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: true } });
-    expect((await call('POST', '/api/konto/nowe')).status).toBe(200);
+    expect((await call('POST', '/api/konto/nowe', { ip: '4.4.4.4' })).status).toBe(200);
+  });
+
+  it('tester zalogowany w aplikacji, który wchodzi na /testy, łączy konto z zapisem', async () => {
+    const tt = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: 'Pixel', platform: 'android', consent: true } })).data.token;
+    const acc = (await call('POST', '/api/konto/nowe')).data;
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0].joined).toBe(false);
+    await handle(new Request('https://nexo.test/api/tester/czat', { headers: { 'X-Tester-Token': tt, Authorization: `Bearer ${acc.token}` } }), env, () => undefined, now);
+    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0].joined).toBe(true);
   });
 });
 
-describe('czat z testerem', () => {
-  it('zapis daje przepustkę; tester i panel piszą; kod dostępu przychodzi na czat i zakłada konto', async () => {
-    await call('POST', '/api/panel/rejestracja', { admin: 'haslo-panelu', body: { open: false } });
-    const { token } = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Marta', device: 'iPhone 15', platform: 'ios', consent: true } })).data;
-    expect(token).toBeTruthy();
+describe('wspólny czat testerów', () => {
+  it('wszyscy zapisani i moderator piszą w jednej rozmowie i widzą każdą wiadomość', async () => {
+    const marta = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Marta', device: 'iPhone 15', platform: 'ios', consent: true } })).data.token;
+    const piotr = (await call('POST', '/api/testy', { body: { password: 'tajne456', name: 'Piotr', device: 'Pixel', platform: 'android', consent: true } })).data.token;
     expect((await call('GET', '/api/tester/czat', { tester: 'zla' })).data.blad).toBe('NEXO_TESTER_UNKNOWN');
-    const start = (await call('GET', '/api/tester/czat', { tester: token })).data;
-    expect(start).toMatchObject({ name: 'Marta', joined: false });
-    expect(start.messages[0]).toMatchObject({ from: 'admin', accessCode: null });
-    await call('POST', '/api/tester/czat', { tester: token, body: { body: 'Kiedy start?' } });
-    let [m] = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
-    expect(m).toMatchObject({ hasChat: true, unread: 1 });
-    expect(JSON.stringify(m)).not.toContain('token');
-    const adminView = (await call('GET', `/api/panel/tester-czat?id=${m.id}`, { admin: 'haslo-panelu' })).data;
-    expect(adminView.map((x: { from: string }) => x.from)).toEqual(['admin', 'tester']);
-    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0].unread).toBe(0);
-    expect((await call('GET', `/api/panel/tester-czat?id=${m.id}`, { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
-    await call('POST', '/api/panel/tester-czat', { admin: 'haslo-panelu', body: { id: m.id, body: 'Już niedługo!' } });
-    await call('POST', '/api/panel/tester-czat', { admin: 'haslo-panelu', body: { id: m.id, withCode: true } });
-    const msgs = (await call('GET', '/api/tester/czat', { tester: token })).data.messages;
-    const withCode = msgs[msgs.length - 1];
-    expect(withCode.accessCode).toMatch(/^DOST-/);
-    [m] = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data;
-    expect(m).toMatchObject({ status: 'zaproszony', hasCode: true, joined: false });
-    expect((await call('POST', '/api/konto/nowe', { body: { access: withCode.accessCode } })).data.code).toMatch(/^NEXO-/);
-    expect((await call('GET', '/api/tester/czat', { tester: token })).data.joined).toBe(true);
-    expect((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0]).toMatchObject({ status: 'aktywny', joined: true });
-    // tylko po kolejnych wiadomościach
-    expect((await call('GET', `/api/tester/czat?po=${withCode.id}`, { tester: token })).data.messages).toEqual([]);
+    expect((await call('GET', '/api/tester/czat', { tester: marta })).data).toMatchObject({ name: 'Marta', joined: false, messages: [] });
+    await call('POST', '/api/tester/czat', { tester: marta, body: { body: 'Kiedy start?' } });
+    expect((await call('GET', '/api/panel/grupa', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    await call('POST', '/api/panel/grupa', { admin: 'haslo-panelu', body: { body: '1 stycznia!' } });
+    await call('POST', '/api/tester/czat', { tester: piotr, body: { body: 'Super' } });
+    const seenByPiotr = (await call('GET', '/api/tester/czat', { tester: piotr })).data.messages;
+    expect(seenByPiotr.map((m: { author: string; body: string; mine: boolean }) => [m.author, m.body, m.mine])).toEqual([
+      ['Marta', 'Kiedy start?', false], ['Nexo', '1 stycznia!', false], ['Piotr', 'Super', true],
+    ]);
+    const panel = (await call('GET', '/api/panel/grupa', { admin: 'haslo-panelu' })).data;
+    expect(panel.map((m: { mine: boolean }) => m.mine)).toEqual([false, true, false]);
+    expect(JSON.stringify(panel)).not.toContain('token');
+    // tylko nowsze wiadomości
+    expect((await call('GET', `/api/tester/czat?po=${seenByPiotr[2].id}`, { tester: marta })).data.messages).toEqual([]);
+    expect((await call('POST', '/api/tester/czat', { tester: marta, body: { body: '  ' } })).data.blad).toBe('NEXO_INVALID_MESSAGE');
   });
 });
 
@@ -366,7 +370,7 @@ describe('hasło testera', () => {
     expect(chat).toMatchObject({ name: 'Marta', hasPassword: true });
     expect(chat.messages.map((m: { body: string }) => m.body)).toContain('Pierwsza wiadomość');
     // zgłoszenia z nowego urządzenia też działają
-    expect((await call('POST', '/api/zgloszenie', { tester: token, body: { kind: 'blad', message: 'Z drugiego telefonu' } })).status).toBe(200);
+    expect((await call('POST', '/api/zgloszenie', { tester: token, body: { kind: 'blad', message: 'Z drugiego telefonu', files: 1 } })).status).toBe(200);
     // zmiana hasła z czatu
     await call('POST', '/api/tester/haslo', { tester: token, body: { password: 'nowe-haslo' } });
     expect((await call('POST', '/api/tester/wejdz', { body: { name: 'Marta', password: 'tajne123' } })).data.blad).toBe('NEXO_TESTER_LOGIN');
@@ -390,8 +394,10 @@ describe('zgłoszenia, testerzy, panel', () => {
     // e-mail nie jest już zbierany – nawet jeśli ktoś go wyśle, nie zapisujemy go
     const signup = await call('POST', '/api/testy', { body: { password: 'tajne123', name: ' Ala ', email: 'nie@zapisuj.pl', device: 'Pixel', platform: 'android', consent: true } });
     expect(signup.status).toBe(200);
-    expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: 'Nie działa', contactEmail: 'A@B.pl' } })).status).toBe(200);
-    expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: ' a ' } })).data.blad).toBe('NEXO_FEEDBACK_EMPTY');
+    expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: 'Nie działa przycisk', contactEmail: 'A@B.pl', files: 1 } })).status).toBe(200);
+    // wymagany opis (min. 10 znaków) i co najmniej jedno zdjęcie albo nagranie
+    expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: ' krótko ', files: 1 } })).data.blad).toBe('NEXO_FEEDBACK_EMPTY');
+    expect((await call('POST', '/api/zgloszenie', { tester: signup.data.token, body: { kind: 'blad', message: 'Nie działa przycisk' } })).data.blad).toBe('NEXO_FEEDBACK_MEDIA');
     expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: '', device: 'iPhone 13', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_NAME_REQUIRED');
     expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: 'iPhone 13', platform: 'ios', consent: false } })).data.blad).toBe('NEXO_CONSENT_REQUIRED');
     expect((await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: '  ', platform: 'web', consent: true } })).data.blad).toBe('NEXO_DEVICE_REQUIRED');
@@ -412,7 +418,7 @@ describe('zgłoszenia, testerzy, panel', () => {
     const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
     await call('POST', '/api/zdjecie', { token: a.token, raw: jpeg.buffer });
     await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Tester', device: 'iPhone 13', platform: 'ios', consent: true } });
-    await call('POST', '/api/zgloszenie', { token: a.token, body: { kind: 'blad', message: 'coś nie działa' } });
+    await call('POST', '/api/zgloszenie', { token: a.token, body: { kind: 'blad', message: 'coś nie działa', files: 1 } });
     expect((await call('POST', '/api/panel/usun-wszystkie-konta', { admin: 'haslo-panelu', body: { confirm: 'tak' } })).data.blad).toBe('NEXO_CONFIRM_REQUIRED');
     expect((await call('POST', '/api/panel/usun-wszystkie-konta', { admin: 'zle', body: { confirm: 'USUŃ WSZYSTKIE KONTA' } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
     expect((await call('POST', '/api/panel/usun-wszystkie-konta', { admin: 'haslo-panelu', body: { confirm: 'USUŃ WSZYSTKIE KONTA' } })).data.deleted).toBe(2);
@@ -435,23 +441,36 @@ describe('zgłoszenia, testerzy, panel', () => {
     expect(await env.DB.prepare("SELECT name FROM sqlite_master WHERE name = 'tester_signups'").first()).toBeNull();
   });
 
-  it('zgłoszenie ze zrzutami ekranu: do 3, tylko z przepustką, podgląd w panelu', async () => {
+  it('zgłoszenie ze zdjęciami i nagraniami: do 3, tylko z przepustką, podgląd w panelu', async () => {
     const { token: tt } = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'Ola', device: 'iPhone', platform: 'ios', consent: true } })).data;
-    const r = (await call('POST', '/api/zgloszenie', { tester: tt, body: { kind: 'blad', message: 'Przycisk nie działa' } })).data;
+    const r = (await call('POST', '/api/zgloszenie', { tester: tt, body: { kind: 'blad', message: 'Przycisk nie działa', files: 3 } })).data;
     expect(r).toMatchObject({ ok: true });
     const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
     expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=zly`, { raw: jpeg.buffer })).status).toBe(404);
-    expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=${r.uploadToken}`, { raw: new Uint8Array(200).buffer })).data.blad).toBe('NEXO_INVALID_PHOTO');
-    for (let i = 0; i < 3; i++) expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=${r.uploadToken}`, { raw: jpeg.buffer })).status).toBe(200);
-    expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=${r.uploadToken}`, { raw: jpeg.buffer })).data.blad).toBe('NEXO_TOO_MANY_PHOTOS');
+    expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=${r.uploadToken}`, { raw: new Uint8Array(200).buffer })).data.blad).toBe('NEXO_INVALID_MEDIA');
+    // nagranie z iPhone'a (MOV) i z Androida (MP4) + zrzut JPEG
+    const mov = new Uint8Array(1000); mov.set([0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x71, 0x74]);
+    const mp4 = new Uint8Array(1000); mp4.set([0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73]);
+    for (const f of [jpeg, mov, mp4]) expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=${r.uploadToken}`, { raw: f.buffer })).status).toBe(200);
+    expect((await call('POST', `/api/zgloszenie/${r.id}/zdjecie?t=${r.uploadToken}`, { raw: jpeg.buffer })).data.blad).toBe('NEXO_TOO_MANY_FILES');
     const [fb] = (await call('GET', '/api/panel/problemy', { admin: 'haslo-panelu' })).data;
     expect(fb.photos).toHaveLength(3);
+    expect(fb.photos[1]).toMatch(/\.mov&/);
+    expect(fb.photos[2]).toMatch(/\.mp4&/);
     const img = await handle(new Request(`https://nexo.test${fb.photos[0]}`), env, () => undefined, now);
     expect(img.status).toBe(200);
+    expect(img.headers.get('Content-Type')).toBe('image/jpeg');
+    const vid = await handle(new Request(`https://nexo.test${fb.photos[1]}`), env, () => undefined, now);
+    expect(vid.headers.get('Content-Type')).toBe('video/quicktime');
+    // Safari pobiera nagranie fragmentami (Range)
+    const part = await handle(new Request(`https://nexo.test${fb.photos[1]}`, { headers: { Range: 'bytes=0-1' } }), env, () => undefined, now);
+    expect(part.status).toBe(206);
+    expect(part.headers.get('Content-Range')).toBe('bytes 0-1/1000');
+    expect((await part.arrayBuffer()).byteLength).toBe(2);
     expect((await handle(new Request(`https://nexo.test${fb.photos[0].replace(/s=\w+/, 's=zly')}`), env, () => undefined, now)).status).toBe(403);
     // po godzinie nie da się już dokładać zdjęć
     now = new Date(now.getTime() + 2 * 3600e3);
-    const r2 = (await call('POST', '/api/zgloszenie', { tester: tt, body: { kind: 'blad', message: 'Drugie' } })).data;
+    const r2 = (await call('POST', '/api/zgloszenie', { tester: tt, body: { kind: 'blad', message: 'Drugie zgłoszenie', files: 1 } })).data;
     now = new Date(now.getTime() + 2 * 3600e3);
     expect((await call('POST', `/api/zgloszenie/${r2.id}/zdjecie?t=${r2.uploadToken}`, { raw: jpeg.buffer })).status).toBe(404);
   });
@@ -486,7 +505,7 @@ describe('wyłączenie strony przez programistę', () => {
     expect(zapis.status).toBe(200);
     expect((await call('GET', '/api/tester/czat', { tester: zapis.data.token })).status).toBe(200);
     expect((await call('POST', '/api/tester/wejdz', { body: { name: 'Ola', password: 'tajne123' } })).status).toBe(200);
-    expect((await call('POST', '/api/zgloszenie', { tester: zapis.data.token, body: { kind: 'problem', message: 'Nie działa przycisk', platform: 'ios' } })).status).toBe(200);
+    expect((await call('POST', '/api/zgloszenie', { tester: zapis.data.token, body: { kind: 'problem', message: 'Nie działa przycisk', platform: 'ios', files: 1 } })).status).toBe(200);
     // panel działa
     expect((await call('GET', '/api/panel/statystyki', { admin: 'haslo-panelu' })).data.konta).toBe(1);
     await call('POST', '/api/panel/strona', { admin: 'haslo-panelu', body: { offline: false } });

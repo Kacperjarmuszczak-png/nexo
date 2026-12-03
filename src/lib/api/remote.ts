@@ -9,7 +9,7 @@ import { seedFromString } from '../matching';
 import { secureStorage } from '../secureStorage';
 import { reportSiteOffline } from '../siteStatus';
 import { toNexoError } from './errors';
-import type { AccessCode, AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterSignup } from './types';
+import type { AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -40,7 +40,7 @@ async function request<T>(method: string, path: string, data?: unknown, extra: R
   if (t) headers.Authorization = `Bearer ${t}`;
   let payload: BodyInit | undefined;
   if (data instanceof ArrayBuffer) {
-    headers['Content-Type'] = 'image/jpeg';
+    headers['Content-Type'] = extra['Content-Type'] ?? 'image/jpeg';
     payload = data;
   } else if (data !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -83,7 +83,9 @@ export const remoteApi: NexoApi = {
     return (await get<{ wylaczona: boolean }>('/api/status')).wylaczona;
   },
   async createAccount(access) {
-    const r = await post<{ code: string; token: string }>('/api/konto/nowe', { access });
+    // przepustka z zapisu do testów na tym urządzeniu – panel widzi, że ta osoba ma już konto
+    const tt = await secureStorage.getItem(TESTER_KEY).catch(() => null);
+    const r = await request<{ code: string; token: string }>('POST', '/api/konto/nowe', { access }, tt ? { 'X-Tester-Token': tt } : {});
     await setToken(r.token);
     return r.code;
   },
@@ -234,13 +236,21 @@ export const remoteApi: NexoApi = {
     await setToken(null);
   },
 
-  async submitFeedback(f, photoUris = []) {
+  async submitFeedback(f, media: FeedbackMedia[]) {
     const tt = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
-    const r = await request<{ id: number; uploadToken: string }>('POST', '/api/zgloszenie', f, tt ? { 'X-Tester-Token': tt } : {});
-    for (const uri of photoUris.slice(0, 3)) {
+    const files = media.slice(0, 3);
+    const r = await request<{ id: number; uploadToken: string }>('POST', '/api/zgloszenie', { ...f, files: files.length }, tt ? { 'X-Tester-Token': tt } : {});
+    for (const m of files) {
+      const path = `/api/zgloszenie/${r.id}/zdjecie?t=${encodeURIComponent(r.uploadToken)}`;
+      if (m.video) {
+        // nagranie wysyłamy tak, jak jest (MP4 / MOV / WebM, do 50 MB)
+        const blob = await (await fetch(m.uri)).blob();
+        await request('POST', path, await blob.arrayBuffer(), { 'Content-Type': blob.type || 'video/mp4' });
+        continue;
+      }
       // Ponowne kodowanie do JPEG usuwa metadane (m.in. lokalizację) i zmniejsza plik.
-      const img = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1280 } }], { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG });
-      await post(`/api/zgloszenie/${r.id}/zdjecie?t=${encodeURIComponent(r.uploadToken)}`, await (await fetch(img.uri)).arrayBuffer());
+      const img = await ImageManipulator.manipulateAsync(m.uri, [{ resize: { width: 1280 } }], { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG });
+      await post(path, await (await fetch(img.uri)).arrayBuffer());
     }
   },
 
@@ -308,20 +318,14 @@ export const remoteApi: NexoApi = {
       await admin('POST', 'strona', { offline });
       reportSiteOffline(offline);
     },
-    async createAccessCode(note, testerId) {
-      return (await admin<{ code: string }>('POST', 'kody', { note, testerId })).code;
+    async testerCode(renew) {
+      return admin<TesterCodeInfo>(renew ? 'POST' : 'GET', 'kod-testow');
     },
-    async listAccessCodes() {
-      return admin<AccessCode[]>('GET', 'kody');
+    async groupChat(after = 0) {
+      return admin<TesterChatMessage[]>('GET', `grupa?po=${after}`);
     },
-    async revokeAccessCode(id) {
-      await admin('POST', 'kody/uniewaznij', { id });
-    },
-    async testerChat(testerId, after = 0) {
-      return admin<TesterChatMessage[]>('GET', `tester-czat?id=${testerId}&po=${after}`);
-    },
-    async testerSend(testerId, text, withCode) {
-      await admin('POST', 'tester-czat', { id: testerId, body: text, withCode });
+    async groupSend(text) {
+      await admin('POST', 'grupa', { body: text });
     },
     async deleteAllAccounts(confirm) {
       return (await admin<{ deleted: number }>('POST', 'usun-wszystkie-konta', { confirm })).deleted;
