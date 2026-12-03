@@ -57,7 +57,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   w Czatach. Nie ma go w bazie: decyzje i wiadomości z nim zostają w pamięci urządzenia; „Zablokuj”/zgłoszenie ukrywa go na tym urządzeniu.
 - **„Química” zamiast „iskra” (3.12.2026):** w całej aplikacji obopólne „tak” i procent dopasowania nazywają się „Química”
   (teksty, etykiety dostępności, powiadomienie „Química! ✨”). Nazwy wewnętrzne (`/api/iskry`, `iskry` w statystykach, komentarze) bez zmian.
-- **Ikona aplikacji (3.12.2026):** neonowe „nexo” w kafelkach z serduszkiem (`assets/icon-source.png`, grafika od właściciela; serduszko przerysowane wektorowo z ostrym konturem, w całości wewnątrz kwadratu, nachodzi na kafelek „e”).
+- **Ikona aplikacji (3.12.2026):** neonowe „nexo” w kafelkach, bez serduszka (`assets/icon-source.png`, grafika od właściciela; serduszko usunięte 3.12.2026).
   Wszystkie ikony (Expo, ekran startowy, favicon, Android, PWA w `assets/web/`) generuje `python3 scripts/make-icons.py`.
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
