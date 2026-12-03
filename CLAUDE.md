@@ -78,10 +78,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   („Bez znaczenia” pomijane), bez cech z quizu (np. „Powoli”).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
-  Wyjątki (3.12.2026, decyzja właściciela): przyciski `ActionBar` (blur 22) i pasek zakładek `TabBar` – „szklany przełącznik z kroplą”
-  (wzór: nagranie właściciela): ciemny szklany tor z połyskiem u góry, wybrana zakładka pod przejrzystą kroplą wystającą 3 pt poza tor
-  (jasna obwódka, z lewej chłodna, z prawej ciepła), za kroplą w ruchu ciągnie się jej poświata (`trail`, miękka sprężyna),
-  wybrany podpis różowy `#FF6BB5`, pozostałe przygaszone. Odrzucone 3.12.2026: zorza, kopia „jak iOS 26” z filtrem załamania.
+  Wyjątki (3.12.2026, decyzja właściciela): przyciski `ActionBar` (blur 22) i pasek zakładek – neutralna szara kapsuła (blur 28 + saturate 170%),
+  aktywna zakładka biała, pogrubiona, w ciemnej pigułce; przy przeciąganiu pigułka zmienia się w przejrzystą soczewkę (powiększenie 1,32,
+  tęczowy brzeg na webie) leżącą pod zakładkami, a zakładka pod nią sama rośnie (bez osobnej kopii – na iPhonie rozjeżdżała się).
   W `useAnimatedStyle` wartości wpisywać wprost, nie przez pomocniczą funkcję – na webie animacja inaczej ich nie śledzi.
 
 ## Panel
