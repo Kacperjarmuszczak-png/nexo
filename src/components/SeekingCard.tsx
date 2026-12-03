@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from './Button';
 import { GlassCard } from './GlassCard';
 import { T } from './Text';
@@ -18,16 +18,22 @@ export function SeekingCard() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const saveRange = async () => {
-    setError(null);
-    try {
-      await api.updateAgeRange(minAge, maxAge);
-      setSaved(true);
-      await refresh();
-    } catch (e) {
-      setError(toNexoError(e).message);
-    }
-  };
+  // Przedział wieku zapisuje się sam chwilę po zmianie – opis „Twój typ” aktualizuje się od razu.
+  useEffect(() => {
+    if (!me || (minAge === me.minAge && maxAge === Math.min(me.maxAge, 35))) return undefined;
+    const t = setTimeout(async () => {
+      setError(null);
+      try {
+        await api.updateAgeRange(minAge, maxAge);
+        setSaved(true);
+        await refresh();
+      } catch (e) {
+        setError(toNexoError(e).message);
+      }
+    }, 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minAge, maxAge]);
 
   return (
     <GlassCard style={{ gap: space.md }}>
@@ -38,7 +44,7 @@ export function SeekingCard() {
         <Stepper label="Wiek od" value={minAge} min={18} max={maxAge} onChange={(v) => { setMinAge(v); setSaved(false); }} />
         <Stepper label="Wiek do" value={maxAge} min={minAge} max={35} onChange={(v) => { setMaxAge(v); setSaved(false); }} />
       </Row>
-      <Button title={saved ? 'Zapisano ✓' : 'Zapisz przedział wieku'} variant="secondary" onPress={saveRange} />
+      {saved ? <T variant="small">Zapisano automatycznie ✓</T> : null}
       <Button title="Zmień płeć lub to, kogo szukasz" variant="ghost" onPress={() => router.push('/onboarding/profile')} />
       <ErrorText>{error}</ErrorText>
     </GlassCard>

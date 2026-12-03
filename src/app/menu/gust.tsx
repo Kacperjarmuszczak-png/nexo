@@ -10,6 +10,7 @@ import { Chip, ErrorText, Footer, ScoreBar, Screen } from '../../components/ui';
 import { api, toNexoError } from '../../lib/api';
 import { LOOK_TRAITS, TASTE_CONFIDENCE_MAX, tasteCompleteness, type LookPrefs, type Looks } from '../../lib/matching';
 import { useSession } from '../../lib/session';
+import { describeSeeking } from '../../content/copy';
 import { colors, space } from '../../theme/tokens';
 
 /** Menu → Twój gust: wygląd i styl życia – kim jesteś i co Ci się podoba. Wszystko opcjonalne. */
@@ -64,29 +65,36 @@ export default function Gust() {
     });
   };
 
-  const save = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.saveLooks(looks, prefs);
-      // Pokazujemy to, co faktycznie zapisało się na serwerze – bez niespodzianek po ponownym wejściu.
-      const fresh = await refresh();
-      if (fresh) {
-        setLooks(fresh.looks ?? {});
-        setPrefs(fresh.lookPrefs ?? {});
+  // Zapis automatyczny: chwilę po każdej zmianie (bez przycisku „Zapisz”) – opis „Twój typ” i procent
+  // aktualizują się same, także w menu i na zakładce „Ty”. Zapisujemy tylko to, co faktycznie zmieniono.
+  const latest = useRef({ looks, prefs });
+  latest.current = { looks, prefs };
+  useEffect(() => {
+    if (!me || !changed) return undefined;
+    const t = setTimeout(async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        await api.saveLooks(latest.current.looks, latest.current.prefs);
+        await refresh();
+        setSaved(true);
+      } catch (e) {
+        setError(toNexoError(e).message);
+      } finally {
+        setBusy(false);
       }
-      setSaved(true);
-    } catch (e) {
-      setError(toNexoError(e).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+    }, 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [looks, prefs, changed]);
+
+  // Opis na żywo – z tego, co właśnie zaznaczono (jeszcze przed zapisem).
+  const liveText = describeSeeking(me ? { ...me, lookPrefs: prefs } : null);
 
   return (
     <Screen
       header="Twój gust"
-      footer={<><Button title={saved ? 'Zapisano ✓' : 'Zapisz'} loading={busy || !me} disabled={!me} onPress={save} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/me')} /></>}
+      footer={<><T variant="small" style={{ textAlign: 'center' }}>{!me ? 'Wczytywanie…' : busy || changed ? 'Zapisywanie…' : saved ? 'Zapisano automatycznie ✓' : 'Zmiany zapisują się same'}</T><Button title="Wróć" variant="secondary" onPress={() => backOr('/me')} /></>}
     >
       <T variant="title" accessibilityRole="header">Twój gust.</T>
       <SeekingCard />
@@ -94,8 +102,14 @@ export default function Gust() {
       {/* Gust wlicza się do „Twój typ poznany w X%” (do +45%) – pasek rośnie na bieżąco z każdą odpowiedzią. */}
       <GlassCard style={{ gap: space.sm }}>
         <ScoreBar label="Gust wypełniony" value={Math.round(tasteCompleteness(looks, prefs) * 100)} />
-        <T variant="small">Im więcej uzupełnisz, tym lepiej Nexo zna Twój typ – sam gust daje do {Math.round(TASTE_CONFIDENCE_MAX * 100)}%, resztę dokładają Twoje decyzje „Tak” / „Nie”. Teraz: Twój typ poznany w {Math.round((me?.confidence ?? 0) * 100)}%{changed ? ' (zapisz, żeby zaktualizować)' : ''}.</T>
+        <T variant="small">Im więcej uzupełnisz, tym lepiej Nexo zna Twój typ – sam gust daje do {Math.round(TASTE_CONFIDENCE_MAX * 100)}%, resztę dokładają Twoje decyzje „Tak” / „Nie”. Teraz: Twój typ poznany w {Math.round((me?.confidence ?? 0) * 100)}%.</T>
       </GlassCard>
+      {liveText ? (
+        <GlassCard style={{ gap: space.xs }}>
+          <T variant="label">Twój typ według Nexo</T>
+          <T style={{ fontSize: 15, lineHeight: 22 }}>{liveText}</T>
+        </GlassCard>
+      ) : null}
       {LOOK_TRAITS.map((t) => (
         <GlassCard key={t.id} style={{ gap: space.sm }}>
           <T variant="label">{t.label}</T>
