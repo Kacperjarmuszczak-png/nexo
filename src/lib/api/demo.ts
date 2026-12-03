@@ -51,7 +51,8 @@ const PEOPLE: DemoPerson[] = TRAINING_PROFILES.filter((p) => SAMPLE_IDS.has(p.id
   city: p.city,
   hue: p.hue,
   name: p.name,
-  // Profil przykładowy nie odwzajemnia wyboru – w demo nie powstają iskry, karta jest tylko do wyboru.
+  // Nowych iskier w demo nie ma: „Tak” dla profilu przykładowego pokazuje tylko animację „¡Es un match!”
+  // i prowadzi do stałej rozmowy z nim (decide niżej).
   approvesBack: false,
 }));
 
@@ -449,6 +450,9 @@ const rawDemoApi: NexoApi = {
     sug!.status = decision === 'approve' ? 'approved' : 'rejected';
     // Profil przykładowy wraca do propozycji – Nexo proponuje go dalej (decyzja zostaje w nauce typu).
     if (isSample(userId)) s.suggestions.delete(userId);
+    // „Tak” dla profilu przykładowego = Química z animacją „¡Es un match!” (żeby dało się ją zobaczyć w demo);
+    // rozmowa z nim już jest, więc nic nowego nie powstaje, a profil wraca do Odkrywaj.
+    if (decision === 'approve' && isSample(userId) && s.sparks.has(SAMPLE_MATCH)) return { matchId: SAMPLE_MATCH };
     const p = byId.get(userId)!;
     if (decision === 'approve' && p.approvesBack) {
       const matchId = `match-${userId}`;

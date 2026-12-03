@@ -56,7 +56,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   druga potwierdza (`found_confirmed_at`). Konta zostają, kontaktami para wymienia się w czacie. Wcześniej funkcja usuwała oba konta.
 - **Profil podglądowy (30.11.2026):** „Szymon” (t-m09, zdjęcia za zgodą w `assets/people/szymon`, lista w `src/components/faces.ts`)
   jest też na prawdziwej stronie – `src/lib/api/preview.ts` (`withPreview`) dokłada go do Odkrywaj (po decyzji wraca) i jako stałą rozmowę
-  w Czatach. Nie ma go w bazie: decyzje i wiadomości z nim zostają w pamięci urządzenia; „Zablokuj”/zgłoszenie ukrywa go na tym urządzeniu.
+  w Czatach. „Tak” dla niego (też w demo) daje Química z animacją „¡Es un match!” i prowadzi do tej rozmowy (3.12.2026). Nie ma go w bazie: decyzje i wiadomości z nim zostają w pamięci urządzenia; „Zablokuj”/zgłoszenie ukrywa go na tym urządzeniu.
 - **„Química” zamiast „iskra” (3.12.2026):** w całej aplikacji obopólne „tak” i procent dopasowania nazywają się „Química”
   (teksty, etykiety dostępności, powiadomienie „Química! ✨”). Słowo się nie odmienia – zdania układać tak, by stało w mianowniku
   („Química jeszcze przed Tobą”, „między Wami już jest Química”). Nazwy wewnętrzne (`/api/iskry`, `iskry` w statystykach, komentarze) bez zmian.

@@ -71,7 +71,7 @@ describe('pamięć wersji demo', () => {
     expect(new Set(names)).toEqual(new Set(['Szymon']));
   });
 
-  test('Szymon jest proponowany dalej po każdym wyborze, a nowe iskry nie powstają (jest tylko stała iskra z nim)', async () => {
+  test('Szymon jest proponowany dalej po każdym wyborze, „Tak” prowadzi do stałej iskry z nim (animacja), a nowe iskry nie powstają', async () => {
     const api = loadDemo();
     await api.createAccount();
     await api.submitAgeAndConsents({ birthdate: '1998-05-12', specialCategory: true, ageDeclaration: true });
@@ -81,7 +81,7 @@ describe('pamięć wersji demo', () => {
     for (const decision of ['approve', 'reject', 'approve'] as const) {
       const [card] = await api.getDiscover();
       expect(card?.name).toBe('Szymon');
-      expect((await api.decide(card.id, decision)).matchId).toBeNull();
+      expect((await api.decide(card.id, decision)).matchId).toBe(decision === 'approve' ? 'match-demo-t-m09' : null);
     }
     expect((await api.getDiscover())[0]?.name).toBe('Szymon');
     expect((await api.listSparks()).map((x) => x.name)).toEqual(['Szymon']);
