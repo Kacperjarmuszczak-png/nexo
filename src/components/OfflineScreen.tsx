@@ -1,7 +1,5 @@
-import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { colors, font, radius, space } from '../theme/tokens';
-import { GlowBackground } from './GlowBackground';
 import { NeonByeLogo } from './NeonByeLogo';
 import { T } from './Text';
 
@@ -11,23 +9,12 @@ const LAUNCH_DATES = [
   { date: '1 kwietnia 2027', label: 'oficjalna premiera Nexo' },
 ];
 
-/** Ekran wyłączonej strony („Do zobaczenia!”): animowane neonowe logo „nexo / bye!” (3.12.2026) na różowej poświacie. */
+/** Ekran wyłączonej strony („Do zobaczenia!”): animowane neonowe logo „nexo / bye!” (3.12.2026) na ciemnym, bordowo-czarnym tle. */
 export function OfflineScreen() {
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bgTop, zIndex: 1000 }]} accessibilityViewIsModal>
-      <GlowBackground />
-      {/* Różowa poświata za logo (520 px, za logo – nad środkiem ekranu) */}
-      <View style={styles.glow} pointerEvents="none">
-        <Svg width={GLOW} height={GLOW}>
-          <Defs>
-            <RadialGradient id="nexoOfflineGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={colors.accent} stopOpacity={0.35} />
-              <Stop offset="0.65" stopColor={colors.accent} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Rect width={GLOW} height={GLOW} fill="url(#nexoOfflineGlow)" />
-        </Svg>
-      </View>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', zIndex: 1000 }]} accessibilityViewIsModal>
+      {/* Ciemne tło jak w podglądzie neonu (3.12.2026): bordowa poświata za logo, dalej czerń */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, DARK_GLOW]} />
       <View style={styles.center}>
         <NeonByeLogo width={260} />
         <T accessibilityRole="header" style={styles.title}>Do zobaczenia!</T>
@@ -45,10 +32,11 @@ export function OfflineScreen() {
   );
 }
 
-const GLOW = 520;
+const DARK_GLOW = (Platform.OS === 'web'
+  ? { backgroundImage: 'radial-gradient(ellipse 70% 42% at 50% 31%, #3a0a1c 0%, #1c0510 45%, #070103 75%, #000 100%)' }
+  : { backgroundColor: '#12040A' }) as ViewStyle;
 
 const styles = StyleSheet.create({
-  glow: { position: 'absolute', left: '50%', top: '50%', width: GLOW, height: GLOW, marginLeft: -GLOW / 2, marginTop: -GLOW / 2 - 150 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
   title: { fontFamily: font.black, fontSize: 28, lineHeight: 34, marginTop: 4, textAlign: 'center' },
   dates: { marginTop: space.xl, gap: space.sm, alignSelf: 'stretch', maxWidth: 340, width: '100%', marginHorizontal: 'auto' },

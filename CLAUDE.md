@@ -38,7 +38,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`/api/testy`, `/api/tester/...`, zgłoszenia). Ekrany `/admin`, `/testy`, `/menu/feedback`, `/legal` działają (`OFFLINE_OPEN`), reszta aplikacji
   pokazuje ekran „Do zobaczenia!” (daty: testerzy 1.01.2027, premiera 1.04.2027 – `LAUNCH_DATES`) z animowanym neonowym logo
   „nexo / bye!” (3.12.2026: kafelki n e x o, kometa na orbicie, serduszka, „bye!” pisane neonem, pętla 9 s – `NeonByeLogo`, SVG + CSS na webie;
-  w aplikacji natywnej dawne `NexoByeLogo`) (`OfflineScreen`), co minutę sprawdzają, czy wrócić.
+  w aplikacji natywnej dawne `NexoByeLogo`) na ciemnym tle jak w podglądzie (bordowa poświata za logo, dalej czerń – bez `GlowBackground`) (`OfflineScreen`), co minutę sprawdzają, czy wrócić.
 - **Odkrywaj – informacje pod zdjęciem (30.11.2026):** 1. przesunięcie palcem w górę = komunikat „Odblokuj informacje o tej osobie”
   (dymek, wariant A), 2. = od dołu wjeżdża rozmyta warstwa ze zdjęciem (`BlurSheet`, płynne przejście bez ostrej krawędzi) z sekcją `CardInfo` (styl 1 „Szkło”: o mnie, dlaczego pasujecie, wspólne). Przy każdej osobie od nowa;
   w dół (na zdjęciu albo na górnym brzegu warstwy) lub „Wróć do zdjęcia” wraca. Koniec przesunięcia nie działa jak dotknięcie karty (`ignoreTap` w `SwipeCard`).
