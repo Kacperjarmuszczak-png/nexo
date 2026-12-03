@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, font, radius, space } from '../theme/tokens';
 import { GlowBackground } from './GlowBackground';
-import { NexoByeLogo } from './NexoByeLogo';
+import { NeonByeLogo } from './NeonByeLogo';
 import { T } from './Text';
 
 /** Plan startu (decyzja właściciela 29.11.2026). */
@@ -11,7 +11,7 @@ const LAUNCH_DATES = [
   { date: '1 kwietnia 2027', label: 'oficjalna premiera Nexo' },
 ];
 
-/** Ekran wyłączonej strony (projekt 4 „Do zobaczenia!”): przechylone logo na różowej poświacie. */
+/** Ekran wyłączonej strony („Do zobaczenia!”): animowane neonowe logo „nexo / bye!” (3.12.2026) na różowej poświacie. */
 export function OfflineScreen() {
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bgTop, zIndex: 1000 }]} accessibilityViewIsModal>
@@ -29,9 +29,7 @@ export function OfflineScreen() {
         </Svg>
       </View>
       <View style={styles.center}>
-        <View style={{ transform: [{ rotate: '-6deg' }] }}>
-          <NexoByeLogo size={140} />
-        </View>
+        <NeonByeLogo width={260} />
         <T accessibilityRole="header" style={styles.title}>Do zobaczenia!</T>
         <T variant="muted" style={styles.text}>{'Nexo jest wyłączone przez twórcę aplikacji do czasu startu dla testerów. To nie awaria – po prostu przygotowujemy się do premiery 💗'}</T>
         <View style={styles.dates}>
@@ -52,7 +50,7 @@ const GLOW = 520;
 const styles = StyleSheet.create({
   glow: { position: 'absolute', left: '50%', top: '50%', width: GLOW, height: GLOW, marginLeft: -GLOW / 2, marginTop: -GLOW / 2 - 150 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
-  title: { fontFamily: font.black, fontSize: 28, lineHeight: 34, marginTop: 34, textAlign: 'center' },
+  title: { fontFamily: font.black, fontSize: 28, lineHeight: 34, marginTop: 4, textAlign: 'center' },
   dates: { marginTop: space.xl, gap: space.sm, alignSelf: 'stretch', maxWidth: 340, width: '100%', marginHorizontal: 'auto' },
   date: { paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.md, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center' },
   dateDay: { fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: colors.accent },
