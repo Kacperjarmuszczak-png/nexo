@@ -80,7 +80,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
   Wyjątki (3.12.2026, decyzja właściciela): przyciski `ActionBar` (blur 22) i pasek zakładek – neutralna szara kapsuła (blur 28 + saturate 170%),
   aktywna zakładka biała, pogrubiona, w ciemnej pigułce; przy przeciąganiu pigułka zmienia się w przejrzystą soczewkę (powiększenie 1,32,
-  powiększona kopia zakładek w środku, tęczowy brzeg na webie).
+  tęczowy brzeg na webie) leżącą pod zakładkami, a zakładka pod nią sama rośnie (bez osobnej kopii – na iPhonie rozjeżdżała się).
+  W `useAnimatedStyle` wartości wpisywać wprost, nie przez pomocniczą funkcję – na webie animacja inaczej ich nie śledzi.
 
 ## Panel
 

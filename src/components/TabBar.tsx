@@ -136,14 +136,15 @@ export function TabBar() {
   // Pigułka jedzie za palcem; przy przeciąganiu rośnie (jednakowo w obu osiach, żeby powiększenie nie zniekształcało)
   // i z ciemnej robi się przejrzystą soczewką.
   // Do pierwszego ustawienia na aktywnej zakładce obie niewidoczne – bez mignięcia na „Odkrywaj” po powrocie z czatu.
-  const move = () => {
-    'worklet';
-    return [{ translateX: x.value }, { scale: 1 + drag.value * (LENS_ZOOM - 1) }];
-  };
-  const pillStyle = useAnimatedStyle(() => ({ transform: move(), opacity: placed.value ? 1 - drag.value : 0 }));
-  const lensStyle = useAnimatedStyle(() => ({ transform: move(), opacity: placed.value ? drag.value : 0 }));
-  // Powiększona kopia zakładek w soczewce – przesunięta tak, by pod soczewką była ta sama zakładka co na pasku.
-  const zoomRow = useAnimatedStyle(() => ({ transform: [{ translateX: -x.value }] }));
+  // Wartości wprost w każdym stylu (nie przez pomocniczą funkcję) – na webie animacja śledzi tylko te, które widzi.
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }, { scale: 1 + drag.value * (LENS_ZOOM - 1) }],
+    opacity: placed.value ? 1 - drag.value : 0,
+  }));
+  const lensStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }, { scale: 1 + drag.value * (LENS_ZOOM - 1) }],
+    opacity: placed.value ? drag.value : 0,
+  }));
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset(insets.bottom) }]}>
@@ -155,22 +156,11 @@ export function TabBar() {
           {tabW ? (
             <Animated.View pointerEvents="none" style={[styles.pill, { width: tabW }, pillStyle]} />
           ) : null}
+          {/* Soczewka pod zakładkami: przejrzysta kropla z tęczowym brzegiem; zakładki widać przez nią. */}
+          {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, styles.lensRim, WEB_PRISM, { width: tabW }, lensStyle]} /> : null}
           {TABS.map((t, i) => (
-            <TabItem key={t.path} tab={t} index={i} active={i === current} x={x} tabW={tabW} dot={t.path === '/sparks' && sparkDot} onPress={() => tap(i)} />
+            <TabItem key={t.path} tab={t} index={i} active={i === current} x={x} drag={drag} tabW={tabW} dot={t.path === '/sparks' && sparkDot} onPress={() => tap(i)} />
           ))}
-          {tabW ? (
-            <Animated.View pointerEvents="none" style={[styles.lens, { width: tabW }, lensStyle]}>
-              <View style={[StyleSheet.absoluteFill, styles.lensClip]}>
-                <GlassFill blur={6} saturate={140} brightness={1.15} tint="rgba(255,255,255,0.08)" />
-                <Animated.View style={[styles.zoomRow, { width: tabW * TABS.length }, zoomRow]}>
-                  {TABS.map((t) => (
-                    <View key={t.path} style={[styles.tabInner, { width: tabW }]}><TabContent tab={t} bold /></View>
-                  ))}
-                </Animated.View>
-              </View>
-              <View style={[StyleSheet.absoluteFill, styles.lensRim, WEB_PRISM]} />
-            </Animated.View>
-          ) : null}
         </View>
       </GestureDetector>
     </View>
@@ -191,19 +181,27 @@ function TabContent({ tab, bold }: { tab: (typeof TABS)[number]; bold: boolean }
 /**
  * Zakładka: biała ikona i podpis, a nad nimi pogrubiona wersja, której widoczność zależy od tego, jak blisko
  * jest pigułka – przechodzi płynnie przy przeciąganiu, bez przerenderowania paska (gest trwa dalej).
+ * Przy przeciąganiu zakładka pod soczewką sama się powiększa (efekt szkła powiększającego) – zawsze ta właściwa,
+ * bez osobnej kopii, która mogłaby się rozjechać z soczewką.
  */
-function TabItem({ tab, index, active, x, tabW, dot, onPress }: {
-  tab: (typeof TABS)[number]; index: number; active: boolean; x: SharedValue<number>; tabW: number; dot: boolean; onPress: () => void;
+function TabItem({ tab, index, active, x, drag, tabW, dot, onPress }: {
+  tab: (typeof TABS)[number]; index: number; active: boolean; x: SharedValue<number>; drag: SharedValue<number>; tabW: number; dot: boolean; onPress: () => void;
 }) {
   const lit = useAnimatedStyle(() => ({
     opacity: tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / (tabW * 0.6)) : active ? 1 : 0,
   }));
+  const zoom = useAnimatedStyle(() => {
+    const near = tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / tabW) : 0;
+    return { transform: [{ scale: 1 + drag.value * near * TAB_ZOOM }] };
+  });
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={tab.label} onPress={onPress} style={[styles.tab, WEB_TOUCH]}>
       {({ pressed }) => (
         <View style={[styles.tabPress, pressed && styles.pressed]}>
-          <View style={styles.tabInner}><TabContent tab={tab} bold={false} /></View>
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabInner, lit]}><TabContent tab={tab} bold /></Animated.View>
+          <Animated.View style={[styles.tabInner, zoom]}>
+            <View style={styles.tabInner}><TabContent tab={tab} bold={false} /></View>
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabInner, lit]}><TabContent tab={tab} bold /></Animated.View>
+          </Animated.View>
           {dot ? <View style={styles.dot} accessibilityLabel="Nowa iskra" /> : null}
         </View>
       )}
@@ -218,6 +216,8 @@ function TabItem({ tab, index, active, x, tabW, dot, onPress }: {
 const BAR_TINT = 'rgba(128,128,128,0.16)';
 /** Powiększenie soczewki przy przeciąganiu (wychodzi nad i pod pasek). */
 const LENS_ZOOM = 1.32;
+/** O ile rośnie zakładka pod soczewką (mniej niż soczewka – długie podpisy nie wchodzą na sąsiednie). */
+const TAB_ZOOM = 0.16;
 const DOT = '#FF6BB5';
 
 const web = <T,>(style: object): T => (Platform.OS === 'web' ? style : null) as unknown as T;
@@ -251,9 +251,7 @@ const styles = StyleSheet.create({
   },
   // Soczewka przy przeciąganiu: przejrzysta kropla z powiększoną kopią zakładek.
   lens: { position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 9999 },
-  lensClip: { borderRadius: 9999, overflow: 'hidden' },
-  lensRim: { borderRadius: 9999, borderWidth: Platform.OS === 'web' ? 0 : 1, borderColor: 'rgba(255,255,255,0.6)' },
-  zoomRow: { position: 'absolute', top: 0, bottom: 0, left: 0, flexDirection: 'row' },
+  lensRim: { backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: Platform.OS === 'web' ? 0 : 1, borderColor: 'rgba(255,255,255,0.6)' },
   tab: { flex: 1, minHeight: BAR_HEIGHT - PAD * 2, minWidth: MIN_TOUCH, borderRadius: 24 },
   tabPress: { flex: 1, ...web<ViewStyle>({ transitionProperty: 'transform', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' }) },
   pressed: { transform: [{ scale: 0.95 }] },
