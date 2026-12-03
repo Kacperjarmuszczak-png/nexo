@@ -3,6 +3,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import { RozhaOne_400Regular } from '@expo-google-fonts/rozha-one';
+import { Pacifico_400Regular } from '@expo-google-fonts/pacifico';
 import { Stack, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
@@ -10,6 +11,7 @@ import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GlowBackground } from '../components/GlowBackground';
+import { MatchCelebrationHost } from '../components/MatchCelebration';
 import { OfflineScreen } from '../components/OfflineScreen';
 import { api } from '../lib/api';
 import { onSiteOffline } from '../lib/siteStatus';
@@ -83,7 +85,7 @@ export default function RootLayout() {
     rememberScreen(pathname);
   }, [pathname]);
   const [fontsLoaded] = useFonts({
-    PlusJakartaSans_200ExtraLight, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, Nunito_800ExtraBold, RozhaOne_400Regular,
+    PlusJakartaSans_200ExtraLight, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, Nunito_800ExtraBold, RozhaOne_400Regular, Pacifico_400Regular,
   });
   if (!fontsLoaded) {
     return (
@@ -98,6 +100,7 @@ export default function RootLayout() {
         <SessionProvider>
           <StatusBar style="light" />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgTop }, animation: 'fade' }} />
+          <MatchCelebrationHost />
           {!openWhileOffline(pathname) && offline ? <OfflineScreen /> : null}
           {!openWhileOffline(pathname) && offline === null ? (
             <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bgTop, zIndex: 1000 }]}>

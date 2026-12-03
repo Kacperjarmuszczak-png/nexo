@@ -18,6 +18,7 @@ import { usePalette } from '../theme/palette';
 import { describeSeeking, messagesLabel } from '../content/copy';
 import { BodyPortal } from './portal';
 import { goTo } from '../lib/nav';
+import { registerIsland } from '../lib/celebrate';
 import { Chip } from './ui-chip';
 
 export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Czaty' | 'Czat' | 'Ty' | 'Ustawienia';
@@ -62,6 +63,11 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
   // Po rejestracji obok pigułki stoi osobna okrągła bańka z pierścieniem „ile Nexo zna Twój typ”.
   const pillW = enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW;
   const pct = Math.round((me?.confidence ?? 0) * 100);
+  // Animacja „¡Es un match!” startuje z miejsca tej pigułki.
+  useEffect(() => registerIsland((cb) => {
+    if (!ref.current) cb(null);
+    else ref.current.measureInWindow((x: number, y: number, w: number, h: number) => cb(w > 0 ? { x, y, w, h } : null));
+  }), []);
   const openMenu = () => {
     ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setRect({ x, y, w, h, titleW: titleW.current }));
   };

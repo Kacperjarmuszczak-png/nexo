@@ -16,8 +16,8 @@ import { T } from '../../components/Text';
 import { ErrorText, Screen, headerSpace } from '../../components/ui';
 import { api, peekDiscover, toNexoError, type Card } from '../../lib/api';
 import { useSession } from '../../lib/session';
-import { goTo } from '../../lib/nav';
-import { colors, font, radius, space } from '../../theme/tokens';
+import { celebrateMatch } from '../../lib/celebrate';
+import { colors, font, space } from '../../theme/tokens';
 
 /**
  * 5. Odkrywaj – karta osoby z procentem Química. Decyzja przyciskami „Pomiń” / „Química”.
@@ -32,7 +32,6 @@ export default function Discover() {
   const [cards, setCards] = useState<Card[] | null>(() => peekDiscover());
   const [seen, setSeen] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [round, setRound] = useState(0);
   const insets = useSafeAreaInsets();
@@ -61,12 +60,6 @@ export default function Discover() {
     void load();
   }, [load]);
 
-  // Komunikat o Química znika sam po chwili.
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(t);
-  }, [toast]);
 
   const card = cards?.[seen];
   const next = cards?.[seen + 1];
@@ -161,7 +154,7 @@ export default function Discover() {
       const { matchId } = await api.decide(card.id, dir === 'right' ? 'approve' : 'reject');
       if (matchId) {
         setLastCard(null);
-        setToast(`Química! ${card.name} też Cię wybiera. Zajrzyj do rozmów.`);
+        celebrateMatch({ matchId, name: card.name, photoUrl: card.photoUrl, hue: card.hue, seed: card.id });
       }
       void refresh();
     } catch (e) {
@@ -269,11 +262,6 @@ export default function Discover() {
       ) : null}
 
       <View pointerEvents="box-none" style={{ position: 'absolute', left: space.lg, right: space.lg, top: headerSpace(insets.top) - space.sm, gap: space.sm }}>
-        {toast ? (
-          <View accessibilityLiveRegion="polite" style={{ backgroundColor: colors.accent, padding: space.md, borderRadius: radius.md }}>
-            <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }} onPress={() => goTo('/sparks', '/discover')}>{toast}</T>
-          </View>
-        ) : null}
         <ErrorText>{error}</ErrorText>
       </View>
     </Screen>

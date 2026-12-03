@@ -8,6 +8,7 @@ import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { ErrorText, Row, Screen } from '../../components/ui';
 import { api, peekPending, toNexoError, type Card } from '../../lib/api';
+import { celebrateMatch } from '../../lib/celebrate';
 import { colors, font, radius, space } from '../../theme/tokens';
 
 /** 6. Oczekujące – propozycje, które Nexo znajduje na bieżąco w tle. */
@@ -27,7 +28,8 @@ export default function Pending() {
     setCards((all) => all?.filter((x) => x.id !== c.id) ?? null);
     try {
       const { matchId } = await api.decide(c.id, decision);
-      setInfo(matchId ? `Química! ${c.name} też Cię wybiera. Zajrzyj do rozmów.` : decision === 'approve' ? `Zatwierdzone. Química pojawi się, gdy ${c.name} też zatwierdzi.` : null);
+      if (matchId) celebrateMatch({ matchId, name: c.name, photoUrl: c.photoUrl, hue: c.hue, seed: c.id });
+      setInfo(matchId ? null : decision === 'approve' ? `Zatwierdzone. Química pojawi się, gdy ${c.name} też zatwierdzi.` : null);
     } catch (e) {
       setError(toNexoError(e).message);
     }

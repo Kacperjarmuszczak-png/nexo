@@ -60,6 +60,12 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **„Química” zamiast „iskra” (3.12.2026):** w całej aplikacji obopólne „tak” i procent dopasowania nazywają się „Química”
   (teksty, etykiety dostępności, powiadomienie „Química! ✨”). Słowo się nie odmienia – zdania układać tak, by stało w mianowniku
   („Química jeszcze przed Tobą”, „między Wami już jest Química”). Nazwy wewnętrzne (`/api/iskry`, `iskry` w statystykach, komentarze) bez zmian.
+- **„¡Es un match!” (3.12.2026, wariant O „Kropla z wyspy”):** po obopólnym „tak” w Odkrywaj i Oczekujących (`celebrateMatch` w `src/lib/celebrate.ts`)
+  nad całą aplikacją (`MatchCelebrationHost` w `_layout.tsx`): ekran pod spodem się rozmywa (web: CSS `backdrop-filter` z transition – nie pod
+  rodzicem z animowaną przezroczystością, bo Chrome wtedy nie rozmywa), wyspa u góry rozbłyska na różowo i pokazuje „¡Es un match!”
+  (pozycję podaje `HeaderPill` przez `registerIsland`), spada z niej kropla, rozpryskuje się falą i rozdziela na dwa zdjęcia z bijącym sercem,
+  napis „¡Es un match!” (czcionka Pacifico), potem „Napisz pierwszą wiadomość” (`openChat`) / „Odkrywaj dalej”.
+  Animacje RN `Animated`; przy „Ogranicz ruch” bez animacji. Zastępuje dawny komunikat „Química! … też Cię wybiera”.
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
   na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.
