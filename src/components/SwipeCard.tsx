@@ -7,6 +7,7 @@ import { realPhotosFor } from './faces';
 import { Segments } from './Segments';
 import { Portrait } from './Portrait';
 import { T } from './Text';
+import { t } from '../i18n';
 
 export type SwipeDirection = 'left' | 'right';
 
@@ -49,7 +50,7 @@ const STROKE = 4;
  * Karta z dużym zdjęciem. Lewy dolny róg – czerwone obramowanie („nie mój typ”),
  * prawy dolny – zielone („mój typ”). Decyzja przyciskami (bez przeciągania palcem – karta stoi w miejscu).
  */
-export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel = 'Nie mój typ', rightLabel = 'Mój typ', onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0, segmentsTop = space.lg, infoHidden, ignoreTap }: Props) {
+export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel, rightLabel, onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0, segmentsTop = space.lg, infoHidden, ignoreTap }: Props) {
   // Galeria: dotknięcie lewej / prawej części karty przełącza zdjęcia, środek – jak dotąd (np. Podobieństwo).
   const gallery = photoUrl ? null : realPhotosFor(seed);
   const count = gallery?.length ?? 1;
@@ -86,7 +87,7 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
         onLayout={(e) => setCardW(e.nativeEvent.layout.width)}
         disabled={!onPress && count < 2}
         accessibilityRole={onPress || count > 1 ? 'button' : undefined}
-        accessibilityHint={count > 1 ? `Zdjęcie ${photo + 1} z ${count}. Dotknij prawej strony – następne, lewej – poprzednie.` : undefined}
+        accessibilityHint={count > 1 ? t('Zdjęcie {n} z {count}. Dotknij prawej strony – następne, lewej – poprzednie.', { n: photo + 1, count }) : undefined}
         accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}${pressLabel ? `. ${pressLabel}` : ''}`}
       >
         <Portrait uri={photoUrl} hue={hue} seed={seed} style={StyleSheet.absoluteFill} large photoIndex={photo} />
@@ -97,7 +98,7 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
         <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }, infoHidden && { opacity: 0 }]} pointerEvents="none">
           {gallery ? (
             <View style={styles.aiLabel}>
-              <T style={styles.aiLabelText}>Profil przykładowy</T>
+              <T style={styles.aiLabelText}>{t('Profil przykładowy')}</T>
             </View>
           ) : null}
           {eyebrow ? <T style={styles.eyebrow} numberOfLines={1}>{eyebrow}</T> : null}

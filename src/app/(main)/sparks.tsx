@@ -10,11 +10,12 @@ import { ErrorText, Row, Screen } from '../../components/ui';
 import { messagesLabel } from '../../content/copy';
 import { api, peekMessages, peekSparks, toNexoError, type Spark } from '../../lib/api';
 import { colors, font, radius, space } from '../../theme/tokens';
+import { t } from '../../i18n';
 
 function stateLabel(s: Spark, count?: number): string {
-  if (s.status !== 'active') return 'Rozmowa zamknięta';
-  if (count === undefined) return 'Rozmowa';
-  return count === 0 ? 'Napisz pierwszą wiadomość' : messagesLabel(count);
+  if (s.status !== 'active') return t('Rozmowa zamknięta');
+  if (count === undefined) return t('Rozmowa');
+  return count === 0 ? t('Napisz pierwszą wiadomość') : messagesLabel(count);
 }
 
 /** Czaty – pary po obopólnym zatwierdzeniu (Química) i rozmowy. */
@@ -39,10 +40,10 @@ export default function Sparks() {
 
   return (
     <Screen header="Czaty" tabBar>
-      <Eyebrow>Obopólnie zatwierdzone</Eyebrow>
+      <Eyebrow>{t('Obopólnie zatwierdzone')}</Eyebrow>
       <ErrorText>{error}</ErrorText>
       {sparks && sparks.length === 0 ? (
-        <GlassCard><T variant="muted">Química jeszcze przed Tobą. Zatwierdzaj osoby w Odkrywaj i Oczekujących – rozmowa zacznie się, gdy obie strony się zgodzą.</T></GlassCard>
+        <GlassCard><T variant="muted">{t('Química jeszcze przed Tobą. Zatwierdzaj osoby w Odkrywaj i Oczekujących – rozmowa zacznie się, gdy obie strony się zgodzą.')}</T></GlassCard>
       ) : null}
       {(sparks ?? []).map((s) => (
         <Pressable

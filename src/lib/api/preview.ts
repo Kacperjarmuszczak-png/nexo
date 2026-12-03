@@ -15,6 +15,7 @@ import {
   type PreferenceModel,
 } from '../matching';
 import type { Card, FoundApp, Me, Message, NexoApi, Spark } from './types';
+import { t } from '../../i18n';
 
 export const PREVIEW_ID = 'demo-t-m09';
 export const PREVIEW_MATCH = 'match-demo-t-m09';
@@ -164,7 +165,7 @@ export function withPreview(base: NexoApi): NexoApi {
       const meId = (await me())?.id ?? 'ja';
       emit({ id: `p${Date.now()}`, matchId, senderId: meId, body, createdAt: new Date().toISOString() });
       const n = state.messages.length;
-      setTimeout(() => emit({ id: `p${Date.now()}r`, matchId, senderId: PREVIEW_SENDER, body: REPLIES[n % REPLIES.length], createdAt: new Date().toISOString() }), 1200);
+      setTimeout(() => emit({ id: `p${Date.now()}r`, matchId, senderId: PREVIEW_SENDER, body: t(REPLIES[n % REPLIES.length]), createdAt: new Date().toISOString() }), 1200);
     },
     subscribeMessages(matchId, cb) {
       if (!isPreviewMatch(matchId)) return base.subscribeMessages(matchId, cb);

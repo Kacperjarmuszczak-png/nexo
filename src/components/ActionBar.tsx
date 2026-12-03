@@ -1,6 +1,7 @@
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { GlassFill } from './GlassCard';
 import { Icon } from './Icon';
+import { t } from '../i18n';
 
 interface Props {
   onNo: () => void;
@@ -26,18 +27,18 @@ export const ACTION_BAR_HEIGHT = BUTTON + 8;
  * grube białe ✕, różowe serce. Pośrodku mniejszy „Cofnij” (ikona szara, gdy nie ma czego cofnąć). Bez podpisów –
  * nazwy są w etykietach dostępności.
  */
-export function ActionBar({ onNo, onYes, onUndo, canUndo = false, noLabel = 'Nie', yesLabel = 'Tak' }: Props) {
+export function ActionBar({ onNo, onYes, onUndo, canUndo = false, noLabel, yesLabel }: Props) {
   return (
     <View style={styles.row}>
-      <GlassButton a11y={`${noLabel} – pomiń tę osobę`} onPress={onNo}>
+      <GlassButton a11y={t('{label} – pomiń tę osobę', { label: noLabel ?? t('Nie') })} onPress={onNo}>
         <Icon name="x" size={30} color="#FFFFFF" strokeWidth={4} />
       </GlassButton>
       {onUndo ? (
-        <GlassButton a11y="Cofnij ostatnią decyzję" onPress={onUndo} size={SMALL} disabled={!canUndo}>
+        <GlassButton a11y={t('Cofnij ostatnią decyzję')} onPress={onUndo} size={SMALL} disabled={!canUndo}>
           <Icon name="undo" size={22} color={canUndo ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.32)'} strokeWidth={2.8} />
         </GlassButton>
       ) : null}
-      <GlassButton a11y={`${yesLabel} – jest Química`} onPress={onYes}>
+      <GlassButton a11y={t('{label} – jest Química', { label: yesLabel ?? t('Tak') })} onPress={onYes}>
         <Icon name="heart" size={32} color={YES_PINK} strokeWidth={1.2} filled />
       </GlassButton>
     </View>

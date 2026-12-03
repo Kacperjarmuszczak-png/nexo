@@ -9,6 +9,7 @@ import { Checkbox, Screen } from '../../components/ui';
 import { routeFor } from '../../lib/routing';
 import { useSession } from '../../lib/session';
 import { colors, font, space } from '../../theme/tokens';
+import { t } from '../../i18n';
 
 /** Kod konta – pokazywany raz, po założeniu konta lub wygenerowaniu nowego kodu w ustawieniach. */
 export default function AccountCode() {
@@ -24,7 +25,7 @@ export default function AccountCode() {
       setCopied(true);
       return;
     }
-    await Share.share({ message: `Mój kod konta Nexo: ${code}` }).catch(() => undefined);
+    await Share.share({ message: t('Mój kod konta Nexo: {code}', { code }) }).catch(() => undefined);
   };
 
   const next = async () => {
@@ -33,18 +34,18 @@ export default function AccountCode() {
   };
 
   return (
-    <Screen header="Kod konta" menu={false} footer={<Button title="Dalej" disabled={!saved} onPress={next} />}>
-      <Eyebrow>Zapisz go teraz</Eyebrow>
-      <T variant="title" accessibilityRole="header">Twój kod konta.</T>
+    <Screen header={t('Kod konta')} menu={false} footer={<Button title={t('Dalej')} disabled={!saved} onPress={next} />}>
+      <Eyebrow>{t('Zapisz go teraz')}</Eyebrow>
+      <T variant="title" accessibilityRole="header">{t('Twój kod konta.')}</T>
       <GlassCard style={{ alignItems: 'center', gap: space.md, paddingVertical: space.xl }}>
-        <T selectable accessibilityLabel={`Kod konta: ${code.split('').join(' ')}`} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.bold, fontSize: 21, letterSpacing: 1, color: colors.accent, textAlign: 'center' }}>{code}</T>
-        <Button title={copied ? 'Skopiowano' : Platform.OS === 'web' ? 'Kopiuj' : 'Zapisz / udostępnij sobie'} variant="secondary" onPress={copy} />
+        <T selectable accessibilityLabel={t('Kod konta: {code}', { code: code.split('').join(' ') })} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.bold, fontSize: 21, letterSpacing: 1, color: colors.accent, textAlign: 'center' }}>{code}</T>
+        <Button title={copied ? t('Skopiowano') : Platform.OS === 'web' ? t('Kopiuj') : t('Zapisz / udostępnij sobie')} variant="secondary" onPress={copy} />
       </GlassCard>
       <View style={{ gap: space.sm }}>
-        <T variant="muted">Tym kodem zalogujesz się na innym urządzeniu lub po wylogowaniu. Pokazujemy go tylko teraz – nie mamy maila, na który moglibyśmy go wysłać.</T>
-        <T variant="muted">Nikomu go nie podawaj. Gdy ktoś go pozna, w Ustawieniach wygenerujesz nowy.</T>
+        <T variant="muted">{t('Tym kodem zalogujesz się na innym urządzeniu lub po wylogowaniu. Pokazujemy go tylko teraz – nie mamy maila, na który moglibyśmy go wysłać.')}</T>
+        <T variant="muted">{t('Nikomu go nie podawaj. Gdy ktoś go pozna, w Ustawieniach wygenerujesz nowy.')}</T>
       </View>
-      <Checkbox label="Zapisałem/am kod" checked={saved} onChange={setSaved}><T>Zapisałem/am kod w bezpiecznym miejscu.</T></Checkbox>
+      <Checkbox label={t('Zapisałem/am kod')} checked={saved} onChange={setSaved}><T>{t('Zapisałem/am kod w bezpiecznym miejscu.')}</T></Checkbox>
     </Screen>
   );
 }

@@ -11,6 +11,7 @@ import { screenToRestore } from '../lib/lastScreen';
 import { useSession } from '../lib/session';
 import { openOwnApp } from '../lib/webManifest';
 import { colors, font, space } from '../theme/tokens';
+import { t } from '../i18n';
 
 /** 1. Start: RANDKI, monogram 2×2, „Ktoś, kto ma podobnie.” */
 export default function Start() {
@@ -36,10 +37,10 @@ export default function Start() {
       style={{ flexGrow: 1, justifyContent: 'center' }}
       footer={
         <>
-          <Button title="Zaczynamy" onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'signup' } })} />
-          <Button title="Mam już konto" variant="secondary" onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'login' } })} />
-          <Button title="Zapisz się do testów" variant="ghost" onPress={() => openOwnApp('/testy', router.push)} />
-          {DEMO_MODE ? <T variant="small" style={{ textAlign: 'center', color: colors.accent2 }}>Wersja demo · dane tylko na tym urządzeniu</T> : null}
+          <Button title={t('Zaczynamy')} onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'signup' } })} />
+          <Button title={t('Mam już konto')} variant="secondary" onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'login' } })} />
+          <Button title={t('Zapisz się do testów')} variant="ghost" onPress={() => openOwnApp('/testy', router.push)} />
+          {DEMO_MODE ? <T variant="small" style={{ textAlign: 'center', color: colors.accent2 }}>{t('Wersja demo · dane tylko na tym urządzeniu')}</T> : null}
           <Footer />
         </>
       }
@@ -51,14 +52,14 @@ export default function Start() {
           maxFontSizeMultiplier={1}
           style={{ fontFamily: font.black, fontSize: randki, lineHeight: Math.round(randki * 1.2), letterSpacing: randki * 0.14, color: colors.text, textAlign: 'center', maxWidth: content }}
         >
-          RANDKI
+          {t('RANDKI')}
         </T>
         <Logo size={Math.min(132, Math.floor(content * 0.4))} />
         <T maxFontSizeMultiplier={1.2} style={{ fontFamily: font.bold, fontSize: headline, lineHeight: headline * 1.2, color: colors.text, textAlign: 'center', maxWidth: content }}>
-          Ktoś, kto ma podobnie.
+          {t('Ktoś, kto ma podobnie.')}
         </T>
         <T variant="muted" maxFontSizeMultiplier={1.3} style={{ textAlign: 'center', maxWidth: Math.min(320, content) }}>
-          Podobne wartości, poczucie humoru i tempo poznawania się. Za darmo, bez ocen, bez płatnych funkcji.
+          {t('Podobne wartości, poczucie humoru i tempo poznawania się. Za darmo, bez ocen, bez płatnych funkcji.')}
         </T>
       </View>
     </Screen>

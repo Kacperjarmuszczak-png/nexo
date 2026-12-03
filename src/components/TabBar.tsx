@@ -10,6 +10,7 @@ import { refreshUnread, unreadLabel, useUnread } from '../lib/unread';
 import { GlassCard } from './GlassCard';
 import { Icon, type IconName } from './Icon';
 import { T } from './Text';
+import { t } from '../i18n';
 
 export const TABS: { href: Href; path: string; label: string; icon: IconName }[] = [
   { href: '/discover', path: '/discover', label: 'Odkrywaj', icon: 'card' },
@@ -39,7 +40,7 @@ const PAD = 5;
 const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 
 function activeIndex(pathname: string): number {
-  const i = TABS.findIndex((t) => pathname === t.path);
+  const i = TABS.findIndex((tab) => pathname === tab.path);
   return i < 0 ? 0 : i;
 }
 
@@ -137,8 +138,8 @@ export function TabBar() {
         <View style={styles.bar} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
           <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.glass]} />
           {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, { width: tabW }, lensStyle]} /> : null}
-          {TABS.map((t, i) => (
-            <TabItem key={t.path} tab={t} index={i} active={i === current} x={x} tabW={tabW} badge={t.path === '/sparks' ? unread : 0} onPress={() => tap(i)} />
+          {TABS.map((tab, i) => (
+            <TabItem key={tab.path} tab={tab} index={i} active={i === current} x={x} tabW={tabW} badge={tab.path === '/sparks' ? unread : 0} onPress={() => tap(i)} />
           ))}
         </View>
       </GestureDetector>
@@ -159,11 +160,11 @@ function TabItem({ tab, index, active, x, tabW, badge, onPress }: {
   const content = (color: string, bold: boolean) => (
     <>
       <Icon name={tab.icon} size={22} color={color} strokeWidth={bold ? 2.2 : 1.8} />
-      <T style={[styles.label, bold && styles.labelActive]} numberOfLines={1}>{tab.label}</T>
+      <T style={[styles.label, bold && styles.labelActive]} numberOfLines={1}>{t(tab.label)}</T>
     </>
   );
   return (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={badge ? `${tab.label}, nieprzeczytane: ${badge}` : tab.label} onPress={onPress} style={styles.tab}>
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={badge ? t('{tab}, nieprzeczytane: {n}', { tab: t(tab.label), n: badge }) : t(tab.label)} onPress={onPress} style={styles.tab}>
       <View style={styles.tabInner}>{content(colors.text, false)}</View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabInner, lit]}>{content(colors.accent, true)}</Animated.View>
       {badge ? (

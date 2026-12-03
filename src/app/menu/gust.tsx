@@ -12,6 +12,7 @@ import { LOOK_TRAITS, TASTE_CONFIDENCE_MAX, tasteCompleteness, type LookPrefs, t
 import { useSession } from '../../lib/session';
 import { describeSeeking } from '../../content/copy';
 import { colors, space } from '../../theme/tokens';
+import { t } from '../../i18n';
 
 /** Menu → Twój gust: wygląd i styl życia – kim jesteś i co Ci się podoba. Wszystko opcjonalne. */
 export default function Gust() {
@@ -71,7 +72,7 @@ export default function Gust() {
   latest.current = { looks, prefs };
   useEffect(() => {
     if (!me || !changed) return undefined;
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       setBusy(true);
       setError(null);
       try {
@@ -84,7 +85,7 @@ export default function Gust() {
         setBusy(false);
       }
     }, 600);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [looks, prefs, changed]);
 
@@ -94,36 +95,36 @@ export default function Gust() {
   return (
     <Screen
       header="Twój gust"
-      footer={<><T variant="small" style={{ textAlign: 'center' }}>{!me ? 'Wczytywanie…' : busy || changed ? 'Zapisywanie…' : saved ? 'Zapisano automatycznie ✓' : 'Zmiany zapisują się same'}</T><Button title="Wróć" variant="secondary" onPress={() => backOr('/me')} /></>}
+      footer={<><T variant="small" style={{ textAlign: 'center' }}>{!me ? t('Wczytywanie…') : busy || changed ? t('Zapisywanie…') : saved ? t('Zapisano automatycznie ✓') : t('Zmiany zapisują się same')}</T><Button title={t('Wróć')} variant="secondary" onPress={() => backOr('/me')} /></>}
     >
-      <T variant="title" accessibilityRole="header">Twój gust.</T>
+      <T variant="title" accessibilityRole="header">{t('Twój gust.')}</T>
       <SeekingCard />
-      <T variant="muted">Wygląd i styl życia: kim jesteś i co Ci się podoba. Wszystko opcjonalne – pomiń, co chcesz. To nie filtr: osoby pasujące do Twojego gustu dostają wyższy wynik, a na karcie zobaczysz, w czym pasują.</T>
+      <T variant="muted">{t('Wygląd i styl życia: kim jesteś i co Ci się podoba. Wszystko opcjonalne – pomiń, co chcesz. To nie filtr: osoby pasujące do Twojego gustu dostają wyższy wynik, a na karcie zobaczysz, w czym pasują.')}</T>
       {/* Gust wlicza się do „Twój typ poznany w X%” (do +45%) – pasek rośnie na bieżąco z każdą odpowiedzią. */}
       <GlassCard style={{ gap: space.sm }}>
-        <ScoreBar label="Gust wypełniony" value={Math.round(tasteCompleteness(looks, prefs) * 100)} />
-        <T variant="small">Im więcej uzupełnisz, tym lepiej Nexo zna Twój typ – sam gust daje do {Math.round(TASTE_CONFIDENCE_MAX * 100)}%, resztę dokładają Twoje decyzje „Tak” / „Nie”. Teraz: Twój typ poznany w {Math.round((me?.confidence ?? 0) * 100)}%.</T>
+        <ScoreBar label={t('Gust wypełniony')} value={Math.round(tasteCompleteness(looks, prefs) * 100)} />
+        <T variant="small">{t('Im więcej uzupełnisz, tym lepiej Nexo zna Twój typ – sam gust daje do {max}%, resztę dokładają Twoje decyzje „Tak” / „Nie”. Teraz: Twój typ poznany w {pct}%.', { max: Math.round(TASTE_CONFIDENCE_MAX * 100), pct: Math.round((me?.confidence ?? 0) * 100) })}</T>
       </GlassCard>
       {liveText ? (
         <GlassCard style={{ gap: space.xs }}>
-          <T variant="label">Twój typ według Nexo</T>
+          <T variant="label">{t('Twój typ według Nexo')}</T>
           <T style={{ fontSize: 15, lineHeight: 22 }}>{liveText}</T>
         </GlassCard>
       ) : null}
-      {LOOK_TRAITS.map((t) => (
-        <GlassCard key={t.id} style={{ gap: space.sm }}>
-          <T variant="label">{t.label}</T>
-          <T variant="small">{t.own}</T>
+      {LOOK_TRAITS.map((trait) => (
+        <GlassCard key={trait.id} style={{ gap: space.sm }}>
+          <T variant="label">{t(trait.label)}</T>
+          <T variant="small">{t(trait.own)}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            {t.options.map((o) => <Chip key={o.id} small label={o.label} selected={looks[t.id] === o.id} onPress={() => toggleOwn(t.id, o.id)} />)}
+            {trait.options.map((o) => <Chip key={o.id} small label={t(o.label)} selected={looks[trait.id] === o.id} onPress={() => toggleOwn(trait.id, o.id)} />)}
           </View>
-          <T variant="small" style={{ marginTop: space.xs }}>{t.likes}</T>
+          <T variant="small" style={{ marginTop: space.xs }}>{t(trait.likes)}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            {t.options.map((o) => <Chip key={o.id} small label={o.label} selected={!!prefs[t.id]?.includes(o.id)} onPress={() => toggleLike(t.id, o.id)} />)}
+            {trait.options.map((o) => <Chip key={o.id} small label={t(o.label)} selected={!!prefs[trait.id]?.includes(o.id)} onPress={() => toggleLike(trait.id, o.id)} />)}
           </View>
           {/* „Bez znaczenia” to też odpowiedź: zaznacza wszystko, zapisuje się i liczy do wypełnienia gustu. */}
           <View style={{ flexDirection: 'row' }}>
-            <Chip small label="Bez znaczenia" selected={(prefs[t.id]?.length ?? 0) >= t.options.length} onPress={() => anyLike(t.id, t.options.map((o) => o.id))} />
+            <Chip small label={t('Bez znaczenia')} selected={(prefs[trait.id]?.length ?? 0) >= trait.options.length} onPress={() => anyLike(trait.id, trait.options.map((o) => o.id))} />
           </View>
         </GlassCard>
       ))}

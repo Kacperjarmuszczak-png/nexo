@@ -28,6 +28,7 @@ import { NexoError } from './types';
 import { normalizeTesterNick } from '../../../shared/testerNick.ts';
 import type { Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
 import { toNexoError } from './errors';
+import { t } from '../../i18n';
 
 const DEMO_TERMS = ['kurw', 'chuj', 'jeban', 'pierdol', 'spierdalaj', 'cwel', 'zabije cie', 'zgwalc', 'zdechnij'];
 
@@ -489,7 +490,7 @@ const rawDemoApi: NexoApi = {
     moderate(body);
     emit(matchId, { id: `${Date.now()}`, matchId, senderId: s.me.id, body, createdAt: now() });
     const n = (s.messages.get(matchId) ?? []).length;
-    setTimeout(() => emit(matchId, { id: `${Date.now()}r`, matchId, senderId: sp.otherId, body: REPLIES[n % REPLIES.length], createdAt: now() }), 1200);
+    setTimeout(() => emit(matchId, { id: `${Date.now()}r`, matchId, senderId: sp.otherId, body: t(REPLIES[n % REPLIES.length]), createdAt: now() }), 1200);
   },
   subscribeMessages(matchId, cb) {
     const set = s.listeners.get(matchId) ?? new Set();

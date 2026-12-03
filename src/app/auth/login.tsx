@@ -8,6 +8,7 @@ import { api, toNexoError } from '../../lib/api';
 import { routeFor } from '../../lib/routing';
 import { useSession } from '../../lib/session';
 import { openOwnApp } from '../../lib/webManifest';
+import { t } from '../../i18n';
 
 /** Nowe konto (osobisty kod zamiast maila i hasła) albo logowanie tym kodem. */
 export default function Login() {
@@ -52,25 +53,25 @@ export default function Login() {
     const closed = open === false;
     return (
       <Screen
-        header="Nowe konto"
-        footer={<><Button title="Załóż konto" onPress={create} loading={busy || open === null} disabled={closed && !accessValid} /><Button title="Mam już konto" variant="ghost" onPress={() => router.replace({ pathname: '/auth/login', params: { mode: 'login' } })} /></>}
+        header={t('Nowe konto')}
+        footer={<><Button title={t('Załóż konto')} onPress={create} loading={busy || open === null} disabled={closed && !accessValid} /><Button title={t('Mam już konto')} variant="ghost" onPress={() => router.replace({ pathname: '/auth/login', params: { mode: 'login' } })} /></>}
       >
-        <Eyebrow>{closed ? 'Zamknięte testy' : 'Bez maila i hasła'}</Eyebrow>
-        <T variant="title" accessibilityRole="header">Zaczynamy.</T>
+        <Eyebrow>{closed ? t('Zamknięte testy') : t('Bez maila i hasła')}</Eyebrow>
+        <T variant="title" accessibilityRole="header">{t('Zaczynamy.')}</T>
         {closed ? (
           <>
-            <T variant="muted">Nexo jest teraz w zamkniętych testach. Konto założysz z kodem dostępu.</T>
+            <T variant="muted">{t('Nexo jest teraz w zamkniętych testach. Konto założysz z kodem dostępu.')}</T>
             <Field
-              label="Kod dostępu" value={access} onChangeText={setAccess} autoCapitalize="characters" autoCorrect={false}
+              label={t('Kod dostępu')} value={access} onChangeText={setAccess} autoCapitalize="characters" autoCorrect={false}
               placeholder="DOST-XXXX-XXXX" maxLength={20} onSubmitEditing={() => accessValid && create()}
             />
-            <Button title="Nie masz kodu? Zapisz się do testów" variant="secondary" onPress={() => openOwnApp('/testy', router.push)} />
+            <Button title={t('Nie masz kodu? Zapisz się do testów')} variant="secondary" onPress={() => openOwnApp('/testy', router.push)} />
           </>
         ) : null}
         {open === null ? null : (
           <>
-            <T variant="muted">Konto nie wymaga e-maila ani numeru telefonu. Dostaniesz osobisty kod konta – nim zalogujesz się na innym urządzeniu.</T>
-            <T variant="muted">Kod pokażemy tylko raz. Zapisz go w bezpiecznym miejscu (np. w menedżerze haseł). Bez niego nie odzyskamy konta.</T>
+            <T variant="muted">{t('Konto nie wymaga e-maila ani numeru telefonu. Dostaniesz osobisty kod konta – nim zalogujesz się na innym urządzeniu.')}</T>
+            <T variant="muted">{t('Kod pokażemy tylko raz. Zapisz go w bezpiecznym miejscu (np. w menedżerze haseł). Bez niego nie odzyskamy konta.')}</T>
           </>
         )}
         <ErrorText>{error}</ErrorText>
@@ -80,18 +81,18 @@ export default function Login() {
 
   return (
     <Screen
-      header="Logowanie"
-      footer={<><Button title="Zaloguj" onPress={signIn} loading={busy} disabled={!valid} /><Button title="Wróć" variant="ghost" onPress={() => router.back()} /></>}
+      header={t('Logowanie')}
+      footer={<><Button title={t('Zaloguj')} onPress={signIn} loading={busy} disabled={!valid} /><Button title={t('Wróć')} variant="ghost" onPress={() => router.back()} /></>}
     >
-      <Eyebrow>Kod konta</Eyebrow>
-      <T variant="title" accessibilityRole="header">Witaj ponownie.</T>
-      <T variant="muted">Wpisz osobisty kod, który dostałeś/aś przy zakładaniu konta.</T>
+      <Eyebrow>{t('Kod konta')}</Eyebrow>
+      <T variant="title" accessibilityRole="header">{t('Witaj ponownie.')}</T>
+      <T variant="muted">{t('Wpisz osobisty kod, który dostałeś/aś przy zakładaniu konta.')}</T>
       <Field
-        label="Kod konta" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} autoComplete="password"
+        label={t('Kod konta')} value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} autoComplete="password"
         placeholder="NEXO-XXXX-XXXX-XXXX" maxLength={24} onSubmitEditing={() => valid && signIn()}
       />
       <ErrorText>{error}</ErrorText>
-      <Button title="Zgubiony kod? Zgłoś problem" variant="ghost" onPress={() => router.push('/menu/feedback')} />
+      <Button title={t('Zgubiony kod? Zgłoś problem')} variant="ghost" onPress={() => router.push('/menu/feedback')} />
     </Screen>
   );
 }

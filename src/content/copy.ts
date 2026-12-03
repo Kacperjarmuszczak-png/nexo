@@ -1,4 +1,5 @@
 import type { Gender, Tempo } from '../lib/matching';
+import { getLang } from '../i18n';
 
 export const GENDER_LABELS: Record<Gender, string> = {
   kobieta: 'Kobieta',
@@ -12,6 +13,14 @@ export const SEEKING_LABELS: Record<Gender, string> = {
   mezczyzna: 'Mężczyzn',
   niebinarna: 'Osób niebinarnych',
   inna: 'Osób określających się inaczej',
+};
+
+/** „Buscas mujeres y hombres…” – forma do zdania o tym, kogo ktoś szuka. */
+const SEEKING_ES: Record<Gender, string> = {
+  kobieta: 'mujeres',
+  mezczyzna: 'hombres',
+  niebinarna: 'personas no binarias',
+  inna: 'personas que se definen de otra forma',
 };
 
 export const TEMPO_LABELS: Record<Tempo, { title: string; description: string }> = {
@@ -74,10 +83,16 @@ export const LEGAL_SUMMARIES: Record<'regulamin' | 'prywatnosc' | 'zgoda', { tit
   },
 };
 
-/** „1 wiadomość”, „2 wiadomości”, „5 wiadomości” (w polszczyźnie tylko 1 ma inną formę). */
+/** „1 wiadomość”, „2 wiadomości”, „5 wiadomości” (w polszczyźnie tylko 1 ma inną formę); po hiszpańsku „1 mensaje”, „2 mensajes”. */
 export function messagesLabel(n: number): string {
+  if (getLang() === 'es') return `${n} ${n === 1 ? 'mensaje' : 'mensajes'}`;
   return `${n} ${n === 1 ? 'wiadomość' : 'wiadomości'}`;
 }
+
+/**
+ * Teksty z tej listy (etykiety płci, powody zgłoszeń, dokumenty…) są stałymi po polsku –
+ * ekrany tłumaczą je przy wyświetlaniu: `t(GENDER_LABELS[g])`.
+ */
 
 /** Fragmenty zdań do opisu typu – dla każdej odpowiedzi z gustu (w odpowiedniej formie). */
 const TASTE_PHRASES: Record<string, { join?: (parts: string) => string; options: Record<string, string> }> = {
@@ -100,6 +115,25 @@ const TASTE_PHRASES: Record<string, { join?: (parts: string) => string; options:
 const LOOK_IDS = ['oczy', 'wlosy', 'dlugosc', 'zarost', 'wzrost', 'sylwetka', 'okulary', 'tatuaze', 'kolczyki', 'styl'];
 const LIFE_IDS = ['palenie', 'alkohol', 'sport', 'dzieci', 'zwierzeta'];
 
+/** To samo po hiszpańsku (inna składnia: „con ojos azules o verdes”, „que no fumen”). */
+const TASTE_PHRASES_ES: typeof TASTE_PHRASES = {
+  oczy: { join: (p) => `con ojos ${p}`, options: { niebieskie: 'azules', zielone: 'verdes', szare: 'grises', piwne: 'color avellana', brazowe: 'marrones' } },
+  wlosy: { join: (p) => `con el pelo ${p}`, options: { blond: 'rubio', rude: 'pelirrojo', brazowe: 'castaño', czarne: 'negro' } },
+  dlugosc: { join: (p) => `con el pelo ${p}`, options: { bardzo_krotkie: 'muy corto', krotkie: 'corto', srednie: 'de largo medio', dlugie: 'largo' } },
+  zarost: { options: { brak: 'bien afeitadas', lekki: 'con barba de pocos días', broda: 'con barba', wasy: 'con bigote' } },
+  wzrost: { join: (p) => `que midan ${p}`, options: { niski: 'hasta 165 cm', sredni: '165–180 cm', wysoki: 'más de 180 cm' } },
+  sylwetka: { join: (p) => `de complexión ${p}`, options: { szczupla: 'delgada', wysportowana: 'atlética', przecietna: 'media', pelniejsza: 'robusta' } },
+  okulary: { options: { tak: 'con gafas', nie: 'sin gafas' } },
+  tatuaze: { options: { brak: 'sin tatuajes', kilka: 'con algunos tatuajes', duzo: 'con muchos tatuajes' } },
+  kolczyki: { options: { brak: 'sin pendientes', uszy: 'con pendientes solo en las orejas', piercing: 'con piercing' } },
+  styl: { join: (p) => `que vistan con estilo ${p}`, options: { sportowy: 'deportivo', casual: 'casual', elegancki: 'elegante', alternatywny: 'alternativo' } },
+  palenie: { options: { nie: 'que no fumen', okazjonalnie: 'que fumen de vez en cuando', tak: 'que fumen' } },
+  alkohol: { options: { nie: 'que no beban alcohol', okazjonalnie: 'que beban de vez en cuando', czesto: 'que beban a menudo' } },
+  sport: { options: { rzadko: 'que hagan poco deporte', czasem: 'que hagan deporte a veces', regularnie: 'que hagan deporte con regularidad' } },
+  dzieci: { options: { chce: 'que quieran tener hijos', nie_chce: 'que no quieran hijos', nie_wiem: 'que aún no lo tengan claro con los hijos' } },
+  zwierzeta: { options: { mam: 'que tengan mascota', lubie: 'a las que les gusten los animales', nie_przepadam: 'a las que no les entusiasmen los animales' } },
+};
+
 /** „a, b lub c” / „a, b i c”. */
 function list(parts: string[], last: string): string {
   return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} ${last} ${parts[parts.length - 1]}`;
@@ -107,14 +141,16 @@ function list(parts: string[], last: string): string {
 
 function clauses(ids: string[], prefs: Record<string, string[]> | undefined): string[] {
   const out: string[] = [];
+  const es = getLang() === 'es';
   for (const id of ids) {
-    const p = TASTE_PHRASES[id];
+    const p = (es ? TASTE_PHRASES_ES : TASTE_PHRASES)[id];
     const want = prefs?.[id] ?? [];
     const all = Object.keys(p.options);
     // pomijamy cechy bez odpowiedzi i „Bez znaczenia” (wszystkie odpowiedzi)
     if (!want.length || want.length >= all.length) continue;
     const words = all.filter((o) => want.includes(o)).map((o) => p.options[o]);
-    out.push(p.join ? p.join(list(words, 'lub')) : list(words, 'lub'));
+    const or = es ? 'o' : 'lub';
+    out.push(p.join ? p.join(list(words, or)) : list(words, or));
   }
   return out;
 }
@@ -127,6 +163,15 @@ function clauses(ids: string[], prefs: Record<string, string[]> | undefined): st
 export function describeSeeking(me: { seeking: Gender[]; minAge: number; maxAge: number; lookPrefs?: Record<string, string[]> } | null | undefined): string {
   if (!me) return '';
   const out: string[] = [];
+  if (getLang() === 'es') {
+    const who = me.seeking.length ? list(me.seeking.map((g) => SEEKING_ES[g]), 'y') : 'personas';
+    out.push(`Buscas ${who} de entre ${me.minAge} y ${Math.min(me.maxAge, 35)} años.`);
+    const looks = clauses(LOOK_IDS, me.lookPrefs);
+    if (looks.length) out.push(`Te gustan las personas ${list(looks, 'y')}.`);
+    const life = clauses(LIFE_IDS, me.lookPrefs);
+    if (life.length) out.push(`Mejor si son personas ${list(life, 'y')}.`);
+    return out.join(' ');
+  }
   const who = me.seeking.length ? list(me.seeking.map((g) => SEEKING_LABELS[g].toLowerCase()), 'i') : 'osób';
   out.push(`Szukasz ${who} w wieku ${me.minAge}–${Math.min(me.maxAge, 35)} lat.`);
   const looks = clauses(LOOK_IDS, me.lookPrefs);

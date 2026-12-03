@@ -18,6 +18,7 @@ import { api, peekDiscover, toNexoError, type Card } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { celebrateMatch } from '../../lib/celebrate';
 import { colors, font, space } from '../../theme/tokens';
+import { t } from '../../i18n';
 
 /**
  * 5. Odkrywaj – karta osoby z procentem Química. Decyzja przyciskami „Pomiń” / „Química”.
@@ -184,13 +185,13 @@ export default function Discover() {
       seed={c.id}
       name={c.name}
       age={c.age}
-      eyebrow={[c.city, c.age, `${c.score}% Química`].filter(Boolean).join(' · ')}
-      subtitle={[c.bio, c.looksMatched?.length ? `W Twoim guście: ${c.looksMatched.join(', ')}` : null].filter(Boolean).join('\n') || undefined}
-      leftLabel="Pomiń"
+      eyebrow={[c.city, c.age, t('{score}% Química', { score: c.score })].filter(Boolean).join(' · ')}
+      subtitle={[c.bio ? t(c.bio) : null, c.looksMatched?.length ? t('W Twoim guście: {list}', { list: c.looksMatched.map((l) => t(l)).join(', ') }) : null].filter(Boolean).join('\n') || undefined}
+      leftLabel={t('Pomiń')}
       rightLabel="Química"
       onSwipe={top ? decide : () => undefined}
       onPress={top ? () => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } }) : undefined}
-      pressLabel="Zobacz profil"
+      pressLabel={t('Zobacz profil')}
     />
   );
   // Pod bieżącą kartą leży już następna (z wczytanym zdjęciem), więc po wyborze pojawia się od razu.
@@ -239,9 +240,9 @@ export default function Discover() {
         })
       ) : (
         <View style={[styles.empty, { paddingTop: headerSpace(insets.top) + space.xxl, paddingBottom: barSpace + space.xl }]}>
-          <T variant="title" accessibilityRole="header" style={{ textAlign: 'center' }}>Na razie nikogo nowego.</T>
-          <T variant="muted" style={{ textAlign: 'center' }}>Nexo szuka na bieżąco – nowe osoby pojawią się tu same. Zajrzyj też do Oczekujących.</T>
-          <Button title="Sprawdź ponownie" variant="secondary" onPress={load} loading={checking} />
+          <T variant="title" accessibilityRole="header" style={{ textAlign: 'center' }}>{t('Na razie nikogo nowego.')}</T>
+          <T variant="muted" style={{ textAlign: 'center' }}>{t('Nexo szuka na bieżąco – nowe osoby pojawią się tu same. Zajrzyj też do Oczekujących.')}</T>
+          <Button title={t('Sprawdź ponownie')} variant="secondary" onPress={load} loading={checking} />
         </View>
       )}
 
@@ -249,8 +250,8 @@ export default function Discover() {
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: Math.round(height * 0.36), alignItems: 'center' }}>
           <GlassCard accessibilityLiveRegion="polite" style={styles.hint}>
             <T style={styles.hintArrows}>⇡  ⇡</T>
-            <T style={styles.hintTitle}>Odblokuj informacje o tej osobie</T>
-            <T variant="small" style={{ textAlign: 'center' }}>Przesuń palcem w górę jeszcze raz.</T>
+            <T style={styles.hintTitle}>{t('Odblokuj informacje o tej osobie')}</T>
+            <T variant="small" style={{ textAlign: 'center' }}>{t('Przesuń palcem w górę jeszcze raz.')}</T>
           </GlassCard>
         </View>
       ) : null}

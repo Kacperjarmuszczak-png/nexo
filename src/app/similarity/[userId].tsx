@@ -12,8 +12,10 @@ import { bottomOffset } from '../../components/TabBar';
 import { api, peekCard, peekSparkWith, toNexoError, type Card, type Spark } from '../../lib/api';
 import { backOr } from '../../lib/nav';
 import { colors, font, space } from '../../theme/tokens';
+import { t } from '../../i18n';
 
 const LABELS = { tempo: 'Tempo', humor: 'Humor', rozmowa: 'Rozmowa', granice: 'Granice' } as const;
+const label = (k: keyof typeof LABELS) => t(LABELS[k]);
 
 /**
  * 7. Profil osoby (projekt 4, wybór właściciela 30.11.2026): jedno zdjęcie na cały ekran, niżej płynnie rozmyte,
@@ -49,11 +51,11 @@ export default function Profile() {
 
   const footer = spark ? (
     // Bez „Napisz wiadomość” (prośba właściciela 30.11.2026) – tylko powrót do miejsca, z którego otwarto profil.
-    <Button title="Wróć" variant="ghost" onPress={() => backOr('/discover')} />
+    <Button title={t('Wróć')} variant="ghost" onPress={() => backOr('/discover')} />
   ) : card && !approved ? (
-    <><ErrorText>{error}</ErrorText><Button title="Tak – jest Química" onPress={approve} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/discover')} /></>
+    <><ErrorText>{error}</ErrorText><Button title={t('Tak – jest Química')} onPress={approve} /><Button title={t('Wróć')} variant="ghost" onPress={() => backOr('/discover')} /></>
   ) : (
-    <Button title="Wróć" variant="secondary" onPress={() => backOr('/discover')} />
+    <Button title={t('Wróć')} variant="secondary" onPress={() => backOr('/discover')} />
   );
 
   // Imię zaczyna się mniej więcej w 40% wysokości – nad nim ostre zdjęcie, niżej rozmyta warstwa z kartami.
@@ -72,13 +74,13 @@ export default function Profile() {
   if (!card) {
     return (
       <Screen header="Profil">
-        <T variant="heading">Ta osoba nie jest już dostępna.</T>
-        <Button title="Wróć" variant="secondary" onPress={() => backOr('/discover')} />
+        <T variant="heading">{t('Ta osoba nie jest już dostępna.')}</T>
+        <Button title={t('Wróć')} variant="secondary" onPress={() => backOr('/discover')} />
       </Screen>
     );
   }
 
-  const eyebrow = [card.city, card.age, `${card.score}% Química`].filter(Boolean).join(' · ');
+  const eyebrow = [card.city, card.age, t('{score}% Química', { score: card.score })].filter(Boolean).join(' · ');
   return (
     <Screen header="Profil" bleed>
       <Portrait uri={card.photoUrl} hue={card.hue} seed={card.id} style={StyleSheet.absoluteFill} large />
@@ -92,28 +94,28 @@ export default function Profile() {
         </View>
         {card.bio ? (
           <GlassCard style={{ gap: space.xs }}>
-            <T variant="small">O mnie</T>
-            <T style={{ fontSize: 16, lineHeight: 23 }}>{card.bio}</T>
+            <T variant="small">{t('O mnie')}</T>
+            <T style={{ fontSize: 16, lineHeight: 23 }}>{t(card.bio)}</T>
           </GlassCard>
         ) : null}
         <GlassCard style={{ gap: space.md }}>
-          <T variant="small">Dlaczego pasujecie · {card.score}% Química</T>
+          <T variant="small">{t('Dlaczego pasujecie · {score}% Química', { score: card.score })}</T>
           {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (
-            <ScoreBar key={k} label={LABELS[k]} value={card.breakdown?.[k] ?? 0} />
+            <ScoreBar key={k} label={label(k)} value={card.breakdown?.[k] ?? 0} />
           ))}
         </GlassCard>
         {(card.sharedTags ?? []).length || card.looksMatched?.length ? (
           <GlassCard style={{ gap: space.sm }}>
-            <T variant="small">Wspólne</T>
+            <T variant="small">{t('Wspólne')}</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-              {(card.sharedTags ?? []).map((t) => <Chip key={t} label={t} selected small />)}
-              {(card.looksMatched ?? []).map((t) => <Chip key={`g-${t}`} label={t} selected={false} small />)}
+              {(card.sharedTags ?? []).map((tag) => <Chip key={tag} label={t(tag)} selected small />)}
+              {(card.looksMatched ?? []).map((tag) => <Chip key={`g-${tag}`} label={t(tag)} selected={false} small />)}
             </View>
-            {card.looksMatched?.length ? <T variant="small">Obramowane – pasuje do Twojego gustu.</T> : null}
+            {card.looksMatched?.length ? <T variant="small">{t('Obramowane – pasuje do Twojego gustu.')}</T> : null}
           </GlassCard>
         ) : null}
-        {approved ? <T style={{ color: colors.accent }}>Zatwierdzone. Química pojawi się, gdy {card.name} też zatwierdzi.</T> : null}
-        <T variant="small" style={styles.note}>Química liczy dopasowanie w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.</T>
+        {approved ? <T style={{ color: colors.accent }}>{t('Zatwierdzone. Química pojawi się, gdy {name} też zatwierdzi.', { name: card.name })}</T> : null}
+        <T variant="small" style={styles.note}>{t('Química liczy dopasowanie w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.')}</T>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: bottomOffset(insets.bottom) }]}>{footer}</View>
     </Screen>

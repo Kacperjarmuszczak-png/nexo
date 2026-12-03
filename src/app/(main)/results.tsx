@@ -9,6 +9,7 @@ import { T } from '../../components/Text';
 import { Row, Screen } from '../../components/ui';
 import { api } from '../../lib/api';
 import { colors, font, radius, space } from '../../theme/tokens';
+import { t } from '../../i18n';
 
 interface Item { id: string; name: string; photoUrl: string | null; hue: number; score: number | null; note: string }
 
@@ -30,8 +31,8 @@ export default function Results() {
 
   return (
     <Screen header="Podobieństwo" tabBar>
-      <Eyebrow>Wyniki z Waszych dopasowań</Eyebrow>
-      {items.length === 0 ? <GlassCard><T variant="muted">Tu pojawią się wyniki, gdy Nexo znajdzie dla Ciebie osoby.</T></GlassCard> : null}
+      <Eyebrow>{t('Wyniki z Waszych dopasowań')}</Eyebrow>
+      {items.length === 0 ? <GlassCard><T variant="muted">{t('Tu pojawią się wyniki, gdy Nexo znajdzie dla Ciebie osoby.')}</T></GlassCard> : null}
       {items.map((i) => (
         <Pressable key={i.id} accessibilityRole="button" accessibilityLabel={`${i.name}, ${i.score ?? '—'} procent`} onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: i.id } })}>
           <GlassCard padded={false} style={{ padding: space.md }}>

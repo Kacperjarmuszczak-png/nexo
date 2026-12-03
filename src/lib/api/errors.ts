@@ -1,4 +1,5 @@
 import { NexoError } from './types';
+import { t } from '../../i18n';
 
 const MESSAGES: Record<string, string> = {
   NEXO_UNDERAGE: 'Nexo jest tylko dla osób pełnoletnich (18+).',
@@ -59,5 +60,5 @@ export function toNexoError(e: unknown): NexoError {
   if (e instanceof NexoError) return e;
   const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e);
   const code = /NEXO_[A-Z_]+/.exec(msg)?.[0] ?? 'UNKNOWN';
-  return new NexoError(code, MESSAGES[code] ?? 'Coś poszło nie tak. Spróbuj ponownie za chwilę.');
+  return new NexoError(code, t(MESSAGES[code] ?? 'Coś poszło nie tak. Spróbuj ponownie za chwilę.'));
 }

@@ -10,6 +10,7 @@ import { api } from '../../lib/api';
 import { routeFor } from '../../lib/routing';
 import { useSession } from '../../lib/session';
 import { colors, space } from '../../theme/tokens';
+import { t } from '../../i18n';
 
 export default function MainLayout() {
   const { me, loading } = useSession();
@@ -19,25 +20,25 @@ export default function MainLayout() {
 
   if (me.status === 'suspended' || me.status === 'banned') {
     return (
-      <Screen header="Konto" menu={false} footer={<><Button title="Ustawienia i usunięcie konta" variant="secondary" onPress={() => router.push('/menu/settings')} /><Button title="Wyloguj" variant="ghost" onPress={() => api.signOut()} /><Footer /></>}>
-        <Eyebrow>Zero tolerancji</Eyebrow>
-        <T variant="title" accessibilityRole="header">{me.status === 'banned' ? 'Konto zablokowane.' : 'Konto czeka na weryfikację.'}</T>
+      <Screen header="Konto" menu={false} footer={<><Button title={t('Ustawienia i usunięcie konta')} variant="secondary" onPress={() => router.push('/menu/settings')} /><Button title={t('Wyloguj')} variant="ghost" onPress={() => api.signOut()} /><Footer /></>}>
+        <Eyebrow>{t('Zero tolerancji')}</Eyebrow>
+        <T variant="title" accessibilityRole="header">{me.status === 'banned' ? t('Konto zablokowane.') : t('Konto czeka na weryfikację.')}</T>
         <GlassCard style={{ gap: space.md }}>
           <T>
             {me.status === 'banned'
-              ? 'Moderator potwierdził naruszenie zasad. Konto zostało zablokowane na stałe.'
-              : 'Otrzymaliśmy zgłoszenie albo system wykrył treść, która może łamać zasady. Do decyzji moderatora konto jest niewidoczne, a rozmowy wstrzymane.'}
+              ? t('Moderator potwierdził naruszenie zasad. Konto zostało zablokowane na stałe.')
+              : t('Otrzymaliśmy zgłoszenie albo system wykrył treść, która może łamać zasady. Do decyzji moderatora konto jest niewidoczne, a rozmowy wstrzymane.')}
           </T>
-          <T variant="muted">Jeśli to pomyłka, moderator przywróci konto.</T>
+          <T variant="muted">{t('Jeśli to pomyłka, moderator przywróci konto.')}</T>
         </GlassCard>
       </Screen>
     );
   }
   if (me.status === 'paused') {
     return (
-      <Screen header="Konto" menu={false} footer={<><Button title="Uzupełnij profil" onPress={() => router.push('/onboarding/profile')} /><Button title="Ustawienia i zgody" variant="secondary" onPress={() => router.push('/menu/settings')} /></>}>
-        <T variant="title" accessibilityRole="header">Konto wstrzymane.</T>
-        <T variant="muted">Wycofano zgodę potrzebną do dobierania osób. Możesz podać dane ponownie albo usunąć konto.</T>
+      <Screen header="Konto" menu={false} footer={<><Button title={t('Uzupełnij profil')} onPress={() => router.push('/onboarding/profile')} /><Button title={t('Ustawienia i zgody')} variant="secondary" onPress={() => router.push('/menu/settings')} /></>}>
+        <T variant="title" accessibilityRole="header">{t('Konto wstrzymane.')}</T>
+        <T variant="muted">{t('Wycofano zgodę potrzebną do dobierania osób. Możesz podać dane ponownie albo usunąć konto.')}</T>
       </Screen>
     );
   }

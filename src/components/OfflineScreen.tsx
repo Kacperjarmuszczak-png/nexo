@@ -2,6 +2,7 @@ import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { colors, font, radius, space } from '../theme/tokens';
 import { NeonByeLogo } from './NeonByeLogo';
 import { T } from './Text';
+import { t } from '../i18n';
 
 /** Plan startu (decyzja właściciela 29.11.2026). */
 const LAUNCH_DATES = [
@@ -17,13 +18,13 @@ export function OfflineScreen() {
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, DARK_GLOW]} />
       <View style={styles.center}>
         <NeonByeLogo width={300} />
-        <T accessibilityRole="header" style={styles.title}>Do zobaczenia!</T>
-        <T variant="muted" style={styles.text}>{'Nexo jest wyłączone przez twórcę aplikacji do czasu startu dla testerów. To nie awaria – po prostu przygotowujemy się do premiery 💗'}</T>
+        <T accessibilityRole="header" style={styles.title}>{t('Do zobaczenia!')}</T>
+        <T variant="muted" style={styles.text}>{t('Nexo jest wyłączone przez twórcę aplikacji do czasu startu dla testerów. To nie awaria – po prostu przygotowujemy się do premiery 💗')}</T>
         <View style={styles.dates}>
           {LAUNCH_DATES.map((d) => (
             <View key={d.date} style={styles.date}>
-              <T style={styles.dateDay}>{d.date}</T>
-              <T variant="small" style={styles.dateLabel}>{d.label}</T>
+              <T style={styles.dateDay}>{t(d.date)}</T>
+              <T variant="small" style={styles.dateLabel}>{t(d.label)}</T>
             </View>
           ))}
         </View>

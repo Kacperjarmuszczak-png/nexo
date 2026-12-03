@@ -10,6 +10,7 @@ import { ErrorText, Row, Screen } from '../../components/ui';
 import { api, peekPending, toNexoError, type Card } from '../../lib/api';
 import { celebrateMatch } from '../../lib/celebrate';
 import { colors, font, radius, space } from '../../theme/tokens';
+import { pick, t } from '../../i18n';
 
 /** 6. Oczekujące – propozycje, które Nexo znajduje na bieżąco w tle. */
 export default function Pending() {
@@ -29,7 +30,7 @@ export default function Pending() {
     try {
       const { matchId } = await api.decide(c.id, decision);
       if (matchId) celebrateMatch({ matchId, name: c.name, photoUrl: c.photoUrl, hue: c.hue, seed: c.id });
-      setInfo(matchId ? null : decision === 'approve' ? `Zatwierdzone. Química pojawi się, gdy ${c.name} też zatwierdzi.` : null);
+      setInfo(matchId ? null : decision === 'approve' ? t('Zatwierdzone. Química pojawi się, gdy {name} też zatwierdzi.', { name: c.name }) : null);
     } catch (e) {
       setError(toNexoError(e).message);
     }
@@ -40,19 +41,19 @@ export default function Pending() {
     <Screen header="Oczekujące" tabBar>
       <GlassCard padded={false} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.pill }}>
         <Icon name="sun" size={30} color={colors.sun} />
-        <T style={{ fontFamily: font.bold, fontSize: 17, flex: 1 }}>Do zatwierdzenia</T>
-        <T variant="small" style={{ color: colors.textMuted, maxWidth: 130 }}>{n ? `${n} ${n === 1 ? 'nowa' : n < 5 ? 'nowe' : 'nowych'} · znalazł Nexo` : 'Nic nowego'}</T>
+        <T style={{ fontFamily: font.bold, fontSize: 17, flex: 1 }}>{t('Do zatwierdzenia')}</T>
+        <T variant="small" style={{ color: colors.textMuted, maxWidth: 130 }}>{n ? pick({ pl: `${n} ${n === 1 ? 'nowa' : n < 5 ? 'nowe' : 'nowych'} · znalazł Nexo`, es: `${n} ${n === 1 ? 'nueva' : 'nuevas'} · encontradas por Nexo` }) : t('Nic nowego')}</T>
       </GlassCard>
       {info ? <T style={{ color: colors.accent }} accessibilityLiveRegion="polite">{info}</T> : null}
       <ErrorText>{error}</ErrorText>
-      <Eyebrow>Pasują do Twojego typu</Eyebrow>
+      <Eyebrow>{t('Pasują do Twojego typu')}</Eyebrow>
       {(cards ?? []).map((c) => (
         <GlassCard key={c.id} padded={false} style={{ padding: space.md }}>
           <Row>
             <Pressable
               style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}
               accessibilityRole="button"
-              accessibilityLabel={`${c.name}, ${c.age}${c.city ? `, ${c.city}` : ''}, ${c.score} procent. Zobacz podobieństwo`}
+              accessibilityLabel={t('{who}, {score} procent. Zobacz podobieństwo', { who: `${c.name}, ${c.age}${c.city ? `, ${c.city}` : ''}`, score: c.score })}
               onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } })}
             >
               <Portrait uri={c.photoUrl} hue={c.hue} seed={c.id} style={{ width: 58, height: 58, borderRadius: radius.md }} />
@@ -63,12 +64,12 @@ export default function Pending() {
                 </T>
               </View>
             </Pressable>
-            <RoundButton icon="x" label={`Odrzuć: ${c.name}`} onPress={() => decide(c, 'reject')} />
-            <RoundButton icon="heart" label={`Zatwierdź: ${c.name}`} variant="accent" onPress={() => decide(c, 'approve')} />
+            <RoundButton icon="x" label={t('Odrzuć: {name}', { name: c.name })} onPress={() => decide(c, 'reject')} />
+            <RoundButton icon="heart" label={t('Zatwierdź: {name}', { name: c.name })} variant="accent" onPress={() => decide(c, 'approve')} />
           </Row>
         </GlassCard>
       ))}
-      <T variant="muted">{cards && cards.length === 0 ? 'Na razie nikogo nowego. ' : ''}Nexo szuka na bieżąco – nowe osoby pojawią się tu same. Nowe konta pokazujemy po godzinie, gdy profil jest gotowy.</T>
+      <T variant="muted">{cards && cards.length === 0 ? `${t('Na razie nikogo nowego.')} ` : ''}{t('Nexo szuka na bieżąco – nowe osoby pojawią się tu same. Nowe konta pokazujemy po godzinie, gdy profil jest gotowy.')}</T>
     </Screen>
   );
 }

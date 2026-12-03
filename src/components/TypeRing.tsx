@@ -4,6 +4,7 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { font } from '../theme/tokens';
 import { T } from './Text';
 import { WORDMARK_FROM, WORDMARK_TO } from './Wordmark';
+import { t } from '../i18n';
 
 /**
  * Pierścień „ile Nexo zna Twój typ”: ciemne koło, szary tor i różowo-brzoskwiniowy łuk od góry
@@ -16,7 +17,7 @@ export function TypeRing({ pct, size = 46, stroke = 4, percentSign = true }: { p
   const c = size / 2;
   const circ = 2 * Math.PI * r;
   return (
-    <View style={{ width: size, height: size }} accessibilityRole="progressbar" accessibilityLabel={`Twój typ poznany w ${value}%`} accessibilityValue={{ min: 0, max: 100, now: value }}>
+    <View style={{ width: size, height: size }} accessibilityRole="progressbar" accessibilityLabel={t('Twój typ poznany w {pct}%', { pct: value })} accessibilityValue={{ min: 0, max: 100, now: value }}>
       <Svg width={size} height={size}>
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">

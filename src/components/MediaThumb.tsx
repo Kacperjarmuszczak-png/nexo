@@ -3,6 +3,7 @@ import { Image, Linking, Platform, Pressable, View } from 'react-native';
 import { radius } from '../theme/tokens';
 import { GOLD_PALETTE as colors } from '../theme/palette';
 import { T } from './Text';
+import { t } from '../i18n';
 
 /** Czy adres pliku zgłoszenia to nagranie (po rozszerzeniu klucza w podpisanym adresie). */
 export const isVideoUrl = (uri: string) => /\.(mp4|mov|webm)(&|$)/i.test(uri);
@@ -21,7 +22,7 @@ export function MediaThumb({ uri, video, width = 84, height = 112, onPress, labe
       {video ? (
         <View style={[box, { alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm }]}>
           <T style={{ fontSize: 28, color: '#fff' }}>▶</T>
-          <T variant="small" style={{ fontSize: 11, color: '#fff' }}>Nagranie</T>
+          <T variant="small" style={{ fontSize: 11, color: '#fff' }}>{t('Nagranie')}</T>
         </View>
       ) : <Image source={{ uri }} style={box} />}
     </Pressable>

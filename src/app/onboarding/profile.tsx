@@ -13,6 +13,7 @@ import { GENDERS, type Gender } from '../../lib/matching';
 import { routeFor } from '../../lib/routing';
 import { useSession } from '../../lib/session';
 import { radius, space } from '../../theme/tokens';
+import { t } from '../../i18n';
 
 export default function ProfileSetup() {
   const router = useRouter();
@@ -53,41 +54,41 @@ export default function ProfileSetup() {
 
   return (
     <Screen
-      header="Profil"
+      header={t('Profil')}
       menu={false}
-      footer={<><ErrorText>{error}</ErrorText><Button title={editing ? 'Zapisz' : 'Dalej'} onPress={submit} loading={busy} disabled={!name.trim() || !gender || seeking.length === 0} /></>}
+      footer={<><ErrorText>{error}</ErrorText><Button title={editing ? t('Zapisz') : t('Dalej')} onPress={submit} loading={busy} disabled={!name.trim() || !gender || seeking.length === 0} /></>}
     >
-      {editing ? null : <ProgressRow value={2 / 5} label="Krok 2 z 5" />}
-      <Eyebrow>O Tobie</Eyebrow>
-      <T variant="title" accessibilityRole="header">Kim jesteś?</T>
+      {editing ? null : <ProgressRow value={2 / 5} label={t('Krok 2 z 5')} />}
+      <Eyebrow>{t('O Tobie')}</Eyebrow>
+      <T variant="title" accessibilityRole="header">{t('Kim jesteś?')}</T>
       <Row>
-        <Pressable onPress={pick} accessibilityRole="button" accessibilityLabel="Wybierz zdjęcie" style={{ width: 96, height: 128, borderRadius: radius.md, overflow: 'hidden' }}>
+        <Pressable onPress={pick} accessibilityRole="button" accessibilityLabel={t('Wybierz zdjęcie')} style={{ width: 96, height: 128, borderRadius: radius.md, overflow: 'hidden' }}>
           <Portrait uri={photo ?? me?.photoUrl ?? null} hue={330} style={{ flex: 1 }} />
           {!photo && !me?.photoUrl ? <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 30 }}>+</T></View> : null}
         </Pressable>
         <View style={{ flex: 1, gap: space.xs }}>
-          <T>Zdjęcie (opcjonalne)</T>
-          <T variant="small">Widzą je tylko osoby, które Nexo Ci pokaże. Usuwamy z niego metadane, np. lokalizację.</T>
+          <T>{t('Zdjęcie (opcjonalne)')}</T>
+          <T variant="small">{t('Widzą je tylko osoby, które Nexo Ci pokaże. Usuwamy z niego metadane, np. lokalizację.')}</T>
         </View>
       </Row>
-      <Field label="Imię" value={name} onChangeText={setName} maxLength={40} autoComplete="given-name" />
-      <Field label="Miasto (opcjonalnie)" value={city} onChangeText={setCity} maxLength={40} placeholder="np. Kraków" hint="Wpisujesz sam(a). Nexo nie używa lokalizacji telefonu." />
-      <Field label="Kilka słów o sobie" value={bio} onChangeText={setBio} maxLength={300} multiline hint={`${bio.length}/300`} />
+      <Field label={t('Imię')} value={name} onChangeText={setName} maxLength={40} autoComplete="given-name" />
+      <Field label={t('Miasto (opcjonalnie)')} value={city} onChangeText={setCity} maxLength={40} placeholder={t('np. Kraków')} hint={t('Wpisujesz sam(a). Nexo nie używa lokalizacji telefonu.')} />
+      <Field label={t('Kilka słów o sobie')} value={bio} onChangeText={setBio} maxLength={300} multiline hint={`${bio.length}/300`} />
 
-      <T variant="label">Jestem</T>
+      <T variant="label">{t('Jestem')}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {GENDERS.map((g) => <Chip key={g} label={GENDER_LABELS[g]} selected={gender === g} onPress={() => setGender(g)} />)}
+        {GENDERS.map((g) => <Chip key={g} label={t(GENDER_LABELS[g])} selected={gender === g} onPress={() => setGender(g)} />)}
       </View>
 
-      <T variant="label">Szukam (możesz wybrać kilka)</T>
+      <T variant="label">{t('Szukam (możesz wybrać kilka)')}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {GENDERS.map((g) => <Chip key={g} label={SEEKING_LABELS[g]} selected={seeking.includes(g)} onPress={() => toggleSeeking(g)} />)}
+        {GENDERS.map((g) => <Chip key={g} label={t(SEEKING_LABELS[g])} selected={seeking.includes(g)} onPress={() => toggleSeeking(g)} />)}
       </View>
-      <T variant="small">Pokażemy Ci tylko osoby, które szukają kogoś takiego jak Ty – i odwrotnie.</T>
+      <T variant="small">{t('Pokażemy Ci tylko osoby, które szukają kogoś takiego jak Ty – i odwrotnie.')}</T>
 
       <Row>
-        <Stepper label="Wiek od" value={minAge} min={18} max={maxAge} onChange={setMinAge} />
-        <Stepper label="Wiek do" value={maxAge} min={minAge} max={35} onChange={setMaxAge} />
+        <Stepper label={t('Wiek od')} value={minAge} min={18} max={maxAge} onChange={setMinAge} />
+        <Stepper label={t('Wiek do')} value={maxAge} min={minAge} max={35} onChange={setMaxAge} />
       </Row>
     </Screen>
   );

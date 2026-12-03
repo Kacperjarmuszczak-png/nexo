@@ -8,11 +8,12 @@ import { bottomOffset, tabBarSpace } from './TabBar';
 export { Chip } from './ui-chip';
 import { T } from './Text';
 import { DEFAULT_PALETTE, usePalette } from '../theme/palette';
+import { t } from '../i18n';
 
 export const FOOTER_TEXT = '© 2026 Kacper Jarmuszczak, twórca aplikacji Nexo.';
 
 export function Footer() {
-  return <T variant="small" style={{ textAlign: 'center', marginTop: space.sm, fontSize: 12 }}>{FOOTER_TEXT}</T>;
+  return <T variant="small" style={{ textAlign: 'center', marginTop: space.sm, fontSize: 12 }}>{t(FOOTER_TEXT)}</T>;
 }
 
 /** Wysokość górnej kapsułki „Nexo · widok” (patrz HeaderPill). */
@@ -145,11 +146,11 @@ export function Stepper({ label, value, min, max, onChange }: { label: string; v
     <View style={{ flex: 1, gap: space.xs }}>
       <T variant="label">{label}</T>
       <Row style={{ gap: space.sm }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: mniej`} onPress={() => onChange(Math.max(min, value - 1))} style={styles.stepBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('{label}: mniej', { label })} onPress={() => onChange(Math.max(min, value - 1))} style={styles.stepBtn}>
           <T variant="heading">−</T>
         </Pressable>
         <T variant="heading" style={{ minWidth: 36, textAlign: 'center' }} accessibilityLabel={`${label}: ${value}`}>{value}</T>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: więcej`} onPress={() => onChange(Math.min(max, value + 1))} style={styles.stepBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('{label}: więcej', { label })} onPress={() => onChange(Math.min(max, value + 1))} style={styles.stepBtn}>
           <T variant="heading">+</T>
         </Pressable>
       </Row>

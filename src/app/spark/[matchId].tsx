@@ -13,13 +13,14 @@ import { useSession } from '../../lib/session';
 import { goTo } from '../../lib/nav';
 import { markChatRead } from '../../lib/unread';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
+import { t } from '../../i18n';
 
 function confirm(title: string, message: string, ok: string, onOk: () => void) {
   if (Platform.OS === 'web') {
     if (globalThis.confirm?.(`${title}\n\n${message}`)) onOk();
     return;
   }
-  Alert.alert(title, message, [{ text: 'Anuluj', style: 'cancel' }, { text: ok, style: 'destructive', onPress: onOk }]);
+  Alert.alert(title, message, [{ text: t('Anuluj'), style: 'cancel' }, { text: ok, style: 'destructive', onPress: onOk }]);
 }
 
 /** 8. Czat – po obopólnym „tak” para od razu może pisać. Opcje rozmowy są w wyspie. */
@@ -93,7 +94,7 @@ export default function SparkScreen() {
     }
   };
 
-  const appName = (a?: FoundApp | null) => FOUND_APP_LABELS[a ?? 'inna'];
+  const appName = (a?: FoundApp | null) => t(FOUND_APP_LABELS[a ?? 'inna']);
 
   // „Znaleźliśmy się”: obie osoby potwierdzają przejście na inną aplikację (Instagram, Messenger…). Konta zostają.
   const foundEachOther = () => {
@@ -101,17 +102,17 @@ export default function SparkScreen() {
     setMenu(false);
     const app = appName(spark.foundApp);
     if (spark.foundConfirmed) {
-      confirm('Cofnąć przejście?', `Potwierdzenie przejścia na ${app} zostanie wycofane u Was obojga.`, 'Cofnij', async () => {
+      confirm(t('Cofnąć przejście?'), t('Potwierdzenie przejścia na {app} zostanie wycofane u Was obojga.', { app }), t('Cofnij'), async () => {
         await api.cancelFoundEachOther(matchId);
         await loadSpark();
       });
     } else if (spark.foundRequestBy && spark.foundRequestBy !== me.id) {
-      confirm('Znaleźliśmy się', `${spark.name} proponuje, żebyście przeszli na ${app}. Potwierdzasz? Konta w Nexo zostają, kontaktami wymienicie się w czacie.`, 'Potwierdzam', async () => {
+      confirm(t('Znaleźliśmy się'), t('{name} proponuje, żebyście przeszli na {app}. Potwierdzasz? Konta w Nexo zostają, kontaktami wymienicie się w czacie.', { name: spark.name, app }), t('Potwierdzam'), async () => {
         await api.confirmFoundEachOther(matchId);
         await loadSpark();
       });
     } else if (spark.foundRequestBy === me.id) {
-      confirm('Cofnąć propozycję?', `Propozycja przejścia na ${app} zostanie wycofana.`, 'Cofnij', async () => {
+      confirm(t('Cofnąć propozycję?'), t('Propozycja przejścia na {app} zostanie wycofana.', { app }), t('Cofnij'), async () => {
         await api.cancelFoundEachOther(matchId);
         await loadSpark();
       });
@@ -140,10 +141,10 @@ export default function SparkScreen() {
   // Czekając na potwierdzenie drugiej osoby, co kilka sekund sprawdzamy, czy już odpowiedziała.
   useEffect(() => {
     if (!iProposed) return;
-    const t = setInterval(() => void loadSpark(), 5000);
+    const timer = setInterval(() => void loadSpark(), 5000);
     const first = setTimeout(() => void loadSpark(), 1600);
     return () => {
-      clearInterval(t);
+      clearInterval(timer);
       clearTimeout(first);
     };
   }, [iProposed, loadSpark]);
@@ -153,9 +154,9 @@ export default function SparkScreen() {
       <TextInput
         value={text}
         onChangeText={setText}
-        placeholder="Napisz wiadomość"
+        placeholder={t('Napisz wiadomość')}
         placeholderTextColor={colors.textMuted}
-        accessibilityLabel="Treść wiadomości"
+        accessibilityLabel={t('Treść wiadomości')}
         maxLength={2000}
         multiline
         numberOfLines={1}
@@ -176,14 +177,14 @@ export default function SparkScreen() {
           setInputHeight((h) => (Math.abs(next - h) <= 4 ? h : next));
         }}
       />
-      {text.trim() ? <RoundButton icon="send" label="Wyślij" variant="accent" size={MIN_TOUCH} onPress={send} /> : null}
+      {text.trim() ? <RoundButton icon="send" label={t('Wyślij')} variant="accent" size={MIN_TOUCH} onPress={send} /> : null}
     </View>
   ) : undefined;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bgTop }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
-        header={spark?.name ?? 'Czat'}
+        header={spark?.name ?? t('Czat')}
         scroll={false}
         style={{ paddingTop: 0 }}
         footer={<><ErrorText>{error}</ErrorText>{input}</>}
@@ -192,36 +193,36 @@ export default function SparkScreen() {
         // Licznik wymienionych wiadomości (obie strony) w kółku w pigułce – gdy rozmowa trwa.
         count={active ? messages.length : undefined}
         actions={spark ? [
-          { icon: 'person', title: `Profil: ${spark.name}`, subtitle: spark.score != null ? `Zdjęcie, opis i podobieństwo ${spark.score}%` : 'Zdjęcie, opis i podobieństwo', onPress: () => router.push({ pathname: '/similarity/[userId]', params: { userId: spark.otherId } }) },
+          { icon: 'person', title: t('Profil: {name}', { name: spark.name }), subtitle: spark.score != null ? t('Zdjęcie, opis i podobieństwo {score}%', { score: spark.score }) : t('Zdjęcie, opis i podobieństwo'), onPress: () => router.push({ pathname: '/similarity/[userId]', params: { userId: spark.otherId } }) },
           {
             icon: 'heart',
-            title: spark.foundConfirmed ? `Przechodzicie na ${appName(spark.foundApp)}` : iProposed ? 'Cofnij „Znaleźliśmy się”' : 'Znaleźliśmy się',
-            subtitle: spark.foundConfirmed ? 'Oboje potwierdziliście · dotknij, aby cofnąć' : iProposed ? `Czekamy na potwierdzenie: ${FOUND_APP_NAMES[spark.foundApp ?? 'inna']}` : 'Przejdźcie razem na Instagram lub Messengera',
+            title: spark.foundConfirmed ? t('Przechodzicie na {app}', { app: appName(spark.foundApp) }) : iProposed ? t('Cofnij „Znaleźliśmy się”') : t('Znaleźliśmy się'),
+            subtitle: spark.foundConfirmed ? t('Oboje potwierdziliście · dotknij, aby cofnąć') : iProposed ? t('Czekamy na potwierdzenie: {app}', { app: t(FOUND_APP_NAMES[spark.foundApp ?? 'inna']) }) : t('Przejdźcie razem na Instagram lub Messengera'),
             onPress: foundEachOther,
           },
-          { icon: 'x', title: 'Zgłoś lub zablokuj', subtitle: 'Natychmiast i bezpiecznie', onPress: () => setMenu(true) },
+          { icon: 'x', title: t('Zgłoś lub zablokuj'), subtitle: t('Natychmiast i bezpiecznie'), onPress: () => setMenu(true) },
         ] : undefined}
       >
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md, paddingTop: headerSpace(insets.top) }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           <View style={{ alignItems: 'center', gap: space.sm }}>
-            <T accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.bold, fontSize: talking ? 30 : 44, lineHeight: talking ? 36 : 56, letterSpacing: talking ? -0.6 : -1.2, color: colors.accent }}>Jest na tak.</T>
-            <T variant={talking ? 'small' : 'muted'}>{talking ? `Ty i ${spark?.name ?? '…'}` : `Ty i ${spark?.name ?? '…'}. Napisz pierwszą wiadomość.`}</T>
+            <T accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.bold, fontSize: talking ? 30 : 44, lineHeight: talking ? 36 : 56, letterSpacing: talking ? -0.6 : -1.2, color: colors.accent }}>{t('Jest na tak.')}</T>
+            <T variant={talking ? 'small' : 'muted'}>{talking ? t('Ty i {name}', { name: spark?.name ?? '…' }) : t('Ty i {name}. Napisz pierwszą wiadomość.', { name: spark?.name ?? '…' })}</T>
 
           </View>
 
           {partnerProposed ? (
             <Pressable onPress={foundEachOther} accessibilityRole="button" style={{ backgroundColor: colors.accent2, borderRadius: radius.md, padding: space.md }}>
-              <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }}>{spark?.name} proponuje przejście na {appName(spark?.foundApp)}. Dotknij, aby potwierdzić.</T>
+              <T style={{ color: colors.textOnAccent, fontFamily: font.semibold }}>{t('{name} proponuje przejście na {app}. Dotknij, aby potwierdzić.', { name: spark?.name ?? '', app: appName(spark?.foundApp) })}</T>
             </Pressable>
           ) : iProposed ? (
             <GlassCard style={{ gap: space.xs }}>
-              <T style={{ fontFamily: font.semibold }}>Znaleźliśmy się – {FOUND_APP_NAMES[spark?.foundApp ?? 'inna']}</T>
-              <T variant="small">Czekamy, aż {spark?.name} potwierdzi przejście.</T>
+              <T style={{ fontFamily: font.semibold }}>{t('Znaleźliśmy się')} – {t(FOUND_APP_NAMES[spark?.foundApp ?? 'inna'])}</T>
+              <T variant="small">{t('Czekamy, aż {name} potwierdzi przejście.', { name: spark?.name ?? '' })}</T>
             </GlassCard>
           ) : spark?.foundConfirmed ? (
             <GlassCard style={{ gap: space.xs }}>
-              <T style={{ fontFamily: font.semibold, color: colors.success }}>Oboje potwierdziliście: przechodzicie na {appName(spark.foundApp)}.</T>
-              <T variant="small">Wymieńcie się kontaktami tutaj w czacie. Konta w Nexo zostają – możesz je usunąć w Ustawieniach.</T>
+              <T style={{ fontFamily: font.semibold, color: colors.success }}>{t('Oboje potwierdziliście: przechodzicie na {app}.', { app: appName(spark.foundApp) })}</T>
+              <T variant="small">{t('Wymieńcie się kontaktami tutaj w czacie. Konta w Nexo zostają – możesz je usunąć w Ustawieniach.')}</T>
             </GlassCard>
           ) : null}
 
@@ -240,9 +241,9 @@ export default function SparkScreen() {
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setMenu(false)}>
           <GlassCard style={{ gap: space.sm }}>
-            <Button title="Zgłoś" variant="danger" onPress={() => { setMenu(false); setReporting(true); }} />
-            <Button title="Zablokuj" variant="danger" onPress={() => spark && confirm('Zablokować?', `${spark.name} nie będzie mogła/mógł do Ciebie pisać ani Cię zobaczyć.`, 'Zablokuj', async () => { setMenu(false); await api.block(spark.otherId); goTo('/sparks', `/spark/${matchId}`); })} />
-            <Button title="Zamknij" variant="ghost" onPress={() => setMenu(false)} />
+            <Button title={t('Zgłoś')} variant="danger" onPress={() => { setMenu(false); setReporting(true); }} />
+            <Button title={t('Zablokuj')} variant="danger" onPress={() => spark && confirm(t('Zablokować?'), t('{name} nie będzie mogła/mógł do Ciebie pisać ani Cię zobaczyć.', { name: spark.name }), t('Zablokuj'), async () => { setMenu(false); await api.block(spark.otherId); goTo('/sparks', `/spark/${matchId}`); })} />
+            <Button title={t('Zamknij')} variant="ghost" onPress={() => setMenu(false)} />
           </GlassCard>
         </Pressable>
       </Modal>
@@ -250,12 +251,12 @@ export default function SparkScreen() {
       <Modal visible={pickApp} transparent animationType="fade" onRequestClose={() => setPickApp(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setPickApp(false)}>
           <GlassCard style={{ gap: space.sm }}>
-            <T variant="heading">Znaleźliśmy się</T>
-            <T variant="small">Gdzie chcecie dalej rozmawiać? {spark?.name} musi to potwierdzić. Konta w Nexo zostają.</T>
+            <T variant="heading">{t('Znaleźliśmy się')}</T>
+            <T variant="small">{t('Gdzie chcecie dalej rozmawiać? {name} musi to potwierdzić. Konta w Nexo zostają.', { name: spark?.name ?? '' })}</T>
             {(['instagram', 'messenger', 'inna'] as const).map((a) => (
-              <Button key={a} title={FOUND_APP_NAMES[a]} variant="secondary" onPress={() => propose(a)} />
+              <Button key={a} title={t(FOUND_APP_NAMES[a])} variant="secondary" onPress={() => propose(a)} />
             ))}
-            <Button title="Anuluj" variant="ghost" onPress={() => setPickApp(false)} />
+            <Button title={t('Anuluj')} variant="ghost" onPress={() => setPickApp(false)} />
           </GlassCard>
         </Pressable>
       </Modal>
@@ -263,14 +264,14 @@ export default function SparkScreen() {
       <Modal visible={reporting} transparent animationType="slide" onRequestClose={() => setReporting(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end', padding: space.lg }}>
           <GlassCard style={{ gap: space.md }}>
-            <T variant="heading">Zgłoś: {spark?.name}</T>
-            <T variant="small">Zgłoszona osoba zostaje od razu zawieszona do czasu weryfikacji przez moderatora. Rozmowa zostanie zamknięta, a osoba zablokowana.</T>
+            <T variant="heading">{t('Zgłoś: {name}', { name: spark?.name ?? '' })}</T>
+            <T variant="small">{t('Zgłoszona osoba zostaje od razu zawieszona do czasu weryfikacji przez moderatora. Rozmowa zostanie zamknięta, a osoba zablokowana.')}</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-              {REPORT_REASONS.map((r) => <Chip key={r.id} label={r.label} selected={reason === r.id} onPress={() => setReason(r.id)} />)}
+              {REPORT_REASONS.map((r) => <Chip key={r.id} label={t(r.label)} selected={reason === r.id} onPress={() => setReason(r.id)} />)}
             </View>
-            <Field label="Szczegóły (opcjonalnie)" value={details} onChangeText={setDetails} multiline maxLength={1000} />
-            <Button title="Wyślij zgłoszenie" variant="danger" onPress={submitReport} />
-            <Button title="Anuluj" variant="ghost" onPress={() => setReporting(false)} />
+            <Field label={t('Szczegóły (opcjonalnie)')} value={details} onChangeText={setDetails} multiline maxLength={1000} />
+            <Button title={t('Wyślij zgłoszenie')} variant="danger" onPress={submitReport} />
+            <Button title={t('Anuluj')} variant="ghost" onPress={() => setReporting(false)} />
           </GlassCard>
         </View>
       </Modal>

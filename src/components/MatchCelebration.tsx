@@ -13,6 +13,7 @@ import { Button } from './Button';
 import { GlassCard } from './GlassCard';
 import { Portrait } from './Portrait';
 import { T } from './Text';
+import { t } from '../i18n';
 
 const native = Platform.OS !== 'web';
 const AV = 100;
@@ -83,7 +84,7 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
     let alive = true;
     const blurTimer = setTimeout(() => setBlurOn(true), 16);
     let buzzTimer: ReturnType<typeof setTimeout> | undefined;
-    const t = (value: Animated.Value, ms: number, delay = 0, easing = Easing.out(Easing.cubic)) =>
+    const ease = (value: Animated.Value, ms: number, delay = 0, easing = Easing.out(Easing.cubic)) =>
       Animated.timing(value, { toValue: 1, duration: ms, delay, easing, useNativeDriver: native });
     const spring = (value: Animated.Value, delay = 0, friction = 5) =>
       Animated.sequence([Animated.delay(delay), Animated.spring(value, { toValue: 1, friction, tension: 80, useNativeDriver: native })]);
@@ -98,16 +99,16 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
       // Kropla dolatuje na środek po ok. 1,15 s (opóźnienie 0,45 s + 70% spadania).
       buzzTimer = setTimeout(buzz, 1150);
       Animated.parallel([
-        t(v.bg, 600),
-        t(v.glow, 1300, 100, Easing.linear),
-        t(v.chip, 300, 300),
-        t(v.drop, 1000, 450, Easing.bezier(0.5, 0, 0.3, 1)),
-        t(v.ripple, 1000, 1150),
+        ease(v.bg, 600),
+        ease(v.glow, 1300, 100, Easing.linear),
+        ease(v.chip, 300, 300),
+        ease(v.drop, 1000, 450, Easing.bezier(0.5, 0, 0.3, 1)),
+        ease(v.ripple, 1000, 1150),
         spring(v.split, 1150, 5),
         spring(v.heart, 1600, 4),
         spring(v.title, 1700, 5),
-        t(v.sub, 600, 2000),
-        t(v.buttons, 500, 2300),
+        ease(v.sub, 600, 2000),
+        ease(v.buttons, 500, 2300),
       ]).start(() => {
         if (!alive) return;
         // Serce bije dalej, dopóki ekran jest otwarty.
@@ -120,7 +121,7 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
         ])).start();
       });
     });
-    AccessibilityInfo.announceForAccessibility?.(`Es un match! Ty i ${match.name} wybraliście siebie nawzajem.`);
+    AccessibilityInfo.announceForAccessibility?.(`¡Es un match! ${t('Ty i {name} wybraliście siebie nawzajem.', { name: match.name })}`);
     return () => { alive = false; clearTimeout(blurTimer); clearTimeout(buzzTimer); };
   }, [v, match.name]);
 
@@ -194,14 +195,14 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
           <T accessibilityRole="header" style={styles.title}>¡Es un match!</T>
         </Animated.View>
         <Animated.View style={{ opacity: v.sub }}>
-          <T style={styles.sub}>{`Ty i ${match.name} wybraliście siebie nawzajem.`}</T>
+          <T style={styles.sub}>{t('Ty i {name} wybraliście siebie nawzajem.', { name: match.name })}</T>
         </Animated.View>
       </View>
 
       <Animated.View style={[styles.buttons, { paddingBottom: insets.bottom + space.xl, opacity: v.buttons,
         transform: [{ translateY: v.buttons.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}>
-        <Button title="Napisz pierwszą wiadomość" onPress={write} style={{ backgroundColor: YES_PINK }} />
-        <Button title="Odkrywaj dalej" variant="secondary" onPress={close} />
+        <Button title={t('Napisz pierwszą wiadomość')} onPress={write} style={{ backgroundColor: YES_PINK }} />
+        <Button title={t('Odkrywaj dalej')} variant="secondary" onPress={close} />
       </Animated.View>
     </View>
   );

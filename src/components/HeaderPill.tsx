@@ -20,6 +20,7 @@ import { BodyPortal } from './portal';
 import { goTo } from '../lib/nav';
 import { registerIsland } from '../lib/celebrate';
 import { Chip } from './ui-chip';
+import { t } from '../i18n';
 
 export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Czaty' | 'Czat' | 'Ty' | 'Ustawienia';
 
@@ -51,8 +52,8 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
       setBubbleGone(false);
       return undefined;
     }
-    const t = setTimeout(() => setBubbleGone(true), 160);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setBubbleGone(true), 160);
+    return () => clearTimeout(timer);
   }, [rect]);
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const titleW = useRef(0);
@@ -78,14 +79,14 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
         <View ref={ref} collapsable={false} style={INLINE && rect ? { opacity: 0 } : null}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
-          accessibilityLabel={enabled ? `Menu. Teraz: ${title}` : title}
+          accessibilityLabel={enabled ? t('Menu. Teraz: {title}', { title: t(title) }) : t(title)}
           disabled={!enabled}
           onPress={openMenu}
         >
           <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: pillW }]}>
             <Wordmark size={24} />
             <View style={styles.right} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
-              <T style={[styles.section, { color: pal.text }]} numberOfLines={1}>{title}</T>
+              <T style={[styles.section, { color: pal.text }]} numberOfLines={1}>{t(title)}</T>
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
             </View>
@@ -93,7 +94,7 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
         </Pressable>
         </View>
         {enabled ? (
-          <Pressable style={bubbleGone ? { opacity: 0 } : null} accessibilityRole="button" accessibilityLabel={person ? `Opcje rozmowy: ${title}` : `Twój typ poznany w ${pct}%. Otwórz menu`} onPress={openMenu}>
+          <Pressable style={bubbleGone ? { opacity: 0 } : null} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
               {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
             </GlassCard>
@@ -299,7 +300,7 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h - BORDER * 2 }]}>
           <Wordmark size={24} />
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
-            <T style={[styles.section, { flexShrink: 0 }]} numberOfLines={1}>{title}</T>
+            <T style={[styles.section, { flexShrink: 0 }]} numberOfLines={1}>{t(title)}</T>
             {count !== undefined ? (
               // Małe kółko z pigułki znika – liczba pojawia się w dużym kole na górze wyspy.
               <Animated.View style={smallCountOut}>
@@ -318,31 +319,31 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
               {actions ? (
                 <>
                   {count !== undefined ? (
-                    <View style={styles.countHero} accessibilityLabel={`Wymieniliście ${messagesLabel(count)}`}>
+                    <View style={styles.countHero} accessibilityLabel={t('Wymieniliście {n}', { n: messagesLabel(count) })}>
                       <CountCircle n={count} size={104} />
-                      <T variant="small" style={{ color: ON_GLASS }}>{count === 1 ? 'wymieniona wiadomość' : 'wymienionych wiadomości'}</T>
+                      <T variant="small" style={{ color: ON_GLASS }}>{count === 1 ? t('wymieniona wiadomość') : t('wymienionych wiadomości')}</T>
                     </View>
                   ) : null}
                   {actions.map((a) => (
-                    <IconRow key={a.title} subtitleColor={ON_GLASS} icon={a.icon} title={a.title} subtitle={a.subtitle} onPress={() => act(a)} />
+                    <IconRow key={a.title} subtitleColor={ON_GLASS} icon={a.icon} title={t(a.title)} subtitle={a.subtitle ? t(a.subtitle) : undefined} onPress={() => act(a)} />
                   ))}
                   <View style={styles.divider} />
-                  <IconRow subtitleColor={ON_GLASS} icon="chat" title="Wszystkie czaty" subtitle="Wróć do listy rozmów" onPress={() => close('/sparks')} />
+                  <IconRow subtitleColor={ON_GLASS} icon="chat" title={t('Wszystkie czaty')} subtitle={t('Wróć do listy rozmów')} onPress={() => close('/sparks')} />
                 </>
               ) : (
                 <>
-              <IconRow subtitleColor={ON_GLASS} icon="card" title="Odkrywaj" subtitle="Osoby, które mają podobnie" active={title === 'Odkrywaj'} onPress={() => close('/discover')} />
-              <IconRow subtitleColor={ON_GLASS} icon="list" title="Oczekujące" subtitle="Do zatwierdzenia" badge={pending || undefined} active={title === 'Oczekujące'} onPress={() => close('/pending')} />
-              <IconRow subtitleColor={ON_GLASS} icon="star" title="Podobieństwo" subtitle="Wyniki z Waszych dopasowań" active={title === 'Podobieństwo'} onPress={() => close('/results')} />
+              <IconRow subtitleColor={ON_GLASS} icon="card" title={t('Odkrywaj')} subtitle={t('Osoby, które mają podobnie')} active={title === 'Odkrywaj'} onPress={() => close('/discover')} />
+              <IconRow subtitleColor={ON_GLASS} icon="list" title={t('Oczekujące')} subtitle={t('Do zatwierdzenia')} badge={pending || undefined} active={title === 'Oczekujące'} onPress={() => close('/pending')} />
+              <IconRow subtitleColor={ON_GLASS} icon="star" title={t('Podobieństwo')} subtitle={t('Wyniki z Waszych dopasowań')} active={title === 'Podobieństwo'} onPress={() => close('/results')} />
               <View style={styles.divider} />
               <View style={{ gap: space.sm, paddingHorizontal: space.sm, paddingVertical: space.xs }}>
-                <T variant="label" style={{ color: ON_GLASS }}>Twój typ · {pct}% poznany</T>
+                <T variant="label" style={{ color: ON_GLASS }}>{t('Twój typ · {pct}% poznany', { pct })}</T>
                 {typeText ? <T style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>{typeText}</T> : null}
-                {!hasTaste ? <T variant="small" style={{ color: ON_GLASS }}>Zaznacz w „Twój gust”, co Ci się podoba – Nexo opisze tu Twój typ dokładniej.</T> : null}
+                {!hasTaste ? <T variant="small" style={{ color: ON_GLASS }}>{t('Zaznacz w „Twój gust”, co Ci się podoba – Nexo opisze tu Twój typ dokładniej.')}</T> : null}
               </View>
               <View style={styles.divider} />
-              <IconRow subtitleColor={ON_GLASS} icon="heart" title="Twój gust" subtitle="Kogo szukasz, wygląd i styl życia" active={title === 'Twój gust'} onPress={() => close('/menu/gust')} />
-              <IconRow subtitleColor={ON_GLASS} icon="settings" title="Ustawienia" subtitle="Konto, powiadomienia i zgody" active={title === 'Ustawienia'} onPress={() => close('/menu/settings')} />
+              <IconRow subtitleColor={ON_GLASS} icon="heart" title={t('Twój gust')} subtitle={t('Kogo szukasz, wygląd i styl życia')} active={title === 'Twój gust'} onPress={() => close('/menu/gust')} />
+              <IconRow subtitleColor={ON_GLASS} icon="settings" title={t('Ustawienia')} subtitle={t('Konto, powiadomienia i zgody')} active={title === 'Ustawienia'} onPress={() => close('/menu/settings')} />
                 </>
               )}
             </View>

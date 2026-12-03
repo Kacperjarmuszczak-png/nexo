@@ -1,5 +1,6 @@
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { colors } from '../theme/tokens';
+import { t } from '../i18n';
 
 /** Monogram Nexo: litery n, e, x, o w układzie 2×2, cienkie kontury, gradient różowo-brzoskwiniowy. */
 export function Logo({ size = 120 }: { size?: number }) {
@@ -7,7 +8,7 @@ export function Logo({ size = 120 }: { size?: number }) {
   const sw = 1.6;
   const cell = (x: number, y: number) => <Rect x={x + 2} y={y + 2} width={36} height={36} rx={10} stroke={stroke} strokeWidth={sw} fill="none" />;
   return (
-    <Svg width={size} height={size} viewBox="0 0 84 84" accessibilityLabel="Logo Nexo">
+    <Svg width={size} height={size} viewBox="0 0 84 84" accessibilityLabel={t('Logo Nexo')}>
       <Defs>
         <LinearGradient id="nexoGrad" x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor={colors.accent} />

@@ -17,8 +17,8 @@ function reloadWhenIdle() {
   };
   if (go()) return;
   // Czekamy, aż osoba wróci do zakładki (sprawdzamy co 2 s, bez przeładowania w trakcie).
-  const t = setInterval(() => {
-    if (go()) clearInterval(t);
+  const timer = setInterval(() => {
+    if (go()) clearInterval(timer);
   }, 2000);
 }
 const CHECK_EVERY_MS = 10 * 60 * 1000;

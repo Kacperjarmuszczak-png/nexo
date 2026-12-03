@@ -25,8 +25,8 @@ export function NeonByeLogo({ width = 280 }: { width?: number }) {
       svg.classList.add('nb-play');
     };
     play();
-    const t = setInterval(play, LOOP_MS);
-    return () => clearInterval(t);
+    const timer = setInterval(play, LOOP_MS);
+    return () => clearInterval(timer);
   }, []);
   if (Platform.OS !== 'web') return <NexoByeLogo size={140} />;
   const height = Math.round((width * 520) / 430);

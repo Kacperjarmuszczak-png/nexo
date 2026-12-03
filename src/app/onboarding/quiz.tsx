@@ -10,6 +10,7 @@ import { MAX_TAGS, QUIZ, TAGS } from '../../lib/matching';
 import { routeFor } from '../../lib/routing';
 import { useSession } from '../../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
+import { t } from '../../i18n';
 
 /** 2. Quiz – 10 pytań + zainteresowania. */
 export default function Quiz() {
@@ -28,7 +29,7 @@ export default function Quiz() {
     next[index] = i;
     setAnswers(next);
   };
-  const toggleTag = (t: string) => setTags((s) => (s.includes(t) ? s.filter((x) => x !== t) : s.length < MAX_TAGS ? [...s, t] : s));
+  const toggleTag = (tag: string) => setTags((s) => (s.includes(tag) ? s.filter((x) => x !== tag) : s.length < MAX_TAGS ? [...s, tag] : s));
 
   const submit = async () => {
     setBusy(true);
@@ -43,33 +44,33 @@ export default function Quiz() {
     }
   };
 
-  const back = index > 0 ? <Pressable accessibilityRole="button" onPress={() => setIndex((x) => x - 1)} hitSlop={12}><T variant="small" style={{ color: colors.textMuted }}>← Wstecz</T></Pressable> : undefined;
+  const back = index > 0 ? <Pressable accessibilityRole="button" onPress={() => setIndex((x) => x - 1)} hitSlop={12}><T variant="small" style={{ color: colors.textMuted }}>{t('← Wstecz')}</T></Pressable> : undefined;
 
   return (
     <Screen
-      header="Quiz"
+      header={t('Quiz')}
       footer={
         <>
           <ErrorText>{error}</ErrorText>
           {onTags ? (
-            <Button title="Zapisz odpowiedzi" onPress={submit} loading={busy} disabled={answers.some((a) => a === null)} />
+            <Button title={t('Zapisz odpowiedzi')} onPress={submit} loading={busy} disabled={answers.some((a) => a === null)} />
           ) : (
-            <Button title="Dalej" disabled={answers[index] === null} onPress={() => setIndex((x) => x + 1)} />
+            <Button title={t('Dalej')} disabled={answers[index] === null} onPress={() => setIndex((x) => x + 1)} />
           )}
         </>
       }
     >
-      <ProgressRow value={(onTags ? QUIZ.length : index + 1) / QUIZ.length} label={onTags ? 'Na koniec' : `Pytanie ${index + 1} z ${QUIZ.length}`} />
-      <Eyebrow right={back}>{onTags ? 'Co lubisz' : 'Poznajmy Twój typ'}</Eyebrow>
+      <ProgressRow value={(onTags ? QUIZ.length : index + 1) / QUIZ.length} label={onTags ? t('Na koniec') : t('Pytanie {n} z {total}', { n: index + 1, total: QUIZ.length })} />
+      <Eyebrow right={back}>{onTags ? t('Co lubisz') : t('Poznajmy Twój typ')}</Eyebrow>
       {!onTags ? (
         <>
-          <T variant="title" accessibilityRole="header">{q.question}</T>
+          <T variant="title" accessibilityRole="header">{t(q.question)}</T>
           <View style={{ gap: space.md }} accessibilityRole="radiogroup">
             {q.options.map((o, i) => {
               const selected = answers[index] === i;
               return (
                 <Pressable key={o} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => choose(i)} style={[styles.option, selected && styles.optionOn]}>
-                  <T style={{ fontFamily: selected ? font.bold : font.medium, fontSize: 17 }}>{o}</T>
+                  <T style={{ fontFamily: selected ? font.bold : font.medium, fontSize: 17 }}>{t(o)}</T>
                 </Pressable>
               );
             })}
@@ -77,10 +78,10 @@ export default function Quiz() {
         </>
       ) : (
         <>
-          <T variant="title" accessibilityRole="header">Wybierz do {MAX_TAGS} zainteresowań.</T>
-          <T variant="muted">{`Wybrano ${tags.length} z ${MAX_TAGS}. Wspólne zobaczysz przy podobieństwie.`}</T>
+          <T variant="title" accessibilityRole="header">{t('Wybierz do {n} zainteresowań.', { n: MAX_TAGS })}</T>
+          <T variant="muted">{t('Wybrano {n} z {max}. Wspólne zobaczysz przy podobieństwie.', { n: tags.length, max: MAX_TAGS })}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            {TAGS.map((t) => <Chip key={t} small label={t} selected={tags.includes(t)} onPress={() => toggleTag(t)} disabled={!tags.includes(t) && tags.length >= MAX_TAGS} />)}
+            {TAGS.map((tag) => <Chip key={tag} small label={t(tag)} selected={tags.includes(tag)} onPress={() => toggleTag(tag)} disabled={!tags.includes(tag) && tags.length >= MAX_TAGS} />)}
           </View>
         </>
       )}

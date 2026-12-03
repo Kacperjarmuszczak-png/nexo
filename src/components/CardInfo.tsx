@@ -5,22 +5,24 @@ import { GlassCard } from './GlassCard';
 import { Icon } from './Icon';
 import { T } from './Text';
 import { Chip, ScoreBar } from './ui';
+import { t } from '../i18n';
 
 const LABELS = { tempo: 'Tempo', humor: 'Humor', rozmowa: 'Rozmowa', granice: 'Granice' } as const;
+const label = (k: keyof typeof LABELS) => t(LABELS[k]);
 
 /**
  * Informacje o osobie pod zdjęciem w Odkrywaj (styl 1 „Szkło”): o mnie, dlaczego pasujecie, wspólne.
  * Pokazują się po dwóch przesunięciach palcem w górę; „Wróć do zdjęcia” albo przesunięcie w dół je chowa.
  */
 export function CardInfo({ card, bottomSpace, onClose }: { card: Card; bottomSpace: number; onClose: () => void }) {
-  const eyebrow = [card.city, card.age, `${card.score}% Química`].filter(Boolean).join(' · ');
+  const eyebrow = [card.city, card.age, t('{score}% Química', { score: card.score })].filter(Boolean).join(' · ');
   const shared = [...(card.sharedTags ?? [])];
   const looks = card.looksMatched ?? [];
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: bottomSpace, gap: space.md }}>
-      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Wróć do zdjęcia" style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: space.xs, paddingHorizontal: space.md }}>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Wróć do zdjęcia')} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: space.xs, paddingHorizontal: space.md }}>
         <Icon name="chevron-down" size={16} color={colors.textMuted} />
-        <T variant="small">Wróć do zdjęcia</T>
+        <T variant="small">{t('Wróć do zdjęcia')}</T>
       </Pressable>
       <View style={{ gap: 2 }}>
         <T style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent }}>{eyebrow}</T>
@@ -28,24 +30,24 @@ export function CardInfo({ card, bottomSpace, onClose }: { card: Card; bottomSpa
       </View>
       {card.bio ? (
         <GlassCard style={{ gap: space.xs }}>
-          <T variant="small">O mnie</T>
-          <T style={{ fontSize: 16, lineHeight: 23 }}>{card.bio}</T>
+          <T variant="small">{t('O mnie')}</T>
+          <T style={{ fontSize: 16, lineHeight: 23 }}>{t(card.bio)}</T>
         </GlassCard>
       ) : null}
       <GlassCard style={{ gap: space.md }}>
-        <T variant="small">Dlaczego pasujecie</T>
+        <T variant="small">{t('Dlaczego pasujecie')}</T>
         {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (
-          <ScoreBar key={k} label={LABELS[k]} value={card.breakdown?.[k] ?? 0} />
+          <ScoreBar key={k} label={label(k)} value={card.breakdown?.[k] ?? 0} />
         ))}
       </GlassCard>
       {shared.length || looks.length ? (
         <GlassCard style={{ gap: space.sm }}>
-          <T variant="small">Wspólne</T>
+          <T variant="small">{t('Wspólne')}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            {shared.map((t) => <Chip key={t} label={t} selected small />)}
-            {looks.map((t) => <Chip key={`g-${t}`} label={t} selected={false} small />)}
+            {shared.map((tag) => <Chip key={tag} label={t(tag)} selected small />)}
+            {looks.map((tag) => <Chip key={`g-${tag}`} label={t(tag)} selected={false} small />)}
           </View>
-          {looks.length ? <T variant="small">Obramowane – pasuje do Twojego gustu.</T> : null}
+          {looks.length ? <T variant="small">{t('Obramowane – pasuje do Twojego gustu.')}</T> : null}
         </GlassCard>
       ) : null}
     </ScrollView>
