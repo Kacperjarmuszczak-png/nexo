@@ -1,6 +1,6 @@
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -133,17 +133,14 @@ export function TabBar() {
     },
   });
 
-  // W spoczynku zwykła kapsułka; przy przeciąganiu znika, a w jej miejscu pojawia się przejrzysta kropla
-  // (soczewka) z tęczowym brzegiem, która rośnie i wychodzi nad i pod pasek – zakładka pod nią się powiększa.
-  // Do pierwszego ustawienia niewidoczne – bez mignięcia na „Odkrywaj” po powrocie z czatu.
-  // Wartości wprost w każdym stylu (nie przez pomocniczą funkcję) – na webie animacja inaczej ich nie śledzi.
-  const pillStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value }, { scale: 1 + drag.value * (LENS_ZOOM - 1) }],
-    opacity: placed.value ? 1 - drag.value : 0,
-  }));
   const lensStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value }, { scale: 1 + drag.value * (LENS_ZOOM - 1) }],
-    opacity: placed.value ? drag.value : 0,
+    transform: [{ translateX: x.value }, { scaleX: 1 + drag.value * 0.14 }, { scaleY: 1 + drag.value * 0.2 }],
+    // Do pierwszego ustawienia na aktywnej zakładce niewidoczna – bez mignięcia na „Odkrywaj” po powrocie z czatu.
+    opacity: placed.value ? 1 : 0,
+    // Aktywna kapsułka: przejrzysta soczewka z jasną krawędzią; przy przeciąganiu jeszcze jaśniejsza krawędź.
+    backgroundColor: `rgba(255,255,255,${0.12 - drag.value * 0.08})`,
+    // Jednolita ramka dookoła; przy przeciąganiu jaśniejsza.
+    borderColor: `rgba(255,255,255,${0.34 + drag.value * 0.4})`,
   }));
 
   return (
@@ -151,10 +148,9 @@ export function TabBar() {
       <GestureDetector gesture={pan}>
         <View style={styles.bar} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
           <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.glass]} />
-          {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, styles.pill, { width: tabW }, pillStyle]} /> : null}
-          {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, styles.drop, WEB_PRISM, { width: tabW }, lensStyle]} /> : null}
+          {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, { width: tabW }, lensStyle]} /> : null}
           {TABS.map((t, i) => (
-            <TabItem key={t.path} tab={t} index={i} active={i === current} x={x} drag={drag} tabW={tabW} dot={t.path === '/sparks' && sparkDot} onPress={() => tap(i)} />
+            <TabItem key={t.path} tab={t} index={i} active={i === current} x={x} tabW={tabW} dot={t.path === '/sparks' && sparkDot} onPress={() => tap(i)} />
           ))}
         </View>
       </GestureDetector>
@@ -165,18 +161,13 @@ export function TabBar() {
 /**
  * Zakładka: biała ikona i podpis, a nad nimi różowa wersja, której widoczność zależy od tego, jak blisko
  * jest soczewka – kolor przechodzi płynnie przy przeciąganiu, bez przerenderowania paska (gest trwa dalej).
- * Przy przeciąganiu zakładka pod kroplą sama się powiększa (zawsze ta właściwa – bez osobnej kopii).
  */
-function TabItem({ tab, index, active, x, drag, tabW, dot, onPress }: {
-  tab: (typeof TABS)[number]; index: number; active: boolean; x: SharedValue<number>; drag: SharedValue<number>; tabW: number; dot: boolean; onPress: () => void;
+function TabItem({ tab, index, active, x, tabW, dot, onPress }: {
+  tab: (typeof TABS)[number]; index: number; active: boolean; x: SharedValue<number>; tabW: number; dot: boolean; onPress: () => void;
 }) {
   const lit = useAnimatedStyle(() => ({
     opacity: tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / (tabW * 0.6)) : active ? 1 : 0,
   }));
-  const zoom = useAnimatedStyle(() => {
-    const near = tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / tabW) : 0;
-    return { transform: [{ scale: 1 + drag.value * near * TAB_ZOOM }] };
-  });
   const content = (color: string, bold: boolean) => (
     <>
       <Icon name={tab.icon} size={22} color={color} strokeWidth={bold ? 2.2 : 1.8} />
@@ -184,50 +175,23 @@ function TabItem({ tab, index, active, x, drag, tabW, dot, onPress }: {
     </>
   );
   return (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={tab.label} onPress={onPress} style={[styles.tab, WEB_TOUCH]}>
-      {({ pressed }) => (
-        <View style={[styles.tabPress, pressed && styles.pressed]}>
-          <Animated.View style={[styles.tabInner, zoom]}>
-            <View style={styles.tabInner}>{content(colors.text, false)}</View>
-            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabInner, lit]}>{content(colors.accent, true)}</Animated.View>
-          </Animated.View>
-          {dot ? <View style={styles.dot} accessibilityLabel="Nowa iskra" /> : null}
-        </View>
-      )}
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={tab.label} onPress={onPress} style={styles.tab}>
+      <View style={styles.tabInner}>{content(colors.text, false)}</View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabInner, lit]}>{content(colors.accent, true)}</Animated.View>
+      {dot ? <View style={styles.dot} accessibilityLabel="Nowa iskra" /> : null}
     </Pressable>
   );
 }
-
-/** Powiększenie kropli przy przeciąganiu (wychodzi nad i pod pasek). */
-const LENS_ZOOM = 1.32;
-/** O ile rośnie zakładka pod kroplą (mniej niż kropla – długie podpisy nie wchodzą na sąsiednie). */
-const TAB_ZOOM = 0.16;
-
-const web = <S,>(style: object): S => (Platform.OS === 'web' ? style : null) as unknown as S;
-/** Web / Safari na iOS: bez zaznaczania tekstu i szarego podświetlenia dotyku. */
-const WEB_TOUCH = web<ViewStyle>({ userSelect: 'none', WebkitUserSelect: 'none', WebkitTapHighlightColor: 'transparent', WebkitTouchCallout: 'none', cursor: 'pointer' });
-/** Brzeg kropli: rozszczepione światło w złocie i srebrze (decyzja właściciela 3.12.2026, zamiast różu i błękitu). */
-const WEB_PRISM = web<ViewStyle>({
-  boxShadow: [
-    'inset 3px 0 4px -1px rgba(232,190,95,0.75)', 'inset -3px 0 4px -1px rgba(215,222,232,0.75)',
-    'inset 0 3px 4px -1px rgba(255,226,150,0.6)', 'inset 0 -3px 4px -1px rgba(200,206,216,0.5)',
-    'inset 0 0 0 1px rgba(255,255,255,0.55)', '0 6px 18px rgba(0,0,0,0.35)',
-  ].join(', '),
-});
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space.md, right: space.md, alignItems: 'center' },
   bar: { flexDirection: 'row', padding: PAD, width: '100%', maxWidth: 440 },
   // Przezroczyste szkło: zdjęcie karty widać pod paskiem.
   glass: { borderRadius: 32 },
-  lens: { position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 27 },
-  // Kapsułka w spoczynku – jak było: przejrzysta, z jasną ramką.
-  pill: { borderWidth: 1, backgroundColor: 'rgba(255,255,255,0.12)', borderColor: 'rgba(255,255,255,0.34)' },
-  // Kropla przy przeciąganiu: przejrzysta, brzeg w złocie i srebrze (na telefonie złota obwódka).
-  drop: { backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: Platform.OS === 'web' ? 0 : 1, borderColor: '#E3B95F' },
+  lens: {
+    position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 27, borderWidth: 1,
+  },
   tab: { flex: 1, minHeight: BAR_HEIGHT - PAD * 2, minWidth: MIN_TOUCH, borderRadius: 24 },
-  tabPress: { flex: 1, ...web<ViewStyle>({ transitionProperty: 'transform', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' }) },
-  pressed: { transform: [{ scale: 0.95 }] },
   tabInner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   label: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
   labelActive: { color: colors.accent, fontFamily: font.bold },
