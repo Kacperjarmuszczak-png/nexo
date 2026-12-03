@@ -1,13 +1,14 @@
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type TextStyle, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, space } from '../theme/tokens';
 import { api } from '../lib/api';
-import { GlassCard } from './GlassCard';
+import { YES_PINK } from './ActionBar';
+import { GlassFill } from './GlassCard';
 import { Icon, type IconName } from './Icon';
 import { T } from './Text';
 
@@ -137,17 +138,18 @@ export function TabBar() {
     transform: [{ translateX: x.value }, { scaleX: 1 + drag.value * 0.14 }, { scaleY: 1 + drag.value * 0.2 }],
     // Do pierwszego ustawienia na aktywnej zakładce niewidoczna – bez mignięcia na „Odkrywaj” po powrocie z czatu.
     opacity: placed.value ? 1 : 0,
-    // Aktywna kapsułka: przejrzysta soczewka z jasną krawędzią; przy przeciąganiu jeszcze jaśniejsza krawędź.
-    backgroundColor: `rgba(255,255,255,${0.12 - drag.value * 0.08})`,
-    // Jednolita ramka dookoła; przy przeciąganiu jaśniejsza.
-    borderColor: `rgba(255,255,255,${0.34 + drag.value * 0.4})`,
+    // Aktywna pigułka: półprzezroczyste wypełnienie i delikatna jasno-różowa krawędź; przy przeciąganiu jaśniejsza krawędź.
+    backgroundColor: `rgba(255,255,255,${0.11 - drag.value * 0.07})`,
+    borderColor: `rgba(255,214,232,${0.28 + drag.value * 0.4})`,
   }));
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset(insets.bottom) }]}>
       <GestureDetector gesture={pan}>
         <View style={styles.bar} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-          <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.glass]} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glass]}>
+            <GlassFill blur={28} saturate={170} brightness={1} tint={BAR_TINT} sheen={false} />
+          </View>
           {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, { width: tabW }, lensStyle]} /> : null}
           {TABS.map((t, i) => (
             <TabItem key={t.path} tab={t} index={i} active={i === current} x={x} tabW={tabW} dot={t.path === '/sparks' && sparkDot} onPress={() => tap(i)} />
@@ -170,30 +172,50 @@ function TabItem({ tab, index, active, x, tabW, dot, onPress }: {
   }));
   const content = (color: string, bold: boolean) => (
     <>
-      <Icon name={tab.icon} size={22} color={color} strokeWidth={bold ? 2.2 : 1.8} />
+      <View style={bold ? ICON_GLOW : ICON_SHADOW}>
+        <Icon name={tab.icon} size={22} color={color} strokeWidth={bold ? 2.2 : 1.8} />
+      </View>
       <T style={[styles.label, bold && styles.labelActive]} numberOfLines={1}>{tab.label}</T>
     </>
   );
   return (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={tab.label} onPress={onPress} style={styles.tab}>
-      <View style={styles.tabInner}>{content(colors.text, false)}</View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabInner, lit]}>{content(colors.accent, true)}</Animated.View>
-      {dot ? <View style={styles.dot} accessibilityLabel="Nowa iskra" /> : null}
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={tab.label} onPress={onPress} style={[styles.tab, WEB_TOUCH]}>
+      {({ pressed }) => (
+        <View style={[styles.tabPress, pressed && styles.pressed]}>
+          <View style={styles.tabInner}>{content('#FFFFFF', false)}</View>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabInner, lit]}>{content(ACTIVE, true)}</Animated.View>
+          {dot ? <View style={styles.dot} accessibilityLabel="Nowa iskra" /> : null}
+        </View>
+      )}
     </Pressable>
   );
 }
 
+/** Ciemne, ciepłe szkło kapsuły (Liquid Glass, 3.12.2026). */
+const BAR_TINT = 'rgba(44,38,35,0.62)';
+const ACTIVE = YES_PINK;
+
+const web = <T,>(style: object): T => (Platform.OS === 'web' ? style : null) as unknown as T;
+/** Web / Safari na iOS: bez zaznaczania tekstu i szarego podświetlenia dotyku. */
+const WEB_TOUCH = web<ViewStyle>({ userSelect: 'none', WebkitUserSelect: 'none', WebkitTapHighlightColor: 'transparent', WebkitTouchCallout: 'none', cursor: 'pointer' });
+/** Cień pod białą ikoną (czytelna na jasnym zdjęciu) i różowa poświata aktywnej. */
+const ICON_SHADOW = web<ViewStyle>({ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.55))' });
+const ICON_GLOW = web<ViewStyle>({ filter: 'drop-shadow(0 0 6px rgba(255,107,181,0.65))' });
+const LABEL_SHADOW: TextStyle = { textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } };
+
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space.md, right: space.md, alignItems: 'center' },
   bar: { flexDirection: 'row', padding: PAD, width: '100%', maxWidth: 440 },
-  // Przezroczyste szkło: zdjęcie karty widać pod paskiem.
-  glass: { borderRadius: 32 },
+  // Kapsuła z ciemnego, ciepłego szkła: zdjęcie karty prześwituje rozmyte.
+  glass: { borderRadius: 9999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   lens: {
-    position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 27, borderWidth: 1,
+    position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 9999, borderWidth: 1,
   },
   tab: { flex: 1, minHeight: BAR_HEIGHT - PAD * 2, minWidth: MIN_TOUCH, borderRadius: 24 },
+  tabPress: { flex: 1, ...web<ViewStyle>({ transitionProperty: 'transform', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' }) },
+  pressed: { transform: [{ scale: 0.95 }] },
   tabInner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  label: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
-  labelActive: { color: colors.accent, fontFamily: font.bold },
-  dot: { position: 'absolute', top: 8, left: '58%', width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent, borderWidth: 1.5, borderColor: 'rgba(0,0,0,0.9)' },
+  label: { fontFamily: font.semibold, fontSize: 12, color: '#FFFFFF', ...LABEL_SHADOW },
+  labelActive: { color: ACTIVE, fontFamily: font.bold, textShadowColor: 'rgba(255,107,181,0.55)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } },
+  dot: { position: 'absolute', top: 8, left: '58%', width: 9, height: 9, borderRadius: 5, backgroundColor: ACTIVE, borderWidth: 1.5, borderColor: 'rgba(0,0,0,0.9)' },
 });
