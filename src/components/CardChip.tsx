@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { colors, font, radius, space } from '../theme/tokens';
 import { T } from './Text';
 
-/** Mała etykieta na karcie (np. „87% iskry”, „Profil przykładowy”). */
+/** Mała etykieta na karcie (np. „87% Química”, „Profil przykładowy”). */
 export function CardChip({ label, accent }: { label: string; accent?: boolean }) {
   return (
     <View style={{ alignSelf: 'flex-start', paddingHorizontal: space.md, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: accent ? colors.accent : 'rgba(255,255,255,0.92)' }}>

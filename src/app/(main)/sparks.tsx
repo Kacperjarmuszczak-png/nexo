@@ -17,7 +17,7 @@ function stateLabel(s: Spark, count?: number): string {
   return count === 0 ? 'Napisz pierwszą wiadomość' : messagesLabel(count);
 }
 
-/** Czaty – pary po obopólnym zatwierdzeniu (iskry) i rozmowy. */
+/** Czaty – pary po obopólnym zatwierdzeniu (Química) i rozmowy. */
 export default function Sparks() {
   const router = useRouter();
   const [sparks, setSparks] = useState<Spark[] | null>(() => peekSparks());
@@ -42,7 +42,7 @@ export default function Sparks() {
       <Eyebrow>Obopólnie zatwierdzone</Eyebrow>
       <ErrorText>{error}</ErrorText>
       {sparks && sparks.length === 0 ? (
-        <GlassCard><T variant="muted">Jeszcze nie ma iskier. Zatwierdzaj osoby w Odkrywaj i Oczekujących – rozmowa zacznie się, gdy obie strony się zgodzą.</T></GlassCard>
+        <GlassCard><T variant="muted">Jeszcze nie ma żadnej Química. Zatwierdzaj osoby w Odkrywaj i Oczekujących – rozmowa zacznie się, gdy obie strony się zgodzą.</T></GlassCard>
       ) : null}
       {(sparks ?? []).map((s) => (
         <Pressable

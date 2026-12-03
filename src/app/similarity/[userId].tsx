@@ -51,7 +51,7 @@ export default function Profile() {
     // Bez „Napisz wiadomość” (prośba właściciela 30.11.2026) – tylko powrót do miejsca, z którego otwarto profil.
     <Button title="Wróć" variant="ghost" onPress={() => backOr('/discover')} />
   ) : card && !approved ? (
-    <><ErrorText>{error}</ErrorText><Button title="Tak – daj iskrę" onPress={approve} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/discover')} /></>
+    <><ErrorText>{error}</ErrorText><Button title="Tak – jest Química" onPress={approve} /><Button title="Wróć" variant="ghost" onPress={() => backOr('/discover')} /></>
   ) : (
     <Button title="Wróć" variant="secondary" onPress={() => backOr('/discover')} />
   );
@@ -78,7 +78,7 @@ export default function Profile() {
     );
   }
 
-  const eyebrow = [card.city, card.age, `${card.score}% iskry`].filter(Boolean).join(' · ');
+  const eyebrow = [card.city, card.age, `${card.score}% Química`].filter(Boolean).join(' · ');
   return (
     <Screen header="Profil" bleed>
       <Portrait uri={card.photoUrl} hue={card.hue} seed={card.id} style={StyleSheet.absoluteFill} large />
@@ -97,7 +97,7 @@ export default function Profile() {
           </GlassCard>
         ) : null}
         <GlassCard style={{ gap: space.md }}>
-          <T variant="small">Dlaczego pasujecie · {card.score}% iskry</T>
+          <T variant="small">Dlaczego pasujecie · {card.score}% Química</T>
           {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (
             <ScoreBar key={k} label={LABELS[k]} value={card.breakdown?.[k] ?? 0} />
           ))}
@@ -112,8 +112,8 @@ export default function Profile() {
             {card.looksMatched?.length ? <T variant="small">Obramowane – pasuje do Twojego gustu.</T> : null}
           </GlassCard>
         ) : null}
-        {approved ? <T style={{ color: colors.accent }}>Zatwierdzone. Iskra pojawi się, gdy {card.name} też zatwierdzi.</T> : null}
-        <T variant="small" style={styles.note}>Iskra liczy dopasowanie w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.</T>
+        {approved ? <T style={{ color: colors.accent }}>Zatwierdzone. Química pojawi się, gdy {card.name} też zatwierdzi.</T> : null}
+        <T variant="small" style={styles.note}>Química liczy dopasowanie w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.</T>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: bottomOffset(insets.bottom) }]}>{footer}</View>
     </Screen>

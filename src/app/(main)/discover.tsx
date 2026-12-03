@@ -20,7 +20,7 @@ import { goTo } from '../../lib/nav';
 import { colors, font, radius, space } from '../../theme/tokens';
 
 /**
- * 5. Odkrywaj – karta osoby z procentem iskry. Decyzja przyciskami „Pomiń” / „Iskra”.
+ * 5. Odkrywaj – karta osoby z procentem Química. Decyzja przyciskami „Pomiń” / „Química”.
  * Informacje o osobie: 1. przesunięcie palcem w górę pokazuje komunikat, 2. – strona „zjeżdża” w dół
  * do informacji (CardInfo). Przy każdej osobie od nowa. Przesunięcie w dół wraca do zdjęcia.
  * Gdy osoby się skończą – komunikat i możliwość ponownego sprawdzenia.
@@ -61,7 +61,7 @@ export default function Discover() {
     void load();
   }, [load]);
 
-  // Komunikat o iskrze znika sam po chwili.
+  // Komunikat o Química znika sam po chwili.
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 3500);
@@ -161,7 +161,7 @@ export default function Discover() {
       const { matchId } = await api.decide(card.id, dir === 'right' ? 'approve' : 'reject');
       if (matchId) {
         setLastCard(null);
-        setToast(`Iskra! ${card.name} też Cię wybiera. Zajrzyj do rozmów.`);
+        setToast(`Química! ${card.name} też Cię wybiera. Zajrzyj do rozmów.`);
       }
       void refresh();
     } catch (e) {
@@ -191,10 +191,10 @@ export default function Discover() {
       seed={c.id}
       name={c.name}
       age={c.age}
-      eyebrow={[c.city, c.age, `${c.score}% iskry`].filter(Boolean).join(' · ')}
+      eyebrow={[c.city, c.age, `${c.score}% Química`].filter(Boolean).join(' · ')}
       subtitle={[c.bio, c.looksMatched?.length ? `W Twoim guście: ${c.looksMatched.join(', ')}` : null].filter(Boolean).join('\n') || undefined}
       leftLabel="Pomiń"
-      rightLabel="Iskra"
+      rightLabel="Química"
       onSwipe={top ? decide : () => undefined}
       onPress={top ? () => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } }) : undefined}
       pressLabel="Zobacz profil"

@@ -27,7 +27,7 @@ export default function Pending() {
     setCards((all) => all?.filter((x) => x.id !== c.id) ?? null);
     try {
       const { matchId } = await api.decide(c.id, decision);
-      setInfo(matchId ? `Iskra! ${c.name} też Cię wybiera. Zajrzyj do rozmów.` : decision === 'approve' ? `Zatwierdzone. Iskra pojawi się, gdy ${c.name} też zatwierdzi.` : null);
+      setInfo(matchId ? `Química! ${c.name} też Cię wybiera. Zajrzyj do rozmów.` : decision === 'approve' ? `Zatwierdzone. Química pojawi się, gdy ${c.name} też zatwierdzi.` : null);
     } catch (e) {
       setError(toNexoError(e).message);
     }

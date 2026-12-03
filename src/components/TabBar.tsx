@@ -47,7 +47,7 @@ function activeIndex(pathname: string): number {
  * Pływający, szklany pasek zakładek w stylu iOS 26: zaznaczenie to szklana „soczewka”, którą można
  * przeciągać palcem po pasku (podczas przeciągania lekko rośnie i robi się przezroczysta), a po puszczeniu
  * dociąga sprężyście do najbliższej zakładki i ją otwiera. Dotknięcie zakładki przesuwa soczewkę płynnie.
- * Kropka przy „Czaty”, gdy jakaś iskra czeka na Twój ruch (ustalenie zasad).
+ * Kropka przy „Czaty”, gdy jakaś Química (para) czeka na Twój ruch (ustalenie zasad).
  */
 export function TabBar() {
   const pathname = usePathname();
@@ -178,7 +178,7 @@ function TabItem({ tab, index, active, x, tabW, dot, onPress }: {
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={tab.label} onPress={onPress} style={styles.tab}>
       <View style={styles.tabInner}>{content(colors.text, false)}</View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabInner, lit]}>{content(colors.accent, true)}</Animated.View>
-      {dot ? <View style={styles.dot} accessibilityLabel="Nowa iskra" /> : null}
+      {dot ? <View style={styles.dot} accessibilityLabel="Nowa Química" /> : null}
     </Pressable>
   );
 }

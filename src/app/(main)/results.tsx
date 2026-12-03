@@ -12,7 +12,7 @@ import { colors, font, radius, space } from '../../theme/tokens';
 
 interface Item { id: string; name: string; photoUrl: string | null; hue: number; score: number | null; note: string }
 
-/** Menu → Podobieństwo: wyniki z Waszych dopasowań (iskry i dzisiejsze propozycje). */
+/** Menu → Podobieństwo: wyniki z Waszych dopasowań (Química i dzisiejsze propozycje). */
 export default function Results() {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
@@ -21,7 +21,7 @@ export default function Results() {
     useCallback(() => {
       Promise.all([api.listSparks(), api.getPending()]).then(([sparks, pending]) => {
         setItems([
-          ...sparks.map((s) => ({ id: s.otherId, name: s.name, photoUrl: s.photoUrl, hue: s.hue, score: s.score, note: 'Iskra' })),
+          ...sparks.map((s) => ({ id: s.otherId, name: s.name, photoUrl: s.photoUrl, hue: s.hue, score: s.score, note: 'Química' })),
           ...pending.map((c) => ({ id: c.id, name: c.name, photoUrl: c.photoUrl, hue: c.hue, score: c.score, note: 'Oczekuje' })),
         ]);
       }).catch(() => setItems([]));
