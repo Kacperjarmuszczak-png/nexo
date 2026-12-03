@@ -16,7 +16,7 @@ export function OfflineScreen() {
       {/* Ciemne tło jak w podglądzie neonu (3.12.2026): bordowa poświata za logo, dalej czerń */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, DARK_GLOW]} />
       <View style={styles.center}>
-        <NeonByeLogo width={260} />
+        <NeonByeLogo width={300} />
         <T accessibilityRole="header" style={styles.title}>Do zobaczenia!</T>
         <T variant="muted" style={styles.text}>{'Nexo jest wyłączone przez twórcę aplikacji do czasu startu dla testerów. To nie awaria – po prostu przygotowujemy się do premiery 💗'}</T>
         <View style={styles.dates}>
