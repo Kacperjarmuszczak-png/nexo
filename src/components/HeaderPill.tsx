@@ -13,6 +13,7 @@ import { Icon, type IconName } from './Icon';
 import { Portrait } from './Portrait';
 import { T } from './Text';
 import { TypeRing } from './TypeRing';
+import { VerifiedRing } from './VerifiedBadge';
 import { Wordmark } from './Wordmark';
 import { usePalette } from '../theme/palette';
 import { describeSeeking, messagesLabel } from '../content/copy';
@@ -62,7 +63,9 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   const { width: screenW } = useWindowDimensions();
   const groupW = Math.min(screenW - space.xl * 2, 440);
   // Po rejestracji obok pigułki stoi osobna okrągła bańka z pierścieniem „ile Nexo zna Twój typ”.
-  const pillW = enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW;
+  // Profil osoby ze zweryfikowanym zdjęciem: druga bańka z zielonym ✓ obok kółka z procentem (projekt V).
+  const showCheck = enabled && !person && !!verified;
+  const pillW = (enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW) - (showCheck ? BUBBLE + BUBBLE_GAP : 0);
   const pct = Math.round((me?.confidence ?? 0) * 100);
   // Animacja „¡Es un match!” startuje z tej pigułki i kółka obok niej.
   useEffect(() => registerIsland((cb) => {
@@ -96,9 +99,14 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         {enabled ? (
           <Pressable style={bubbleGone ? { opacity: 0 } : null} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
-              {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} verified={verified} />}
+              {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
             </GlassCard>
           </Pressable>
+        ) : null}
+        {showCheck ? (
+          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.bubble, bubbleGone ? { opacity: 0 } : null]}>
+            <VerifiedRing size={BUBBLE_RING} />
+          </GlassCard>
         ) : null}
       </View>
       {enabled && rect ? (
