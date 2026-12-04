@@ -1,7 +1,7 @@
 import { usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
@@ -65,7 +65,18 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   // Po rejestracji obok pigułki stoi osobna okrągła bańka z pierścieniem „ile Nexo zna Twój typ”.
   // Profil osoby ze zweryfikowanym zdjęciem: druga bańka z zielonym ✓ obok kółka z procentem (projekt V).
   const showCheck = enabled && !person && !!verified;
-  const pillW = (enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW) - (showCheck ? BUBBLE + BUBBLE_GAP : 0);
+  const pillW = enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW;
+  // Wejście na taki ekran (wybór właściciela 4.12.2026: styl B z efektem E): ✓ czeka schowane pod kółkiem %,
+  // pigułka się zwęża, % odjeżdża w lewo i je odsłania, potem rysuje się zielony pierścień i ptaszek (VerifiedRing).
+  const reveal = useSharedValue(0);
+  useEffect(() => {
+    if (!showCheck) return;
+    reveal.value = 0;
+    reveal.value = withDelay(REVEAL_DELAY, withTiming(1, { duration: REVEAL_MS, easing: Easing.inOut(Easing.cubic) }));
+  }, [showCheck, reveal]);
+  const pillAnim = useAnimatedStyle(() => ({ width: pillW - (BUBBLE + BUBBLE_GAP) * reveal.value }));
+  // Miejsce na ✓ rośnie tyle, ile pigułka traci – cała grupa ma stałą szerokość, a ✓ stoi w miejscu.
+  const checkSlot = useAnimatedStyle(() => ({ width: BUBBLE * reveal.value, marginLeft: -BUBBLE_GAP * (1 - reveal.value) }));
   const pct = Math.round((me?.confidence ?? 0) * 100);
   // Animacja „¡Es un match!” startuje z tej pigułki i kółka obok niej.
   useEffect(() => registerIsland((cb) => {
@@ -80,13 +91,14 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
       {/* Wyspa rozrasta się z pigułki, a pierścień z bańki wlatuje do niej osobno. */}
       <View style={[styles.group, hidden ? { opacity: 0 } : null]}>
         <View ref={ref} collapsable={false} style={INLINE && rect ? { opacity: 0 } : null}>
+        <Animated.View style={showCheck ? pillAnim : null}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
           accessibilityLabel={enabled ? t('Menu. Teraz: {title}', { title: t(title) }) : t(title)}
           disabled={!enabled}
           onPress={openMenu}
         >
-          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: pillW }]}>
+          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck ? '100%' : pillW }]}>
             <Wordmark size={24} />
             <View style={styles.right} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               <T style={[styles.section, { color: pal.text }]} numberOfLines={1}>{t(title)}</T>
@@ -95,18 +107,21 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
             </View>
           </GlassCard>
         </Pressable>
+        </Animated.View>
         </View>
         {enabled ? (
-          <Pressable style={bubbleGone ? { opacity: 0 } : null} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
+          <Pressable style={[showCheck ? { zIndex: 2 } : null, bubbleGone ? { opacity: 0 } : null]} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
               {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
             </GlassCard>
           </Pressable>
         ) : null}
         {showCheck ? (
-          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.bubble, bubbleGone ? { opacity: 0 } : null]}>
-            <VerifiedRing size={BUBBLE_RING} />
-          </GlassCard>
+          <Animated.View style={[{ height: BUBBLE, zIndex: 1 }, checkSlot]}>
+            <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.bubble, styles.checkBubble, bubbleGone ? { opacity: 0 } : null]}>
+              <VerifiedRing size={BUBBLE_RING} drawDelay={REVEAL_DELAY + REVEAL_MS * 0.7} />
+            </GlassCard>
+          </Animated.View>
         ) : null}
       </View>
       {enabled && rect ? (
@@ -137,6 +152,9 @@ const CLOSED_GLASS = { blur: GLASS_BLUR, tint: LIGHT_TINT };
 /** Okrągła bańka obok pigułki (średnica = wysokość pigułki) i odstęp między nimi. */
 const BUBBLE = MIN_TOUCH + 12;
 const BUBBLE_GAP = 8;
+/** Odsłonięcie kółka ✓ przy wejściu na ekran: opóźnienie i czas przesuwania. */
+const REVEAL_DELAY = 150;
+const REVEAL_MS = 450;
 /** Grubość ramki szkła. */
 const BORDER = 1;
 /** Pierścień w bańce i w nagłówku otwartej wyspy. */
@@ -371,6 +389,7 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
   group: { flexDirection: 'row', gap: BUBBLE_GAP },
+  checkBubble: { position: 'absolute', top: 0, right: 0 },
   bubble: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, alignItems: 'center', justifyContent: 'center' },
   pill: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.lg, minHeight: MIN_TOUCH + 12,
