@@ -646,7 +646,7 @@ route('POST', '/api/decyzja', async (ctx) => {
     await db.prepare("INSERT INTO matches (id, user_a, user_b, status, created_at) VALUES (?, ?, ?, 'active', ?) ON CONFLICT (user_a, user_b) DO NOTHING").bind(id, a, bb, ctx.now.toISOString()).run();
     const m = await db.prepare('SELECT id FROM matches WHERE user_a = ? AND user_b = ?').bind(a, bb).first<{ id: string }>();
     matchId = m?.id ?? null;
-    if (matchId === id) ctx.waitUntil(sendPush(ctx, [target], 'Química! ✨', 'Ktoś, kto ma podobnie, też Cię zatwierdził. Napisz pierwszą wiadomość.', { screen: 'spark', matchId }));
+    if (matchId === id) ctx.waitUntil(sendPush(ctx, [target], 'Nowe dopasowanie! ✨', 'Ktoś, kto ma podobnie, też Cię zatwierdził. Napisz pierwszą wiadomość.', { screen: 'spark', matchId }));
   }
   ctx.waitUntil(recomputeModel(ctx, uid).catch(() => undefined));
   return json({ matchId });

@@ -53,7 +53,7 @@ export default function Profile() {
     // Bez „Napisz wiadomość” (prośba właściciela 30.11.2026) – tylko powrót do miejsca, z którego otwarto profil.
     <Button title={t('Wróć')} variant="ghost" onPress={() => backOr('/discover')} />
   ) : card && !approved ? (
-    <><ErrorText>{error}</ErrorText><Button title={t('Tak – jest Química')} onPress={approve} /><Button title={t('Wróć')} variant="ghost" onPress={() => backOr('/discover')} /></>
+    <><ErrorText>{error}</ErrorText><Button title={t('Tak – jest dopasowanie')} onPress={approve} /><Button title={t('Wróć')} variant="ghost" onPress={() => backOr('/discover')} /></>
   ) : (
     <Button title={t('Wróć')} variant="secondary" onPress={() => backOr('/discover')} />
   );
@@ -80,7 +80,7 @@ export default function Profile() {
     );
   }
 
-  const eyebrow = [card.city, card.age, t('{score}% Química', { score: card.score })].filter(Boolean).join(' · ');
+  const eyebrow = [card.city, card.age, t('{score}% dopasowania', { score: card.score })].filter(Boolean).join(' · ');
   return (
     <Screen header="Profil" bleed>
       <Portrait uri={card.photoUrl} hue={card.hue} seed={card.id} style={StyleSheet.absoluteFill} large />
@@ -99,7 +99,7 @@ export default function Profile() {
           </GlassCard>
         ) : null}
         <GlassCard style={{ gap: space.md }}>
-          <T variant="small">{t('Dlaczego pasujecie · {score}% Química', { score: card.score })}</T>
+          <T variant="small">{t('Dlaczego pasujecie · {score}% dopasowania', { score: card.score })}</T>
           {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (
             <ScoreBar key={k} label={label(k)} value={card.breakdown?.[k] ?? 0} />
           ))}
@@ -114,8 +114,8 @@ export default function Profile() {
             {card.looksMatched?.length ? <T variant="small">{t('Obramowane – pasuje do Twojego gustu.')}</T> : null}
           </GlassCard>
         ) : null}
-        {approved ? <T style={{ color: colors.accent }}>{t('Zatwierdzone. Química pojawi się, gdy {name} też zatwierdzi.', { name: card.name })}</T> : null}
-        <T variant="small" style={styles.note}>{t('Química liczy dopasowanie w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.')}</T>
+        {approved ? <T style={{ color: colors.accent }}>{t('Zatwierdzone. Dopasowanie pojawi się, gdy {name} też zatwierdzi.', { name: card.name })}</T> : null}
+        <T variant="small" style={styles.note}>{t('Dopasowanie liczymy w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.')}</T>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: bottomOffset(insets.bottom) }]}>{footer}</View>
     </Screen>

@@ -13,7 +13,7 @@ import { t } from '../../i18n';
 
 interface Item { id: string; name: string; photoUrl: string | null; hue: number; score: number | null; note: string }
 
-/** Menu → Podobieństwo: wyniki z Waszych dopasowań (Química i dzisiejsze propozycje). */
+/** Menu → Podobieństwo: wyniki z Waszych dopasowań (pary i dzisiejsze propozycje). */
 export default function Results() {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
@@ -22,7 +22,7 @@ export default function Results() {
     useCallback(() => {
       Promise.all([api.listSparks(), api.getPending()]).then(([sparks, pending]) => {
         setItems([
-          ...sparks.map((s) => ({ id: s.otherId, name: s.name, photoUrl: s.photoUrl, hue: s.hue, score: s.score, note: 'Química' })),
+          ...sparks.map((s) => ({ id: s.otherId, name: s.name, photoUrl: s.photoUrl, hue: s.hue, score: s.score, note: 'Dopasowanie' })),
           ...pending.map((c) => ({ id: c.id, name: c.name, photoUrl: c.photoUrl, hue: c.hue, score: c.score, note: 'Oczekuje' })),
         ]);
       }).catch(() => setItems([]));
@@ -40,7 +40,7 @@ export default function Results() {
               <Portrait uri={i.photoUrl} hue={i.hue} seed={i.id} style={{ width: 48, height: 48, borderRadius: radius.md }} />
               <View style={{ flex: 1 }}>
                 <T style={{ fontFamily: font.bold, fontSize: 17 }}>{i.name}</T>
-                <T variant="small">{i.note}</T>
+                <T variant="small">{t(i.note)}</T>
               </View>
               <T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 18 }}>{i.score ?? '—'}%</T>
               <Icon name="chevron-right" size={20} color={colors.textMuted} />

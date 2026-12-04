@@ -1,7 +1,7 @@
 /**
  * Profil podglądowy na prawdziwej stronie: „Szymon” (t-m09, zdjęcia udostępnione za zgodą – src/components/faces.ts).
  * Nie ma go w bazie – dokłada go aplikacja: zawsze w Odkrywaj (po decyzji wraca) i jako stała rozmowa w Czatach.
- * „Tak” dla niego pokazuje animację „¡Es un match!” (Química) – można ją obejrzeć na prawdziwej stronie.
+ * „Tak” dla niego pokazuje animację „¡Es un match!” (dopasowanie) – można ją obejrzeć na prawdziwej stronie.
  * Decyzje i wiadomości z nim zostają na tym urządzeniu i nie trafiają na serwer.
  * Znika tylko po „Zablokuj” albo zgłoszeniu (też tylko na tym urządzeniu).
  */
@@ -139,7 +139,7 @@ export function withPreview(base: NexoApi): NexoApi {
       return base.getCard(userId);
     },
     // Decyzja nie trafia na serwer, a profil wraca do Odkrywaj przy kolejnym wczytaniu.
-    // „Tak” = Química: pokazuje animację „¡Es un match!” i prowadzi do stałej rozmowy z nim (o ile nie zablokowany).
+    // „Tak” = dopasowanie: pokazuje animację „¡Es un match!” i prowadzi do stałej rozmowy z nim (o ile nie zablokowany).
     async decide(userId, decision) {
       if (isPreview(userId)) return { matchId: decision === 'approve' && !state.hidden ? PREVIEW_MATCH : null };
       return base.decide(userId, decision);

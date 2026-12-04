@@ -28,14 +28,14 @@ export function ProgressRow({ value, label }: { value: number; label: string }) 
   );
 }
 
-/** Pasek „Química” (dopasowania) pod imieniem na karcie. */
+/** Pasek dopasowania pod imieniem na karcie. */
 export function SparkBar({ score, width = 190 }: { score: number; width?: number }) {
   return (
-    <View style={{ alignItems: 'center', gap: space.sm }} accessible accessibilityLabel={t('Química: {score} procent', { score })}>
+    <View style={{ alignItems: 'center', gap: space.sm }} accessible accessibilityLabel={t('Dopasowanie: {score} procent', { score })}>
       <View style={[styles.track, { width, height: 5 }]}>
         <View style={[styles.fill, { width: `${score}%`, height: 5 }]} />
       </View>
-      <T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 15 }}>{score}% Química</T>
+      <T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 15 }}>{t('{score}% dopasowania', { score })}</T>
     </View>
   );
 }

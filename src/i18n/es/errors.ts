@@ -12,7 +12,7 @@ export const ERRORS: Record<string, string> = {
   'Ta osoba nie jest już dostępna.': 'Esta persona ya no está disponible.',
   'Ta rozmowa jest zamknięta.': 'Esta conversación está cerrada.',
   'Można cofnąć tylko ostatnią decyzję.': 'Solo se puede deshacer la última decisión.',
-  'Tej decyzji nie da się cofnąć – między Wami już jest Química.': 'Esta decisión no se puede deshacer: entre vosotros ya hay Química.',
+  'Tej decyzji nie da się cofnąć – między Wami już jest dopasowanie.': 'Esta decisión no se puede deshacer: entre vosotros ya hay match.',
   'Osiągnięto limit zgłoszeń. Jeśli dzieje się coś złego, napisz do nas.': 'Has alcanzado el límite de denuncias. Si está pasando algo grave, escríbenos.',
   'Nie można wysłać tego zgłoszenia.': 'No se puede enviar esta denuncia.',
   'Nie masz dostępu do tej rozmowy.': 'No tienes acceso a esta conversación.',

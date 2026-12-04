@@ -450,7 +450,7 @@ const rawDemoApi: NexoApi = {
     sug!.status = decision === 'approve' ? 'approved' : 'rejected';
     // Profil przykładowy wraca do propozycji – Nexo proponuje go dalej (decyzja zostaje w nauce typu).
     if (isSample(userId)) s.suggestions.delete(userId);
-    // „Tak” dla profilu przykładowego = Química z animacją „¡Es un match!” (żeby dało się ją zobaczyć w demo);
+    // „Tak” dla profilu przykładowego = dopasowanie z animacją „¡Es un match!” (żeby dało się ją zobaczyć w demo);
     // rozmowa z nim już jest, więc nic nowego nie powstaje, a profil wraca do Odkrywaj.
     if (decision === 'approve' && isSample(userId) && s.sparks.has(SAMPLE_MATCH)) return { matchId: SAMPLE_MATCH };
     const p = byId.get(userId)!;

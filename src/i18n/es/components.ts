@@ -35,7 +35,7 @@ export const COMPONENTS: Record<string, string> = {
   '{label} – pomiń tę osobę': '{label}: saltar a esta persona',
   'Nie': 'No',
   'Cofnij ostatnią decyzję': 'Deshacer la última decisión',
-  '{label} – jest Química': '{label}: hay Química',
+  '{label} – jest dopasowanie': '{label}: hay match',
   'Tak': 'Sí',
   'Zdjęcie {n} z {count}. Dotknij prawej strony – następne, lewej – poprzednie.': 'Foto {n} de {count}. Toca a la derecha para la siguiente y a la izquierda para la anterior.',
   'Jestem: {g}': 'Soy: {g}',

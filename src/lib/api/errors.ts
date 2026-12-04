@@ -14,7 +14,7 @@ const MESSAGES: Record<string, string> = {
   NEXO_NOT_SUGGESTED: 'Ta osoba nie jest już dostępna.',
   NEXO_CHAT_CLOSED: 'Ta rozmowa jest zamknięta.',
   NEXO_UNDO_NONE: 'Można cofnąć tylko ostatnią decyzję.',
-  NEXO_UNDO_MATCHED: 'Tej decyzji nie da się cofnąć – między Wami już jest Química.',
+  NEXO_UNDO_MATCHED: 'Tej decyzji nie da się cofnąć – między Wami już jest dopasowanie.',
   NEXO_BLOCKED: 'Ta rozmowa jest zamknięta.',
   NEXO_REPORT_LIMIT: 'Osiągnięto limit zgłoszeń. Jeśli dzieje się coś złego, napisz do nas.',
   NEXO_INVALID_REPORT: 'Nie można wysłać tego zgłoszenia.',

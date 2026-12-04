@@ -47,7 +47,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Decyzja „Nie” / „Tak” (30.11.2026):** `ActionBar` – projekt 18 (okrągłe szklane przyciski ✕ czerwone, ♥ różowe, mały biały podpis) + neonowa ramka z 17
   (świecący obrys w kolorze ikony). Od 3.12.2026 (wybór właściciela ze zrzutu): neutralne szare szklane kółka bez neonu i bez podpisów
   (nazwy w etykietach dostępności), grube białe ✕, pełne serce `#FF6BB5` (`YES_PINK`), mniejszy „Cofnij” z szarą ikoną, gdy nie ma czego cofnąć
-  (szkło: `GlassFill` blur 22, saturate 160%). Pośrodku mniejszy „Cofnij”: cofa tylko ostatnią decyzję i tylko bez Química
+  (szkło: `GlassFill` blur 22, saturate 160%). Pośrodku mniejszy „Cofnij”: cofa tylko ostatnią decyzję i tylko bez dopasowania
   (`POST /api/cofnij` – usuwa decyzję, propozycja wraca do `pending`; błędy `NEXO_UNDO_NONE` / `NEXO_UNDO_MATCHED`).
 - **Profil osoby (30.11.2026, projekt 4):** `src/app/similarity/[userId].tsx` (z czatu „Profil: …” i po dotknięciu karty) – jedno zdjęcie
   na cały ekran, niżej `BlurSheet` (wspólny z Odkrywaj, `src/components/BlurSheet.tsx`), szklane karty: o mnie, dlaczego pasujecie, wspólne.
@@ -56,10 +56,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   druga potwierdza (`found_confirmed_at`). Konta zostają, kontaktami para wymienia się w czacie. Wcześniej funkcja usuwała oba konta.
 - **Profil podglądowy (30.11.2026):** „Szymon” (t-m09, zdjęcia za zgodą w `assets/people/szymon`, lista w `src/components/faces.ts`)
   jest też na prawdziwej stronie – `src/lib/api/preview.ts` (`withPreview`) dokłada go do Odkrywaj (po decyzji wraca) i jako stałą rozmowę
-  w Czatach. „Tak” dla niego (też w demo) daje Química z animacją „¡Es un match!” i prowadzi do tej rozmowy (3.12.2026). Nie ma go w bazie: decyzje i wiadomości z nim zostają w pamięci urządzenia; „Zablokuj”/zgłoszenie ukrywa go na tym urządzeniu.
-- **„Química” zamiast „iskra” (3.12.2026):** w całej aplikacji obopólne „tak” i procent dopasowania nazywają się „Química”
-  (teksty, etykiety dostępności, powiadomienie „Química! ✨”). Słowo się nie odmienia – zdania układać tak, by stało w mianowniku
-  („Química jeszcze przed Tobą”, „między Wami już jest Química”). Nazwy wewnętrzne (`/api/iskry`, `iskry` w statystykach, komentarze) bez zmian.
+  w Czatach. „Tak” dla niego (też w demo) daje dopasowanie z animacją „¡Es un match!” i prowadzi do tej rozmowy (3.12.2026). Nie ma go w bazie: decyzje i wiadomości z nim zostają w pamięci urządzenia; „Zablokuj”/zgłoszenie ukrywa go na tym urządzeniu.
+- **„Dopasowanie” (4.12.2026, zastąpiło „Química” z 3.12.2026, a wcześniej „iskra”):** obopólne „tak” i procent to „dopasowanie”
+  („43% dopasowania”, „Tak – jest dopasowanie”, „między Wami już jest dopasowanie”, powiadomienie „Nowe dopasowanie! ✨”).
+  Po hiszpańsku: procent = „compatibilidad”, para = „match” („Sí, hay match”). Nazwy wewnętrzne (`/api/iskry`, `iskry` w statystykach, komentarze) bez zmian.
 - **„¡Es un match!” (3.12.2026, wariant I „Puls”, zastąpił O „Kropla z wyspy”):** po obopólnym „tak” w Odkrywaj i Oczekujących (`celebrateMatch` w `src/lib/celebrate.ts`)
   nad całą aplikacją (`MatchCelebrationHost` w `_layout.tsx`): ekran pod spodem się rozmywa (web: CSS `backdrop-filter` z transition – nie pod
   rodzicem z animowaną przezroczystością, bo Chrome wtedy nie rozmywa), wyspa u góry rozbłyska różową ramką i pokazuje „¡Es un match!” (pozycję podaje `HeaderPill`
@@ -86,7 +86,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - Testy backendu: `tests/server.test.ts` (prawdziwy SQLite z Node jako atrapa D1).
 - Algorytm dopasowań: `shared/matching` (wspólny dla aplikacji, demo i serwera).
 - Gust (29.11.2026): `shared/matching/looks.ts` – wygląd i styl życia (oczy, włosy, zarost, wzrost…; własne cechy
-  i co się podoba, opcjonalnie). Nie filtr: zmienia wynik Química o `LOOKS_WEIGHT`, pasujące cechy na karcie. Ekran `/menu/gust`, tabela `looks`.
+  i co się podoba, opcjonalnie). Nie filtr: zmienia procent dopasowania o `LOOKS_WEIGHT`, pasujące cechy na karcie. Ekran `/menu/gust`, tabela `looks`.
   Zapis automatyczny (12.2026): gust i przedział wieku zapisują się same 0,6 s po zmianie (bez „Zapisz”); na ekranie gustu
   karta „Twój typ według Nexo” aktualizuje się na żywo.
   Od 30.11.2026 gust wlicza się też do „Twój typ poznany w X%”: `combinedConfidence` (decyzje + `tasteCompleteness`, sam gust do 45%).

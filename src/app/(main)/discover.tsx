@@ -21,7 +21,7 @@ import { colors, font, space } from '../../theme/tokens';
 import { t } from '../../i18n';
 
 /**
- * 5. Odkrywaj – karta osoby z procentem Química. Decyzja przyciskami „Pomiń” / „Química”.
+ * 5. Odkrywaj – karta osoby z procentem dopasowania. Decyzja przyciskami „Pomiń” / „Tak”.
  * Informacje o osobie: 1. przesunięcie palcem w górę pokazuje komunikat, 2. – strona „zjeżdża” w dół
  * do informacji (CardInfo). Przy każdej osobie od nowa. Przesunięcie w dół wraca do zdjęcia.
  * Gdy osoby się skończą – komunikat i możliwość ponownego sprawdzenia.
@@ -185,10 +185,10 @@ export default function Discover() {
       seed={c.id}
       name={c.name}
       age={c.age}
-      eyebrow={[c.city, c.age, t('{score}% Química', { score: c.score })].filter(Boolean).join(' · ')}
+      eyebrow={[c.city, c.age, t('{score}% dopasowania', { score: c.score })].filter(Boolean).join(' · ')}
       subtitle={[c.bio ? t(c.bio) : null, c.looksMatched?.length ? t('W Twoim guście: {list}', { list: c.looksMatched.map((l) => t(l)).join(', ') }) : null].filter(Boolean).join('\n') || undefined}
       leftLabel={t('Pomiń')}
-      rightLabel="Química"
+      rightLabel={t('Tak')}
       onSwipe={top ? decide : () => undefined}
       onPress={top ? () => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } }) : undefined}
       pressLabel={t('Zobacz profil')}

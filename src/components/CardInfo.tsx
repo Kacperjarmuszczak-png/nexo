@@ -15,7 +15,7 @@ const label = (k: keyof typeof LABELS) => t(LABELS[k]);
  * Pokazują się po dwóch przesunięciach palcem w górę; „Wróć do zdjęcia” albo przesunięcie w dół je chowa.
  */
 export function CardInfo({ card, bottomSpace, onClose }: { card: Card; bottomSpace: number; onClose: () => void }) {
-  const eyebrow = [card.city, card.age, t('{score}% Química', { score: card.score })].filter(Boolean).join(' · ');
+  const eyebrow = [card.city, card.age, t('{score}% dopasowania', { score: card.score })].filter(Boolean).join(' · ');
   const shared = [...(card.sharedTags ?? [])];
   const looks = card.looksMatched ?? [];
   return (

@@ -30,7 +30,7 @@ export default function Pending() {
     try {
       const { matchId } = await api.decide(c.id, decision);
       if (matchId) celebrateMatch({ matchId, name: c.name, photoUrl: c.photoUrl, hue: c.hue, seed: c.id });
-      setInfo(matchId ? null : decision === 'approve' ? t('Zatwierdzone. Química pojawi się, gdy {name} też zatwierdzi.', { name: c.name }) : null);
+      setInfo(matchId ? null : decision === 'approve' ? t('Zatwierdzone. Dopasowanie pojawi się, gdy {name} też zatwierdzi.', { name: c.name }) : null);
     } catch (e) {
       setError(toNexoError(e).message);
     }

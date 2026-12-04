@@ -38,7 +38,7 @@ export function ActionBar({ onNo, onYes, onUndo, canUndo = false, noLabel, yesLa
           <Icon name="undo" size={22} color={canUndo ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.32)'} strokeWidth={2.8} />
         </GlassButton>
       ) : null}
-      <GlassButton a11y={t('{label} – jest Química', { label: yesLabel ?? t('Tak') })} onPress={onYes}>
+      <GlassButton a11y={t('{label} – jest dopasowanie', { label: yesLabel ?? t('Tak') })} onPress={onYes}>
         <Icon name="heart" size={32} color={YES_PINK} strokeWidth={1.2} filled />
       </GlassButton>
     </View>
