@@ -42,7 +42,8 @@ export default function MainLayout() {
       </Screen>
     );
   }
-  if (me.onboardingStep !== 'done') return <Redirect href={routeFor(me)} />;
+  // Także konta z odpowiedziami na dawne pytania – raz przechodzą nowy quiz.
+  if (me.onboardingStep !== 'done' || me.quizOutdated) return <Redirect href={routeFor(me)} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgTop }}>

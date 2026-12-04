@@ -7,7 +7,8 @@ import { T } from './Text';
 import { Chip, ScoreBar } from './ui';
 import { t } from '../i18n';
 
-const LABELS = { tempo: 'Tempo', humor: 'Humor', rozmowa: 'Rozmowa', granice: 'Granice' } as const;
+// Nazwy wymiarów od nowych pytań (4.12.2026): zaufanie, dystans do siebie, konflikty, bliskość (klucze w kodzie bez zmian).
+const LABELS = { tempo: 'Zaufanie', humor: 'Dystans do siebie', rozmowa: 'Konflikty', granice: 'Bliskość' } as const;
 const label = (k: keyof typeof LABELS) => t(LABELS[k]);
 
 /**

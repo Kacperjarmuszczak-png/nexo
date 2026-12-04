@@ -4,73 +4,79 @@ export interface QuizQuestion {
   id: string;
   dimension: Dimension;
   question: string;
-  /** Dokładnie 5 odpowiedzi ułożonych na skali od jednego bieguna do drugiego. */
-  options: [string, string, string, string, string];
+  /** Odpowiedzi ułożone na skali od jednego bieguna do drugiego (zwykle 5; pytanie o wartości ma ich więcej). */
+  options: readonly string[];
 }
 
-export const OPTION_COUNT = 5;
+/** Wersja pytań. 2 = pytania psychologiczne (4.12.2026) – konta z odpowiedziami na wcześniejszą wersję odpowiadają jeszcze raz. */
+export const QUIZ_VERSION = 2;
 
-/** 10 pytań: tempo, humor, rozmowa, granice (po 2), styl życia i wartości (po 1). */
+/**
+ * 10 pytań o to, kim ktoś jest (4.12.2026, zastąpiły pytania o tempo, humor i styl pisania).
+ * Wymiary w kodzie zostały: tempo = zaufanie, humor = dystans do siebie, rozmowa = konflikty, granice = bliskość.
+ * Odpowiedzi bez form zależnych od płci.
+ */
 export const QUIZ: readonly QuizQuestion[] = [
   {
-    id: 'tempo_poznawanie',
+    id: 'zaufanie_szybkosc',
     dimension: 'tempo',
-    question: 'W jakim tempie lubisz kogoś poznawać?',
-    options: ['Bardzo powoli, bez presji', 'Spokojnie', 'Zależy od osoby', 'Raczej szybko', 'Szybko – czuję albo nie'],
+    question: 'Jak szybko zaczynasz komuś ufać?',
+    options: ['Dopiero po długim czasie', 'Powoli, krok po kroku', 'Zależy od osoby', 'Dość szybko', 'Od razu, dopóki ktoś mnie nie zawiedzie'],
   },
   {
-    id: 'tempo_spotkanie',
+    id: 'zaufanie_cisza',
     dimension: 'tempo',
-    question: 'Kiedy chcesz się spotkać na żywo?',
-    options: ['Po kilku tygodniach rozmów', 'Po dwóch, trzech tygodniach', 'Po tygodniu', 'Po kilku dniach', 'Najlepiej od razu'],
+    question: 'Ktoś nie odpisuje od pół dnia. Co myślisz?',
+    options: ['Nic, ma swoje życie', 'Pewnie ma dużo na głowie', 'Trochę się zastanawiam', 'Zaczynam się martwić', 'Myślę, że to przeze mnie'],
   },
   {
-    id: 'humor_ilosc',
+    id: 'dystans_smiech',
     dimension: 'humor',
-    question: 'Ile żartu jest w Twojej codzienności?',
-    options: ['Niewiele, jestem raczej poważny/a', 'Trochę', 'W sam raz', 'Sporo', 'Wszystko obracam w żart'],
+    question: 'Umiesz śmiać się z siebie?',
+    options: ['Raczej nie', 'Czasem', 'Zależy od sytuacji', 'Zwykle tak', 'Zawsze, to najlepsze lekarstwo'],
   },
   {
-    id: 'humor_rodzaj',
+    id: 'dystans_zart',
     dimension: 'humor',
-    question: 'Bliżej Ci do…',
-    options: ['Subtelnej ironii', 'Ciętej riposty', 'Wszystkiego po trochu', 'Memów i gier słownych', 'Kompletnego absurdu'],
+    question: 'Żart w trudnej chwili…',
+    options: ['Rani, to nie czas na żarty', 'Raczej przeszkadza', 'Zależy od żartu', 'Raczej pomaga', 'Zawsze rozładowuje napięcie'],
   },
   {
-    id: 'rozmowa_forma',
+    id: 'konflikt_klotnia',
     dimension: 'rozmowa',
-    question: 'Jak lubisz pisać?',
-    options: ['Krótko i konkretnie', 'Raczej krótko', 'Różnie', 'Raczej dłużej', 'Długie, przemyślane wiadomości'],
+    question: 'Kłótnia. Co robisz?',
+    options: ['Wychodzę, potrzebuję czasu', 'Milknę i przemyślam', 'Zależy od sprawy', 'Spokojnie mówię, co czuję', 'Wyjaśniam od razu, do końca'],
   },
   {
-    id: 'rozmowa_tematy',
+    id: 'konflikt_pierwszy_krok',
     dimension: 'rozmowa',
-    question: 'O czym najchętniej rozmawiasz na początku?',
-    options: ['O lekkich, codziennych sprawach', 'O pasjach', 'O wszystkim', 'O tym, co nas ukształtowało', 'Od razu o sprawach głębokich'],
+    question: 'Po kłótni pierwszy krok robi…',
+    options: ['Ten, kto zawinił', 'Raczej druga strona', 'Ktokolwiek', 'Zwykle ja', 'Zawsze ja, duma nie ma znaczenia'],
   },
   {
-    id: 'granice_przestrzen',
+    id: 'bliskosc_nawyk',
     dimension: 'granice',
-    question: 'Ile przestrzeni dla siebie potrzebujesz w relacji?',
-    options: ['Bardzo dużo', 'Sporo', 'Umiarkowanie', 'Niewiele', 'Lubię być razem prawie zawsze'],
+    question: 'Twój nawyk przeszkadza drugiej osobie. Co dalej?',
+    options: ['Nie zmieniam się dla nikogo', 'Wysłucham, ale raczej zostanę przy swoim', 'Szukamy kompromisu', 'Postaram się zmienić', 'Zmienię od razu, jej komfort jest ważny'],
   },
   {
-    id: 'granice_prywatnosc',
+    id: 'bliskosc_zazdrosc',
     dimension: 'granice',
-    question: 'Jak szybko dzielisz się prywatnymi sprawami?',
-    options: ['Dopiero gdy w pełni zaufam', 'Powoli', 'Stopniowo', 'Dość szybko', 'Jestem otwartą księgą'],
+    question: 'Zazdrość w związku to…',
+    options: ['Sygnał braku zaufania', 'Raczej coś złego', 'Czasem naturalna', 'Dowód, że zależy', 'Coś normalnego i potrzebnego'],
   },
   {
-    id: 'styl_weekend',
+    id: 'charakter_decyzje',
     dimension: 'styl',
-    question: 'Idealny weekend to…',
-    options: ['Dom, koc, książka', 'Spokojny spacer', 'Trochę tego, trochę tego', 'Wyjście ze znajomymi', 'Wyjazd, ruch, nowe miejsca'],
+    question: 'Ważne decyzje podejmujesz…',
+    options: ['Długo analizując', 'Raczej po namyśle', 'Różnie', 'Raczej sercem', 'Szybko, intuicyjnie'],
   },
   {
-    id: 'wartosci_relacja',
+    id: 'wartosci_najwazniejsze',
     dimension: 'wartosci',
-    question: 'Związek to dla Ciebie przede wszystkim…',
-    options: ['Stabilność i spokój', 'Wspólne plany', 'Równowaga', 'Wspólny rozwój', 'Przygoda i zmiana'],
+    question: 'Najważniejsze w związku jest dla Ciebie…',
+    // Więcej odpowiedzi (prośba właściciela 4.12.2026), nadal od spokoju do emocji.
+    options: ['Spokój i bezpieczeństwo', 'Lojalność', 'Szczerość', 'Czułość', 'Równowaga', 'Wspólny rozwój', 'Wolność', 'Pasja i emocje'],
   },
 ];
 

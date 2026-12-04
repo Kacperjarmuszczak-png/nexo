@@ -102,6 +102,12 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - Propozycje w tle: przy ruchu na stronie najwyżej co 5 minut (`sweep`), zamiast crona.
 - Testy backendu: `tests/server.test.ts` (prawdziwy SQLite z Node jako atrapa D1).
 - Algorytm dopasowań: `shared/matching` (wspólny dla aplikacji, demo i serwera).
+- **Pytania quizu (4.12.2026, `QUIZ_VERSION` = 2):** 10 pytań psychologicznych o to, kim ktoś jest (`shared/matching/quiz.ts`) – zaufanie,
+  dystans do siebie, konflikty, bliskość (po 2), decyzje, co najważniejsze w związku. Klucze wymiarów w kodzie bez zmian
+  (tempo = Zaufanie, humor = Dystans do siebie, rozmowa = Konflikty, granice = Bliskość – nazwy pasków w `CardInfo` i profilu osoby).
+  Pytanie 10 ma 8 odpowiedzi (prośba właściciela), reszta po 5 – skala liczona dla każdego pytania osobno (`toVector`, `validAnswers`).
+  Konta z odpowiedziami na dawne pytania (`quiz_responses.version` < 2) mają w `/api/ja` `quizOutdated` – aplikacja raz kieruje je
+  na quiz od zera z zapowiedzią „Mamy nowe pytania…” (`(main)/_layout.tsx`, `routeFor`); zapis ustawia nową wersję.
 - Gust (29.11.2026): `shared/matching/looks.ts` – wygląd i styl życia (oczy, włosy, zarost, wzrost…; własne cechy
   i co się podoba, opcjonalnie). Nie filtr: zmienia procent dopasowania o `LOOKS_WEIGHT`, pasujące cechy na karcie. Ekran `/menu/gust`, tabela `looks`.
   Zapis automatyczny (12.2026): gust i przedział wieku zapisują się same 0,6 s po zmianie (bez „Zapisz”); na ekranie gustu

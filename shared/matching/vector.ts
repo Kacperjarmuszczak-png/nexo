@@ -1,4 +1,4 @@
-import { OPTION_COUNT, QUIZ } from './quiz.ts';
+import { QUIZ } from './quiz.ts';
 import type { Dimension } from './types.ts';
 
 export const QUESTION_COUNT = QUIZ.length;
@@ -7,16 +7,22 @@ export function clamp01(x: number): number {
   return Math.min(1, Math.max(0, x));
 }
 
-/** Zamienia indeksy odpowiedzi (0..4) na wektor w [0,1]. Rzuca błąd przy złych danych. */
+/** Czy odpowiedzi pasują do pytań: tyle, ile pytań, każda w zakresie odpowiedzi swojego pytania. */
+export function validAnswers(answers: readonly unknown[]): answers is number[] {
+  return answers.length === QUESTION_COUNT && answers.every((a, i) => Number.isInteger(a) && (a as number) >= 0 && (a as number) < QUIZ[i].options.length);
+}
+
+/** Zamienia indeksy odpowiedzi na wektor w [0,1] (skala każdego pytania osobno). Rzuca błąd przy złych danych. */
 export function toVector(answers: readonly number[]): number[] {
   if (answers.length !== QUESTION_COUNT) {
     throw new Error(`Oczekiwano ${QUESTION_COUNT} odpowiedzi, otrzymano ${answers.length}`);
   }
   return answers.map((a, i) => {
-    if (!Number.isInteger(a) || a < 0 || a >= OPTION_COUNT) {
+    const n = QUIZ[i].options.length;
+    if (!Number.isInteger(a) || a < 0 || a >= n) {
       throw new Error(`Nieprawidłowa odpowiedź na pytanie ${i + 1}: ${a}`);
     }
-    return a / (OPTION_COUNT - 1);
+    return a / (n - 1);
   });
 }
 

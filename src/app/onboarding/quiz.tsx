@@ -12,11 +12,12 @@ import { useSession } from '../../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
 import { t } from '../../i18n';
 
-/** 2. Quiz – 10 pytań + zainteresowania. */
+/** 2. Quiz – 10 pytań + zainteresowania. Też dla kont z odpowiedziami na dawne pytania (quizOutdated) – wtedy od zera, z zapowiedzią. */
 export default function Quiz() {
   const router = useRouter();
   const { me, refresh } = useSession();
-  const [answers, setAnswers] = useState<(number | null)[]>(me?.answers ?? QUIZ.map(() => null));
+  const [answers, setAnswers] = useState<(number | null)[]>(() => (me?.answers && !me.quizOutdated ? me.answers : QUIZ.map(() => null)));
+  const renewed = !!me?.quizOutdated;
   const [tags, setTags] = useState<string[]>(me?.tags ?? []);
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -64,6 +65,7 @@ export default function Quiz() {
       <Eyebrow right={back}>{onTags ? t('Co lubisz') : t('Poznajmy Twój typ')}</Eyebrow>
       {!onTags ? (
         <>
+          {renewed && index === 0 ? <T variant="muted">{t('Mamy nowe pytania – tym razem o tym, kim jesteś. Odpowiedz jeszcze raz, żeby dopasowania były trafne.')}</T> : null}
           <T variant="title" accessibilityRole="header">{t(q.question)}</T>
           <View style={{ gap: space.md }} accessibilityRole="radiogroup">
             {q.options.map((o, i) => {

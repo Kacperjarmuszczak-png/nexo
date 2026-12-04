@@ -15,12 +15,12 @@ export function describeType(model: Pick<PreferenceModel, 'target' | 'likedTags'
     if (v <= 0.38) traits.push({ label: low, strength: 0.5 - v });
     else if (v >= 0.62) traits.push({ label: high, strength: v - 0.5 });
   };
-  add(avg('styl'), 'Spokojny', 'Aktywny');
-  add(avg('tempo'), 'Powoli', 'Bez czekania');
-  add(avg('humor'), 'Subtelny humor', 'Dużo śmiechu');
-  add(avg('rozmowa'), 'Konkretnie', 'Długie rozmowy');
-  add(avg('granice'), 'Własna przestrzeń', 'Szczerość');
-  add(avg('wartosci'), 'Stabilność', 'Przygoda');
+  add(avg('styl'), 'Rozwaga', 'Spontaniczność');
+  add(avg('tempo'), 'Ostrożne zaufanie', 'Szybkie zaufanie');
+  add(avg('humor'), 'Powaga', 'Dystans do siebie');
+  add(avg('rozmowa'), 'Czas na ochłonięcie', 'Szybkie wyjaśnianie');
+  add(avg('granice'), 'Niezależność', 'Bliskość');
+  add(avg('wartosci'), 'Spokój', 'Pasja');
   const out = traits.sort((a, b) => b.strength - a.strength).map((t) => t.label);
   for (const tag of model.likedTags) {
     const label = tag.charAt(0).toUpperCase() + tag.slice(1);

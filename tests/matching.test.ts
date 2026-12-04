@@ -16,15 +16,19 @@ import { G, person } from './helpers';
 
 const calm = [0, 0, 1, 0, 3, 3, 1, 0, 0, 0];
 const wild = [4, 4, 4, 4, 0, 0, 4, 4, 4, 4];
-const mid = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2];
+// Środek skali; pytanie 10 ma 8 odpowiedzi – „Równowaga” (indeks 4) to jego środek.
+const mid = [2, 2, 2, 2, 2, 2, 2, 2, 2, 4];
 
 describe('wektory odpowiedzi', () => {
   test('normalizacja do [0,1]', () => {
-    expect(toVector([0, 1, 2, 3, 4, 0, 1, 2, 3, 4])).toEqual([0, 0.25, 0.5, 0.75, 1, 0, 0.25, 0.5, 0.75, 1]);
+    expect(toVector([0, 1, 2, 3, 4, 0, 1, 2, 3, 7])).toEqual([0, 0.25, 0.5, 0.75, 1, 0, 0.25, 0.5, 0.75, 1]);
+    // pytanie 10 ma 8 odpowiedzi – skala liczona osobno
+    expect(toVector([0, 0, 0, 0, 0, 0, 0, 0, 0, 4])[9]).toBeCloseTo(4 / 7);
   });
   test('walidacja długości i zakresu', () => {
     expect(() => toVector([1, 2])).toThrow();
-    expect(() => toVector([0, 0, 0, 0, 0, 0, 0, 0, 0, 5])).toThrow();
+    expect(() => toVector([0, 0, 0, 0, 0, 0, 0, 0, 5, 0])).toThrow();
+    expect(() => toVector([0, 0, 0, 0, 0, 0, 0, 0, 0, 8])).toThrow();
     expect(() => toVector([0, 0, 0, 0, 0, 0, 0, 0, 0, 1.5])).toThrow();
   });
 });
@@ -170,9 +174,9 @@ describe('zestaw treningowy', () => {
 
 describe('opis typu (chipy w menu)', () => {
   const { describeType } = require('../shared/matching/index.ts');
-  test('spokojny, powolny typ + lubiane tagi', () => {
+  test('rozważny, ostrożnie ufający typ + lubiane tagi', () => {
     const t = describeType({ target: toVector([0, 0, 2, 2, 2, 2, 2, 2, 0, 1]), likedTags: ['spacery', 'góry'] });
-    expect(t).toEqual(['Spokojny', 'Powoli', 'Stabilność', 'Spacery']);
+    expect(t).toEqual(['Rozwaga', 'Ostrożne zaufanie', 'Spokój', 'Spacery']);
   });
   test('neutralny wektor daje tylko tagi, max 4 pozycje', () => {
     expect(describeType({ target: toVector(mid), likedTags: [] })).toEqual([]);

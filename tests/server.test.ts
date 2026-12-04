@@ -658,3 +658,20 @@ describe('panel: dziś, przed premierą, karencja (4.12.2026)', () => {
     expect(((await call('GET', '/api/odkrywaj', { token: a.token })).data as { id: string }[]).some((c) => c.id === b.id)).toBe(true);
   });
 });
+
+describe('nowe pytania quizu (4.12.2026)', () => {
+  test('pytanie 10 ma 8 odpowiedzi; odpowiedzi na dawne pytania = quiz jeszcze raz', async () => {
+    const a = await register('Ola', 'kobieta', ['mezczyzna'], [1, 1, 2, 0, 4, 3, 1, 1, 1, 7]);
+    expect((await call('GET', '/api/ja', { token: a.token })).data.quizOutdated).toBe(false);
+    // poza zakresem: 9. pytanie ma 5 odpowiedzi, 10. – 8
+    expect((await call('POST', '/api/quiz', { token: a.token, body: { answers: [0, 0, 0, 0, 0, 0, 0, 0, 5, 0], tags: [] } })).data.blad).toBe('NEXO_INVALID_QUIZ');
+    expect((await call('POST', '/api/quiz', { token: a.token, body: { answers: [0, 0, 0, 0, 0, 0, 0, 0, 0, 8], tags: [] } })).data.blad).toBe('NEXO_INVALID_QUIZ');
+    // konto z odpowiedziami na wersję 1 pytań
+    await env.DB!.prepare('UPDATE quiz_responses SET version = 1 WHERE user_id = ?').bind(a.id).run();
+    expect((await call('GET', '/api/ja', { token: a.token })).data.quizOutdated).toBe(true);
+    await call('POST', '/api/quiz', { token: a.token, body: { answers: [2, 2, 2, 2, 2, 2, 2, 2, 2, 4], tags: ['góry'] } });
+    const me = (await call('GET', '/api/ja', { token: a.token })).data;
+    expect(me.quizOutdated).toBe(false);
+    expect(me.onboardingStep).toBe('done');
+  });
+});

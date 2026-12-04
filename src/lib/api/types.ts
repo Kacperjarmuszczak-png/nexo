@@ -20,6 +20,8 @@ export interface Me {
   gender: Gender | null;
   seeking: Gender[];
   answers: number[] | null;
+  /** Odpowiedzi na wcześniejszą wersję pytań (przed 4.12.2026) – trzeba przejść quiz jeszcze raz. */
+  quizOutdated?: boolean;
   tags: string[];
   /** Wyuczony wektor „kogo szukam” (null przed treningiem). */
   target: number[] | null;

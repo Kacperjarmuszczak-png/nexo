@@ -395,7 +395,7 @@ const rawDemoApi: NexoApi = {
   async saveQuiz(answers, tags) {
     await wait();
     toVector(answers);
-    s.me = { ...s.me, answers, tags: tags.slice(0, MAX_TAGS), onboardingStep: s.me.onboardingStep === 'quiz' ? 'how' : s.me.onboardingStep };
+    s.me = { ...s.me, answers, quizOutdated: false, tags: tags.slice(0, MAX_TAGS), onboardingStep: s.me.onboardingStep === 'quiz' ? 'how' : s.me.onboardingStep };
   },
   // Bez treningu: po „Jak to działa” konto od razu się aktywuje.
   async markHowItWorksSeen() {

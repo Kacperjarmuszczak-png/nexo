@@ -115,6 +115,8 @@ const COLUMNS = [
   'ALTER TABLE profiles ADD COLUMN verified INTEGER NOT NULL DEFAULT 0',
   // 4.12.2026: dzień ostatniego wejścia (data w Polsce) – licznik „Dziś” w panelu
   'ALTER TABLE profiles ADD COLUMN last_seen TEXT',
+  // 4.12.2026: wersja pytań quizu (1 = dawne pytania o tempo i humor, 2 = psychologiczne) – starsze odpowiedzi trzeba powtórzyć
+  'ALTER TABLE quiz_responses ADD COLUMN version INTEGER NOT NULL DEFAULT 1',
 ];
 
 let ready = false;

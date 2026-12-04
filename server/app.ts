@@ -14,6 +14,8 @@ import {
   combinedConfidence,
   isVisibleAsCandidate,
   LAUNCH_GRACE_MS,
+  QUIZ_VERSION,
+  validAnswers,
   type Gender,
   type LearningSignal,
   type MatchPerson,
@@ -440,7 +442,7 @@ route('GET', '/api/ja', async (ctx) => {
   const uid = await requireUser(ctx);
   const db = ctx.env.DB;
   const p = await db.prepare(
-    `SELECT p.*, pp.birthdate, pp.min_age, pp.max_age, q.answers, q.tags, pm.model,
+    `SELECT p.*, pp.birthdate, pp.min_age, pp.max_age, q.answers, q.tags, q.version AS quiz_version, pm.model,
        (SELECT COUNT(*) FROM training_swipes t WHERE t.user_id = p.id) AS training_count
      FROM profiles p LEFT JOIN profile_private pp ON pp.user_id = p.id LEFT JOIN quiz_responses q ON q.user_id = p.id
      LEFT JOIN preference_models pm ON pm.user_id = p.id WHERE p.id = ?`,
@@ -460,6 +462,8 @@ route('GET', '/api/ja', async (ctx) => {
     gender: s ? await decrypt(ctx.env.ATTR_KEY, s.gender_enc) : null,
     seeking: s ? (await decrypt(ctx.env.ATTR_KEY, s.seeking_enc)).split(',') : [],
     answers: parseJson(p!.answers as string | null, null), tags: parseJson(p!.tags as string | null, []),
+    // Odpowiedzi na wcześniejszą wersję pytań – aplikacja prosi o quiz jeszcze raz (nowe pytania 4.12.2026).
+    quizOutdated: p!.answers != null && Number(p!.quiz_version ?? 1) < QUIZ_VERSION,
     // Znajomość typu: decyzje + wypełniony gust (combinedConfidence).
     target: model?.target ?? null, likedTags: model?.likedTags ?? [], confidence: combinedConfidence(model?.confidence ?? 0, cleanLooks(parseJson(lk?.own, {})), cleanLookPrefs(parseJson(lk?.likes, {}))), samples: model?.samples ?? 0,
     trainingCount: Number(p!.training_count ?? 0),
@@ -576,10 +580,10 @@ route('POST', '/api/quiz', async (ctx) => {
   const uid = await requireUser(ctx);
   const b = await body<{ answers?: number[]; tags?: string[] }>(ctx.request);
   const answers = Array.isArray(b.answers) ? b.answers.map(Number) : [];
-  if (answers.length !== 10 || answers.some((a) => !Number.isInteger(a) || a < 0 || a > 4)) fail('NEXO_INVALID_QUIZ');
+  if (!validAnswers(answers)) fail('NEXO_INVALID_QUIZ');
   const tags = (Array.isArray(b.tags) ? b.tags : []).map((t) => String(t).slice(0, 30)).slice(0, MAX_TAGS);
-  await ctx.env.DB.prepare('INSERT INTO quiz_responses (user_id, answers, tags, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET answers = excluded.answers, tags = excluded.tags, updated_at = excluded.updated_at')
-    .bind(uid, JSON.stringify(answers), JSON.stringify(tags), ctx.now.toISOString()).run();
+  await ctx.env.DB.prepare('INSERT INTO quiz_responses (user_id, answers, tags, updated_at, version) VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET answers = excluded.answers, tags = excluded.tags, updated_at = excluded.updated_at, version = excluded.version')
+    .bind(uid, JSON.stringify(answers), JSON.stringify(tags), ctx.now.toISOString(), QUIZ_VERSION).run();
   await recomputeModel(ctx, uid);
   await advanceStep(ctx.env.DB, uid, 'how');
   return json({ ok: true });

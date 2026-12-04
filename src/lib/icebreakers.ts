@@ -3,7 +3,7 @@ import type { Card } from './api';
 
 /**
  * Podpowiedzi pierwszej wiadomości (4.12.2026): 2–3 propozycje w pustej rozmowie, z tego, co para ma wspólnego
- * (zainteresowania, miasto, humor i sposób rozmowy z quizu, opis). Dotknięcie wpisuje tekst do pola – wysyła się dopiero „Wyślij”.
+ * (zainteresowania, miasto, dystans do siebie i podejście do konfliktów z quizu, opis). Dotknięcie wpisuje tekst do pola – wysyła się dopiero „Wyślij”.
  * Teksty bez form zależnych od płci (lubisz, opowiesz, masz), żeby pasowały do każdego.
  */
 
@@ -43,7 +43,7 @@ export function icebreakers(card: Card | null, myCity: string | null | undefined
     out.push(t('Widzę, że oboje jesteśmy z okolicy. Masz ulubione miejsce na spacer albo kawę?'));
   }
   if ((card?.breakdown?.humor ?? 0) >= 75) out.push(t('Podobno mamy podobne poczucie humoru. Co Cię ostatnio rozbawiło?'));
-  else if ((card?.breakdown?.rozmowa ?? 0) >= 75) out.push(t('Nexo twierdzi, że dobrze nam się będzie rozmawiać. O czym możesz gadać godzinami?'));
+  else if ((card?.breakdown?.rozmowa ?? 0) >= 75) out.push(t('Nexo twierdzi, że łatwo się dogadamy. O czym możesz gadać godzinami?'));
   if (card?.bio) out.push(t('Twój opis mnie zaciekawił – opowiesz coś więcej?'));
   if (tags.length > 1) out.push(tagLine(tags[(h + 1) % tags.length]));
   const general = [
