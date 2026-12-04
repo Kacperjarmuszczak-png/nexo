@@ -38,7 +38,7 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  * (sprężyście rośnie z miejsca pigułki, zawartość pojawia się chwilę później): przełączanie widoków,
  * postęp poznawania typu, granice i zgoda, ustawienia. Zamknięcie zwija panel z powrotem do pigułki.
  */
-export function HeaderPill({ title, menu = true, person, actions, count }: { title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number }) {
+export function HeaderPill({ title, menu = true, person, actions, count, verified }: { title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number; verified?: boolean }) {
   const { me } = useSession();
   const pal = usePalette();
   const [rect, setRect] = useState<Rect | null>(null);
@@ -96,7 +96,7 @@ export function HeaderPill({ title, menu = true, person, actions, count }: { tit
         {enabled ? (
           <Pressable style={bubbleGone ? { opacity: 0 } : null} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
-              {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
+              {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} verified={verified} />}
             </GlassCard>
           </Pressable>
         ) : null}

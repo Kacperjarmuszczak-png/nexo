@@ -29,10 +29,12 @@ export function headerSpace(insetTop: number): number {
  * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
  * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
-export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count }: {
+export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified }: {
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
   /** Rozmowa: zdjęcie osoby w bańce wyspy i akcje rozmowy w otwartej wyspie. */
   person?: IslandPerson; actions?: IslandAction[];
+  /** Profil osoby ze zweryfikowanym zdjęciem – kółko przy wyspie pokazuje na zmianę procent i zielony ✓. */
+  verified?: boolean;
   /** Czat: liczba wymienionych wiadomości – kółko w pigułce wyspy. */
   count?: number;
   /** Treść na cały ekran (np. zdjęcie karty) – bez marginesów; kapsułka i pasek leżą na niej. */
@@ -63,7 +65,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
       {footer ? <View style={[styles.footer, { paddingBottom: (tabBar ? space.md + bottom : nearBottom) }]}>{footer}</View> : null}
       {header ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
-          <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} />
+          <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} />
         </View>
       ) : null}
     </View>

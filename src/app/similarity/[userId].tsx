@@ -84,7 +84,7 @@ export default function Profile() {
 
   const eyebrow = [card.city, card.age, t('{score}% dopasowania', { score: card.score })].filter(Boolean).join(' · ');
   return (
-    <Screen header="Profil" bleed>
+    <Screen header="Profil" bleed verified={!!card.verified}>
       <Portrait uri={card.photoUrl} hue={card.hue} seed={card.id} style={StyleSheet.absoluteFill} large />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: blurTop - BLUR_FADE, bottom: 0 }}>
         <BlurSheet />
