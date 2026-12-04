@@ -47,6 +47,7 @@ export default function Me() {
         <IconRow icon="heart" title={t('Twój gust')} subtitle={t('Kogo szukasz, wygląd i styl życia')} onPress={() => router.push('/menu/gust')} />
         <IconRow icon="shield" title={t('Weryfikacja zdjęcia')} subtitle={me.verified ? t('Zdjęcie zweryfikowane ✓') : t('Selfie i znaczek na Twojej karcie')} onPress={() => router.push('/menu/weryfikacja')} />
         <IconRow icon="star" title={t('Podobieństwo')} subtitle={t('Wyniki z Waszych dopasowań')} onPress={() => goTo('/results', '/me')} />
+        <IconRow icon="info" title={t('Informacje')} subtitle={t('Jak Nexo proponuje osoby')} onPress={() => router.push('/menu/informacje')} />
         <IconRow icon="settings" title={t('Ustawienia')} subtitle={t('Konto, powiadomienia i zgody')} onPress={() => router.push('/menu/settings')} />
       </View>
       <Footer />

@@ -105,8 +105,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Stała `NEW_ACCOUNT_GRACE_MS` w `shared/matching/compatibility.ts` zostaje 0 (demo, testy).
 - Propozycje w tle: przy ruchu na stronie najwyżej co 5 minut (`sweep`), zamiast crona.
   Oczekujące po kropli (4.12.2026): `topUp` dokłada najwyżej jedną osobę naraz – pierwszą od razu, drugą po godzinie
-  (`SECOND_SUGGESTION_MIN`), potem kolejną co 10 minut (`NEXT_SUGGESTION_MIN`), najwyżej 10 nowych na dobę (`DAILY_LIMIT`, odnawia się o północy
-  czasu warszawskiego – `batch_date`) i 10 czekających naraz (`PENDING_CAP`). Ta sama reguła dla nowych i dawnych kont. Nowe konta proponowane innym od razu (karencja wyłączona).
+  (`SECOND_SUGGESTION_MIN`), potem kolejną co 10 minut (`NEXT_SUGGESTION_MIN`), najwyżej 10 czekających naraz (`PENDING_CAP`). Bez limitu dziennego
+  (4.12.2026, krótko był 10/dobę): brak reakcji = brak zainteresowania, więc przy 10 czekających Nexo nie dokłada; każde „tak”/„nie”
+  zwalnia miejsce. Ta sama reguła dla nowych i dawnych kont. Opis: Ty → „Informacje” (`/menu/informacje`), dół „Oczekujących”
+  i ramka „Ważne: jak działają Oczekujące” na `/o-nexo` przy obu przyciskach zapisu – zmieniając regułę, poprawiać wszystkie trzy. Nowe konta proponowane innym od razu (karencja wyłączona).
 - Testy backendu: `tests/server.test.ts` (prawdziwy SQLite z Node jako atrapa D1).
 - Algorytm dopasowań: `shared/matching` (wspólny dla aplikacji, demo i serwera).
 - **Pytania quizu (4.12.2026, `QUIZ_VERSION` = 2):** 10 pytań psychologicznych o to, kim ktoś jest (`shared/matching/quiz.ts`) – zaufanie,

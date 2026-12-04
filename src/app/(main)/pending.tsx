@@ -69,7 +69,7 @@ export default function Pending() {
           </Row>
         </GlassCard>
       ))}
-      <T variant="muted">{cards && cards.length === 0 ? `${t('Na razie nikogo nowego.')} ` : ''}{t('Nexo szuka na bieżąco: pierwsza osoba pojawia się od razu, druga po godzinie, potem nowa mniej więcej co 10 minut – do 10 osób dziennie, od północy znowu.')}</T>
+      <T variant="muted">{cards && cards.length === 0 ? `${t('Na razie nikogo nowego.')} ` : ''}{t('Nexo szuka na bieżąco: pierwsza osoba pojawia się od razu, druga po godzinie, potem nowa mniej więcej co 10 minut. Czeka tu najwyżej 10 osób – każde „tak” albo „nie” zwalnia miejsce dla kolejnej.')}</T>
     </Screen>
   );
 }

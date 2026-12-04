@@ -162,7 +162,7 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     expect(await names()).toBe(4);
   });
 
-  it('Oczekujące: najwyżej 10 nowych osób na dobę, od północy znowu', async () => {
+  it('Oczekujące: najwyżej 10 czekających; brak reakcji wstrzymuje, decyzje zwalniają miejsce (bez limitu dziennego)', async () => {
     now = new Date('2026-12-01T08:00:00Z');
     const ola = await register('OlaW21', 'kobieta', ['mezczyzna']);
     const men = ['Adam', 'Bartek', 'Cezary', 'Darek', 'Emil', 'Filip', 'Grzegorz', 'Henryk', 'Igor', 'Jan', 'Karol', 'Leon', 'Marek', 'Nikodem'];
@@ -172,14 +172,12 @@ describe('dopasowania, iskra, czat, moderacja', () => {
     now = new Date(now.getTime() + 60 * 60000);
     for (let i = 0; i < 20; i++) { await pend(); now = new Date(now.getTime() + 10 * 60000); }
     const list = await pend();
-    expect(list).toHaveLength(10); // limit dzienny (do 22:00 w Warszawie ta sama doba)
-    // zatwierdzone / odrzucone robią miejsce, ale limit dzienny nadal trzyma
+    expect(list).toHaveLength(10); // bez reakcji Nexo nie dokłada ponad 10
+    // każda decyzja zwalnia miejsce – tego samego dnia przychodzą kolejne (razem ponad 10)
     for (const c of list.slice(0, 5)) await call('POST', '/api/decyzja', { token: ola.token, body: { userId: c.id, decision: 'reject' } });
-    now = new Date(now.getTime() + 30 * 60000);
-    expect(await pend()).toHaveLength(5);
-    // po północy (Warszawa) znowu
-    now = new Date('2026-12-01T23:05:00Z');
     expect(await pend()).toHaveLength(6);
+    for (let i = 0; i < 3; i++) { now = new Date(now.getTime() + 10 * 60000); await pend(); }
+    expect(await pend()).toHaveLength(9);
   });
 
   it('pełny scenariusz dwóch osób', async () => {
