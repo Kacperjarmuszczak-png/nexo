@@ -204,7 +204,6 @@ function TestersInner() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {TESTER_PLATFORMS.map((p) => <Chip key={p.id} small label={p.label} selected={platform === p.id} onPress={() => setPlatform(p.id)} />)}
         </View>
-        <T variant="small">Pytamy, żeby dopracować Nexo na każdym urządzeniu. Błąd na iPhonie może nie wystąpić na Androidzie i odwrotnie – wiedząc, na czym testujesz, szybciej go znajdziemy i poprawimy.</T>
         {platform ? (
           <Field label={DEVICE_FIELD[platform].label} maxLength={80} value={device} onChangeText={setDevice} placeholder={DEVICE_FIELD[platform].placeholder} />
         ) : null}
