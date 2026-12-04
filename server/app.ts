@@ -1086,11 +1086,9 @@ route('GET', '/api/tester/czat', async (ctx) => {
   if (uid) await db.prepare('UPDATE profiles SET tester_id = ? WHERE id = ? AND tester_id IS NULL').bind(me.id, uid).run();
   return json({ name: me.name, hasPassword: !!me.password_hash, muted: !!me.muted, joined: await testerHasAccount(db, me.id), messages: await groupMessages(db, Number(ctx.url.searchParams.get('po') ?? 0) || 0, me.id) });
 });
-// Wejście do czatu imieniem i hasłem (inne urządzenie). 8 błędnych prób z jednego adresu = 15 minut blokady.
+// Wejście do czatu nickiem i hasłem (inne urządzenie). Bez blokady po złych hasłach (prośba właściciela 4.12.2026).
 route('POST', '/api/tester/wejdz', async (ctx) => {
   const db = ctx.env.DB;
-  const ip = clientIp(ctx.request);
-  if (await tooMany(db, ip, 'tester-haslo', 8, 900, ctx.now)) fail('NEXO_LIMIT', 429);
   const b = await body<{ name?: string; password?: string }>(ctx.request);
   // nick wpisany dowolnie („martak 24”, „MARTAK24”) → postać z zapisu; stare zapisy (samo imię) – bez wielkości liter i spacji.
   // Porównanie w JS, bo lower() w SQLite nie zmienia polskich liter (Ł, Ś…).
@@ -1105,7 +1103,6 @@ route('POST', '/api/tester/wejdz', async (ctx) => {
     if (await checkPassword(ctx.env.CODE_PEPPER, raw, r.password_hash) || (raw.trim() !== raw && await checkPassword(ctx.env.CODE_PEPPER, raw.trim(), r.password_hash))) found = r.id;
   }
   if (found === null) {
-    await recordAttempt(db, ip, 'tester-haslo', ctx.now);
     // dokładniejszy powód: nie ma takiego nicku / zapis bez hasła / złe hasło
     if (!same.length) fail('NEXO_TESTER_NICK_UNKNOWN', 401);
     if (same.every((r) => !r.password_hash)) fail('NEXO_TESTER_NO_PASSWORD', 401);

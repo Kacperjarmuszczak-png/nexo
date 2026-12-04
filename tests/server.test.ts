@@ -426,10 +426,10 @@ describe('hasło testera', () => {
     expect(JSON.stringify((await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data)).not.toContain('pbkdf2');
   });
 
-  it('8 złych haseł z jednego adresu = blokada', async () => {
+  it('złe hasła nie blokują wejścia (bez czekania od 4.12.2026)', async () => {
     await call('POST', '/api/testy', { body: { name: 'OlaW21', password: 'tajne123', device: 'iPhone', platform: 'ios', consent: true } });
-    for (let i = 0; i < 8; i++) await call('POST', '/api/tester/wejdz', { body: { name: 'OlaW21', password: 'zle-haslo' }, ip: '5.5.5.5' });
-    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'OlaW21', password: 'tajne123' }, ip: '5.5.5.5' })).data.blad).toBe('NEXO_LIMIT');
+    for (let i = 0; i < 10; i++) await call('POST', '/api/tester/wejdz', { body: { name: 'OlaW21', password: 'zle-haslo' }, ip: '5.5.5.5' });
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'OlaW21', password: 'tajne123' }, ip: '5.5.5.5' })).status).toBe(200);
   });
 });
 
