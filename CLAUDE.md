@@ -77,7 +77,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   zielona pigułka „✓ Zweryfikowane” (`VerifiedBadge`, `VERIFIED_GREEN`) – na „Ty” pod imieniem, na karcie Odkrywaj nad miastem (obok „Profil przykładowy”),
   w profilu osoby obok imienia, na liście czatów i w rozmowie (mniejsza; `/api/iskry` zwraca `verified`).
   W profilu osoby (4.12.2026, projekt V bez strzałek) w prawym górnym rogu dwa małe koła obok siebie: procent („Twój typ”)
-  i zielone kółko z ✓ (`VerifiedRing` w osobnej bańce; `Screen verified` → `HeaderPill`, pigułka odpowiednio węższa).
+  i zielone kółko z ✓ (`VerifiedRing` w osobnej bańce; tak samo na zakładce „Ty” przy własnym zweryfikowanym zdjęciu; `Screen verified` → `HeaderPill`, pigułka odpowiednio węższa).
   Selfie usuwane z R2 zaraz po decyzji (też przy usunięciu konta). Bez automatycznego rozpoznawania twarzy. Nowe zdjęcie profilu zdejmuje znaczek.
   Wymaga zdjęcia profilu (`NEXO_PHOTO_REQUIRED`). W demo selfie tylko w pamięci karty.
 - **Nieprzeczytane (3.12.2026):** przy zakładce „Czaty” i przy rozmowie na liście różowy licznik (`src/lib/unread.ts`, „9+” powyżej 9)

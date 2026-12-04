@@ -24,7 +24,7 @@ export default function Me() {
   const hasTaste = Object.keys(me.lookPrefs ?? {}).length > 0;
   const age = me.birthdate ? ageFromBirthdate(me.birthdate) : null;
   return (
-    <Screen header="Ty" tabBar>
+    <Screen header="Ty" tabBar verified={!!me.verified}>
       <Row style={{ gap: space.lg }}>
         <Portrait uri={me.photoUrl} hue={330} seed={me.id} style={{ width: 84, height: 84, borderRadius: radius.lg }} />
         <View style={{ flex: 1, gap: 2 }}>
