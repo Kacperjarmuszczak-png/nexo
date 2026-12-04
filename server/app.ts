@@ -48,6 +48,8 @@ const SWEEP_EVERY_MIN = 5;
 /** Oczekujące po kropli (4.12.2026): pierwsza osoba od razu, druga po godzinie, potem jedna nowa co 10 minut. */
 const SECOND_SUGGESTION_MIN = 60;
 const NEXT_SUGGESTION_MIN = 10;
+/** Najwyżej tyle nowych osób w „Oczekujących” na dobę; limit odnawia się o północy (czas warszawski). */
+const DAILY_LIMIT = 10;
 
 type Handler = (ctx: Ctx, params: string[]) => Promise<Response>;
 
@@ -212,13 +214,16 @@ async function candidatesFor(ctx: Ctx, pool: PoolEntry[]): Promise<PoolEntry[]> 
 
 /**
  * Dokłada do „Oczekujących” najwyżej jedną osobę naraz (do PENDING_CAP): pierwszą od razu, drugą
- * SECOND_SUGGESTION_MIN po pierwszej, każdą kolejną NEXT_SUGGESTION_MIN po poprzedniej. Zwraca liczbę nowych propozycji.
+ * SECOND_SUGGESTION_MIN po pierwszej, każdą kolejną NEXT_SUGGESTION_MIN po poprzedniej – najwyżej DAILY_LIMIT
+ * na dobę (od północy znowu, ta sama reguła dla nowych i dawnych kont). Zwraca liczbę nowych propozycji.
  */
 async function topUp(ctx: Ctx, me: PoolEntry, pool: PoolEntry[]): Promise<number> {
   const db = ctx.env.DB;
   const uid = me.person.id;
   const pending = await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE user_id = ? AND kind = 'daily' AND status = 'pending'").bind(uid).first<{ n: number }>();
   if (PENDING_CAP - (pending?.n ?? 0) <= 0) return 0;
+  const today = await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE user_id = ? AND kind = 'daily' AND batch_date = ?").bind(uid, warsawDate(ctx.now)).first<{ n: number }>();
+  if ((today?.n ?? 0) >= DAILY_LIMIT) return 0;
   const sofar = await db.prepare("SELECT COUNT(*) AS n, MAX(created_at) AS last FROM suggestions WHERE user_id = ? AND kind = 'daily'").bind(uid).first<{ n: number; last: string | null }>();
   if (sofar?.n && sofar.last) {
     const wait = (sofar.n === 1 ? SECOND_SUGGESTION_MIN : NEXT_SUGGESTION_MIN) * 60000;

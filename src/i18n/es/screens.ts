@@ -139,7 +139,7 @@ export const SCREENS: Record<string, string> = {
   '{who}, {score} procent. Zobacz podobieństwo': '{who}, {score} por ciento. Ver afinidad',
   'Odrzuć: {name}': 'Rechazar: {name}',
   'Zatwierdź: {name}': 'Aprobar: {name}',
-  'Nexo szuka na bieżąco: pierwsza osoba pojawia się od razu, druga po godzinie, potem nowa mniej więcej co 10 minut – jeśli znajdzie kogoś pasującego.': 'Nexo busca continuamente: la primera persona aparece al momento, la segunda pasada una hora y después una nueva cada 10 minutos más o menos, si encuentra a alguien compatible.',
+  'Nexo szuka na bieżąco: pierwsza osoba pojawia się od razu, druga po godzinie, potem nowa mniej więcej co 10 minut – do 10 osób dziennie, od północy znowu.': 'Nexo busca continuamente: la primera persona aparece al momento, la segunda pasada una hora y después una nueva cada 10 minutos más o menos, hasta 10 personas al día; a medianoche se vuelve a empezar.',
   'Twój typ · {pct}% poznany': 'Tu tipo · conocido al {pct}%',
   'Odkrywaj': 'Descubrir',
   'Oczekujące': 'Pendientes',
