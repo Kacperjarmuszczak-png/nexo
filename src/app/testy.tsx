@@ -155,8 +155,14 @@ function TestersInner() {
         <T variant="title" accessibilityRole="header">Masz już zapis?</T>
         <T variant="muted">Wpisz nick i hasło z zapisu do testów – wejdziesz do czatu testerów.</T>
         <GlassCard style={{ gap: space.md }}>
-          <Field label="Nick z zapisu (np. WiktoriaN20)" maxLength={60} value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false} />
-          <Field label="Hasło" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" maxLength={100} value={password} onChangeText={setPassword} onSubmitEditing={login} />
+          <Field
+            label="Nick z zapisu (np. WiktoriaN20)" placeholder="np. WiktoriaN20" maxLength={60} value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false}
+            hint={nick ? `Twój nick: ${nick}` : 'Imię, pierwsza litera nazwiska i wiek razem, np. WiktoriaN20.'}
+          />
+          <Field
+            label="Hasło z zapisu" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" maxLength={100} value={password} onChangeText={setPassword} onSubmitEditing={login}
+            hint="To samo hasło co przy zapisie (min. 6 znaków). Wielkość liter ma znaczenie."
+          />
         </GlassCard>
         <ErrorText>{error}</ErrorText>
         <T variant="small">Nie pamiętasz hasła? Napisz do moderatora Nexo – ustawi Ci nowe. Wielkość liter i spacje w nicku nie mają znaczenia.</T>
@@ -193,7 +199,7 @@ function TestersInner() {
           maxLength={40} value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false}
           hint={!name.trim() ? 'Imię, pierwsza litera nazwiska i wiek (18–35) razem, np. WiktoriaN20.' : nick ? `Twój nick: ${nick}` : 'Jeszcze nie pasuje – wpisz imię, literę nazwiska i wiek, np. WiktoriaN20.'}
         />
-        <Field label="Hasło (min. 6 znaków)" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={password} onChangeText={setPassword} hint="Nickiem i hasłem wejdziesz do czatu testerów na innym telefonie." />
+        <Field label="Hasło (min. 6 znaków)" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={password} onChangeText={setPassword} hint="Min. 6 znaków. Zapamiętaj je – nickiem (np. WiktoriaN20) i tym hasłem wejdziesz do czatu testerów na innym telefonie albo po wylogowaniu." />
         <T variant="label">Na czym testujesz</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {TESTER_PLATFORMS.map((p) => <Chip key={p.id} small label={p.label} selected={platform === p.id} onPress={() => setPlatform(p.id)} />)}
