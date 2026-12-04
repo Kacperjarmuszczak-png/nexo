@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexo – zostań testerem</title>
+<meta name="description" content="Nexo – aplikacja randkowa, w której to aplikacja szuka za Ciebie. Zapisz się na testy przed premierą 1 kwietnia 2027.">
+<meta name="theme-color" content="#14050E">
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<!-- Strona „Co będziesz testować?” (4.12.2026) – z artefaktu „Nexo – zostań testerem”, osobny plik poza aplikacją (/o-nexo). -->
+<style>
+:root{color-scheme:dark;--bg:#14050E;--ink:#F5E6EE;--soft:#E2CCD8;--pink:#F27BB4;--peach:#F6B494;--line:rgba(240,120,175,.45)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Quicksand,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+h2{font-size:clamp(26px,5vw,36px);background:linear-gradient(90deg,#F06AAE,var(--peach));-webkit-background-clip:text;background-clip:text;color:transparent}
+p{margin:0}
+.band{padding:clamp(28px,5vw,64px) max(5vw,18px);max-width:1100px;margin:0 auto}
+.glass{background:rgba(255,190,215,.06);border:1.5px solid var(--line);border-radius:22px;box-shadow:0 0 24px rgba(240,90,160,.16),inset 0 0 24px rgba(240,90,160,.07)}
+.cta{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 30px;border-radius:999px;background:linear-gradient(135deg,#E8559C,#F4A58E);color:#2A0816;font-weight:700;font-size:18px;text-decoration:none;box-shadow:0 0 30px rgba(240,100,160,.5)}
+.cta:focus-visible{outline:3px solid #fff;outline-offset:3px}
+ul{margin:0;padding-left:22px}li{margin:0 0 8px}li::marker{color:var(--pink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.hero{background:radial-gradient(ellipse 90% 60% at 50% 30%,#4A1030 0%,#22081A 55%,var(--bg) 100%);text-align:center;overflow:hidden}
+.logo{position:relative;width:min(340px,86vw);aspect-ratio:1.25;margin:0 auto 18px;display:grid;place-items:center}
+.arc{position:absolute;inset:14% -6%;border-radius:50%;border:3px solid transparent;border-top-color:rgba(240,90,160,.85);border-right-color:rgba(255,190,160,.95);transform:rotate(-14deg);filter:drop-shadow(0 0 10px rgba(255,130,160,.9));animation:glow 3.5s ease-in-out infinite alternate}
+@keyframes glow{from{opacity:.65}to{opacity:1}}
+.tiles{position:relative;display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(10px,3vw,14px)}
+.t{width:clamp(76px,22vw,100px);aspect-ratio:1;border:4px solid #EE7CB8;border-radius:28%;display:grid;place-items:center;font:500 clamp(52px,15vw,68px)/1 Quicksand,sans-serif;padding-bottom:10%;box-shadow:0 0 20px rgba(240,100,165,.55),inset 0 0 16px rgba(240,100,165,.3);text-shadow:0 0 14px rgba(240,110,170,.7)}
+.h{position:absolute;filter:drop-shadow(0 0 10px rgba(240,90,150,.85))}
+.hero h1{font-size:clamp(34px,7vw,52px);max-width:820px;margin:0 auto 16px}
+.grad{background:linear-gradient(90deg,#F06AAE,var(--peach));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--soft);font-size:17px;max-width:680px;margin:0 auto 26px}
+.pill{display:inline-block;margin-bottom:16px;padding:7px 16px;border:1.5px solid var(--pink);border-radius:999px;color:#F7A9CC;font-weight:600;font-size:14px}
+
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:20px}
+.step{padding:18px 20px;font-size:15px}
+.step b.n{display:block;font:700 26px Quicksand,sans-serif;color:var(--pink)}
+.step h3{font-size:18px;margin:2px 0 6px}
+.step.hot{background:linear-gradient(135deg,#E8559C,#F4A58E);color:#2A0816;border:0;box-shadow:0 0 30px rgba(240,100,160,.45)}
+.step.hot b.n{color:#2A0816}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(28px,5vw,56px)}
+.col{display:flex;flex-direction:column;gap:12px;font-size:16px}
+.col h2{font-size:clamp(24px,4.4vw,30px)}
+
+.tester{padding:clamp(22px,4vw,36px);border-color:rgba(242,123,180,.75);box-shadow:0 0 36px rgba(240,90,160,.32),inset 0 0 30px rgba(240,90,160,.1);display:flex;flex-direction:column;gap:14px}
+.tester .url{color:var(--peach);font:700 17px Quicksand,sans-serif;overflow-wrap:anywhere}
+footer{text-align:center;color:#C9B0BE;font-size:14px;padding:10px 18px 40px}
+</style>
+</head>
+<body>
+
+<header class="hero">
+<div class="band">
+<div class="logo" role="img" aria-label="Logo Nexo">
+<div class="arc"></div>
+<div class="tiles">
+<div class="t" style="color:#F08CC0">n</div>
+<div class="t" style="color:#F2A0B8;border-color:#F09AB6">e</div>
+<div class="t" style="color:#EE86B4;border-color:#EC7FB0">x</div>
+<div class="t" style="color:#F5B4A0;border-color:#F3B09C">o</div>
+</div>
+<svg class="h" width="46" height="42" viewBox="0 0 24 22" style="right:4%;top:2%;transform:rotate(14deg)" aria-hidden="true"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F9A8CC"/><stop offset="1" stop-color="#E8457F"/></linearGradient></defs><path fill="url(#g1)" d="M12 21S4.5 16.4 2.4 11.8C.8 8.3 2.9 4.5 6.6 4.5c2.2 0 3.6 1.2 5.4 3.2 1.8-2 3.2-3.2 5.4-3.2 3.7 0 5.8 3.8 4.2 7.3C19.5 16.4 12 21 12 21z"/></svg>
+<svg class="h" width="32" height="30" viewBox="0 0 24 22" style="left:2%;bottom:14%;transform:rotate(-12deg)" aria-hidden="true"><path fill="#EE7FA6" d="M12 21S4.5 16.4 2.4 11.8C.8 8.3 2.9 4.5 6.6 4.5c2.2 0 3.6 1.2 5.4 3.2 1.8-2 3.2-3.2 5.4-3.2 3.7 0 5.8 3.8 4.2 7.3C19.5 16.4 12 21 12 21z"/></svg>
+<svg class="h" width="26" height="24" viewBox="0 0 24 22" style="right:24%;bottom:0;transform:rotate(10deg)" aria-hidden="true"><path fill="#F29A9A" d="M12 21S4.5 16.4 2.4 11.8C.8 8.3 2.9 4.5 6.6 4.5c2.2 0 3.6 1.2 5.4 3.2 1.8-2 3.2-3.2 5.4-3.2 3.7 0 5.8 3.8 4.2 7.3C19.5 16.4 12 21 12 21z"/></svg>
+</div>
+<span class="pill">Co będziesz testować?</span>
+<h1>Randki, w których to <span class="grad">aplikacja szuka</span> za Ciebie</h1>
+<p>Nexo to nowa aplikacja randkowa dla osób w wieku 18–35 lat. Nie przewijasz w nieskończoność setek profili – Nexo poznaje Twój typ i samo podsuwa osoby, które naprawdę do Ciebie pasują. Przed premierą 1 kwietnia 2027 szukamy testerów, którzy sprawdzą ją jako pierwsi.</p>
+<a class="cta" href="/testy">Zapisz się na testy</a>
+</div>
+</header>
+
+<section class="band">
+<h2>Jak Nexo szuka Twojej drugiej połówki?</h2>
+<div class="steps">
+<article class="glass step"><b class="n">1</b><h3>Pokazujesz, kim jesteś.</h3><p>Krótki quiz, 10 pytań o to, kim naprawdę jesteś. Na przykład: jak szybko zaczynasz komuś ufać, co robisz w czasie kłótni, czy zmienisz nawyk, który przeszkadza drugiej osobie, i co jest dla Ciebie najważniejsze w związku. Do tego zainteresowania.</p></article>
+<article class="glass step"><b class="n">2</b><h3>Mówisz, co Ci się podoba w wyglądzie i stylu życia.</h3><p>W „Twoim guście” zaznaczasz np. kolor oczu, włosy, zarost, wzrost czy styl życia. To nie filtr, który kogoś wyklucza – tylko wskazówka, która podnosi dopasowanie. Każdy wybór zapisuje się sam.</p></article>
+<article class="glass step"><b class="n">3</b><h3>Nexo szuka w tle.</h3><p>Aplikacja na bieżąco porównuje Cię z innymi i podsuwa osoby najbardziej podobne do Ciebie i do Twojego typu. Z każdą Twoją decyzją lepiej Cię rozumie – sprawdza, co mają wspólnego osoby, które Ci się podobają. Widzisz to jako „Twój typ poznany w X%”.</p></article>
+<article class="glass step"><b class="n">4</b><h3>Decydujesz.</h3><p>Przy każdej osobie wybierasz ✕ albo ♥. Pomyłka? Ostatnią decyzję można cofnąć.</p></article>
+<article class="glass step hot"><b class="n">5</b><h3>Dopasowanie!</h3><p>Gdy obie strony powiedzą „tak”, od razu możecie pisać. Bez limitów wiadomości.</p></article>
+</div>
+</section>
+
+<section class="band two">
+<div class="col">
+<h2>Trafiasz tylko na osoby, które szukają właśnie kogoś takiego jak Ty</h2>
+<p>W wielu aplikacjach randkowych tracisz czas na profile osób, które w ogóle nie są Tobą zainteresowane. Nie dlatego, że coś z Tobą nie tak, tylko dlatego, że po prostu szukają kogoś innego. Ktoś daje serduszko, zaczynasz pisać, a po chwili okazuje się, że nie ma o czym rozmawiać.</p>
+<p>W Nexo tak nie będzie. Przy zakładaniu konta podajesz dwie rzeczy: kim jesteś i kogo szukasz. Nexo połączy Was tylko wtedy, gdy pasuje to w obie strony. Czyli Ty szukasz kogoś takiego jak ta osoba, a ona szuka kogoś takiego jak Ty.</p>
+<ul>
+<li>Geje widzą tylko innych gejów, a lesbijki tylko inne lesbijki.</li>
+<li>Osoby hetero widzą tylko osoby hetero płci przeciwnej.</li>
+<li>Osoby bi mogą zaznaczyć, że szukają więcej niż jednej płci. Zobaczą wtedy osoby, które same szukają kogoś takiego jak one.</li>
+<li>Osoby niebinarne też mogą zaznaczyć, kim są i kogo szukają. Zasada jest ta sama: tylko wzajemność.</li>
+</ul>
+<p>Dzięki temu nie tracisz czasu na kogoś, kto nigdy nie byłby Tobą zainteresowany. Nie ma niezręcznych rozmów typu „sorry, ja szukam kogoś innego”. Każda osoba w Odkrywaj to realna szansa, a nie loteria. Nie ma też miejsca na przykre komentarze o tym, kogo kochasz, bo trafiają do siebie tylko ludzie, którzy szukają dokładnie tego samego.</p>
+</div>
+<div class="col">
+<h2>Funkcje, które warto sprawdzić</h2>
+<ul>
+<li><b>Odkrywaj</b> – karty z dużym zdjęciem. Przesuń w górę, a z dołu wjedzie rozmyta warstwa z informacjami: o tej osobie, dlaczego do siebie pasujecie i co macie wspólnego.</li>
+<li><b>Oczekujące</b> – osoby, które Nexo wybrało specjalnie dla Ciebie i które czekają na Twoją decyzję.</li>
+<li><b>Czaty</b> – rozmowy z Twoimi dopasowaniami. Z czatu otworzysz pełny profil tej osoby.</li>
+<li><b>Podobieństwo</b> – lista, jak bardzo poszczególne osoby pasują do Ciebie.</li>
+<li><b>Weryfikacja zdjęcia</b> – selfie z gestem ✌️ potwierdza, że to naprawdę Ty. Na profilu pojawia się zielony znaczek „Zweryfikowane”.</li>
+<li><b>„Znaleźliśmy się”</b> – gdy rozmowa się klei, jedno z Was proponuje przejście na Instagram, Messengera albo inną aplikację, a drugie to potwierdza. Konta zostają.</li>
+</ul>
+<h2 style="margin-top:14px">Bezpieczeństwo i prywatność</h2>
+<ul>
+<li><b>Bez e-maila i bez numeru telefonu.</b> Logujesz się osobistym kodem NEXO-…, który dostajesz przy zakładaniu konta. Zapisz go!</li>
+<li><b>Dane wrażliwe zaszyfrowane.</b> To, kim jesteś i kogo szukasz, jest w bazie zaszyfrowane (zgodnie z RODO). Nie widać tego na Twoim profilu jako etykiety i nikt postronny tego nie przeczyta – Nexo używa tych danych tylko do dobierania osób. Zgody możesz w każdej chwili wycofać w Ustawieniach.</li>
+<li><b>Bez lokalizacji GPS.</b> Miasto podajesz tylko wtedy, gdy chcesz.</li>
+<li><b>Zero tolerancji dla nękania.</b> Każdą osobę można zablokować i zgłosić. Wulgarne i obraźliwe wiadomości wyłapuje filtr, a sprawdzamy je ręcznie.</li>
+</ul>
+</div>
+</section>
+
+<section class="band">
+<div class="glass tester">
+<h2>Co robią testerzy?</h2>
+<ul>
+<li>Zakładasz konto <b>1 stycznia 2027</b> kodem dostępu, który dostaniesz na czacie testerów.</li>
+<li>Normalnie używasz aplikacji: przechodzisz quiz, oceniasz profile, piszesz.</li>
+<li>Gdy coś nie działa, klikasz „Zgłoś błąd” i dołączasz zrzut albo nagranie ekranu.</li>
+<li>Na wspólnym czacie testerów piszesz, co Ci się podoba, a co warto zmienić. Twoje uwagi naprawdę zmienią aplikację przed premierą.</li>
+</ul>
+<div><a class="cta" href="/testy">Zapisz się na testy</a></div>
+<p class="url">nexo-1sr.pages.dev/testy</p>
+</div>
+</section>
+<footer>Nexo · premiera 1 kwietnia 2027</footer>
+</body>
+</html>

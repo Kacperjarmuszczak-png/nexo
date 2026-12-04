@@ -1,6 +1,6 @@
 import { Link, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
@@ -12,6 +12,12 @@ import { normalizeTesterNick } from '../../shared/testerNick.ts';
 import { useOwnManifest } from '../lib/webManifest';
 import { space } from '../theme/tokens';
 import { GOLD_PALETTE as colors, PaletteProvider } from '../theme/palette';
+
+/** „Co będziesz testować?” – osobna strona poza aplikacją (public/o-nexo.html), więc pełne przejście, nie ekran routera. */
+const openAbout = () => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.assign('/o-nexo');
+  else void Linking.openURL('https://nexo-1sr.pages.dev/o-nexo');
+};
 
 /** Nabór testerów – publiczny formularz, bez zakładania konta. */
 export default function Testers() {
@@ -152,6 +158,7 @@ function TestersInner() {
     >
       <T variant="title" accessibilityRole="header">Zostań testerem.</T>
       <T variant="muted">Przed startem (1 kwietnia 2027) szukamy osób 18–35, które sprawdzą Nexo na swoim telefonie i powiedzą szczerze, co działa, a co nie.</T>
+      <Button title="Co będziesz testować? Zobacz, jak działa Nexo" variant="secondary" onPress={openAbout} />
       <GlassCard style={{ gap: space.md }}>
         <Field
           label="Nick: imię + pierwsza litera nazwiska + wiek"
