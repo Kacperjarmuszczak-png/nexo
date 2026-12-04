@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 /** Backend Cloudflare (server/app.ts) na prawdziwym SQLite – odpowiednik dawnego scenariusza SQL. */
-import { handle } from '../server/app';
+import { handle, pushText } from '../server/app';
 import { resetSchemaFlag } from '../server/db';
 import { normalizeCode } from '../server/lib';
 import type { D1Database, D1PreparedStatement, Env, R2Bucket } from '../server/types';
@@ -54,11 +54,12 @@ let env: Env;
 let now = new Date('2026-12-01T10:00:00Z');
 const pending: Promise<unknown>[] = [];
 
-async function call(method: string, path: string, opts: { token?: string; body?: unknown; admin?: string; raw?: ArrayBuffer; ip?: string; tester?: string } = {}) {
+async function call(method: string, path: string, opts: { token?: string; body?: unknown; admin?: string; raw?: ArrayBuffer; ip?: string; tester?: string; lang?: string } = {}) {
   const headers: Record<string, string> = { 'CF-Connecting-IP': opts.ip ?? '1.1.1.1' };
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
   if (opts.admin !== undefined) headers['X-Admin-Key'] = opts.admin;
   if (opts.tester !== undefined) headers['X-Tester-Token'] = opts.tester;
+  if (opts.lang !== undefined) headers['X-Nexo-Lang'] = opts.lang;
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await handle(new Request(`https://nexo.test${path}`, {
     method, headers, body: opts.raw ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
@@ -563,5 +564,97 @@ describe('wyłączenie strony przez programistę', () => {
     await call('POST', '/api/panel/strona', { admin: 'haslo-panelu', body: { offline: false } });
     expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: false });
     expect((await call('GET', '/api/ja', { token: anna.token })).status).toBe(200);
+  });
+});
+
+describe('język konta i powiadomienia (4.12.2026)', () => {
+  test('serwer zapamiętuje język z nagłówka, powiadomienia po hiszpańsku', async () => {
+    const a = await register('Lena', 'kobieta', ['mezczyzna']);
+    const lang = async () => (await env.DB!.prepare('SELECT lang FROM profiles WHERE id = ?').bind(a.id).first<{ lang: string }>())!.lang;
+    expect(await lang()).toBe('pl');
+    await call('GET', '/api/ja', { token: a.token, lang: 'es' });
+    expect(await lang()).toBe('es');
+    await call('GET', '/api/ja', { token: a.token, lang: 'xx' });
+    expect(await lang()).toBe('es');
+    await call('GET', '/api/ja', { token: a.token, lang: 'pl' });
+    expect(await lang()).toBe('pl');
+    expect(pushText('Nowa wiadomość.', 'es')).toBe('Nuevo mensaje.');
+    expect(pushText('Nowa wiadomość.', 'pl')).toBe('Nowa wiadomość.');
+    expect(pushText('Nowe dopasowanie! ✨', 'es')).toBe('¡Nuevo match! ✨');
+  });
+});
+
+describe('weryfikacja selfie (4.12.2026)', () => {
+  test('selfie → panel → znaczek na karcie; nowe zdjęcie zdejmuje znaczek; selfie usuwane', async () => {
+    const files = (env.ZDJECIA as ReturnType<typeof fakeR2>).files;
+    const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
+    const a = await register('Ola', 'kobieta', ['mezczyzna']);
+    const b = await register('Bartek', 'mezczyzna', ['kobieta']);
+    expect((await call('GET', '/api/weryfikacja', { token: a.token })).data.status).toBe('none');
+    // bez zdjęcia profilu nie ma z czym porównać
+    expect((await call('POST', '/api/weryfikacja', { token: a.token, raw: jpeg.buffer })).data.blad).toBe('NEXO_PHOTO_REQUIRED');
+    await call('POST', '/api/zdjecie', { token: a.token, raw: jpeg.buffer });
+    expect((await call('POST', '/api/weryfikacja', { token: a.token, raw: jpeg.buffer })).data.status).toBe('pending');
+    expect([...files.keys()].filter((k) => k.startsWith('v/'))).toHaveLength(1);
+
+    const list = (await call('GET', '/api/panel/weryfikacje', { admin: 'haslo-panelu', ip: '127.0.0.9' })).data;
+    expect(list).toHaveLength(1);
+    expect(list[0].name).toBe('Ola');
+    // podpisany adres selfie działa (tylko panel go dostaje)
+    expect((await handle(new Request(`https://nexo.test${list[0].selfieUrl}`), env, () => undefined, now)).status).toBe(200);
+    expect((await call('GET', '/api/panel/weryfikacje', { admin: 'zle', ip: '127.0.0.8' })).status).toBe(401);
+
+    await call('POST', '/api/panel/weryfikacje', { admin: 'haslo-panelu', ip: '127.0.0.9', body: { userId: a.id, approve: true } });
+    expect([...files.keys()].filter((k) => k.startsWith('v/'))).toHaveLength(0);
+    expect((await call('GET', '/api/ja', { token: a.token })).data.verified).toBe(true);
+    expect((await call('GET', '/api/weryfikacja', { token: a.token })).data.status).toBe('approved');
+    const cards = (await call('GET', '/api/odkrywaj', { token: b.token })).data as { id: string; verified: boolean }[];
+    expect(cards.find((c) => c.id === a.id)?.verified).toBe(true);
+
+    // nowe zdjęcie profilu = znaczek znika, można wysłać nowe selfie
+    await call('POST', '/api/zdjecie', { token: a.token, raw: jpeg.buffer });
+    expect((await call('GET', '/api/ja', { token: a.token })).data.verified).toBe(false);
+    expect((await call('GET', '/api/weryfikacja', { token: a.token })).data.status).toBe('none');
+
+    // odrzucenie: bez znaczka, selfie usunięte
+    await call('POST', '/api/weryfikacja', { token: a.token, raw: jpeg.buffer });
+    await call('POST', '/api/panel/weryfikacje', { admin: 'haslo-panelu', ip: '127.0.0.9', body: { userId: a.id, approve: false } });
+    expect((await call('GET', '/api/weryfikacja', { token: a.token })).data.status).toBe('rejected');
+    expect((await call('GET', '/api/ja', { token: a.token })).data.verified).toBe(false);
+    expect([...files.keys()].filter((k) => k.startsWith('v/'))).toHaveLength(0);
+  });
+});
+
+describe('panel: dziś, przed premierą, karencja (4.12.2026)', () => {
+  const panel = (method: string, path: string, b?: unknown) => call(method, `/api/panel/${path}`, { admin: 'haslo-panelu', ip: '127.0.0.9', body: b });
+
+  test('licznik „Dziś” liczy wejścia, decyzje, dopasowania i wiadomości', async () => {
+    const a = await register('Ola', 'kobieta', ['mezczyzna']);
+    const b = await register('Bartek', 'mezczyzna', ['kobieta']);
+    await call('GET', '/api/odkrywaj', { token: a.token });
+    await call('GET', '/api/odkrywaj', { token: b.token });
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'approve' } });
+    const r = await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } });
+    await call('POST', '/api/wiadomosci', { token: a.token, body: { matchId: r.data.matchId, body: 'Hej!' } });
+    const d = (await panel('GET', 'dzis')).data;
+    expect(d.dzis).toEqual({ osoby: 2, decyzje: 2, dopasowania: 1, wiadomosci: 1, noweKonta: 2 });
+    expect(d.wczoraj).toEqual({ osoby: 0, decyzje: 0, dopasowania: 0, wiadomosci: 0, noweKonta: 0 });
+    // następnego dnia dzisiejsze liczby są „wczoraj”
+    now = new Date('2026-12-02T10:00:00Z');
+    const n = (await panel('GET', 'dzis')).data;
+    expect(n.wczoraj.decyzje).toBe(2);
+    expect(n.dzis.decyzje).toBe(0);
+  });
+
+  test('przed premierą: stan ustawień; karencja ukrywa nowe konta przez godzinę', async () => {
+    const l = (await panel('GET', 'premiera')).data;
+    expect(l).toMatchObject({ stronaWlaczona: true, rejestracjaOtwarta: true, karencja: false, zgloszoneOsoby: 0, weryfikacje: 0, noweBledy: 0 });
+    await panel('POST', 'karencja', { on: true });
+    expect((await panel('GET', 'premiera')).data.karencja).toBe(true);
+    const a = await register('Ola', 'kobieta', ['mezczyzna']);
+    const b = await register('Bartek', 'mezczyzna', ['kobieta']);
+    expect(((await call('GET', '/api/odkrywaj', { token: a.token })).data as { id: string }[]).some((c) => c.id === b.id)).toBe(false);
+    now = new Date(now.getTime() + 61 * 60000);
+    expect(((await call('GET', '/api/odkrywaj', { token: a.token })).data as { id: string }[]).some((c) => c.id === b.id)).toBe(true);
   });
 });

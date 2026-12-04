@@ -34,7 +34,7 @@ export default function Results() {
       <Eyebrow>{t('Wyniki z Waszych dopasowań')}</Eyebrow>
       {items.length === 0 ? <GlassCard><T variant="muted">{t('Tu pojawią się wyniki, gdy Nexo znajdzie dla Ciebie osoby.')}</T></GlassCard> : null}
       {items.map((i) => (
-        <Pressable key={i.id} accessibilityRole="button" accessibilityLabel={`${i.name}, ${i.score ?? '—'} procent`} onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: i.id } })}>
+        <Pressable key={i.id} accessibilityRole="button" accessibilityLabel={i.score == null ? i.name : t('{name}, {score} procent', { name: i.name, score: i.score })} onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: i.id } })}>
           <GlassCard padded={false} style={{ padding: space.md }}>
             <Row>
               <Portrait uri={i.photoUrl} hue={i.hue} seed={i.id} style={{ width: 48, height: 48, borderRadius: radius.md }} />
@@ -42,7 +42,7 @@ export default function Results() {
                 <T style={{ fontFamily: font.bold, fontSize: 17 }}>{i.name}</T>
                 <T variant="small">{t(i.note)}</T>
               </View>
-              <T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 18 }}>{i.score ?? '—'}%</T>
+              {i.score == null ? null : <T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 18 }}>{i.score}%</T>}
               <Icon name="chevron-right" size={20} color={colors.textMuted} />
             </Row>
           </GlassCard>

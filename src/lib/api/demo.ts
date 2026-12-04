@@ -26,7 +26,7 @@ import {
 import { reportSiteOffline } from '../siteStatus';
 import { NexoError } from './types';
 import { normalizeTesterNick } from '../../../shared/testerNick.ts';
-import type { Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
+import type { VerificationStatus, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
 import { toNexoError } from './errors';
 import { t } from '../../i18n';
 
@@ -133,6 +133,11 @@ function demoUnread(matchId: string): number {
   const n = all.slice(read ?? 0).filter((m) => m.senderId !== s.me.id).length;
   return n > 0 || read !== undefined || all.length ? n : 1;
 }
+
+/** Selfie w demo (tylko w pamięci – po przeładowaniu zostaje sam znaczek). */
+/** Karencja w demo – tylko przełącznik w panelu (demo nie ma innych prawdziwych kont). */
+let demoGrace = false;
+let demoVerification: { status: VerificationStatus; uri: string | null } = { status: 'none', uri: null };
 
 const s: State = {
   email: null, signedIn: false, me: freshMe(), swipes: [], decisions: new Map(), suggestions: new Map(), sparks: new Map(),
@@ -417,6 +422,18 @@ const rawDemoApi: NexoApi = {
     s.me = { ...s.me, minAge, maxAge };
   },
 
+  async getVerification() {
+    await wait(50);
+    return s.me.verified ? 'approved' : demoVerification.status;
+  },
+  async submitVerification(uri) {
+    await wait();
+    if (!s.me.photoUrl) fail('NEXO_PHOTO_REQUIRED');
+    if (s.me.verified) return 'approved';
+    demoVerification = { status: 'pending', uri };
+    return 'pending';
+  },
+
   async getDiscover() {
     await wait();
     ensureActive();
@@ -672,6 +689,38 @@ const rawDemoApi: NexoApi = {
       if (!item) fail('NEXO_NOT_FOUND');
       Object.assign(item!, { status, notes: notes.trim() || null });
       persist();
+    },
+    async listVerifications() {
+      await wait(100);
+      return demoVerification.status === 'pending'
+        ? [{ userId: s.me.id, name: s.me.displayName, createdAt: now(), photoUrl: s.me.photoUrl, selfieUrl: demoVerification.uri }]
+        : [];
+    },
+    async resolveVerification(userId, approve) {
+      if (demoVerification.status !== 'pending' || userId !== s.me.id) fail('NEXO_NOT_FOUND');
+      demoVerification = { status: approve ? 'approved' : 'rejected', uri: null };
+      s.me = { ...s.me, verified: approve };
+    },
+    async today() {
+      await wait(100);
+      const msgs = [...s.messages.values()].reduce((n, m) => n + m.length, 0);
+      return {
+        dzis: { osoby: s.signedIn ? 1 : 0, decyzje: s.decisions.size, dopasowania: s.sparks.size, wiadomosci: msgs, noweKonta: 0 },
+        wczoraj: { osoby: 0, decyzje: 0, dopasowania: 0, wiadomosci: 0, noweKonta: 0 },
+        wszystkieKonta: s.me.status === 'active' ? 1 : 0,
+      };
+    },
+    async launchChecklist() {
+      await wait(100);
+      return {
+        stronaWlaczona: !readDemoOffline(), rejestracjaOtwarta: true, karencja: demoGrace,
+        zgloszoneOsoby: s.moderation.filter((m) => m.status === 'open').length,
+        weryfikacje: demoVerification.status === 'pending' ? 1 : 0,
+        noweBledy: s.feedback.filter((f) => f.status === 'nowe').length,
+      };
+    },
+    async setGrace(on) {
+      demoGrace = on;
     },
     async deleteTester(id) {
       s.testers = s.testers.filter((t) => t.id !== id);

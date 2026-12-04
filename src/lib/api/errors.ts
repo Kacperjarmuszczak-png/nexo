@@ -37,6 +37,7 @@ const MESSAGES: Record<string, string> = {
   NEXO_BACKEND_OFF: 'Serwer Nexo nie jest jeszcze skonfigurowany. Spróbuj później.',
   NEXO_INVALID_PHOTO: 'Nie udało się wysłać zdjęcia – wybierz inne (JPEG, do 3 MB).',
   NEXO_PHOTOS_OFF: 'Zdjęcia są chwilowo niedostępne.',
+  NEXO_PHOTO_REQUIRED: 'Najpierw dodaj zdjęcie profilu – selfie porównujemy właśnie z nim.',
   NEXO_INVALID_NAME: 'Podaj imię (do 40 znaków).',
   NEXO_SUSPENDED: 'Wiadomość została zatrzymana, a konto zawieszone do czasu weryfikacji przez moderatora.',
   NEXO_NETWORK: 'Brak połączenia z serwerem. Sprawdź internet.',

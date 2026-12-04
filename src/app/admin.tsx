@@ -1,12 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, Share, View } from 'react-native';
+import { Image, Platform, Pressable, Share, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { isVideoUrl, MediaThumb } from '../components/MediaThumb';
 import { T } from '../components/Text';
 import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow } from '../components/ui';
-import { api, toNexoError, type FeedbackItem, type ModerationItem, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
+import { api, toNexoError, type AdminToday, type LaunchChecklist, type VerificationItem, type FeedbackItem, type ModerationItem, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
 import { REPORT_REASONS } from '../content/copy';
 import { useOwnManifest } from '../lib/webManifest';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
@@ -14,7 +14,7 @@ import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, timeAgo } fro
 import { font, radius, space } from '../theme/tokens';
 import { GOLD_PALETTE as colors, PaletteProvider } from '../theme/palette';
 
-type Tab = 'testerzy' | 'czat' | 'zgloszenia' | 'osoby';
+type Tab = 'testerzy' | 'czat' | 'zgloszenia' | 'osoby' | 'zdjecia';
 const REASON_LABEL = Object.fromEntries(REPORT_REASONS.map((r) => [r.id, r.label])) as Record<string, string>;
 const PLATFORM_LABEL = Object.fromEntries(TESTER_PLATFORMS.map((p) => [p.id, p.label])) as Record<string, string>;
 const ACCOUNT_LABEL: Record<string, string> = { onboarding: 'w trakcie rejestracji', active: 'aktywne', paused: 'wstrzymane', suspended: 'zawieszone', banned: 'zablokowane' };
@@ -39,6 +39,9 @@ function AdminInner() {
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [code, setCode] = useState<TesterCodeInfo | null>(null);
   const [moderation, setModeration] = useState<ModerationItem[]>([]);
+  const [verifications, setVerifications] = useState<VerificationItem[]>([]);
+  const [today, setToday] = useState<AdminToday | null>(null);
+  const [launch, setLaunch] = useState<LaunchChecklist | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -49,11 +52,17 @@ function AdminInner() {
       const ok = await api.admin.isModerator();
       setAllowed(ok);
       if (!ok) return;
-      const [t, f, c, m] = await Promise.all([api.admin.listTesters(), api.admin.listFeedback(), api.admin.testerCode(), api.admin.listModeration()]);
+      const [t, f, c, m, v, d, l] = await Promise.all([
+        api.admin.listTesters(), api.admin.listFeedback(), api.admin.testerCode(), api.admin.listModeration(),
+        api.admin.listVerifications(), api.admin.today(), api.admin.launchChecklist(),
+      ]);
       setTesters(t);
       setFeedback(f);
       setCode(c);
       setModeration(m);
+      setVerifications(v);
+      setToday(d);
+      setLaunch(l);
     } catch (e) {
       setError(toNexoError(e).message);
     } finally {
@@ -111,6 +120,7 @@ function AdminInner() {
         <Button title={loading ? '…' : 'Odśwież'} variant="secondary" onPress={load} style={{ minHeight: 40, paddingHorizontal: space.lg }} />
       </Row>
       {api.demo ? <T variant="small" style={{ color: colors.accent2 }}>Wersja demo · przykładowe wpisy, zmiany tylko na tym urządzeniu.</T> : null}
+      {today ? <TodayCard data={today} /> : null}
       {code ? <TesterCodeCard info={code} run={run} /> : null}
       <Row style={{ gap: space.sm }}>
         <Stat label={`Testerzy · ${withAccount} z kontem`} value={testers.length} highlight={false} active={tab === 'testerzy'} onPress={() => setTab('testerzy')} />
@@ -120,11 +130,16 @@ function AdminInner() {
         <Stat label="Nowe błędy i pomysły" value={newReports} highlight={newReports > 0} active={tab === 'zgloszenia'} onPress={() => setTab('zgloszenia')} />
         <Stat label="Zgłoszone osoby" value={openCases} highlight={openCases > 0} active={tab === 'osoby'} onPress={() => setTab('osoby')} />
       </Row>
+      <Row style={{ gap: space.sm }}>
+        <Stat label="Weryfikacja zdjęć" value={verifications.length} highlight={verifications.length > 0} active={tab === 'zdjecia'} onPress={() => setTab('zdjecia')} />
+      </Row>
       <ErrorText>{error}</ErrorText>
       {tab === 'testerzy' ? <TesterList items={testers} run={run} /> : null}
       {tab === 'czat' ? <GroupChat testers={testers} run={run} /> : null}
       {tab === 'zgloszenia' ? <FeedbackList items={feedback} run={run} /> : null}
       {tab === 'osoby' ? <ModerationList items={moderation} run={run} /> : null}
+      {tab === 'zdjecia' ? <VerificationList items={verifications} run={run} /> : null}
+      {launch ? <LaunchCard data={launch} run={run} /> : null}
       <Settings run={run} />
       {!api.demo ? <Button title="Zablokuj panel na tym urządzeniu" variant="ghost" onPress={async () => { await api.admin.lock(); setAllowed(false); }} /> : null}
       <Button title="Wróć" variant="ghost" onPress={back} />
@@ -419,6 +434,123 @@ function ModerationList({ items, run }: { items: ModerationItem[]; run: Run }) {
         </GlassCard>
       ))}
     </>
+  );
+}
+
+/* ---------------------------- Dziś ---------------------------- */
+
+/** Licznik dnia (doba w Polsce) z wczorajszą liczbą obok – czy ktoś w ogóle korzysta z aplikacji. */
+function TodayCard({ data }: { data: AdminToday }) {
+  const rows: [string, keyof AdminToday['dzis']][] = [
+    ['Osoby w aplikacji', 'osoby'], ['Decyzje „tak / nie”', 'decyzje'], ['Dopasowania', 'dopasowania'], ['Wiadomości', 'wiadomosci'], ['Nowe konta', 'noweKonta'],
+  ];
+  return (
+    <GlassCard style={{ gap: space.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="label">Dziś</T>
+        <Meta>{`aktywne konta: ${data.wszystkieKonta}`}</Meta>
+      </Row>
+      {rows.map(([label, k]) => (
+        <Row key={k} style={{ justifyContent: 'space-between' }}>
+          <T>{label}</T>
+          <Row style={{ gap: space.sm }}>
+            <T style={{ fontFamily: font.bold, fontSize: 18, color: data.dzis[k] > 0 ? colors.accent : colors.text }}>{String(data.dzis[k])}</T>
+            <Meta>{`wczoraj ${data.wczoraj[k]}`}</Meta>
+          </Row>
+        </Row>
+      ))}
+    </GlassCard>
+  );
+}
+
+/* ---------------------------- Weryfikacja zdjęć ---------------------------- */
+
+/** Selfie z gestem ✌️ obok zdjęcia profilu. Decyzja usuwa selfie; „Potwierdź” daje znaczek „Zweryfikowane zdjęcie”. */
+function VerificationList({ items, run }: { items: VerificationItem[]; run: Run }) {
+  const decide = (item: VerificationItem, approve: boolean) => {
+    const who = item.name ?? 'tej osoby';
+    const q = approve ? `Potwierdzić zdjęcie: ${who}? Na karcie pojawi się „Zweryfikowane zdjęcie”.` : `Odrzucić selfie: ${who}? Osoba może wysłać nowe.`;
+    const ok = Platform.OS !== 'web' || globalThis.confirm?.(q);
+    if (ok) run(() => api.admin.resolveVerification(item.userId, approve));
+  };
+  const img = { flex: 1, aspectRatio: 3 / 4, borderRadius: radius.md, backgroundColor: colors.glass } as const;
+  return (
+    <>
+      <T variant="small">Sprawdź, czy na selfie jest ta sama osoba co na zdjęciu profilu i czy pokazuje dwa palce (✌️) – to chroni przed użyciem cudzego zdjęcia. Selfie usuwamy zaraz po decyzji.</T>
+      {items.length === 0 ? <Empty>Nic nie czeka na sprawdzenie.</Empty> : items.map((item) => (
+        <GlassCard key={item.userId} style={{ gap: space.sm }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T style={{ fontFamily: font.semibold }} selectable>{item.name ?? 'Konto bez imienia'}</T>
+            <Meta>{timeAgo(item.createdAt)}</Meta>
+          </Row>
+          <Row style={{ gap: space.sm, alignItems: 'flex-start' }}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Meta>Zdjęcie profilu</Meta>
+              {item.photoUrl ? <Image source={{ uri: item.photoUrl }} style={img} resizeMode="cover" accessibilityLabel="Zdjęcie profilu" /> : <View style={img} />}
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Meta>Selfie</Meta>
+              {item.selfieUrl ? <Image source={{ uri: item.selfieUrl }} style={img} resizeMode="cover" accessibilityLabel="Selfie" /> : <View style={img} />}
+            </View>
+          </Row>
+          <Row style={{ gap: space.sm }}>
+            <Button title="Potwierdź" style={{ flex: 1 }} onPress={() => decide(item, true)} />
+            <Button title="Odrzuć" variant="secondary" style={{ flex: 1 }} onPress={() => decide(item, false)} />
+          </Row>
+        </GlassCard>
+      ))}
+    </>
+  );
+}
+
+/* ---------------------------- Przed premierą ---------------------------- */
+
+/** Lista na premierę 1.04.2027: co jest już ustawione (✓), co zostało, i rzeczy do zrobienia poza panelem. */
+function LaunchCard({ data, run }: { data: LaunchChecklist; run: Run }) {
+  const auto: [boolean, string, string][] = [
+    [data.stronaWlaczona, 'Strona włączona', 'Przełącznik „Strona” niżej.'],
+    [data.rejestracjaOtwarta, 'Rejestracja dla wszystkich', 'Przełącznik „Rejestracja” niżej – bez kodu testerów.'],
+    [data.karencja, 'Karencja nowych kont', 'Nowe konto pojawia się innym dopiero po godzinie (mniej fałszywych kont).'],
+    [data.zgloszoneOsoby === 0, 'Zgłoszone osoby przejrzane', data.zgloszoneOsoby ? `Czeka: ${data.zgloszoneOsoby}.` : 'Nic nie czeka.'],
+    [data.weryfikacje === 0, 'Selfie sprawdzone', data.weryfikacje ? `Czeka: ${data.weryfikacje}.` : 'Nic nie czeka.'],
+    [data.noweBledy === 0, 'Błędy i pomysły przejrzane', data.noweBledy ? `Nowe: ${data.noweBledy}.` : 'Nic nowego.'],
+  ];
+  const manual = [
+    'Dokumenty prawne (regulamin, prywatność) w wersji końcowej zamiast szkicu – nowa wersja w LEGAL_VERSION.',
+    'Powiadomienia w aplikacji na telefon: projectId z EAS w app.json (bez niego push nie działa).',
+    'Usunąć konta testowe, jeśli nie mają zostać (API: /api/panel/usun-wszystkie-konta).',
+    'Sprawdzić sekrety w Cloudflare (CODE_PEPPER, ATTR_KEY, ADMIN_KEY) – nie zmieniać po starcie.',
+  ];
+  const done = auto.filter(([ok]) => ok).length;
+  return (
+    <GlassCard style={{ gap: space.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="label">Przed premierą · 1.04.2027</T>
+        <Meta>{`${done} z ${auto.length}`}</Meta>
+      </Row>
+      {auto.map(([ok, title, note]) => (
+        <Row key={title} style={{ gap: space.sm, alignItems: 'flex-start' }}>
+          <T style={{ fontFamily: font.bold, color: ok ? colors.success : colors.accent, width: 18 }}>{ok ? '✓' : '○'}</T>
+          <View style={{ flex: 1 }}>
+            <T style={{ fontFamily: font.semibold }}>{title}</T>
+            <Meta>{note}</Meta>
+          </View>
+        </Row>
+      ))}
+      <ToggleRow
+        label={data.karencja ? 'Karencja włączona' : 'Karencja wyłączona (testy)'}
+        description={data.karencja ? 'Nowe konta są proponowane innym po godzinie od założenia.' : 'Nowe konta są proponowane od razu – wygodne na czas testów.'}
+        value={data.karencja}
+        onChange={(on) => run(() => api.admin.setGrace(on))}
+      />
+      <T variant="label" style={{ marginTop: space.sm }}>Poza panelem</T>
+      {manual.map((m) => (
+        <Row key={m} style={{ gap: space.sm, alignItems: 'flex-start' }}>
+          <T style={{ width: 18 }}>•</T>
+          <T variant="small" style={{ flex: 1 }}>{m}</T>
+        </Row>
+      ))}
+    </GlassCard>
   );
 }
 

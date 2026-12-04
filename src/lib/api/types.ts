@@ -32,7 +32,14 @@ export interface Me {
   /** Gust: własne cechy wyglądu i stylu życia oraz co się podoba (opcjonalnie). */
   looks?: Record<string, string>;
   lookPrefs?: Record<string, string[]>;
+  /** Selfie zatwierdzone przez moderatora – znaczek „Zweryfikowane zdjęcie”. */
+  verified?: boolean;
 }
+
+/** Weryfikacja selfie: brak, czeka na moderatora, zatwierdzona, odrzucona. */
+export type VerificationStatus = 'none' | 'pending' | 'approved' | 'rejected';
+/** Selfie czekające na moderatora (panel) – obok zdjęcie profilu do porównania. */
+export interface VerificationItem { userId: string; name: string | null; createdAt: string; photoUrl: string | null; selfieUrl: string | null }
 
 export interface Card {
   id: string;
@@ -48,6 +55,8 @@ export interface Card {
   sharedTags: string[];
   /** Cechy tej osoby pasujące do Twojego gustu (np. „Oczy”, „Zarost”). */
   looksMatched?: string[];
+  /** Zdjęcie potwierdzone selfie. */
+  verified?: boolean;
 }
 
 export interface Spark {
@@ -148,6 +157,12 @@ export interface TesterCodeInfo {
   accounts: { id: string; name: string | null; status: string; createdAt: string; testerName: string | null }[];
 }
 
+/** Licznik „Dziś” w panelu (doba w Polsce). */
+export interface DayCounts { osoby: number; decyzje: number; dopasowania: number; wiadomosci: number; noweKonta: number }
+export interface AdminToday { dzis: DayCounts; wczoraj: DayCounts; wszystkieKonta: number }
+/** Lista przed premierą: stan ustawień i rzeczy do przejrzenia. */
+export interface LaunchChecklist { stronaWlaczona: boolean; rejestracjaOtwarta: boolean; karencja: boolean; zgloszoneOsoby: number; weryfikacje: number; noweBledy: number }
+
 export interface AdminStats { konta: number; aktywne: number; iskry: number; wiadomosci: number; usuniete: number }
 
 /** Panel moderatora (tylko dla osób z tabeli moderators). */
@@ -182,6 +197,14 @@ export interface AdminApi {
   setTesterStatus(id: number, status: TesterStatus, notes: string): Promise<void>;
   /** Usuwa osobę z zapisu do testów (z jej wiadomościami na czacie); konto w aplikacji zostaje. */
   deleteTester(id: number): Promise<void>;
+  /** Selfie czekające na weryfikację i decyzja (approve = znaczek, inaczej osoba może spróbować ponownie). */
+  listVerifications(): Promise<VerificationItem[]>;
+  resolveVerification(userId: string, approve: boolean): Promise<void>;
+  /** Licznik „Dziś” (i wczoraj dla porównania). */
+  today(): Promise<AdminToday>;
+  /** Lista przed premierą i przełącznik karencji nowych kont. */
+  launchChecklist(): Promise<LaunchChecklist>;
+  setGrace(on: boolean): Promise<void>;
 }
 
 /** Błąd z kodem z bazy (NEXO_*) przetłumaczonym na polski komunikat. */
@@ -220,6 +243,9 @@ export interface NexoApi {
   getTrainedIds(): Promise<string[]>;
   completeOnboarding(): Promise<void>;
   updateAgeRange(minAge: number, maxAge: number): Promise<void>;
+  /** Weryfikacja selfie: stan i wysłanie selfie do moderatora. */
+  getVerification(): Promise<VerificationStatus>;
+  submitVerification(selfieUri: string): Promise<VerificationStatus>;
 
   getDiscover(): Promise<Card[]>;
   getPending(): Promise<Card[]>;

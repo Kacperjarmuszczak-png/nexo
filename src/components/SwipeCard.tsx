@@ -41,6 +41,8 @@ interface Props {
   infoHidden?: boolean;
   /** true = to „dotknięcie” było końcem przesunięcia palcem – nie zmieniamy zdjęcia ani nie otwieramy ekranu. */
   ignoreTap?: () => boolean;
+  /** Zdjęcie potwierdzone selfie – znaczek na karcie. */
+  verified?: boolean;
 }
 
 const CORNER = 84;
@@ -50,7 +52,7 @@ const STROKE = 4;
  * Karta z dużym zdjęciem. Lewy dolny róg – czerwone obramowanie („nie mój typ”),
  * prawy dolny – zielone („mój typ”). Decyzja przyciskami (bez przeciągania palcem – karta stoi w miejscu).
  */
-export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel, rightLabel, onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0, segmentsTop = space.lg, infoHidden, ignoreTap }: Props) {
+export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel, rightLabel, onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0, segmentsTop = space.lg, infoHidden, ignoreTap, verified }: Props) {
   // Galeria: dotknięcie lewej / prawej części karty przełącza zdjęcia, środek – jak dotąd (np. Podobieństwo).
   const gallery = photoUrl ? null : realPhotosFor(seed);
   const count = gallery?.length ?? 1;
@@ -101,6 +103,11 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
               <T style={styles.aiLabelText}>{t('Profil przykładowy')}</T>
             </View>
           ) : null}
+          {verified ? (
+            <View style={[styles.aiLabel, styles.verified]}>
+              <T style={styles.aiLabelText}>✓ {t('Zweryfikowane zdjęcie')}</T>
+            </View>
+          ) : null}
           {eyebrow ? <T style={styles.eyebrow} numberOfLines={1}>{eyebrow}</T> : null}
           <T style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
             {name}
@@ -137,6 +144,7 @@ const styles = StyleSheet.create({
   topShade: { position: 'absolute', left: 0, right: 0, top: 0, height: 140 },
   info: { position: 'absolute', left: space.xl, right: space.xl, bottom: space.xl, gap: 6 },
   aiLabel: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.4)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+  verified: { borderColor: 'rgba(120,220,170,0.7)', backgroundColor: 'rgba(20,90,60,0.45)' },
   aiLabelText: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
   segments: { position: 'absolute', left: space.xl, right: space.xl, alignItems: 'center' },
   eyebrow: { fontFamily: font.bold, fontSize: 14, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent },

@@ -9,7 +9,8 @@ import { seedFromString } from '../matching';
 import { secureStorage } from '../secureStorage';
 import { reportSiteOffline } from '../siteStatus';
 import { toNexoError } from './errors';
-import type { AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup } from './types';
+import { getLang } from '../../i18n';
+import type { AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -35,7 +36,8 @@ const abs = (path: string | null) => (path && path.startsWith('/') ? `${API_URL}
 const hueOf = (id: string) => seedFromString(id) % 360;
 
 async function request<T>(method: string, path: string, data?: unknown, extra: Record<string, string> = {}): Promise<T> {
-  const headers: Record<string, string> = { ...extra };
+  // Język aplikacji – serwer zapamiętuje go przy koncie i wysyła w nim powiadomienia (4.12.2026).
+  const headers: Record<string, string> = { 'X-Nexo-Lang': getLang(), ...extra };
   const t = await getToken();
   if (t) headers.Authorization = `Bearer ${t}`;
   let payload: BodyInit | undefined;
@@ -148,6 +150,15 @@ export const remoteApi: NexoApi = {
   },
   async updateAgeRange(minAge, maxAge) {
     await post('/api/zakres-wieku', { minAge, maxAge });
+  },
+
+  async getVerification() {
+    return (await get<{ status: VerificationStatus }>('/api/weryfikacja')).status;
+  },
+  async submitVerification(uri) {
+    // Ponowne kodowanie do JPEG usuwa metadane EXIF.
+    const img = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1080 } }], { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG });
+    return (await post<{ status: VerificationStatus }>('/api/weryfikacja', await (await fetch(img.uri)).arrayBuffer())).status;
   },
 
   async getDiscover() {
@@ -356,6 +367,21 @@ export const remoteApi: NexoApi = {
     },
     async setTesterStatus(id, status, notes) {
       await admin('POST', 'testerzy', { id, status, notes });
+    },
+    async listVerifications() {
+      return (await admin<VerificationItem[]>('GET', 'weryfikacje')).map((v) => ({ ...v, photoUrl: abs(v.photoUrl), selfieUrl: abs(v.selfieUrl) }));
+    },
+    async resolveVerification(userId, approve) {
+      await admin('POST', 'weryfikacje', { userId, approve });
+    },
+    async today() {
+      return admin<AdminToday>('GET', 'dzis');
+    },
+    async launchChecklist() {
+      return admin<LaunchChecklist>('GET', 'premiera');
+    },
+    async setGrace(on) {
+      await admin('POST', 'karencja', { on });
     },
     async deleteTester(id) {
       await admin('POST', 'testerzy/usun', { id });

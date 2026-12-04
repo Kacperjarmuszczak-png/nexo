@@ -12,6 +12,8 @@ import {
   cleanLookPrefs,
   cleanLooks,
   combinedConfidence,
+  isVisibleAsCandidate,
+  LAUNCH_GRACE_MS,
   type Gender,
   type LearningSignal,
   type MatchPerson,
@@ -21,7 +23,7 @@ import { ensureSchema, USER_TABLES } from './db';
 import { normalizeTesterNick } from '../shared/testerNick.ts';
 import {
   ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
-  checkPassword, hashPassword, newAccessCode, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate,
+  checkPassword, hashPassword, newAccessCode, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
 } from './lib';
 import type { Ctx, D1Database, Env } from './types';
 
@@ -58,6 +60,9 @@ async function sessionUser(ctx: Ctx): Promise<string | null> {
 async function requireUser(ctx: Ctx): Promise<string> {
   const uid = await sessionUser(ctx);
   if (!uid) fail('NEXO_AUTH_REQUIRED', 401);
+  // Licznik „Dziś” w panelu: dzień ostatniego wejścia (zapis najwyżej raz na dobę na osobę).
+  const day = warsawDate(ctx.now);
+  ctx.waitUntil(ctx.env.DB.prepare('UPDATE profiles SET last_seen = ? WHERE id = ? AND (last_seen IS NULL OR last_seen <> ?)').bind(day, uid, day).run().catch(() => undefined));
   return uid!;
 }
 async function newSession(ctx: Ctx, uid: string): Promise<string> {
@@ -186,6 +191,20 @@ async function insertSuggestions(ctx: Ctx, uid: string, kind: 'daily' | 'discove
   ).bind(uid, r.id, kind, r.score, JSON.stringify(r.breakdown), JSON.stringify(r.sharedTags), JSON.stringify(r.looksMatched ?? []), date, ctx.now.toISOString())));
 }
 
+/**
+ * Karencja nowych kont (4.12.2026: przełącznik w panelu, ustawienie `karencja` = `wlaczona`): przez LAUNCH_GRACE_MS
+ * od założenia konta Nexo nikomu tej osoby nie proponuje. Na czas testów domyślnie wyłączona.
+ */
+async function graceOn(ctx: Ctx): Promise<boolean> {
+  const c = ctx as Ctx & { karencja?: boolean };
+  if (c.karencja === undefined) c.karencja = (await setting(ctx.env.DB, 'karencja')) === 'wlaczona';
+  return c.karencja;
+}
+async function candidatesFor(ctx: Ctx, pool: PoolEntry[]): Promise<PoolEntry[]> {
+  if (!(await graceOn(ctx))) return pool;
+  return pool.filter((p) => isVisibleAsCandidate(p.person, ctx.now, LAUNCH_GRACE_MS));
+}
+
 /** Uzupełnia „Oczekujące” osoby do PENDING_CAP. Zwraca liczbę nowych propozycji. */
 async function topUp(ctx: Ctx, me: PoolEntry, pool: PoolEntry[]): Promise<number> {
   const db = ctx.env.DB;
@@ -196,16 +215,34 @@ async function topUp(ctx: Ctx, me: PoolEntry, pool: PoolEntry[]): Promise<number
   const excluded = await excludedIds(db, uid);
   const { results: existing } = await db.prepare('SELECT candidate_id FROM suggestions WHERE user_id = ?').bind(uid).all<{ candidate_id: string }>();
   for (const e of existing) excluded.add(e.candidate_id);
-  const ranked = rankCandidates(me.person, me.model, pool, { excluded, limit: free, minScore: MIN_SCORE, now: ctx.now });
+  const ranked = rankCandidates(me.person, me.model, await candidatesFor(ctx, pool), { excluded, limit: free, minScore: MIN_SCORE, now: ctx.now });
   await insertSuggestions(ctx, uid, 'daily', ranked);
   return ranked.length;
 }
 
 /** Powiadomienia (Expo Push – tylko aplikacje na telefon). */
+/** Powiadomienia po hiszpańsku (4.12.2026) – kluczem polski tekst, jak w słowniku aplikacji. */
+export const PUSH_ES: Record<string, string> = {
+  'Nexo znalazł nowe osoby, które mają podobnie.': 'Nexo ha encontrado nuevas personas parecidas a ti.',
+  'Nowe dopasowanie! ✨': '¡Nuevo match! ✨',
+  'Ktoś, kto ma podobnie, też Cię zatwierdził. Napisz pierwszą wiadomość.': 'Alguien parecido a ti también te ha aprobado. Escribe el primer mensaje.',
+  'Nowa wiadomość.': 'Nuevo mensaje.',
+  'Ktoś proponuje przejście na inną aplikację. Potwierdź w rozmowie.': 'Alguien propone pasar a otra aplicación. Confírmalo en la conversación.',
+};
+
+/** Tekst powiadomienia w języku osoby (brak tłumaczenia = polski). */
+export const pushText = (pl: string, lang: string | null | undefined) => (lang === 'es' ? PUSH_ES[pl] ?? pl : pl);
+
+/** Zapamiętuje język aplikacji osoby z nagłówka X-Nexo-Lang (tylko gdy się zmienił). */
+async function rememberLang(ctx: Ctx, uid: string, current: unknown) {
+  const lang = ctx.request.headers.get('X-Nexo-Lang');
+  if ((lang === 'pl' || lang === 'es') && lang !== current) await ctx.env.DB.prepare('UPDATE profiles SET lang = ? WHERE id = ?').bind(lang, uid).run();
+}
+
 async function sendPush(ctx: Ctx, userIds: string[], title: string, text: string, data: Record<string, unknown> = {}) {
   if (!userIds.length) return;
-  const { results } = await ctx.env.DB.prepare(`SELECT token FROM push_tokens WHERE user_id IN (${userIds.map(() => '?').join(',')})`).bind(...userIds).all<{ token: string }>();
-  const messages = results.filter((t) => t.token.startsWith('ExponentPushToken')).map((t) => ({ to: t.token, title, body: text, data, sound: 'default' }));
+  const { results } = await ctx.env.DB.prepare(`SELECT t.token, p.lang FROM push_tokens t LEFT JOIN profiles p ON p.id = t.user_id WHERE t.user_id IN (${userIds.map(() => '?').join(',')})`).bind(...userIds).all<{ token: string; lang: string | null }>();
+  const messages = results.filter((t) => t.token.startsWith('ExponentPushToken')).map((t) => ({ to: t.token, title: pushText(title, t.lang), body: pushText(text, t.lang), data, sound: 'default' }));
   for (let i = 0; i < messages.length; i += 100) {
     await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(messages.slice(i, i + 100)),
@@ -249,12 +286,13 @@ interface SuggestionRow { candidate_id: string; score: number; breakdown: string
 async function cardsFor(ctx: Ctx, rows: SuggestionRow[]) {
   const cards = [];
   for (const r of rows) {
-    const p = await ctx.env.DB.prepare('SELECT p.id, p.display_name, p.bio, p.city, p.photo_key, pp.birthdate FROM profiles p JOIN profile_private pp ON pp.user_id = p.id WHERE p.id = ?')
-      .bind(r.candidate_id).first<{ id: string; display_name: string | null; bio: string | null; city: string | null; photo_key: string | null; birthdate: string }>();
+    const p = await ctx.env.DB.prepare('SELECT p.id, p.display_name, p.bio, p.city, p.photo_key, p.verified, pp.birthdate FROM profiles p JOIN profile_private pp ON pp.user_id = p.id WHERE p.id = ?')
+      .bind(r.candidate_id).first<{ id: string; display_name: string | null; bio: string | null; city: string | null; photo_key: string | null; verified: number | null; birthdate: string }>();
     if (!p) continue;
     cards.push({
       id: p.id, name: p.display_name ?? '—', age: ageOn(p.birthdate, ctx.now), bio: p.bio, city: p.city,
       photoUrl: await photoUrl(ctx, p.id, p.photo_key), score: r.score, breakdown: JSON.parse(r.breakdown), sharedTags: JSON.parse(r.shared_tags), looksMatched: parseJson<string[]>(r.looks_matched, []),
+      verified: !!p.verified,
     });
   }
   return cards;
@@ -277,6 +315,8 @@ async function deleteUser(ctx: Ctx, uid: string, reason: 'self' | 'found_each_ot
   const db = ctx.env.DB;
   const p = await db.prepare('SELECT photo_key FROM profiles WHERE id = ?').bind(uid).first<{ photo_key: string | null }>();
   if (p?.photo_key && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(p.photo_key).catch(() => undefined);
+  const v = await db.prepare('SELECT selfie_key FROM verifications WHERE user_id = ?').bind(uid).first<{ selfie_key: string | null }>();
+  if (v?.selfie_key && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(v.selfie_key).catch(() => undefined);
   const { results: ms } = await db.prepare('SELECT id FROM matches WHERE user_a = ? OR user_b = ?').bind(uid, uid).all<{ id: string }>();
   const stmts = [
     ...USER_TABLES.map(([t, c]) => db.prepare(`DELETE FROM ${t} WHERE ${c} = ?`).bind(uid)),
@@ -406,6 +446,7 @@ route('GET', '/api/ja', async (ctx) => {
      LEFT JOIN preference_models pm ON pm.user_id = p.id WHERE p.id = ?`,
   ).bind(uid).first<Record<string, string | number | null>>();
   if (!p) fail('NEXO_AUTH_REQUIRED', 401);
+  await rememberLang(ctx, uid, p!.lang);
   const s = await db.prepare('SELECT gender_enc, seeking_enc FROM sensitive_attributes WHERE user_id = ?').bind(uid).first<{ gender_enc: string; seeking_enc: string }>();
   const model = parseJson<PreferenceModel | null>(p!.model as string | null, null);
   const lk = await db.prepare('SELECT own, likes FROM looks WHERE user_id = ?').bind(uid).first<{ own: string; likes: string }>();
@@ -422,6 +463,7 @@ route('GET', '/api/ja', async (ctx) => {
     // Znajomość typu: decyzje + wypełniony gust (combinedConfidence).
     target: model?.target ?? null, likedTags: model?.likedTags ?? [], confidence: combinedConfidence(model?.confidence ?? 0, cleanLooks(parseJson(lk?.own, {})), cleanLookPrefs(parseJson(lk?.likes, {}))), samples: model?.samples ?? 0,
     trainingCount: Number(p!.training_count ?? 0),
+    verified: !!p!.verified,
   });
 });
 
@@ -484,15 +526,46 @@ route('POST', '/api/zdjecie', async (ctx) => {
   const old = await ctx.env.DB.prepare('SELECT photo_key FROM profiles WHERE id = ?').bind(uid).first<{ photo_key: string | null }>();
   const key = `p/${uid}/${randomToken().slice(0, 12)}.jpg`;
   await ctx.env.ZDJECIA!.put(key, data, { httpMetadata: { contentType: 'image/jpeg' } });
-  await ctx.env.DB.prepare('UPDATE profiles SET photo_key = ? WHERE id = ?').bind(key, uid).run();
+  // Nowe zdjęcie = znaczek „Zweryfikowane zdjęcie” znika (selfie potwierdzało poprzednie zdjęcie).
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare('UPDATE profiles SET photo_key = ?, verified = 0 WHERE id = ?').bind(key, uid),
+    ctx.env.DB.prepare("DELETE FROM verifications WHERE user_id = ? AND status <> 'pending'").bind(uid),
+  ]);
   if (old?.photo_key) await ctx.env.ZDJECIA!.delete(old.photo_key).catch(() => undefined);
   return json({ ok: true });
+});
+
+// Weryfikacja selfie (4.12.2026): selfie (JPEG, do 3 MB) czeka na moderatora, który porównuje je ze zdjęciem profilu.
+// Bez automatycznego rozpoznawania twarzy. Po decyzji selfie jest usuwane.
+route('GET', '/api/weryfikacja', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const r = await ctx.env.DB.prepare('SELECT status FROM verifications WHERE user_id = ?').bind(uid).first<{ status: string }>();
+  return json({ status: r?.status ?? 'none' });
+});
+route('POST', '/api/weryfikacja', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  if (!ctx.env.ZDJECIA) fail('NEXO_PHOTOS_OFF', 503);
+  const p = await db.prepare('SELECT photo_key, verified FROM profiles WHERE id = ?').bind(uid).first<{ photo_key: string | null; verified: number }>();
+  if (!p?.photo_key) fail('NEXO_PHOTO_REQUIRED');
+  if (p!.verified) return json({ status: 'approved' });
+  const data = await ctx.request.arrayBuffer();
+  const bytes = new Uint8Array(data);
+  if (data.byteLength < 100 || data.byteLength > 3 * 1024 * 1024 || bytes[0] !== 0xff || bytes[1] !== 0xd8) fail('NEXO_INVALID_PHOTO');
+  const old = await db.prepare('SELECT selfie_key FROM verifications WHERE user_id = ?').bind(uid).first<{ selfie_key: string | null }>();
+  const key = `v/${uid}/${randomToken().slice(0, 12)}.jpg`;
+  await ctx.env.ZDJECIA!.put(key, data, { httpMetadata: { contentType: 'image/jpeg' } });
+  await db.prepare(`INSERT INTO verifications (user_id, selfie_key, status, created_at) VALUES (?, ?, 'pending', ?)
+    ON CONFLICT (user_id) DO UPDATE SET selfie_key = excluded.selfie_key, status = 'pending', created_at = excluded.created_at, reviewed_at = NULL`).bind(uid, key, ctx.now.toISOString()).run();
+  if (old?.selfie_key) await ctx.env.ZDJECIA!.delete(old.selfie_key).catch(() => undefined);
+  return json({ status: 'pending' });
 });
 
 route('GET', '/api/zdjecie/:id', async (ctx, [id]) => {
   const k = ctx.url.searchParams.get('k') ?? '', e = Number(ctx.url.searchParams.get('e')), s = ctx.url.searchParams.get('s') ?? '';
   const uid = decodeURIComponent(id);
-  if (!ctx.env.ZDJECIA || !k.startsWith(`p/${uid}/`) || !(e * 1000 > ctx.now.getTime())) return new Response('', { status: 404 });
+  // v/… – selfie do weryfikacji; podpisany adres dostaje tylko panel.
+  if (!ctx.env.ZDJECIA || !(k.startsWith(`p/${uid}/`) || k.startsWith(`v/${uid}/`)) || !(e * 1000 > ctx.now.getTime())) return new Response('', { status: 404 });
   if ((await hmac(ctx.env.CODE_PEPPER, `z:${uid}|${k}|${e}`)).slice(0, 32) !== s) return new Response('', { status: 403 });
   const obj = await ctx.env.ZDJECIA.get(k);
   if (!obj) return new Response('', { status: 404 });
@@ -586,7 +659,7 @@ route('GET', '/api/odkrywaj', async (ctx) => {
   const excluded = await excludedIds(ctx.env.DB, uid);
   const { results } = await ctx.env.DB.prepare("SELECT candidate_id FROM suggestions WHERE user_id = ? AND kind = 'daily' AND status = 'pending'").bind(uid).all<{ candidate_id: string }>();
   for (const r of results) excluded.add(r.candidate_id);
-  await insertSuggestions(ctx, uid, 'discover', rankCandidates(me.person, me.model, pool, { excluded, limit: DISCOVER_BATCH, now: ctx.now }));
+  await insertSuggestions(ctx, uid, 'discover', rankCandidates(me.person, me.model, await candidatesFor(ctx, pool), { excluded, limit: DISCOVER_BATCH, now: ctx.now }));
   return json(await suggestionCards(ctx, uid, 'discover'));
 });
 
@@ -827,6 +900,7 @@ route('POST', '/api/powiadomienia', async (ctx) => {
   const db = ctx.env.DB;
   const b = await body<{ token?: string | null; version?: string }>(ctx.request);
   const t = ctx.now.toISOString();
+  await rememberLang(ctx, uid, null);
   if (b.token) {
     if (!(await hasConsent(db, uid, 'push'))) await db.prepare("INSERT INTO consents (user_id, kind, version, granted_at) VALUES (?, 'push', ?, ?)").bind(uid, String(b.version ?? 'szkic'), t).run();
     await db.prepare('INSERT INTO push_tokens (user_id, token, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(uid, String(b.token).slice(0, 300), t).run();
@@ -1171,12 +1245,12 @@ route('POST', '/api/panel/usun-wszystkie-konta', async (ctx) => {
   await requireAdmin(ctx);
   const db = ctx.env.DB;
   if ((await body<{ confirm?: string }>(ctx.request)).confirm !== WIPE_CONFIRM) fail('NEXO_CONFIRM_REQUIRED');
-  const { results } = await db.prepare('SELECT photo_key FROM profiles WHERE photo_key IS NOT NULL').all<{ photo_key: string }>();
+  const { results } = await db.prepare('SELECT photo_key FROM profiles WHERE photo_key IS NOT NULL UNION ALL SELECT selfie_key FROM verifications WHERE selfie_key IS NOT NULL').all<{ photo_key: string }>();
   if (ctx.env.ZDJECIA) for (let i = 0; i < results.length; i += 500) await ctx.env.ZDJECIA.delete(results.slice(i, i + 500).map((r) => r.photo_key)).catch(() => undefined);
   const count = (await db.prepare('SELECT COUNT(*) AS n FROM profiles').first<{ n: number }>())?.n ?? 0;
   await db.batch([
     ...['sessions', 'profile_private', 'sensitive_attributes', 'consents', 'quiz_responses', 'training_swipes', 'preference_models',
-      'suggestions', 'decisions', 'messages', 'matches', 'blocks', 'reports', 'moderation_queue', 'push_tokens', 'looks', 'profiles']
+      'suggestions', 'decisions', 'messages', 'matches', 'blocks', 'reports', 'moderation_queue', 'push_tokens', 'looks', 'verifications', 'profiles']
       .map((tbl) => db.prepare(`DELETE FROM ${tbl}`)),
     db.prepare('UPDATE feedback SET user_id = NULL'),
   ]);
@@ -1256,6 +1330,76 @@ route('POST', '/api/panel/testerzy/wycisz', async (ctx) => {
   const r = await ctx.env.DB.prepare('UPDATE testers SET muted = ? WHERE id = ?').bind(b.muted ? 1 : 0, Number(b.id)).run();
   if (!r.meta?.changes) fail('NEXO_NOT_FOUND', 404);
   return json({ ok: true, muted: !!b.muted });
+});
+
+// Weryfikacja selfie w panelu: selfie obok zdjęcia profilu; „Potwierdź” daje znaczek, „Odrzuć” – osoba może spróbować ponownie.
+route('GET', '/api/panel/weryfikacje', async (ctx) => {
+  await requireAdmin(ctx);
+  const { results } = await ctx.env.DB.prepare(
+    `SELECT v.user_id, v.selfie_key, v.created_at, p.display_name, p.photo_key FROM verifications v JOIN profiles p ON p.id = v.user_id
+     WHERE v.status = 'pending' ORDER BY v.created_at`,
+  ).all<{ user_id: string; selfie_key: string | null; created_at: string; display_name: string | null; photo_key: string | null }>();
+  const out = [];
+  for (const r of results) {
+    out.push({ userId: r.user_id, name: r.display_name, createdAt: r.created_at, photoUrl: await photoUrl(ctx, r.user_id, r.photo_key), selfieUrl: await photoUrl(ctx, r.user_id, r.selfie_key) });
+  }
+  return json(out);
+});
+route('POST', '/api/panel/weryfikacje', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ userId?: string; approve?: boolean }>(ctx.request);
+  const uid = String(b.userId ?? '');
+  const v = await db.prepare("SELECT selfie_key FROM verifications WHERE user_id = ? AND status = 'pending'").bind(uid).first<{ selfie_key: string | null }>();
+  if (!v) fail('NEXO_NOT_FOUND', 404);
+  await db.batch([
+    db.prepare('UPDATE verifications SET status = ?, selfie_key = NULL, reviewed_at = ? WHERE user_id = ?').bind(b.approve ? 'approved' : 'rejected', ctx.now.toISOString(), uid),
+    db.prepare('UPDATE profiles SET verified = ? WHERE id = ?').bind(b.approve ? 1 : 0, uid),
+  ]);
+  if (v!.selfie_key && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(v!.selfie_key).catch(() => undefined);
+  return json({ ok: true });
+});
+
+// Licznik „Dziś” (4.12.2026): ile osób weszło do aplikacji, decyzji, dopasowań, wiadomości i nowych kont – dziś i wczoraj (doba w Polsce).
+route('GET', '/api/panel/dzis', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  const todayStart = warsawDayStartIso(ctx.now);
+  const yesterdayStart = warsawDayStartIso(new Date(Date.parse(todayStart) - 3600000));
+  const count = async (sql: string, ...args: unknown[]) => (await db.prepare(sql).bind(...args).first<{ n: number }>())?.n ?? 0;
+  const day = async (from: string, to: string, date: string) => ({
+    osoby: await count('SELECT COUNT(*) AS n FROM profiles WHERE last_seen = ?', date),
+    decyzje: await count('SELECT COUNT(*) AS n FROM decisions WHERE created_at >= ? AND created_at < ?', from, to),
+    dopasowania: await count('SELECT COUNT(*) AS n FROM matches WHERE created_at >= ? AND created_at < ?', from, to),
+    wiadomosci: await count('SELECT COUNT(*) AS n FROM messages WHERE created_at >= ? AND created_at < ?', from, to),
+    noweKonta: await count('SELECT COUNT(*) AS n FROM profiles WHERE created_at >= ? AND created_at < ?', from, to),
+  });
+  return json({
+    dzis: await day(todayStart, '9999', warsawDate(ctx.now)),
+    wczoraj: await day(yesterdayStart, todayStart, warsawDate(new Date(yesterdayStart))),
+    wszystkieKonta: await count("SELECT COUNT(*) AS n FROM profiles WHERE status = 'active'"),
+  });
+});
+
+// Lista przed premierą (4.12.2026): stan rzeczy do włączenia i do przejrzenia przed 1.04.2027.
+route('GET', '/api/panel/premiera', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  const count = async (sql: string) => (await db.prepare(sql).first<{ n: number }>())?.n ?? 0;
+  return json({
+    stronaWlaczona: !(await siteOffline(db)),
+    rejestracjaOtwarta: await registrationOpen(db),
+    karencja: await graceOn(ctx),
+    zgloszoneOsoby: await count("SELECT COUNT(*) AS n FROM moderation_queue WHERE status = 'open'"),
+    weryfikacje: await count("SELECT COUNT(*) AS n FROM verifications WHERE status = 'pending'"),
+    noweBledy: await count("SELECT COUNT(*) AS n FROM feedback WHERE status = 'nowe'"),
+  });
+});
+route('POST', '/api/panel/karencja', async (ctx) => {
+  await requireAdmin(ctx);
+  const on = !!(await body<{ on?: boolean }>(ctx.request)).on;
+  await setSetting(ctx.env.DB, 'karencja', on ? 'wlaczona' : 'wylaczona');
+  return json({ ok: true, karencja: on });
 });
 
 // Statystyki do panelu (bez danych osobowych).

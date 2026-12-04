@@ -91,6 +91,7 @@ export default function Profile() {
         <View style={{ gap: 2 }}>
           <T style={styles.eyebrow}>{eyebrow}</T>
           <T accessibilityRole="header" style={styles.name}>{card.name}</T>
+          {card.verified ? <T style={{ color: '#8BE3B8', fontFamily: font.semibold, fontSize: 14 }}>✓ {t('Zweryfikowane zdjęcie')}</T> : null}
         </View>
         {card.bio ? (
           <GlassCard style={{ gap: space.xs }}>

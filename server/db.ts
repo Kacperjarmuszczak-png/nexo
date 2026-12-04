@@ -70,6 +70,10 @@ SCHEMA.push('CREATE TABLE IF NOT EXISTS tester_sessions (token_hash TEXT PRIMARY
 SCHEMA.push(`CREATE TABLE IF NOT EXISTS group_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, tester_id INTEGER, sender TEXT NOT NULL,
   body TEXT NOT NULL, created_at TEXT NOT NULL)`);
 
+// 4.12.2026: weryfikacja selfie – moderator porównuje selfie ze zdjęciem profilu; po decyzji selfie jest usuwane z R2
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS verifications (user_id TEXT PRIMARY KEY, selfie_key TEXT, status TEXT NOT NULL,
+  created_at TEXT NOT NULL, reviewed_at TEXT)`);
+
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
   // 29.11.2026: hasło testera (PBKDF2 z solą i pieprzem)
@@ -105,6 +109,12 @@ const COLUMNS = [
   // 3.12.2026: do której wiadomości każda strona przeczytała rozmowę (NULL = jeszcze jej nie otworzyła) – licznik przy „Czaty”
   'ALTER TABLE matches ADD COLUMN read_a INTEGER',
   'ALTER TABLE matches ADD COLUMN read_b INTEGER',
+  // 4.12.2026: język aplikacji osoby (pl/es) – w nim powiadomienia push
+  "ALTER TABLE profiles ADD COLUMN lang TEXT NOT NULL DEFAULT 'pl'",
+  // 4.12.2026: znaczek „Zweryfikowane zdjęcie” (selfie zatwierdzone w panelu; nowe zdjęcie profilu go zdejmuje)
+  'ALTER TABLE profiles ADD COLUMN verified INTEGER NOT NULL DEFAULT 0',
+  // 4.12.2026: dzień ostatniego wejścia (data w Polsce) – licznik „Dziś” w panelu
+  'ALTER TABLE profiles ADD COLUMN last_seen TEXT',
 ];
 
 let ready = false;
@@ -133,5 +143,5 @@ export const USER_TABLES: [string, string][] = [
   ['quiz_responses', 'user_id'], ['training_swipes', 'user_id'], ['preference_models', 'user_id'],
   ['suggestions', 'user_id'], ['suggestions', 'candidate_id'], ['decisions', 'actor_id'], ['decisions', 'target_id'],
   ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
-  ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'], ['looks', 'user_id'],
+  ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'], ['looks', 'user_id'], ['verifications', 'user_id'],
 ];

@@ -32,6 +32,7 @@ export const ERRORS: Record<string, string> = {
   'Panel nie ma jeszcze ustawionego hasła (ADMIN_KEY w Cloudflare).': 'El panel aún no tiene contraseña (ADMIN_KEY en Cloudflare).',
   'Nexo jest chwilowo wyłączone przez programistę. Zajrzyj tu za jakiś czas.': 'El desarrollador ha desactivado Nexo temporalmente. Vuelve dentro de un tiempo.',
   'Serwer Nexo nie jest jeszcze skonfigurowany. Spróbuj później.': 'El servidor de Nexo aún no está configurado. Inténtalo más tarde.',
+  'Najpierw dodaj zdjęcie profilu – selfie porównujemy właśnie z nim.': 'Primero añade una foto de perfil: comparamos el selfie precisamente con ella.',
   'Nie udało się wysłać zdjęcia – wybierz inne (JPEG, do 3 MB).': 'No se ha podido enviar la foto: elige otra (JPEG, hasta 3 MB).',
   'Zdjęcia są chwilowo niedostępne.': 'Las fotos no están disponibles en este momento.',
   'Podaj imię (do 40 znaków).': 'Escribe tu nombre (hasta 40 caracteres).',

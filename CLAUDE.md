@@ -68,6 +68,14 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   potem „Napisz pierwszą wiadomość” (`openChat`) / „Odkrywaj dalej”. Animacje RN `Animated` (linia pulsu – szerokość, bez sterownika natywnego);
   przy „Ogranicz ruch” bez animacji. Propozycje A–L do wyboru były w artefakcie „Nexo – „¡Es un match!” z kółka (A–L)”.
   Na skoku pulsu telefon krótko wibruje (`expo-haptics`, „sukces”; w przeglądarce `navigator.vibrate`, Safari na iPhonie nie wibruje).
+- **Podpowiedzi pierwszej wiadomości (4.12.2026):** w pustej rozmowie 3 propozycje do dotknięcia (wpisują tekst do pola, nie wysyłają) –
+  `src/lib/icebreakers.ts`: wspólne zainteresowanie (pytania do wybranych tagów albo ogólne z nazwą), to samo miasto, humor / rozmowa ≥ 75
+  z quizu, opis, potem ogólne. Zestaw stały dla rozmowy (ziarno z `matchId`), teksty bez form zależnych od płci.
+- **Weryfikacja selfie (4.12.2026):** Ty → „Weryfikacja zdjęcia” (`/menu/weryfikacja`): selfie przednim aparatem z gestem ✌️ → `POST /api/weryfikacja`
+  (JPEG, R2 `v/<konto>/…`, tabela `verifications`) → panel, zakładka „Weryfikacja zdjęć” (selfie obok zdjęcia profilu, `/api/panel/weryfikacje`):
+  „Potwierdź” = `profiles.verified` i znaczek „✓ Zweryfikowane zdjęcie” na karcie (`SwipeCard verified`) i w profilu; „Odrzuć” = można wysłać nowe.
+  Selfie usuwane z R2 zaraz po decyzji (też przy usunięciu konta). Bez automatycznego rozpoznawania twarzy. Nowe zdjęcie profilu zdejmuje znaczek.
+  Wymaga zdjęcia profilu (`NEXO_PHOTO_REQUIRED`). W demo selfie tylko w pamięci karty.
 - **Nieprzeczytane (3.12.2026):** przy zakładce „Czaty” i przy rozmowie na liście różowy licznik (`src/lib/unread.ts`, „9+” powyżej 9)
   zamiast dawnej kropki. Serwer pamięta, do której wiadomości każda strona przeczytała rozmowę (`matches.read_a` / `read_b`, NULL = nie otwierała),
   `GET /api/iskry` zwraca `unread` (wiadomości drugiej osoby po przeczytanych; nowa, nieotwarta para = 1), otwarta rozmowa woła
@@ -78,10 +86,12 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   na webie zmiana przeładowuje stronę. Stałe (płeć, quiz, zainteresowania, gust, powody, dokumenty) zostają po polsku w kodzie
   i są tłumaczone przy wyświetlaniu (`t(GENDER_LABELS[g])`, `t(tag)`); „Twój typ” (`describeSeeking`) ma osobną składnię hiszpańską.
   Nowy tekst w aplikacji = `t('…')` + wpis w słowniku – `tests/i18n.test.ts` sprawdza, że niczego nie brakuje.
-  Po polsku zostają: panel `/admin`, zapisy `/testy` z czatem testerów i powiadomienia push z serwera.
+  Po polsku zostają: panel `/admin` i zapisy `/testy` z czatem testerów. Powiadomienia push (4.12.2026) w języku osoby: aplikacja wysyła
+  nagłówek `X-Nexo-Lang`, serwer zapisuje `profiles.lang` (przy `/api/ja` i `/api/powiadomienia`), teksty w `PUSH_ES` w `server/app.ts`.
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
-- **Przed startem:** włączyć karencję nowych kont (`NEW_ACCOUNT_GRACE_MS = LAUNCH_GRACE_MS` w `shared/matching/compatibility.ts`),
-  na czas testów wyłączona (29.11.2026), żeby nowe konta były proponowane od razu.
+- **Przed startem:** włączyć karencję nowych kont – od 4.12.2026 przełącznik w panelu (karta „Przed premierą”, ustawienie `karencja` = `wlaczona`,
+  serwer odfiltrowuje konta młodsze niż `LAUNCH_GRACE_MS` w `candidatesFor`); na czas testów wyłączona, nowe konta proponowane od razu.
+  Stała `NEW_ACCOUNT_GRACE_MS` w `shared/matching/compatibility.ts` zostaje 0 (demo, testy).
 - Propozycje w tle: przy ruchu na stronie najwyżej co 5 minut (`sweep`), zamiast crona.
 - Testy backendu: `tests/server.test.ts` (prawdziwy SQLite z Node jako atrapa D1).
 - Algorytm dopasowań: `shared/matching` (wspólny dla aplikacji, demo i serwera).
@@ -119,7 +129,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   konto w aplikacji zostaje), Czat (wspólny, z moderacją), Błędy i pomysły, Zgłoszone osoby (od 3.12.2026 ekran dla `/api/panel/moderacja`:
   zgłoszenia „Zgłoś” z rozmów i wiadomości zatrzymane automatycznie; zgłoszony jest od razu `suspended`; „Zablokuj konto” = `banned`,
   „W porządku” wraca do `active`, „Fałszywe zgłoszenie” dodatkowo `false_reports` zgłaszającemu – po 3 nie zgłasza), na dole Ustawienia
-  (strona, rejestracja). Statystyki i usuwanie wszystkich kont zostały tylko w API (bez ekranu). W demo otwiera się bez hasła (przykładowe wpisy).
+  (strona, rejestracja). Od 4.12.2026 na górze karta „Dziś” (`/api/panel/dzis`: osoby, które weszły – `profiles.last_seen` zapisywane w `requireUser`
+  raz na dobę, decyzje, dopasowania, wiadomości, nowe konta; obok wczoraj), zakładka „Weryfikacja zdjęć” i karta „Przed premierą · 1.04.2027”
+  (`/api/panel/premiera`: strona, rejestracja, karencja z przełącznikiem `/api/panel/karencja`, zaległe zgłoszenia / selfie / błędy + lista rzeczy poza panelem).
+  Statystyki i usuwanie wszystkich kont zostały tylko w API (bez ekranu). W demo otwiera się bez hasła (przykładowe wpisy).
 - `/testy` – publiczny zapis do testów (po zapisie czat i „Zgłoś problem lub pomysł”), `/menu/feedback` – zgłoszenie problemu (tylko testerzy:
   przepustka z zapisu albo zalogowane konto)
   – wymagany opis (min. 10 znaków); przy rodzaju „Błąd” także 1–3 zdjęcia lub nagrania ekranu, pomysł/pytanie/inne – pliki opcjonalne

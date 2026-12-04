@@ -38,6 +38,8 @@ export default function Settings() {
     if (l === lang) return;
     setLang(l);
     if (Platform.OS === 'web' && typeof location !== 'undefined') location.reload();
+    // Serwer zapisuje nowy język przy koncie (powiadomienia w tym języku).
+    else void refresh();
   };
 
   useFocusEffect(useCallback(() => {

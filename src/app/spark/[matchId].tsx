@@ -8,10 +8,11 @@ import { T } from '../../components/Text';
 import { Chip, ErrorText, Field, Screen, headerSpace } from '../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FOUND_APP_LABELS, FOUND_APP_NAMES, REPORT_REASONS } from '../../content/copy';
-import { api, peekMessages, peekSpark, toNexoError, type FoundApp, type Message, type ReportReason, type Spark } from '../../lib/api';
+import { api, peekCard, peekMessages, peekSpark, type Card, toNexoError, type FoundApp, type Message, type ReportReason, type Spark } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { goTo } from '../../lib/nav';
 import { markChatRead } from '../../lib/unread';
+import { icebreakers } from '../../lib/icebreakers';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
 import { t } from '../../i18n';
 
@@ -34,6 +35,7 @@ export default function SparkScreen() {
   // Start z zapamiętanych danych – bez mignięcia pustego czatu; świeże dochodzą w tle.
   const [spark, setSpark] = useState<Spark | null>(() => peekSpark(matchId));
   const [messages, setMessages] = useState<Message[]>(() => peekMessages(matchId) ?? []);
+  const [card, setCard] = useState<Card | null>(() => { const s = peekSpark(matchId); return s ? peekCard(s.otherId) : null; });
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -50,7 +52,8 @@ export default function SparkScreen() {
     const found = all.find((s) => s.matchId === matchId) ?? null;
     setSpark(found);
     // Profil z wyspy otwiera się od razu z danymi – pobieramy go zawczasu.
-    if (found) api.getCard(found.otherId).catch(() => undefined);
+    // Z karty biorą się też podpowiedzi pierwszej wiadomości (wspólne zainteresowania, miasto).
+    if (found) api.getCard(found.otherId).then((c) => setCard(c ?? null)).catch(() => undefined);
   }, [matchId]);
 
   useEffect(() => {
@@ -224,6 +227,18 @@ export default function SparkScreen() {
               <T style={{ fontFamily: font.semibold, color: colors.success }}>{t('Oboje potwierdziliście: przechodzicie na {app}.', { app: appName(spark.foundApp) })}</T>
               <T variant="small">{t('Wymieńcie się kontaktami tutaj w czacie. Konta w Nexo zostają – możesz je usunąć w Ustawieniach.')}</T>
             </GlassCard>
+          ) : null}
+
+          {active && messages.length === 0 && spark ? (
+            <View style={{ gap: space.sm, marginTop: space.md }}>
+              <T variant="small" style={{ textAlign: 'center' }}>{t('Nie wiesz, jak zacząć? Dotknij, żeby wpisać:')}</T>
+              {icebreakers(card, me?.city, matchId).map((line) => (
+                <Pressable key={line} accessibilityRole="button" accessibilityLabel={t('Wpisz: {text}', { text: line })} onPress={() => setText(line)}
+                  style={({ pressed }) => ({ alignSelf: 'center', maxWidth: '92%', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: pressed ? colors.glassStrong : colors.glass, paddingHorizontal: space.lg, paddingVertical: space.md })}>
+                  <T style={{ textAlign: 'center' }}>{line}</T>
+                </Pressable>
+              ))}
+            </View>
           ) : null}
 
           {active ? messages.map((m) => {

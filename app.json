@@ -54,7 +54,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Nexo potrzebuje dostępu do zdjęć, aby dodać zdjęcie profilowe.",
-          "cameraPermission": false
+          "cameraPermission": "Nexo potrzebuje aparatu, żeby zrobić selfie do weryfikacji zdjęcia."
         }
       ]
     ],

@@ -180,6 +180,7 @@ export default function Discover() {
       {...cardProps}
       infoHidden={top && stage === 2}
       ignoreTap={ignoreTap}
+      verified={c.verified}
       photoUrl={c.photoUrl}
       hue={c.hue}
       seed={c.id}
