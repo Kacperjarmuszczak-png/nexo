@@ -251,6 +251,8 @@ function TesterCodeCard({ info, run }: { info: TesterCodeInfo; run: Run }) {
 
 function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
   const [filter, setFilter] = useState<'all' | 'yes' | 'no'>('all');
+  // Nowe hasło (4.12.2026): pokazane tylko tutaj, raz – moderator przekazuje je testerowi, który zapomniał swojego.
+  const [passwords, setPasswords] = useState<Record<number, string>>({});
   const shown = items.filter((t) => filter === 'all' || (filter === 'yes') === !!t.joined);
   const yes = items.filter((t) => t.joined).length;
   return (
@@ -270,7 +272,19 @@ function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
           {t.muted ? <View style={{ alignSelf: 'flex-start' }}><Badge label="Wyciszony na czacie" tone="danger" /></View> : null}
           <Meta>{[PLATFORM_LABEL[t.platform] ?? t.platform, t.device, t.city, `zapis ${timeAgo(t.createdAt)}`].filter(Boolean).join(' · ')}</Meta>
           {t.motivation ? <T variant="muted">„{t.motivation}”</T> : null}
-          <Row style={{ justifyContent: 'flex-end', gap: space.sm }}>
+          {passwords[t.id] ? (
+            <T selectable style={{ fontFamily: font.semibold }}>{`Nowe hasło: ${passwords[t.id]} – przekaż je osobie (nick ${t.name}). Po wejściu może je zmienić na własne.`}</T>
+          ) : null}
+          <Row style={{ justifyContent: 'flex-end', gap: space.sm, flexWrap: 'wrap' }}>
+          <Button
+            title="Nowe hasło"
+            variant="ghost"
+            style={{ minHeight: 36, paddingHorizontal: space.sm }}
+            onPress={() => {
+              const ok = Platform.OS !== 'web' || globalThis.confirm?.(`Ustawić nowe hasło dla ${t.name}? Dotychczasowe przestanie działać.`);
+              if (ok) void run(async () => { const pw = await api.admin.resetTesterPassword(t.id); setPasswords((all) => ({ ...all, [t.id]: pw })); });
+            }}
+          />
           <Button
             title={t.muted ? 'Przywróć pisanie' : 'Wycisz na czacie'}
             variant="ghost"

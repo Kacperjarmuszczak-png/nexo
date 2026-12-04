@@ -675,3 +675,32 @@ describe('nowe pytania quizu (4.12.2026)', () => {
     expect(me.onboardingStep).toBe('done');
   });
 });
+
+describe('wejście testera po wylogowaniu (4.12.2026)', () => {
+  it('dokładne błędy, spacja w haśle, nowe hasło z panelu, wejście kontem z aplikacji', async () => {
+    const zapis = (await call('POST', '/api/testy', { body: { name: 'ŁucjaK22', password: 'tajne123', device: 'iPhone', platform: 'ios', consent: true } })).data;
+    // nieznany nick / złe hasło – osobne komunikaty
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'NikogoN20', password: 'tajne123' }, ip: '7.7.7.1' })).data.blad).toBe('NEXO_TESTER_NICK_UNKNOWN');
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'ŁucjaK22', password: 'zle-haslo' }, ip: '7.7.7.1' })).data.blad).toBe('NEXO_TESTER_LOGIN');
+    // małe polskie litery i spacja dopisana przez klawiaturę
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'łucjak 22', password: 'tajne123 ' }, ip: '7.7.7.1' })).status).toBe(200);
+
+    // panel: nowe hasło – stare przestaje działać
+    const list = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu', ip: '7.7.7.2' })).data as { id: number; name: string }[];
+    const id = list.find((x) => x.name === 'ŁucjaK22')!.id;
+    const { password } = (await call('POST', '/api/panel/testerzy/haslo', { admin: 'haslo-panelu', ip: '7.7.7.2', body: { id } })).data;
+    expect(password).toMatch(/^[a-z0-9]{8}$/);
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'ŁucjaK22', password: 'tajne123' }, ip: '7.7.7.3' })).data.blad).toBe('NEXO_TESTER_LOGIN');
+    expect((await call('POST', '/api/tester/wejdz', { body: { name: 'ŁucjaK22', password }, ip: '7.7.7.3' })).status).toBe(200);
+
+    // konto w aplikacji połączone z zapisem (wejście na /testy zalogowanym) → czat bez hasła
+    const a = await register('Łucja', 'kobieta', ['mezczyzna']);
+    const b = await register('Obcy', 'mezczyzna', ['kobieta']);
+    expect((await call('POST', '/api/tester/z-konta', { token: a.token })).data.blad).toBe('NEXO_TESTER_NO_LINK');
+    await call('GET', '/api/tester/czat', { tester: zapis.token, token: a.token });
+    const { token } = (await call('POST', '/api/tester/z-konta', { token: a.token })).data;
+    expect((await call('GET', '/api/tester/czat', { tester: token })).data.name).toBe('ŁucjaK22');
+    expect((await call('POST', '/api/tester/z-konta', { token: b.token })).data.blad).toBe('NEXO_TESTER_NO_LINK');
+    expect((await call('POST', '/api/tester/z-konta', {})).status).toBe(401);
+  });
+});

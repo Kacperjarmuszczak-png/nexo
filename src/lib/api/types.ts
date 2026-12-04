@@ -193,6 +193,8 @@ export interface AdminApi {
   deleteGroupMessage(id: number): Promise<void>;
   /** Wycisza osobę na czacie (dalej czyta) albo przywraca pisanie. */
   muteTester(id: number, muted: boolean): Promise<void>;
+  /** Nowe hasło testera (pokazane raz moderatorowi). */
+  resetTesterPassword(id: number): Promise<string>;
   listModeration(): Promise<ModerationItem[]>;
   resolveModeration(id: number, decision: 'cleared' | 'banned', notes: string, flagReporter: boolean): Promise<void>;
   listFeedback(): Promise<FeedbackItem[]>;
@@ -290,6 +292,8 @@ export interface NexoApi {
   /** Wejście do czatu imieniem i hasłem (inne urządzenie). */
   testerLogin(name: string, password: string): Promise<void>;
   testerSetPassword(password: string): Promise<void>;
+  /** Wejście do czatu testerów kontem z aplikacji (konto połączone z zapisem) – bez hasła. */
+  testerFromAccount(): Promise<void>;
   /** Zapomnij zapis na tym urządzeniu. */
   testerLogout(): Promise<void>;
   admin: AdminApi;

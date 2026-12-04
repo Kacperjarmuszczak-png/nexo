@@ -35,6 +35,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Hasło testera (29.11.2026):** wymagane przy zapisie (min. 6 znaków; PBKDF2 10 000 iteracji + sól + pieprz `CODE_PEPPER`,
   `testers.password_hash`). Imieniem i hasłem wejście do czatu na innym urządzeniu (`/api/tester/wejdz`, tabela `tester_sessions`,
   8 złych prób = 15 min blokady); w czacie można ustawić/zmienić hasło.
+  Po przypadkowym wylogowaniu (4.12.2026): nick bez wielkości liter i spacji (też Ł, Ś – porównanie w JS), spacja na końcu hasła przechodzi,
+  osobne błędy `NEXO_TESTER_NICK_UNKNOWN` / `NEXO_TESTER_NO_PASSWORD` / `NEXO_TESTER_LOGIN`; „Wejdź kontem z aplikacji” na `/testy`
+  (`POST /api/tester/z-konta` – konto z `profiles.tester_id`, bez hasła); w panelu przy testerze „Nowe hasło” (`/api/panel/testerzy/haslo`,
+  8 znaków, pokazane raz); w czacie zawsze „Zmień hasło”.
 - **Wyłączenie strony (29.11.2026):** panel → karta „Strona” (ustawienie `strona` = `wylaczona` w `ustawienia`). Wtedy API odpowiada
   `NEXO_OFFLINE` (503) – działa tylko `/api/panel/...`, `/api/status`, `/api/rejestracja`, podpisane zdjęcia oraz zapisy do testów
   (`/api/testy`, `/api/tester/...`, zgłoszenia). Ekrany `/admin`, `/testy`, `/menu/feedback`, `/legal` działają (`OFFLINE_OPEN`), reszta aplikacji

@@ -293,6 +293,10 @@ export const remoteApi: NexoApi = {
     const r = await post<{ token: string }>('/api/tester/wejdz', { name, password });
     await secureStorage.setItem(TESTER_KEY, r.token);
   },
+  async testerFromAccount() {
+    const r = await post<{ token: string }>('/api/tester/z-konta');
+    await secureStorage.setItem(TESTER_KEY, r.token);
+  },
   async testerSetPassword(password) {
     const tt = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     await request('POST', '/api/tester/haslo', { password }, { 'X-Tester-Token': tt });
@@ -346,6 +350,9 @@ export const remoteApi: NexoApi = {
     },
     async muteTester(id, muted) {
       await admin('POST', 'testerzy/wycisz', { id, muted });
+    },
+    async resetTesterPassword(id) {
+      return (await admin<{ password: string }>('POST', 'testerzy/haslo', { id })).password;
     },
     async deleteAllAccounts(confirm) {
       return (await admin<{ deleted: number }>('POST', 'usun-wszystkie-konta', { confirm })).deleted;

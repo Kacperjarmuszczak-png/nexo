@@ -10,6 +10,7 @@ import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { DEVICE_FIELD, TESTER_PLATFORMS } from '../lib/feedback';
 import { normalizeTesterNick } from '../../shared/testerNick.ts';
 import { useOwnManifest } from '../lib/webManifest';
+import { useSession } from '../lib/session';
 import { space } from '../theme/tokens';
 import { GOLD_PALETTE as colors, PaletteProvider } from '../theme/palette';
 
@@ -35,6 +36,7 @@ function TestersInner() {
   // wejście do istniejącego zapisu (inne urządzenie)
   const [loginMode, setLoginMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
+  const [pwSaved, setPwSaved] = useState(false);
   const [platform, setPlatform] = useState<TesterPlatform | null>(null);
   const [device, setDevice] = useState('');
   const [city, setCity] = useState('');
@@ -60,6 +62,27 @@ function TestersInner() {
   }, [loadChat, done]);
 
   const nick = normalizeTesterNick(name);
+  // Zalogowany w aplikacji? Konto połączone z zapisem wchodzi do czatu bez hasła (4.12.2026 – po przypadkowym wylogowaniu).
+  const { me } = useSession();
+  const fromAccount = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.testerFromAccount();
+      await loadChat();
+    } catch (e) {
+      setError(toNexoError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const accountEntry = me ? (
+    <GlassCard style={{ gap: space.sm }}>
+      <T variant="label">Masz konto w aplikacji</T>
+      <T variant="small">{`Konto: ${me.displayName ?? 'bez imienia'}. Jeśli to konto testera, wejdziesz do czatu bez hasła.`}</T>
+      <Button title="Wejdź kontem z aplikacji" variant="secondary" loading={busy} onPress={fromAccount} />
+    </GlassCard>
+  ) : null;
   const ready = !!nick && password.length >= 6 && platform && device.trim().length > 0 && adult && consent;
 
   const send = async () => {
@@ -93,12 +116,14 @@ function TestersInner() {
           <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość.</T>
           <TesterChatList messages={chat.messages} me="tester" />
         </GlassCard>
-        {!chat.hasPassword ? (
+        {/* Zawsze można zmienić hasło – np. na własne po haśle tymczasowym od moderatora. */}
+        {chat ? (
           <GlassCard style={{ gap: space.sm }}>
-            <T variant="label">Ustaw hasło</T>
-            <T variant="small">Z hasłem wejdziesz do tego czatu na innym telefonie (nick + hasło).</T>
+            <T variant="label">{chat.hasPassword ? 'Zmień hasło' : 'Ustaw hasło'}</T>
+            <T variant="small">{`Z hasłem wejdziesz do tego czatu na innym telefonie albo po wylogowaniu (nick ${chat.name} + hasło).`}</T>
             <Field label="Nowe hasło (min. 6 znaków)" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={newPassword} onChangeText={setNewPassword} />
-            <Button title="Zapisz hasło" variant="secondary" disabled={newPassword.length < 6} onPress={async () => { try { await api.testerSetPassword(newPassword); setNewPassword(''); await loadChat(); } catch (e) { setError(toNexoError(e).message); } }} />
+            <Button title="Zapisz hasło" variant="secondary" disabled={newPassword.length < 6} onPress={async () => { try { await api.testerSetPassword(newPassword); setNewPassword(''); setPwSaved(true); await loadChat(); } catch (e) { setError(toNexoError(e).message); } }} />
+            {pwSaved ? <T variant="small" style={{ color: colors.success }}>Hasło zapisane.</T> : null}
             <ErrorText>{error}</ErrorText>
           </GlassCard>
         ) : null}
@@ -134,6 +159,8 @@ function TestersInner() {
           <Field label="Hasło" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" maxLength={100} value={password} onChangeText={setPassword} onSubmitEditing={login} />
         </GlassCard>
         <ErrorText>{error}</ErrorText>
+        <T variant="small">Nie pamiętasz hasła? Napisz do moderatora Nexo – ustawi Ci nowe. Wielkość liter i spacje w nicku nie mają znaczenia.</T>
+        {accountEntry}
       </Screen>
     );
   }
@@ -185,6 +212,7 @@ function TestersInner() {
       </GlassCard>
       <ErrorText>{error}</ErrorText>
       <Button title="Masz już zapis? Wejdź nickiem i hasłem" variant="ghost" onPress={() => { setLoginMode(true); setError(null); }} />
+      {accountEntry}
     </Screen>
   );
 }

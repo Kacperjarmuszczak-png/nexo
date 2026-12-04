@@ -51,6 +51,10 @@ export const ERRORS: Record<string, string> = {
   'Ktoś o tym imieniu ma już takie hasło – jeśli to Ty, wejdź imieniem i hasłem.': 'Alguien con ese nombre ya tiene esa contraseña: si eres tú, entra con tu nombre y contraseña.',
   'Moderator wyłączył Ci pisanie na czacie testerów. Nadal możesz czytać i wysyłać zgłoszenia.': 'Un moderador te ha desactivado la escritura en el chat de testers. Puedes seguir leyendo y enviando avisos.',
   'Nie pasuje imię albo hasło.': 'El nombre o la contraseña no coinciden.',
+  'Złe hasło do tego nicku. Nie pamiętasz? Moderator Nexo ustawi Ci nowe.': 'Contraseña incorrecta para este nick. ¿No la recuerdas? El moderador de Nexo te pondrá una nueva.',
+  'Nie ma zapisu z takim nickiem. Wpisz nick z zapisu, np. WiktoriaN20.': 'No hay ninguna inscripción con ese nick. Escribe el nick de tu inscripción, p. ej. WiktoriaN20.',
+  'Ten zapis nie ma jeszcze hasła. Moderator Nexo może je ustawić.': 'Esta inscripción aún no tiene contraseña. El moderador de Nexo puede ponerla.',
+  'Twoje konto w aplikacji nie jest połączone z zapisem do testów. Wejdź nickiem i hasłem.': 'Tu cuenta de la app no está vinculada a la inscripción de pruebas. Entra con tu nick y contraseña.',
   'Ta sprawa została już rozpatrzona.': 'Este caso ya se ha resuelto.',
   'Coś poszło nie tak. Spróbuj ponownie za chwilę.': 'Algo ha salido mal. Vuelve a intentarlo en un momento.',
 };

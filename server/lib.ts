@@ -64,6 +64,10 @@ export function newAccountCode(): string {
   }
   return `NEXO-${groups.join('-')}`;
 }
+/** Hasło tymczasowe testera ustawiane w panelu (8 znaków bez łatwych do pomylenia liter i cyfr). */
+export function newTempPassword(): string {
+  return [...crypto.getRandomValues(new Uint8Array(8))].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('').toLowerCase();
+}
 /** Kod dostępu do założenia konta: DOST-XXXX-XXXX (ok. 40 bitów; jednorazowy, z limitem prób). */
 export function newAccessCode(): string {
   const part = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');

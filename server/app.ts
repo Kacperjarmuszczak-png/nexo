@@ -25,7 +25,7 @@ import { ensureSchema, USER_TABLES } from './db';
 import { normalizeTesterNick } from '../shared/testerNick.ts';
 import {
   ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
-  checkPassword, hashPassword, newAccessCode, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
+  checkPassword, hashPassword, newAccessCode, newTempPassword, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
 } from './lib';
 import type { Ctx, D1Database, Env } from './types';
 
@@ -1092,18 +1092,38 @@ route('POST', '/api/tester/wejdz', async (ctx) => {
   const ip = clientIp(ctx.request);
   if (await tooMany(db, ip, 'tester-haslo', 8, 900, ctx.now)) fail('NEXO_LIMIT', 429);
   const b = await body<{ name?: string; password?: string }>(ctx.request);
-  // nick wpisany dowolnie („martak 24”) → postać z zapisu; stare zapisy (samo imię) – tak, jak wpisano
-  const login = normalizeTesterNick(String(b.name ?? '')) ?? String(b.name ?? '').trim();
-  const { results } = await db.prepare('SELECT id, password_hash FROM testers WHERE lower(name) = lower(?)').bind(login).all<{ id: number; password_hash: string | null }>();
+  // nick wpisany dowolnie („martak 24”, „MARTAK24”) → postać z zapisu; stare zapisy (samo imię) – bez wielkości liter i spacji.
+  // Porównanie w JS, bo lower() w SQLite nie zmienia polskich liter (Ł, Ś…).
+  const key = (v: string) => (normalizeTesterNick(v) ?? v).replace(/\s+/g, '').toLocaleLowerCase('pl');
+  const login = key(String(b.name ?? ''));
+  const { results } = await db.prepare('SELECT id, name, password_hash FROM testers').all<{ id: number; name: string; password_hash: string | null }>();
+  const same = results.filter((r) => key(r.name) === login);
+  // hasło jak przy zapisie; spacja dopisana przez klawiaturę na końcu też przechodzi
+  const raw = String(b.password ?? '');
   let found: number | null = null;
-  for (const r of results) if (await checkPassword(ctx.env.CODE_PEPPER, String(b.password ?? ''), r.password_hash)) found = r.id;
+  for (const r of same) {
+    if (await checkPassword(ctx.env.CODE_PEPPER, raw, r.password_hash) || (raw.trim() !== raw && await checkPassword(ctx.env.CODE_PEPPER, raw.trim(), r.password_hash))) found = r.id;
+  }
   if (found === null) {
     await recordAttempt(db, ip, 'tester-haslo', ctx.now);
+    // dokładniejszy powód: nie ma takiego nicku / zapis bez hasła / złe hasło
+    if (!same.length) fail('NEXO_TESTER_NICK_UNKNOWN', 401);
+    if (same.every((r) => !r.password_hash)) fail('NEXO_TESTER_NO_PASSWORD', 401);
     fail('NEXO_TESTER_LOGIN', 401);
   }
+  return json({ token: await testerSession(ctx, found!) });
+});
+async function testerSession(ctx: Ctx, testerId: number): Promise<string> {
   const token = randomToken();
-  await db.prepare('INSERT INTO tester_sessions (token_hash, tester_id, created_at) VALUES (?, ?, ?)').bind(await hmac(ctx.env.CODE_PEPPER, `t:${token}`), found, ctx.now.toISOString()).run();
-  return json({ token });
+  await ctx.env.DB.prepare('INSERT INTO tester_sessions (token_hash, tester_id, created_at) VALUES (?, ?, ?)').bind(await hmac(ctx.env.CODE_PEPPER, `t:${token}`), testerId, ctx.now.toISOString()).run();
+  return token;
+}
+// Wejście do czatu testerów kontem z aplikacji (4.12.2026): konto połączone z zapisem (profiles.tester_id) nie potrzebuje hasła.
+route('POST', '/api/tester/z-konta', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const row = await ctx.env.DB.prepare('SELECT p.tester_id FROM profiles p JOIN testers t ON t.id = p.tester_id WHERE p.id = ?').bind(uid).first<{ tester_id: number }>();
+  if (!row) fail('NEXO_TESTER_NO_LINK', 404);
+  return json({ token: await testerSession(ctx, row!.tester_id) });
 });
 // Ustawienie / zmiana hasła z poziomu czatu (np. osoby zapisane przed hasłami).
 route('POST', '/api/tester/haslo', async (ctx) => {
@@ -1327,6 +1347,14 @@ route('POST', '/api/panel/grupa/usun', async (ctx) => {
   const r = await ctx.env.DB.prepare('DELETE FROM group_messages WHERE id = ?').bind(id).run();
   if (!r.meta?.changes) fail('NEXO_NOT_FOUND', 404);
   return json({ ok: true });
+});
+// Nowe hasło testera (4.12.2026) – moderator przekazuje je osobie, która zapomniała swojego; stare wejścia zostają.
+route('POST', '/api/panel/testerzy/haslo', async (ctx) => {
+  await requireAdmin(ctx);
+  const password = newTempPassword();
+  const r = await ctx.env.DB.prepare('UPDATE testers SET password_hash = ? WHERE id = ?').bind(await hashPassword(ctx.env.CODE_PEPPER, password), Number((await body<{ id?: number }>(ctx.request)).id)).run();
+  if (!r.meta?.changes) fail('NEXO_NOT_FOUND', 404);
+  return json({ password });
 });
 route('POST', '/api/panel/testerzy/wycisz', async (ctx) => {
   await requireAdmin(ctx);

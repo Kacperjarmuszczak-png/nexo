@@ -601,6 +601,12 @@ const rawDemoApi: NexoApi = {
     demoTester = name!;
   },
   async testerSetPassword() {},
+  async testerFromAccount() {
+    // demo: konto połączone z pierwszym zapisem z listy
+    const first = s.testers[0];
+    if (!first) fail('NEXO_TESTER_NO_LINK');
+    demoTester = first!.name;
+  },
   async testerLogout() {
     demoTester = null;
   },
@@ -642,6 +648,10 @@ const rawDemoApi: NexoApi = {
     async deleteGroupMessage(id) {
       const i = group.findIndex((m) => m.id === id);
       if (i >= 0) group.splice(i, 1);
+    },
+    async resetTesterPassword(id) {
+      if (!s.testers.some((t) => t.id === id)) fail('NEXO_NOT_FOUND');
+      return 'demo1234';
     },
     async muteTester(id, muted) {
       const item = s.testers.find((t) => t.id === id);
