@@ -145,6 +145,23 @@ describe('rejestracja', () => {
 });
 
 describe('dopasowania, iskra, czat, moderacja', () => {
+  it('Oczekujące po kropli: pierwsza osoba od razu, druga po godzinie, potem co 10 minut', async () => {
+    const ola = await register('OlaW21', 'kobieta', ['mezczyzna']);
+    for (const n of ['Kuba', 'Adam', 'Piotr', 'Jan']) await register(n, 'mezczyzna', ['kobieta']);
+    const names = async () => (await call('GET', '/api/oczekujace', { token: ola.token })).data.length as number;
+    expect(await names()).toBe(1);
+    now = new Date(now.getTime() + 30 * 60000);
+    expect(await names()).toBe(1);
+    now = new Date(now.getTime() + 31 * 60000);
+    expect(await names()).toBe(2);
+    now = new Date(now.getTime() + 5 * 60000);
+    expect(await names()).toBe(2);
+    now = new Date(now.getTime() + 5 * 60000);
+    expect(await names()).toBe(3);
+    now = new Date(now.getTime() + 10 * 60000);
+    expect(await names()).toBe(4);
+  });
+
   it('pełny scenariusz dwóch osób', async () => {
     const ola = await register('OlaW21', 'kobieta', ['mezczyzna']);
     const kuba = await register('Kuba', 'mezczyzna', ['kobieta']);

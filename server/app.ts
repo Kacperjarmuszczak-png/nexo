@@ -45,6 +45,9 @@ const EXPIRE_DAYS = 7;
 const DISCOVER_BATCH = 10;
 const PUSH_EVERY_HOURS = 6;
 const SWEEP_EVERY_MIN = 5;
+/** Oczekujące po kropli (4.12.2026): pierwsza osoba od razu, druga po godzinie, potem jedna nowa co 10 minut. */
+const SECOND_SUGGESTION_MIN = 60;
+const NEXT_SUGGESTION_MIN = 10;
 
 type Handler = (ctx: Ctx, params: string[]) => Promise<Response>;
 
@@ -207,13 +210,21 @@ async function candidatesFor(ctx: Ctx, pool: PoolEntry[]): Promise<PoolEntry[]> 
   return pool.filter((p) => isVisibleAsCandidate(p.person, ctx.now, LAUNCH_GRACE_MS));
 }
 
-/** Uzupełnia „Oczekujące” osoby do PENDING_CAP. Zwraca liczbę nowych propozycji. */
+/**
+ * Dokłada do „Oczekujących” najwyżej jedną osobę naraz (do PENDING_CAP): pierwszą od razu, drugą
+ * SECOND_SUGGESTION_MIN po pierwszej, każdą kolejną NEXT_SUGGESTION_MIN po poprzedniej. Zwraca liczbę nowych propozycji.
+ */
 async function topUp(ctx: Ctx, me: PoolEntry, pool: PoolEntry[]): Promise<number> {
   const db = ctx.env.DB;
   const uid = me.person.id;
   const pending = await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE user_id = ? AND kind = 'daily' AND status = 'pending'").bind(uid).first<{ n: number }>();
-  const free = PENDING_CAP - (pending?.n ?? 0);
-  if (free <= 0) return 0;
+  if (PENDING_CAP - (pending?.n ?? 0) <= 0) return 0;
+  const sofar = await db.prepare("SELECT COUNT(*) AS n, MAX(created_at) AS last FROM suggestions WHERE user_id = ? AND kind = 'daily'").bind(uid).first<{ n: number; last: string | null }>();
+  if (sofar?.n && sofar.last) {
+    const wait = (sofar.n === 1 ? SECOND_SUGGESTION_MIN : NEXT_SUGGESTION_MIN) * 60000;
+    if (ctx.now.getTime() - new Date(sofar.last).getTime() < wait) return 0;
+  }
+  const free = 1;
   const excluded = await excludedIds(db, uid);
   const { results: existing } = await db.prepare('SELECT candidate_id FROM suggestions WHERE user_id = ?').bind(uid).all<{ candidate_id: string }>();
   for (const e of existing) excluded.add(e.candidate_id);
@@ -252,7 +263,7 @@ async function sendPush(ctx: Ctx, userIds: string[], title: string, text: string
   }
 }
 
-/** Zamiast crona: przy ruchu na stronie najwyżej co 5 minut uzupełniamy propozycje wszystkim i sprzątamy. */
+/** Zamiast crona: przy ruchu na stronie najwyżej co 5 minut dokładamy propozycje (po jednej, patrz topUp) i sprzątamy. */
 export async function sweep(ctx: Ctx, force = false): Promise<{ users: number; withNew: number } | null> {
   const db = ctx.env.DB;
   const last = Number((await setting(db, 'ostatni_przeglad')) ?? 0);
