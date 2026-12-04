@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BLUR_FADE, BlurSheet } from '../../components/BlurSheet';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
@@ -62,7 +63,7 @@ export default function Profile() {
   // Imię zaczyna się mniej więcej w 40% wysokości – nad nim ostre zdjęcie, niżej rozmyta warstwa z kartami.
   const nameTop = Math.round(height * 0.4);
   const blurTop = nameTop + 40;
-  const footerSpace = (spark ? 56 : 64 + 56) + bottomOffset(insets.bottom) + space.xl;
+  const footerSpace = (spark ? 56 : 64 + 56) + bottomOffset(insets.bottom) + space.xl + space.lg;
 
   if (card === undefined) {
     // Jeszcze bez danych: od razu zdjęcie (bez napisu „Ładowanie…”), karty pojawią się po chwili.
@@ -121,6 +122,8 @@ export default function Profile() {
         {approved ? <T style={{ color: colors.accent }}>{t('Zatwierdzone. Dopasowanie pojawi się, gdy {name} też zatwierdzi.', { name: card.name })}</T> : null}
         <T variant="small" style={styles.note}>{t('Dopasowanie liczymy w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.')}</T>
       </ScrollView>
+      {/* Przyciski na dole: treść chowa się pod ciemnym przejściem, zamiast prześwitywać pod „Wróć”. */}
+      <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.82)', 'rgba(0,0,0,0.94)']} locations={[0, 0.45, 1]} style={[styles.footerShade, { height: footerSpace }]} />
       <View style={[styles.footer, { paddingBottom: bottomOffset(insets.bottom) }]}>{footer}</View>
     </Screen>
   );
@@ -130,5 +133,6 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: font.bold, fontSize: 13, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8 },
   name: { fontFamily: font.black, fontSize: 48, lineHeight: 62, marginVertical: -4, letterSpacing: -1.5, color: colors.text, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 },
   note: { color: 'rgba(255,255,255,0.78)' },
+  footerShade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm, maxWidth: 520, alignSelf: 'center', width: '100%' },
 });
