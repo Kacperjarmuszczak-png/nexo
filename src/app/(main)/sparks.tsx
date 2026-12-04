@@ -11,6 +11,7 @@ import { messagesLabel } from '../../content/copy';
 import { api, peekMessages, peekSparks, toNexoError, type Spark } from '../../lib/api';
 import { colors, font, radius, space } from '../../theme/tokens';
 import { t } from '../../i18n';
+import { VerifiedBadge } from '../../components/VerifiedBadge';
 
 function stateLabel(s: Spark, count?: number): string {
   if (s.status !== 'active') return t('Rozmowa zamknięta');
@@ -56,7 +57,10 @@ export default function Sparks() {
             <Row>
               <Portrait uri={s.photoUrl} hue={s.hue} seed={s.otherId} style={{ width: 58, height: 58, borderRadius: radius.md }} />
               <View style={{ flex: 1, gap: 2 }}>
-                <T style={{ fontFamily: font.bold, fontSize: 19 }}>{s.name}</T>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <T style={{ fontFamily: font.bold, fontSize: 19, flexShrink: 1 }} numberOfLines={1}>{s.name}</T>
+                  {s.verified ? <VerifiedBadge small /> : null}
+                </View>
                 <T variant="small" style={{ color: counts[s.matchId] === 0 ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
               </View>
               {s.unread ? (

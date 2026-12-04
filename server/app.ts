@@ -737,10 +737,10 @@ route('GET', '/api/iskry', async (ctx) => {
   const out = [];
   for (const m of results) {
     const other = m.user_a === uid ? m.user_b : m.user_a;
-    const p = await db.prepare('SELECT display_name, photo_key FROM profiles WHERE id = ?').bind(other).first<{ display_name: string | null; photo_key: string | null }>();
+    const p = await db.prepare('SELECT display_name, photo_key, verified FROM profiles WHERE id = ?').bind(other).first<{ display_name: string | null; photo_key: string | null; verified: number | null }>();
     const score = await db.prepare('SELECT score FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, other).first<{ score: number }>();
     out.push({ unread: await unreadIn(db, m, uid),
-      matchId: m.id, otherId: other, name: p?.display_name ?? '—', photoUrl: await photoUrl(ctx, other, p?.photo_key ?? null),
+      matchId: m.id, otherId: other, name: p?.display_name ?? '—', photoUrl: await photoUrl(ctx, other, p?.photo_key ?? null), verified: !!p?.verified,
       // Pary sprzed rezygnacji z zasad rozmowy (status rules_pending) też są już otwarte.
       status: 'active', score: score?.score ?? null, foundRequestBy: m.found_request_by,
       foundApp: m.found_app ?? null, foundConfirmed: !!m.found_confirmed_at,

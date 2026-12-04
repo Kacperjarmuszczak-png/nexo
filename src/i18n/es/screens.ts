@@ -301,4 +301,5 @@ export const SCREENS: Record<string, string> = {
   '3. Selfie usuwamy zaraz po decyzji. Nikt poza moderatorem go nie zobaczy.': '3. Borramos el selfie justo después de la decisión. Nadie salvo el moderador lo verá.',
   'Twoje selfie': 'Tu selfie',
   'Zweryfikowane zdjęcie': 'Foto verificada',
+  'Zweryfikowane': 'Verificado',
 };

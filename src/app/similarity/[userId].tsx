@@ -13,6 +13,7 @@ import { api, peekCard, peekSparkWith, toNexoError, type Card, type Spark } from
 import { backOr } from '../../lib/nav';
 import { colors, font, space } from '../../theme/tokens';
 import { t } from '../../i18n';
+import { VerifiedBadge } from '../../components/VerifiedBadge';
 
 const LABELS = { tempo: 'Tempo', humor: 'Humor', rozmowa: 'Rozmowa', granice: 'Granice' } as const;
 const label = (k: keyof typeof LABELS) => t(LABELS[k]);
@@ -90,8 +91,10 @@ export default function Profile() {
       <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ paddingTop: nameTop, paddingHorizontal: space.lg, paddingBottom: footerSpace, gap: space.md }}>
         <View style={{ gap: 2 }}>
           <T style={styles.eyebrow}>{eyebrow}</T>
-          <T accessibilityRole="header" style={styles.name}>{card.name}</T>
-          {card.verified ? <T style={{ color: '#8BE3B8', fontFamily: font.semibold, fontSize: 14 }}>✓ {t('Zweryfikowane zdjęcie')}</T> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <T accessibilityRole="header" style={styles.name}>{card.name}</T>
+            {card.verified ? <VerifiedBadge /> : null}
+          </View>
         </View>
         {card.bio ? (
           <GlassCard style={{ gap: space.xs }}>

@@ -13,6 +13,7 @@ import { useSession } from '../../lib/session';
 import { goTo } from '../../lib/nav';
 import { markChatRead } from '../../lib/unread';
 import { icebreakers } from '../../lib/icebreakers';
+import { VerifiedBadge } from '../../components/VerifiedBadge';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
 import { t } from '../../i18n';
 
@@ -209,6 +210,7 @@ export default function SparkScreen() {
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md, paddingTop: headerSpace(insets.top) }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           <View style={{ alignItems: 'center', gap: space.sm }}>
             <T accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.bold, fontSize: talking ? 30 : 44, lineHeight: talking ? 36 : 56, letterSpacing: talking ? -0.6 : -1.2, color: colors.accent }}>{t('Jest na tak.')}</T>
+            {spark?.verified ? <VerifiedBadge small /> : null}
             <T variant={talking ? 'small' : 'muted'}>{talking ? t('Ty i {name}', { name: spark?.name ?? '…' }) : t('Ty i {name}. Napisz pierwszą wiadomość.', { name: spark?.name ?? '…' })}</T>
 
           </View>

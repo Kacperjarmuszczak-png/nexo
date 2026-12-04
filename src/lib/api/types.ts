@@ -76,6 +76,8 @@ export interface Spark {
   foundConfirmed?: boolean;
   /** Nieprzeczytane wiadomości od drugiej osoby (nowa, jeszcze nieotwarta para = 1). */
   unread?: number;
+  /** Druga osoba ma zweryfikowane zdjęcie (znaczek przy imieniu). */
+  verified?: boolean;
 }
 
 export interface Message {

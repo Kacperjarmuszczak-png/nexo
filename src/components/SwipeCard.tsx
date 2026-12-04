@@ -7,6 +7,7 @@ import { realPhotosFor } from './faces';
 import { Segments } from './Segments';
 import { Portrait } from './Portrait';
 import { T } from './Text';
+import { VerifiedBadge } from './VerifiedBadge';
 import { t } from '../i18n';
 
 export type SwipeDirection = 'left' | 'right';
@@ -98,14 +99,15 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
         ) : null}
         <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)', 'rgba(0,0,0,0.86)']} locations={[0, 0.5, 1]} style={styles.shade} pointerEvents="none" />
         <View style={[styles.info, contentBottom !== undefined && { bottom: contentBottom }, infoHidden && { opacity: 0 }]} pointerEvents="none">
-          {gallery ? (
-            <View style={styles.aiLabel}>
-              <T style={styles.aiLabelText}>{t('Profil przykładowy')}</T>
-            </View>
-          ) : null}
-          {verified ? (
-            <View style={[styles.aiLabel, styles.verified]}>
-              <T style={styles.aiLabelText}>✓ {t('Zweryfikowane zdjęcie')}</T>
+          {gallery || verified ? (
+            // Etykiety nad imieniem: „Profil przykładowy” i znaczek „Zweryfikowane” (imię zostaje w całości).
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {gallery ? (
+                <View style={styles.aiLabel}>
+                  <T style={styles.aiLabelText}>{t('Profil przykładowy')}</T>
+                </View>
+              ) : null}
+              {verified ? <VerifiedBadge /> : null}
             </View>
           ) : null}
           {eyebrow ? <T style={styles.eyebrow} numberOfLines={1}>{eyebrow}</T> : null}
@@ -144,7 +146,6 @@ const styles = StyleSheet.create({
   topShade: { position: 'absolute', left: 0, right: 0, top: 0, height: 140 },
   info: { position: 'absolute', left: space.xl, right: space.xl, bottom: space.xl, gap: 6 },
   aiLabel: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.4)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
-  verified: { borderColor: 'rgba(120,220,170,0.7)', backgroundColor: 'rgba(20,90,60,0.45)' },
   aiLabelText: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
   segments: { position: 'absolute', left: space.xl, right: space.xl, alignItems: 'center' },
   eyebrow: { fontFamily: font.bold, fontSize: 14, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent },

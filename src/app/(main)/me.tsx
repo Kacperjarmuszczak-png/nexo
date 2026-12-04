@@ -11,6 +11,7 @@ import { describeSeeking } from '../../content/copy';
 import { useSession } from '../../lib/session';
 import { font, radius, space } from '../../theme/tokens';
 import { t } from '../../i18n';
+import { VerifiedBadge } from '../../components/VerifiedBadge';
 
 /** Zakładka „Ty”: profil, Twój typ (z gustu), gust i ustawienia. */
 export default function Me() {
@@ -27,7 +28,10 @@ export default function Me() {
       <Row style={{ gap: space.lg }}>
         <Portrait uri={me.photoUrl} hue={330} seed={me.id} style={{ width: 84, height: 84, borderRadius: radius.lg }} />
         <View style={{ flex: 1, gap: 2 }}>
-          <T style={{ fontFamily: font.bold, fontSize: 28 }}>{me.displayName}{age ? `, ${age}` : ''}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <T style={{ fontFamily: font.bold, fontSize: 28 }}>{me.displayName}{age ? `, ${age}` : ''}</T>
+            {me.verified ? <VerifiedBadge /> : null}
+          </View>
           <T variant="muted">{me.city ?? t('Bez miasta')}</T>
         </View>
       </Row>
