@@ -157,7 +157,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Statystyki i usuwanie wszystkich kont zostały tylko w API (bez ekranu). W demo otwiera się bez hasła (przykładowe wpisy).
 - `/o-nexo` (4.12.2026) – „Co będziesz testować?”: statyczna strona `public/o-nexo.html` (z artefaktu „Nexo – zostań testerem”, neonowy styl,
   poza aplikacją – Expo kopiuje `public/` do `dist`, Cloudflare podaje ją pod `/o-nexo`). Przycisk na `/testy` otwiera ją pełnym przejściem.
-  Przy zmianach w aplikacji (quiz, funkcje) poprawiać też jej tekst.
+  Przy zmianach w aplikacji (quiz, funkcje) poprawiać też jej tekst. Przyciski zawsze na środku (prośba właściciela 4.12.2026).
 - `/testy` – publiczny zapis do testów (po zapisie czat i „Zgłoś problem lub pomysł”), `/menu/feedback` – zgłoszenie problemu (tylko testerzy:
   przepustka z zapisu albo zalogowane konto)
   – wymagany opis (min. 10 znaków); przy rodzaju „Błąd” także 1–3 zdjęcia lub nagrania ekranu, pomysł/pytanie/inne – pliki opcjonalne
