@@ -19,8 +19,11 @@ export function pushSupport(): PushSupport {
   return ok ? 'ok' : 'unsupported';
 }
 
-async function registration() {
-  return navigator.serviceWorker.register('/sw.js', { scope: '/' });
+let reg: Promise<ServiceWorkerRegistration> | null = null;
+/** Rejestracja service workera – raz, już przy wejściu na ekran (jak na stronie fotograficznej), żeby dotknięcie „Włącz” nie czekało. */
+export function registration() {
+  reg ??= navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  return reg;
 }
 
 /** Czy powiadomienia są włączone w tym miejscu na tym urządzeniu. Przy okazji odświeża zapis na serwerze. */

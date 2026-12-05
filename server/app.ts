@@ -1353,8 +1353,14 @@ route('POST', '/api/panel/kod-testow', async (ctx) => {
 
 route('GET', '/api/push/klucz', async (ctx) => json({ key: (await vapidKeys(ctx.env.DB)).publicKey }));
 async function savePush(ctx: Ctx, kind: 'tester' | 'admin', testerId: number | null) {
-  const b = await body<{ subscription?: Parameters<typeof validSubscription>[0]; endpoint?: string }>(ctx.request);
+  const b = await body<{ subscription?: Parameters<typeof validSubscription>[0]; endpoint?: string; test?: boolean }>(ctx.request);
   const db = ctx.env.DB;
+  // próbne powiadomienie (jak na stronie fotograficznej): na urządzenia tego testera albo właściciela, z odpowiedzią usługi push
+  if (b.test) {
+    const results = await notify(ctx, kind, { title: 'Nexo · próbne powiadomienie', body: 'Tak będą wyglądać powiadomienia na tym telefonie. ✨', url: kind === 'admin' ? '/admin' : '/testy' },
+      kind === 'tester' ? { onlyTester: testerId! } : {});
+    return json({ sent: results.filter((r) => r.status >= 200 && r.status < 300).length, results });
+  }
   if (b.subscription === null || b.subscription === undefined) {
     if (typeof b.endpoint === 'string') await db.prepare('DELETE FROM web_push WHERE endpoint = ? AND kind = ?').bind(b.endpoint, kind).run();
     return json({ ok: true, on: false });

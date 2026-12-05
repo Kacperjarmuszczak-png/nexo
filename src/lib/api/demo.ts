@@ -615,6 +615,9 @@ const rawDemoApi: NexoApi = {
     return null;
   },
   async testerPush() {},
+  async testerPushTest() {
+    return { sent: 0, results: [] };
+  },
   async signupTester(x) {
     await wait();
     if (!x.consent) fail('NEXO_CONSENT_REQUIRED');
@@ -668,6 +671,9 @@ const rawDemoApi: NexoApi = {
       group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'admin', author: 'Nexo', body, accessCode: null, createdAt: now() });
     },
     async push() {},
+    async pushTest() {
+      return { sent: 0, results: [] };
+    },
     async deleteAllAccounts() {
       return 0;
     },

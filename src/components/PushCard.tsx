@@ -4,7 +4,8 @@ import { GlassCard } from './GlassCard';
 import { T } from './Text';
 import { ErrorText } from './ui';
 import { api, toNexoError } from '../lib/api';
-import { disablePush, enablePush, pushEnabled, pushSupport, type PushPlace } from '../lib/webPush';
+import { disablePush, enablePush, pushEnabled, pushSupport, registration, type PushPlace } from '../lib/webPush';
+import type { PushTestResult } from '../lib/api';
 import { usePalette } from '../theme/palette';
 import { space } from '../theme/tokens';
 
@@ -12,6 +13,15 @@ const ABOUT: Record<PushPlace, string> = {
   tester: 'Dostaniesz powiadomienie, gdy zespół Nexo napisze na czacie testerów.',
   admin: 'Na tym telefonie: wiadomości testerów, nowe zapisy, zgłoszenia błędów, zgłoszone osoby i selfie do weryfikacji.',
 };
+
+const TEST = { tester: () => api.testerPushTest(), admin: () => api.admin.pushTest() };
+
+/** Wynik próbnego powiadomienia po ludzku (z kodem usługi przy błędzie – do diagnozy). */
+function testInfo(r: PushTestResult): string {
+  if (!r.results.length) return 'Nie ma zapisanego urządzenia – wyłącz i włącz powiadomienia jeszcze raz.';
+  if (r.sent === r.results.length) return r.sent === 1 ? 'Wysłane – powiadomienie powinno pojawić się za chwilę.' : `Wysłane na ${r.sent} urządzenia – powinny pojawić się za chwilę.`;
+  return r.results.filter((x) => x.status < 200 || x.status >= 300).map((x) => `${x.service}: ${x.status || 'brak połączenia'} ${x.info}`).join('\n');
+}
 
 const SAVE = {
   tester: (sub: PushSubscriptionJSON | null, endpoint?: string) => api.testerPush(sub, endpoint),
@@ -27,16 +37,28 @@ export function PushCard({ place }: { place: PushPlace }) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [testMsg, setTestMsg] = useState<string | null>(null);
   useEffect(() => {
     if (support !== 'ok') return;
+    void registration().catch(() => undefined);
     // klucz pobrany wcześniej, żeby dotknięcie „Włącz” od razu pytało o zgodę (Safari wymaga tego w samym dotknięciu)
     api.pushKey().then(setKey, () => setKey(null));
     pushEnabled(place, save).then(setOn, () => undefined);
   }, [place, save, support]);
 
   if (support === 'unsupported' || key === null) return null;
+  const test = async () => {
+    setError(null);
+    setTestMsg(null);
+    try {
+      setTestMsg(testInfo(await TEST[place]()));
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
   const toggle = async () => {
     setError(null);
+    setTestMsg(null);
     setBusy(true);
     try {
       if (on) {
@@ -62,6 +84,8 @@ export function PushCard({ place }: { place: PushPlace }) {
       ) : (
         <>
           {on ? <T variant="small" style={{ color: p.success }}>Włączone na tym urządzeniu.</T> : null}
+          {on ? <Button title="Wyślij próbne powiadomienie" variant="secondary" onPress={test} /> : null}
+          {testMsg ? <T variant="small">{testMsg}</T> : null}
           <Button title={on ? 'Wyłącz powiadomienia' : 'Włącz powiadomienia'} variant={on ? 'ghost' : 'secondary'} loading={busy} disabled={key === undefined} onPress={toggle} />
         </>
       )}

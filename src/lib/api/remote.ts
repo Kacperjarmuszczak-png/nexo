@@ -10,7 +10,7 @@ import { secureStorage } from '../secureStorage';
 import { reportSiteOffline } from '../siteStatus';
 import { toNexoError } from './errors';
 import { getLang } from '../../i18n';
-import type { AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup } from './types';
+import type { AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -311,6 +311,10 @@ export const remoteApi: NexoApi = {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     await request('POST', '/api/tester/push', { subscription, endpoint }, { 'X-Tester-Token': t });
   },
+  async testerPushTest() {
+    const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    return request<PushTestResult>('POST', '/api/tester/push', { test: true }, { 'X-Tester-Token': t });
+  },
   async testerSend(text) {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     await request('POST', '/api/tester/czat', { body: text }, { 'X-Tester-Token': t });
@@ -354,6 +358,9 @@ export const remoteApi: NexoApi = {
     },
     async push(subscription, endpoint) {
       await admin('POST', 'push', { subscription, endpoint });
+    },
+    async pushTest() {
+      return admin<PushTestResult>('POST', 'push', { test: true });
     },
     async deleteGroupMessage(id) {
       await admin('POST', 'grupa/usun', { id });

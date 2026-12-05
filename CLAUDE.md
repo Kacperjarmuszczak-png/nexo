@@ -39,6 +39,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   „Usuń z zapisu” usuwa też powiadomienia testera. Adresy `/api/push/klucz`, `/api/tester/push`, `/api/panel/push`. Service worker `public/sw.js`
   (tylko powiadomienia, bez pamięci podręcznej), `src/lib/webPush.ts`. Na iPhonie tylko ze strony dodanej do ekranu początkowego (iOS 16.4+) – karta to podpowiada.
   W demo karta ukryta. Wysyłka zawsze w `ctx.waitUntil` – błąd powiadomienia nie psuje zapisu wiadomości.
+  Wzorem strony fotograficznej (`functions/_push.js` tam, sprawdzone na iPhonie): bez nagłówka `Topic` (Apple: 400 BadWebPushTopic),
+  „Wyślij próbne powiadomienie” (`{ test: true }` na `/api/tester/push` i `/api/panel/push`) pokazuje odpowiedź usługi push przy błędzie.
 - **Hasło testera (29.11.2026):** wymagane przy zapisie (min. 6 znaków; PBKDF2 10 000 iteracji + sól + pieprz `CODE_PEPPER`,
   `testers.password_hash`). Imieniem i hasłem wejście do czatu na innym urządzeniu (`/api/tester/wejdz`, tabela `tester_sessions`,
   bez blokady po złych hasłach – zdjęta 4.12.2026 na prośbę właściciela); w czacie można ustawić/zmienić hasło.

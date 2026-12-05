@@ -191,6 +191,7 @@ export interface AdminApi {
   groupSend(body: string): Promise<void>;
   /** Powiadomienia na telefon dla właściciela (wiadomości testerów, zapisy, zgłoszenia). */
   push(subscription: PushSubscriptionJSON | null, endpoint?: string): Promise<void>;
+  pushTest(): Promise<PushTestResult>;
   /** Moderacja czatu: usuwa wiadomość u wszystkich. */
   deleteGroupMessage(id: number): Promise<void>;
   /** Wycisza osobę na czacie (dalej czyta) albo przywraca pisanie. */
@@ -302,5 +303,13 @@ export interface NexoApi {
   pushKey(): Promise<string | null>;
   /** Zapis / wyłączenie powiadomień na telefon dla testera (subscription null = wyłącz to urządzenie). */
   testerPush(subscription: PushSubscriptionJSON | null, endpoint?: string): Promise<void>;
+  /** Próbne powiadomienie na urządzenia tego testera (z odpowiedzią usługi push). */
+  testerPushTest(): Promise<PushTestResult>;
   admin: AdminApi;
+}
+
+/** Wynik próbnego powiadomienia: ile przyjęto i co odpowiedziała usługa push (Apple, Google…) dla każdego urządzenia. */
+export interface PushTestResult {
+  sent: number;
+  results: { service: string; status: number; info: string }[];
 }

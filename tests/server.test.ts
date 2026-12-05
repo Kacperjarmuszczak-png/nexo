@@ -512,6 +512,20 @@ describe('powiadomienia na telefon (Web Push)', () => {
     await call('POST', '/api/zgloszenie', { tester: marta, body: { kind: 'pomysl', message: 'Ciemny motyw w panelu' } });
     expect(await owner.open(sent[0].body)).toMatchObject({ title: 'Nowy pomysł', body: 'Ciemny motyw w panelu' });
 
+    // próbne powiadomienie: tylko na urządzenia tej osoby, z odpowiedzią usługi push
+    sent = [];
+    const piotr = (await call('POST', '/api/tester/wejdz', { body: { name: 'PiotrZ30', password: 'tajne456' } })).data.token;
+    await call('POST', '/api/tester/push', { tester: piotr, body: { subscription: (await device('https://web.push.apple.com/piotr')).subscription } });
+    sent = [];
+    expect((await call('POST', '/api/tester/push', { tester: marta, body: { test: true } })).data).toEqual({ sent: 1, results: [{ service: 'web.push.apple.com', status: 201, info: 'przyjęte do dostarczenia' }] });
+    expect(sent.map((x) => x.url)).toEqual(['https://web.push.apple.com/marta']);
+    expect((await phone.open(sent[0].body)).title).toBe('Nexo · próbne powiadomienie');
+    sent = [];
+    reply = 400;
+    expect((await call('POST', '/api/panel/push', { admin: 'haslo-panelu', body: { test: true } })).data).toMatchObject({ sent: 0, results: [{ service: 'fcm.googleapis.com', status: 400 }] });
+    reply = 201;
+    await call('POST', '/api/tester/push', { tester: piotr, body: { subscription: null, endpoint: 'https://web.push.apple.com/piotr' } });
+
     // wygasła subskrypcja (410) znika; wyłączenie na urządzeniu
     sent = [];
     reply = 410;

@@ -93,20 +93,24 @@ export function validSubscription(s: PushSubscriptionIn | null | undefined): { e
   return { endpoint, p256dh, auth };
 }
 
+export interface PushResult { service: string; status: number; info: string }
+
 /**
- * Wysyła powiadomienie do wszystkich subskrypcji danego rodzaju (testerzy: opcjonalnie bez jednej osoby).
- * Wygasłe subskrypcje (404/410) usuwa. Błędy sieci pomija – powiadomienie to dodatek, nie warunek.
+ * Wysyła powiadomienie do wszystkich subskrypcji danego rodzaju. Testerzy: `exceptTester` pomija jedną osobę,
+ * `onlyTester` – tylko jej urządzenia (próbne powiadomienie). Wygasłe subskrypcje (404/410) usuwa.
+ * Zwraca odpowiedź usługi push dla każdego urządzenia (opis błędu – jak dziennik na stronie fotograficznej).
+ * Bez nagłówka Topic: Apple go odrzucał (400 BadWebPushTopic) – lekcja ze strony fotograficznej.
  */
-export async function notify(ctx: Ctx, kind: PushKind, msg: PushMessage, exceptTester: number | null = null): Promise<number> {
+export async function notify(ctx: Ctx, kind: PushKind, msg: PushMessage, opts: { exceptTester?: number; onlyTester?: number } = {}): Promise<PushResult[]> {
   const db = ctx.env.DB;
   const { results } = await db.prepare('SELECT endpoint, tester_id, p256dh, auth FROM web_push WHERE kind = ?').bind(kind)
     .all<{ endpoint: string; tester_id: number | null; p256dh: string; auth: string }>();
-  const targets = results.filter((r) => exceptTester === null || r.tester_id !== exceptTester);
-  if (!targets.length) return 0;
+  const targets = results.filter((r) => r.tester_id !== opts.exceptTester && (opts.onlyTester === undefined || r.tester_id === opts.onlyTester));
+  if (!targets.length) return [];
   const keys = await vapidKeys(db);
   const payload = te.encode(JSON.stringify({ title: msg.title.slice(0, 80), body: msg.body.slice(0, 180), url: msg.url }));
-  let sent = 0;
-  await Promise.all(targets.map(async (r) => {
+  return Promise.all(targets.map(async (r): Promise<PushResult> => {
+    const service = new URL(r.endpoint).hostname;
     try {
       const res = await fetch(r.endpoint, {
         method: 'POST',
@@ -117,10 +121,11 @@ export async function notify(ctx: Ctx, kind: PushKind, msg: PushMessage, exceptT
         body: await encryptPayload(r.p256dh, r.auth, payload),
       });
       if (res.status === 404 || res.status === 410) await db.prepare('DELETE FROM web_push WHERE endpoint = ? AND kind = ?').bind(r.endpoint, kind).run();
-      else if (res.ok) sent++;
-    } catch {
-      // usługa push chwilowo niedostępna
+      const info = res.ok ? 'przyjęte do dostarczenia' : ((await res.text().catch(() => '')).slice(0, 200) || res.statusText || 'błąd');
+      return { service, status: res.status, info };
+    } catch (e) {
+      // usługa push chwilowo niedostępna – jedno urządzenie nie blokuje pozostałych
+      return { service, status: 0, info: String(e instanceof Error ? e.message : e).slice(0, 200) };
     }
   }));
-  return sent;
 }
