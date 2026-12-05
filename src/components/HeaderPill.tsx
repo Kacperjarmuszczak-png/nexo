@@ -116,7 +116,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         </View>
         {/* Ikona ustawień poza pigułką (pigułka bez menu jest nieaktywnym przyciskiem – w środku nie dałoby się jej dotknąć). */}
         {!enabled && onSettings ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Konto testera: hasło i wylogowanie" onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Konto testera: powiadomienia, hasło i wylogowanie" onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder }]}>
             <Icon name="settings" size={17} color={pal.text} />
           </Pressable>
         ) : null}

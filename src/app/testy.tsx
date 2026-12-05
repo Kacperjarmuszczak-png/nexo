@@ -1,6 +1,6 @@
 import { Link, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Modal, Platform, Pressable, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
@@ -42,6 +42,7 @@ function TestersInner() {
   // „Konto testera” (5.12.2026, wariant 1): hasło i wylogowanie pod ikoną ustawień w wyspie, nie na ekranie czatu
   const [account, setAccount] = useState(false);
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const [platform, setPlatform] = useState<TesterPlatform | null>(null);
   const [device, setDevice] = useState('');
   const [city, setCity] = useState('');
@@ -116,7 +117,6 @@ function TestersInner() {
           : 'Jesteś na liście testerów. Kod dostępu do założenia konta dostaniesz 1 stycznia – wpiszesz go po „Otwórz aplikację”.'}</T>
         {openApp}
         {report}
-        <PushCard place="tester" />
         <GlassCard style={{ gap: space.md }}>
           <T variant="label">Czat testerów</T>
           <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość.</T>
@@ -124,9 +124,13 @@ function TestersInner() {
         </GlassCard>
         <Modal visible={account} transparent animationType="fade" onRequestClose={() => setAccount(false)}>
           <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} accessibilityLabel="Zamknij" onPress={() => setAccount(false)} />
-          <View style={{ position: 'absolute', top: insets.top + 72, right: space.md, left: space.md, maxWidth: 420, alignSelf: 'flex-end' }}>
+          <View style={{ position: 'absolute', top: insets.top + 72, right: space.md, left: space.md, maxWidth: 420, alignSelf: 'flex-end' }} pointerEvents="box-none">
+            <ScrollView style={{ maxHeight: height - insets.top - insets.bottom - 72 - space.md }} keyboardShouldPersistTaps="handled">
             <GlassCard style={{ gap: space.sm, backgroundColor: colors.glassSolid }}>
               <T variant="label">{`Konto testera · ${chat.name}`}</T>
+              {/* Powiadomienia też tutaj (5.12.2026, prośba właściciela) – ekran czatu bez dodatkowych kart. */}
+              <PushCard place="tester" bare />
+              <View style={{ height: 1, backgroundColor: colors.glassBorder, marginVertical: space.xs }} />
               {/* Zawsze można zmienić hasło – np. na własne po haśle tymczasowym od moderatora. */}
               <T variant="label">{chat.hasPassword ? 'Zmień hasło' : 'Ustaw hasło'}</T>
               <T variant="small">{`Z hasłem wejdziesz do tego czatu na innym telefonie albo po wylogowaniu (nick ${chat.name} + hasło).`}</T>
@@ -137,6 +141,7 @@ function TestersInner() {
               <Button title="Wyloguj z czatu na tym urządzeniu" variant="ghost" onPress={async () => { setAccount(false); await api.testerLogout(); setChat(null); setDone(false); }} />
               <Button title="Zamknij" variant="ghost" onPress={() => { setAccount(false); setPwSaved(false); }} />
             </GlassCard>
+            </ScrollView>
           </View>
         </Modal>
       </Screen>

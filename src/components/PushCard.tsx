@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { Button } from './Button';
 import { GlassCard } from './GlassCard';
 import { T } from './Text';
@@ -29,7 +30,8 @@ const SAVE = {
 };
 
 /** „Powiadomienia na telefon” (Web Push, 5.12.2026) – w czacie testerów (/testy) i w panelu (/admin). Tylko po polsku jak te ekrany. */
-export function PushCard({ place }: { place: PushPlace }) {
+/** bare: bez własnej szklanej karty (w okienku „Konto testera”, 5.12.2026). */
+export function PushCard({ place, bare = false }: { place: PushPlace; bare?: boolean }) {
   const p = usePalette();
   const save = SAVE[place];
   const support = pushSupport();
@@ -75,8 +77,9 @@ export function PushCard({ place }: { place: PushPlace }) {
       setBusy(false);
     }
   };
+  const Wrap = bare ? View : GlassCard;
   return (
-    <GlassCard style={{ gap: space.sm }}>
+    <Wrap style={{ gap: space.sm }}>
       <T variant="label">Powiadomienia na telefon</T>
       <T variant="small">{ABOUT[place]}</T>
       {support === 'ios-install' ? (
@@ -93,6 +96,6 @@ export function PushCard({ place }: { place: PushPlace }) {
         </>
       )}
       <ErrorText>{error}</ErrorText>
-    </GlassCard>
+    </Wrap>
   );
 }
