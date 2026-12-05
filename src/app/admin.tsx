@@ -585,7 +585,7 @@ function GroupChat({ testers, onDetails }: { testers: TesterSignup[]; onDetails:
   return (
     <GlassCard nativeID="panel-czat" style={{ gap: space.md }}>
       <T variant="label">Czat testerów</T>
-      <T variant="small">Wszyscy zapisani do testów piszą tu razem i widzą każdą wiadomość. Twoje wiadomości podpisane są „Nexo”. Dotknij wiadomości: „Usuń” (znika u wszystkich) albo „Szczegóły osoby” (wyciszanie i reszta). 📷 wysyła zdjęcie.</T>
+      <T variant="small">Wszyscy zapisani do testów piszą tu razem i widzą każdą wiadomość. Twoje wiadomości podpisane są „Nexo”. Pod każdą wiadomością: „Usuń” (znika u wszystkich, też zdjęcie) i „Szczegóły osoby” (wyciszanie i reszta). 📷 wysyła zdjęcie.</T>
       <TesterChatList
         messages={messages}
         me="admin"

@@ -12,8 +12,9 @@ import { T } from './Text';
  * moje wiadomości po prawej (serwer oznacza je `mine`), przy cudzych imię autora (moderator to „Nexo”).
  */
 /**
- * Moderacja w panelu (`muted` – numery wyciszonych z zapisu). Od 5.12.2026 bez przycisków pod każdą wiadomością:
- * dotknięcie wiadomości pokazuje „Usuń” i „Szczegóły osoby” (wyciszanie i reszta – w „Zarządzaniu testerami” pod zębatką).
+ * Moderacja w panelu (`muted` – numery wyciszonych z zapisu): pod każdą wiadomością zawsze widoczne „Usuń” i przy testerach
+ * „Szczegóły osoby” (wyciszanie i reszta – w „Zarządzaniu testerami” pod zębatką). 5.12.2026: na chwilę schowane pod dotknięciem –
+ * właściciel ich nie znalazł, więc wróciły na stałe.
  */
 export interface ChatModeration { onDelete: (m: TesterChatMessage) => void; onDetails: (testerId: number) => void; muted: Set<number> }
 
@@ -77,23 +78,23 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
           <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', gap: 2 }}>
             {!mine ? <T variant="small" style={{ fontFamily: font.semibold, fontSize: 12, color: nexo ? colors.accent : colors.textMuted, marginLeft: space.sm }}>{`${m.author ?? (nexo ? 'Nexo' : 'Tester')}${isMuted ? ' · wyciszony' : ''}`}</T> : null}
             <Pressable
-              disabled={!moderate && !(onDeleteOwn && mine)}
+              disabled={!!moderate || !(onDeleteOwn && mine)}
               onPress={() => setPicked(picked === m.id ? null : m.id)}
-              accessibilityLabel={moderate || (onDeleteOwn && mine) ? 'Wiadomość – dotknij, żeby zobaczyć opcje' : undefined}
+              accessibilityLabel={!moderate && onDeleteOwn && mine ? 'Wiadomość – dotknij, żeby zobaczyć opcje' : undefined}
               style={{ backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: m.photo ? 4 : space.lg, paddingVertical: m.photo ? 4 : space.md, borderWidth: mine ? 0 : 1, borderColor: nexo ? colors.accent : colors.glassBorder, gap: 4 }}
             >
               {m.photo ? <ChatPhoto uri={m.photo} /> : null}
               {m.body ? <T selectable style={{ color: mine ? colors.textOnAccent : colors.text, paddingHorizontal: m.photo ? space.md : 0, paddingBottom: m.photo ? space.xs : 0 }}>{m.body}</T> : null}
             </Pressable>
-            {moderate && picked === m.id ? (
+            {moderate ? (
               <View style={{ flexDirection: 'row', gap: space.md, alignSelf: mine ? 'flex-end' : 'flex-start', marginHorizontal: space.sm }}>
-                <ModLink label="Usuń" onPress={() => { setPicked(null); moderate.onDelete(m); }} />
-                {!nexo && m.testerId != null ? <ModLink label="Szczegóły osoby" onPress={() => { setPicked(null); moderate.onDetails(m.testerId!); }} /> : null}
+                <ModLink label="🗑 Usuń" danger onPress={() => moderate.onDelete(m)} />
+                {!nexo && m.testerId != null ? <ModLink label="Szczegóły osoby" onPress={() => moderate.onDetails(m.testerId!)} /> : null}
               </View>
             ) : null}
             {!moderate && onDeleteOwn && mine && picked === m.id ? (
               <View style={{ flexDirection: 'row', alignSelf: 'flex-end', marginHorizontal: space.sm }}>
-                <ModLink label="Usuń" onPress={() => { setPicked(null); onDeleteOwn(m); }} />
+                <ModLink label="🗑 Usuń" danger onPress={() => { setPicked(null); onDeleteOwn(m); }} />
               </View>
             ) : null}
           </View>
@@ -132,10 +133,10 @@ function ChatPhoto({ uri }: { uri: string }) {
   );
 }
 
-function ModLink({ label, onPress }: { label: string; onPress: () => void }) {
+function ModLink({ label, onPress, danger = false }: { label: string; onPress: () => void; danger?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={10} style={{ paddingVertical: 4 }}>
-      <T variant="small" style={{ fontSize: 12, color: colors.textMuted, textDecorationLine: 'underline' }}>{label}</T>
+      <T variant="small" style={{ fontSize: 13, color: danger ? colors.danger : colors.textMuted, textDecorationLine: 'underline' }}>{label}</T>
     </Pressable>
   );
 }

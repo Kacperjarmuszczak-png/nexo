@@ -38,7 +38,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Zdjęcia na czacie (5.12.2026): przycisk 📷 obok pola (tester i panel) – z galerii, ponownie kodowane do JPEG (bez metadanych), do 3 MB,
   R2 `g/…`, `group_messages.photo_key`, wiadomość z pustą treścią; `POST /api/tester/czat/zdjecie` i `/api/panel/grupa/zdjecie` (surowy plik),
   podgląd przez podpisany adres `/api/zgloszenie-zdjecie` (jak pliki zgłoszeń). Usunięcie wiadomości / osoby z zapisu usuwa też pliki.
-  W panelu pod wiadomościami nie ma już linków – dotknięcie wiadomości pokazuje „Usuń” i „Szczegóły osoby”.
+  W panelu pod każdą wiadomością zawsze widoczne „Usuń” i (przy testerach) „Szczegóły osoby” – wyciszanie w szczegółach pod zębatką.
   Tester usuwa własne wiadomości (5.12.2026): dotknięcie swojej wiadomości na `/testy` → „Usuń” (znika u wszystkich, ze zdjęciem;
   `POST /api/tester/czat/usun`, cudzej nie usunie – 404).
 - **Powiadomienia na telefon przez przeglądarkę (5.12.2026, Web Push):** karta „Powiadomienia na telefon” (`PushCard`) na `/testy` w okienku „Konto testera” pod ikoną ustawień w wyspie (od 5.12.2026, `bare`)
