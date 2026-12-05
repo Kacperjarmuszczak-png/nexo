@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Platform, Pressable, Share, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
+import { PushCard } from '../components/PushCard';
 import { isVideoUrl, MediaThumb } from '../components/MediaThumb';
 import { T } from '../components/Text';
 import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow } from '../components/ui';
@@ -140,6 +141,7 @@ function AdminInner() {
       {tab === 'osoby' ? <ModerationList items={moderation} run={run} /> : null}
       {tab === 'zdjecia' ? <VerificationList items={verifications} run={run} /> : null}
       {launch ? <LaunchCard data={launch} run={run} /> : null}
+      <PushCard place="admin" />
       <Settings run={run} />
       {!api.demo ? <Button title="Zablokuj panel na tym urządzeniu" variant="ghost" onPress={async () => { await api.admin.lock(); setAllowed(false); }} /> : null}
       <Button title="Wróć" variant="ghost" onPress={back} />

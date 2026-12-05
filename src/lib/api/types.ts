@@ -189,6 +189,8 @@ export interface AdminApi {
   /** Wspólny czat testerów – moderator pisze jako „Nexo”. */
   groupChat(after?: number): Promise<TesterChatMessage[]>;
   groupSend(body: string): Promise<void>;
+  /** Powiadomienia na telefon dla właściciela (wiadomości testerów, zapisy, zgłoszenia). */
+  push(subscription: PushSubscriptionJSON | null, endpoint?: string): Promise<void>;
   /** Moderacja czatu: usuwa wiadomość u wszystkich. */
   deleteGroupMessage(id: number): Promise<void>;
   /** Wycisza osobę na czacie (dalej czyta) albo przywraca pisanie. */
@@ -296,5 +298,9 @@ export interface NexoApi {
   testerFromAccount(): Promise<void>;
   /** Zapomnij zapis na tym urządzeniu. */
   testerLogout(): Promise<void>;
+  /** Web Push (5.12.2026): klucz publiczny VAPID serwera (null = brak, np. w demo). */
+  pushKey(): Promise<string | null>;
+  /** Zapis / wyłączenie powiadomień na telefon dla testera (subscription null = wyłącz to urządzenie). */
+  testerPush(subscription: PushSubscriptionJSON | null, endpoint?: string): Promise<void>;
   admin: AdminApi;
 }

@@ -74,6 +74,11 @@ SCHEMA.push(`CREATE TABLE IF NOT EXISTS group_messages (id INTEGER PRIMARY KEY A
 SCHEMA.push(`CREATE TABLE IF NOT EXISTS verifications (user_id TEXT PRIMARY KEY, selfie_key TEXT, status TEXT NOT NULL,
   created_at TEXT NOT NULL, reviewed_at TEXT)`);
 
+// 5.12.2026: powiadomienia na telefon przez przeglądarkę (Web Push) – testerzy (/testy) i właściciel (/admin).
+// Ta sama przeglądarka może być zapisana jako tester i jako panel (jeden service worker), stąd klucz (endpoint, kind).
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS web_push (endpoint TEXT NOT NULL, kind TEXT NOT NULL, tester_id INTEGER, p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (endpoint, kind))`);
+
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
   // 29.11.2026: hasło testera (PBKDF2 z solą i pieprzem)

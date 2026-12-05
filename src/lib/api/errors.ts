@@ -53,6 +53,7 @@ const MESSAGES: Record<string, string> = {
   NEXO_PASSWORD_SHORT: 'Hasło musi mieć co najmniej 6 znaków.',
   NEXO_TESTER_EXISTS: 'Ktoś o tym imieniu ma już takie hasło – jeśli to Ty, wejdź imieniem i hasłem.',
   NEXO_TESTER_MUTED: 'Moderator wyłączył Ci pisanie na czacie testerów. Nadal możesz czytać i wysyłać zgłoszenia.',
+  NEXO_PUSH_INVALID: 'Ta przeglądarka podała nieprawidłowe dane powiadomień. Spróbuj w Safari albo Chrome.',
   NEXO_TESTER_LOGIN: 'Złe hasło do tego nicku. Nie pamiętasz? Moderator Nexo ustawi Ci nowe.',
   NEXO_TESTER_NICK_UNKNOWN: 'Nie ma zapisu z takim nickiem. Wpisz nick z zapisu, np. WiktoriaN20.',
   NEXO_TESTER_NO_PASSWORD: 'Ten zapis nie ma jeszcze hasła. Moderator Nexo może je ustawić.',

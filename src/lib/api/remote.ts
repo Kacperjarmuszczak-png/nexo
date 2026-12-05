@@ -304,6 +304,13 @@ export const remoteApi: NexoApi = {
   async testerLogout() {
     await secureStorage.removeItem(TESTER_KEY).catch(() => undefined);
   },
+  async pushKey() {
+    return (await get<{ key: string }>('/api/push/klucz')).key;
+  },
+  async testerPush(subscription, endpoint) {
+    const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    await request('POST', '/api/tester/push', { subscription, endpoint }, { 'X-Tester-Token': t });
+  },
   async testerSend(text) {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     await request('POST', '/api/tester/czat', { body: text }, { 'X-Tester-Token': t });
@@ -344,6 +351,9 @@ export const remoteApi: NexoApi = {
     },
     async groupSend(text) {
       await admin('POST', 'grupa', { body: text });
+    },
+    async push(subscription, endpoint) {
+      await admin('POST', 'push', { subscription, endpoint });
     },
     async deleteGroupMessage(id) {
       await admin('POST', 'grupa/usun', { id });

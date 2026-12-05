@@ -5,6 +5,7 @@
 import { handle, pushText } from '../server/app';
 import { resetSchemaFlag } from '../server/db';
 import { normalizeCode } from '../server/lib';
+import { b64url, fromB64url } from '../server/webpush';
 import type { D1Database, D1PreparedStatement, Env, R2Bucket } from '../server/types';
 
 type Sqlite = { prepare(sql: string): { all(...a: unknown[]): unknown[]; run(...a: unknown[]): { changes: number; lastInsertRowid: number } }; exec(sql: string): void };
@@ -432,6 +433,106 @@ describe('wspólny czat testerów', () => {
     expect((await call('GET', '/api/panel/grupa', { admin: 'haslo-panelu' })).data.map((m: { body: string }) => m.body)).toEqual(['1 stycznia!', 'Super']);
     expect((await call('GET', '/api/tester/czat', { tester: marta })).data.blad).toBe('NEXO_TESTER_UNKNOWN');
     expect((await call('POST', '/api/panel/testerzy/usun', { admin: 'haslo-panelu', body: { id: martaId } })).status).toBe(404);
+  });
+});
+
+describe('powiadomienia na telefon (Web Push)', () => {
+  const te = new TextEncoder();
+  type Bytes = Uint8Array<ArrayBuffer>;
+  const b64 = b64url;
+  const hm = async (k: Bytes, d: Bytes) => new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', k, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), d));
+  const cat = (...p: Bytes[]): Bytes => Uint8Array.from(p.flatMap((x) => [...x]));
+  /** „Telefon”: para kluczy ECDH i sekret auth – jak PushSubscription w przeglądarce. */
+  async function device(endpoint: string) {
+    const pair = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])) as CryptoKeyPair;
+    const pub = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+    const auth = crypto.getRandomValues(new Uint8Array(16));
+    return {
+      subscription: { endpoint, keys: { p256dh: b64(pub), auth: b64(auth) } },
+      /** Odszyfrowanie jak w przeglądarce (RFC 8291). */
+      async open(body: Bytes) {
+        const salt = body.slice(0, 16), idlen = body[20], asPub = body.slice(21, 21 + idlen), cipher = body.slice(21 + idlen);
+        const asKey = await crypto.subtle.importKey('raw', asPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+        const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: asKey }, pair.privateKey, 256));
+        const one = new Uint8Array([1]);
+        const ikm = await hm(await hm(auth, shared), cat(te.encode('WebPush: info\0'), pub, asPub, one));
+        const prk = await hm(salt, ikm);
+        const cek = (await hm(prk, cat(te.encode('Content-Encoding: aes128gcm\0'), one))).slice(0, 16);
+        const iv = (await hm(prk, cat(te.encode('Content-Encoding: nonce\0'), one))).slice(0, 12);
+        const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['decrypt']), cipher));
+        expect(plain[plain.length - 1]).toBe(2);
+        return JSON.parse(new TextDecoder().decode(plain.slice(0, -1)));
+      },
+    };
+  }
+  const realFetch = globalThis.fetch;
+  let sent: { url: string; headers: Headers; body: Bytes }[] = [];
+  let reply = 201;
+  beforeEach(() => {
+    sent = [];
+    reply = 201;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      sent.push({ url, headers: new Headers(init.headers), body: new Uint8Array(init.body as ArrayBuffer) });
+      return new Response(null, { status: reply });
+    }) as typeof fetch;
+  });
+  afterAll(() => { globalThis.fetch = realFetch; });
+
+  it('tester dostaje wiadomości moderatora, właściciel – wiadomości testerów i zgłoszenia; treść zaszyfrowana, podpis VAPID', async () => {
+    const marta = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'MartaK24', device: 'iPhone 15', platform: 'ios', consent: true } })).data.token;
+    const phone = await device('https://web.push.apple.com/marta');
+    const owner = await device('https://fcm.googleapis.com/fcm/send/wlasciciel');
+    const key = (await call('GET', '/api/push/klucz')).data.key;
+    expect(fromB64url(key).length).toBe(65);
+    expect((await call('GET', '/api/push/klucz')).data.key).toBe(key); // klucz stały
+    // tylko znane usługi push i prawidłowe klucze
+    expect((await call('POST', '/api/tester/push', { tester: marta, body: { subscription: { ...phone.subscription, endpoint: 'https://zly.example/x' } } })).data.blad).toBe('NEXO_PUSH_INVALID');
+    expect((await call('POST', '/api/tester/push', { tester: 'zla', body: { subscription: phone.subscription } })).status).toBe(401);
+    expect((await call('POST', '/api/panel/push', { admin: 'zle', body: { subscription: owner.subscription } })).status).toBe(401);
+    expect((await call('POST', '/api/tester/push', { tester: marta, body: { subscription: phone.subscription } })).data).toEqual({ ok: true, on: true });
+    expect((await call('POST', '/api/panel/push', { admin: 'haslo-panelu', body: { subscription: owner.subscription } })).data.on).toBe(true);
+
+    await call('POST', '/api/panel/grupa', { admin: 'haslo-panelu', body: { body: 'Start 1 stycznia!' } });
+    expect(sent.map((x) => x.url)).toEqual(['https://web.push.apple.com/marta']);
+    expect(sent[0].headers.get('content-encoding')).toBe('aes128gcm');
+    expect(sent[0].headers.get('authorization')).toMatch(new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${key}$`));
+    const jwt = JSON.parse(new TextDecoder().decode(fromB64url(sent[0].headers.get('authorization')!.split('.')[1])));
+    expect(jwt.aud).toBe('https://web.push.apple.com');
+    expect(await phone.open(sent[0].body)).toEqual({ title: 'Nexo · czat testerów', body: 'Start 1 stycznia!', url: '/testy' });
+
+    sent = [];
+    await call('POST', '/api/tester/czat', { tester: marta, body: { body: 'Super!' } });
+    expect(sent.map((x) => x.url)).toEqual(['https://fcm.googleapis.com/fcm/send/wlasciciel']);
+    expect(await owner.open(sent[0].body)).toEqual({ title: 'Czat testerów · MartaK24', body: 'Super!', url: '/admin' });
+
+    sent = [];
+    await call('POST', '/api/testy', { body: { password: 'tajne456', name: 'PiotrZ30', device: 'Pixel', platform: 'android', consent: true } });
+    expect(await owner.open(sent[0].body)).toMatchObject({ title: 'Nowy zapis do testów', body: 'PiotrZ30 · Android' });
+    sent = [];
+    await call('POST', '/api/zgloszenie', { tester: marta, body: { kind: 'pomysl', message: 'Ciemny motyw w panelu' } });
+    expect(await owner.open(sent[0].body)).toMatchObject({ title: 'Nowy pomysł', body: 'Ciemny motyw w panelu' });
+
+    // wygasła subskrypcja (410) znika; wyłączenie na urządzeniu
+    sent = [];
+    reply = 410;
+    await call('POST', '/api/panel/grupa', { admin: 'haslo-panelu', body: { body: 'Halo' } });
+    sent = [];
+    await call('POST', '/api/panel/grupa', { admin: 'haslo-panelu', body: { body: 'Halo 2' } });
+    expect(sent).toEqual([]);
+    reply = 201;
+    await call('POST', '/api/panel/push', { admin: 'haslo-panelu', body: { subscription: null, endpoint: owner.subscription.endpoint } });
+    await call('POST', '/api/tester/czat', { tester: marta, body: { body: 'Ktoś tu jest?' } });
+    expect(sent).toEqual([]);
+  });
+
+  it('usunięcie testera z zapisu usuwa jego powiadomienia', async () => {
+    const marta = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'MartaK24', device: 'iPhone 15', platform: 'ios', consent: true } })).data.token;
+    const phone = await device('https://web.push.apple.com/marta');
+    await call('POST', '/api/tester/push', { tester: marta, body: { subscription: phone.subscription } });
+    const id = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0].id;
+    await call('POST', '/api/panel/testerzy/usun', { admin: 'haslo-panelu', body: { id } });
+    await call('POST', '/api/panel/grupa', { admin: 'haslo-panelu', body: { body: 'Halo' } });
+    expect(sent).toEqual([]);
   });
 });
 

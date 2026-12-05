@@ -32,6 +32,13 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   → w panelu „Ma konto”. Moderacja (3.12.2026): pod wiadomościami w panelu „Usuń” (`POST /api/panel/grupa/usun`) i „Wycisz”
   / „Przywróć pisanie” (`POST /api/panel/testerzy/wycisz`, `testers.muted`; wyciszony czyta, pisanie = `NEXO_TESTER_MUTED`).
   Dawną tabelę `tester_messages` (czaty 1:1) usunięto 3.12.2026.
+- **Powiadomienia na telefon przez przeglądarkę (5.12.2026, Web Push):** karta „Powiadomienia na telefon” (`PushCard`) w czacie `/testy`
+  (tester dostaje wiadomości moderatora z czatu) i w panelu `/admin` (właściciel: wiadomości testerów, nowe zapisy, zgłoszenia błędów/pomysłów,
+  zgłoszone osoby, selfie do weryfikacji). `server/webpush.ts`: treść szyfrowana (aes128gcm, RFC 8291), podpis VAPID – klucze tworzą się same
+  (ustawienie `vapid`, bez sekretu w Cloudflare; zmiana = wszyscy włączają od nowa). Tabela `web_push` (klucz `endpoint` + `kind`), wygasłe (404/410) znikają,
+  „Usuń z zapisu” usuwa też powiadomienia testera. Adresy `/api/push/klucz`, `/api/tester/push`, `/api/panel/push`. Service worker `public/sw.js`
+  (tylko powiadomienia, bez pamięci podręcznej), `src/lib/webPush.ts`. Na iPhonie tylko ze strony dodanej do ekranu początkowego (iOS 16.4+) – karta to podpowiada.
+  W demo karta ukryta. Wysyłka zawsze w `ctx.waitUntil` – błąd powiadomienia nie psuje zapisu wiadomości.
 - **Hasło testera (29.11.2026):** wymagane przy zapisie (min. 6 znaków; PBKDF2 10 000 iteracji + sól + pieprz `CODE_PEPPER`,
   `testers.password_hash`). Imieniem i hasłem wejście do czatu na innym urządzeniu (`/api/tester/wejdz`, tabela `tester_sessions`,
   bez blokady po złych hasłach – zdjęta 4.12.2026 na prośbę właściciela); w czacie można ustawić/zmienić hasło.

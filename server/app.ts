@@ -22,6 +22,7 @@ import {
   type PreferenceModel,
 } from '../shared/matching/index.ts';
 import { ensureSchema, USER_TABLES } from './db';
+import { notify, validSubscription, vapidKeys } from './webpush';
 import { normalizeTesterNick } from '../shared/testerNick.ts';
 import {
   ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
@@ -365,7 +366,7 @@ async function siteOffline(db: D1Database): Promise<boolean> {
  */
 const offlineAllowed = (method: string, path: string) =>
   path.startsWith('/api/panel/') || path === '/api/status' ||
-  path === '/api/testy' || path.startsWith('/api/tester/') || path === '/api/zgloszenie' || /^\/api\/zgloszenie\/[^/]+\/zdjecie$/.test(path) ||
+  path === '/api/testy' || path.startsWith('/api/tester/') || path.startsWith('/api/push/') || path === '/api/zgloszenie' || /^\/api\/zgloszenie\/[^/]+\/zdjecie$/.test(path) ||
   (method === 'GET' && (path === '/api/rejestracja' || path.startsWith('/api/zdjecie/') || path === '/api/zgloszenie-zdjecie'));
 route('GET', '/api/status', async (ctx) => json({ wylaczona: await siteOffline(ctx.env.DB) }));
 
@@ -575,6 +576,7 @@ route('POST', '/api/weryfikacja', async (ctx) => {
   await db.prepare(`INSERT INTO verifications (user_id, selfie_key, status, created_at) VALUES (?, ?, 'pending', ?)
     ON CONFLICT (user_id) DO UPDATE SET selfie_key = excluded.selfie_key, status = 'pending', created_at = excluded.created_at, reviewed_at = NULL`).bind(uid, key, ctx.now.toISOString()).run();
   if (old?.selfie_key) await ctx.env.ZDJECIA!.delete(old.selfie_key).catch(() => undefined);
+  ctx.waitUntil(notify(ctx, 'admin', { title: 'Selfie do weryfikacji', body: 'Nowe selfie czeka na sprawdzenie w panelu.', url: '/admin' }).catch(() => undefined));
   return json({ status: 'pending' });
 });
 
@@ -845,6 +847,7 @@ route('POST', '/api/zglos', async (ctx) => {
     db.prepare('INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(uid, target, t),
     db.prepare("UPDATE matches SET status = 'closed' WHERE user_a = ? AND user_b = ?").bind(a, bb),
   ]);
+  ctx.waitUntil(notify(ctx, 'admin', { title: 'Zgłoszona osoba', body: 'Ktoś zgłosił osobę w aplikacji – konto wstrzymane do decyzji.', url: '/admin' }).catch(() => undefined));
   return json({ ok: true });
 });
 
@@ -957,6 +960,8 @@ route('POST', '/api/zgloszenie', async (ctx) => {
   const res = await db.prepare('INSERT INTO feedback (user_id, tester_id, kind, message, contact_email, platform, app_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(uid, tester?.id ?? null, kind, message.slice(0, 2000), contact.slice(0, 200) || null, String(b.platform ?? '').slice(0, 40) || null, String(b.appVersion ?? '').slice(0, 40) || null, ctx.now.toISOString()).run();
   const id = res.meta?.last_row_id ?? 0;
+  const KIND_TITLE: Record<string, string> = { blad: 'Nowy błąd', pomysl: 'Nowy pomysł', pytanie: 'Nowe pytanie', konto: 'Zgłoszenie: konto', inne: 'Nowe zgłoszenie' };
+  ctx.waitUntil(notify(ctx, 'admin', { title: KIND_TITLE[kind], body: message, url: '/admin' }).catch(() => undefined));
   // przepustka do dołączenia zrzutów ekranu do tego zgłoszenia (bez logowania)
   return json({ ok: true, id, uploadToken: (await hmac(ctx.env.CODE_PEPPER, `f:${id}`)).slice(0, 32) });
 });
@@ -1049,6 +1054,7 @@ route('POST', '/api/testy', async (ctx) => {
   const res = await db.prepare('INSERT INTO testers (name, platform, device, city, motivation, token_hash, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(name, b.platform, s(b.device, 80), s(b.city, 60), s(b.motivation, 1000), await hmac(ctx.env.CODE_PEPPER, `t:${token}`), await hashPassword(ctx.env.CODE_PEPPER, password), ctx.now.toISOString()).run();
   void res;
+  ctx.waitUntil(notify(ctx, 'admin', { title: 'Nowy zapis do testów', body: `${name} · ${b.platform === 'ios' ? 'iPhone' : b.platform === 'android' ? 'Android' : 'przeglądarka'}`, url: '/admin' }).catch(() => undefined));
   return json({ ok: true, token });
 });
 
@@ -1153,6 +1159,7 @@ route('POST', '/api/tester/czat', async (ctx) => {
   const recent = await db.prepare("SELECT COUNT(*) AS n FROM group_messages WHERE tester_id = ? AND created_at > ?").bind(me.id, new Date(ctx.now.getTime() - 3600e3).toISOString()).first<{ n: number }>();
   if ((recent?.n ?? 0) >= 30) fail('NEXO_LIMIT', 429);
   await db.prepare("INSERT INTO group_messages (tester_id, sender, body, created_at) VALUES (?, 'tester', ?, ?)").bind(me.id, text, ctx.now.toISOString()).run();
+  ctx.waitUntil(notify(ctx, 'admin', { title: `Czat testerów · ${me.name}`, body: text, url: '/admin' }).catch(() => undefined));
   return json({ ok: true });
 });
 
@@ -1265,6 +1272,7 @@ route('POST', '/api/panel/testerzy/usun', async (ctx) => {
   await db.batch([
     db.prepare('DELETE FROM group_messages WHERE tester_id = ?').bind(id),
     db.prepare('DELETE FROM tester_sessions WHERE tester_id = ?').bind(id),
+    db.prepare('DELETE FROM web_push WHERE tester_id = ?').bind(id),
     db.prepare('UPDATE profiles SET tester_id = NULL WHERE tester_id = ?').bind(id),
     db.prepare('UPDATE feedback SET tester_id = NULL WHERE tester_id = ?').bind(id),
     db.prepare('UPDATE access_codes SET tester_id = NULL WHERE tester_id = ?').bind(id),
@@ -1337,6 +1345,33 @@ route('POST', '/api/panel/kod-testow', async (ctx) => {
   return json(await testerCodeOut(ctx, await testerCode(ctx, true)));
 });
 
+// ---------------------------------------------------------------------------
+// Powiadomienia na telefon przez przeglądarkę (Web Push, 5.12.2026): testerzy dostają wiadomości moderatora
+// z czatu, właściciel (panel) – wiadomości testerów, nowe zapisy, zgłoszenia błędów, zgłoszone osoby i selfie.
+// subscription: obiekt PushSubscription z przeglądarki (toJSON), null = wyłącz na tym urządzeniu.
+// ---------------------------------------------------------------------------
+
+route('GET', '/api/push/klucz', async (ctx) => json({ key: (await vapidKeys(ctx.env.DB)).publicKey }));
+async function savePush(ctx: Ctx, kind: 'tester' | 'admin', testerId: number | null) {
+  const b = await body<{ subscription?: Parameters<typeof validSubscription>[0]; endpoint?: string }>(ctx.request);
+  const db = ctx.env.DB;
+  if (b.subscription === null || b.subscription === undefined) {
+    if (typeof b.endpoint === 'string') await db.prepare('DELETE FROM web_push WHERE endpoint = ? AND kind = ?').bind(b.endpoint, kind).run();
+    return json({ ok: true, on: false });
+  }
+  const sub = validSubscription(b.subscription);
+  if (!sub) fail('NEXO_PUSH_INVALID');
+  await db.prepare(`INSERT INTO web_push (endpoint, kind, tester_id, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT (endpoint, kind) DO UPDATE SET tester_id = excluded.tester_id, p256dh = excluded.p256dh, auth = excluded.auth`)
+    .bind(sub!.endpoint, kind, testerId, sub!.p256dh, sub!.auth, ctx.now.toISOString()).run();
+  return json({ ok: true, on: true });
+}
+route('POST', '/api/tester/push', async (ctx) => savePush(ctx, 'tester', (await requireTester(ctx)).id));
+route('POST', '/api/panel/push', async (ctx) => {
+  await requireAdmin(ctx);
+  return savePush(ctx, 'admin', null);
+});
+
 // Wspólny czat testerów – strona panelu (moderator pisze jako „Nexo”).
 route('GET', '/api/panel/grupa', async (ctx) => {
   await requireAdmin(ctx);
@@ -1347,6 +1382,7 @@ route('POST', '/api/panel/grupa', async (ctx) => {
   const text = String((await body<{ body?: string }>(ctx.request)).body ?? '').trim();
   if (text.length < 1 || text.length > 2000) fail('NEXO_INVALID_MESSAGE');
   await ctx.env.DB.prepare("INSERT INTO group_messages (tester_id, sender, body, created_at) VALUES (NULL, 'admin', ?, ?)").bind(text, ctx.now.toISOString()).run();
+  ctx.waitUntil(notify(ctx, 'tester', { title: 'Nexo · czat testerów', body: text, url: '/testy' }).catch(() => undefined));
   return json({ ok: true });
 });
 

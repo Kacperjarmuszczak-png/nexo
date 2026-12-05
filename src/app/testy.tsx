@@ -7,6 +7,7 @@ import { T } from '../components/Text';
 import { Checkbox, Chip, ErrorText, Field, Footer, Screen } from '../components/ui';
 import { api, toNexoError, type TesterChat, type TesterPlatform } from '../lib/api';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
+import { PushCard } from '../components/PushCard';
 import { DEVICE_FIELD, TESTER_PLATFORMS } from '../lib/feedback';
 import { normalizeTesterNick } from '../../shared/testerNick.ts';
 import { useOwnManifest } from '../lib/webManifest';
@@ -111,6 +112,7 @@ function TestersInner() {
           : 'Jesteś na liście testerów. Kod dostępu do założenia konta dostaniesz 1 stycznia – wpiszesz go po „Otwórz aplikację”.'}</T>
         {openApp}
         {report}
+        <PushCard place="tester" />
         <GlassCard style={{ gap: space.md }}>
           <T variant="label">Czat testerów</T>
           <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość.</T>
