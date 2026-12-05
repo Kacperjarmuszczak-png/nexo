@@ -39,10 +39,11 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  * (sprężyście rośnie z miejsca pigułki, zawartość pojawia się chwilę później): przełączanie widoków,
  * postęp poznawania typu, granice i zgoda, ustawienia. Zamknięcie zwija panel z powrotem do pigułki.
  */
-export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings }: {
+export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia' }: {
   title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number; verified?: boolean;
   /** Ekran bez menu (np. czat testerów, 5.12.2026): mała ikona ustawień obok tytułu. */
   onSettings?: () => void;
+  settingsLabel?: string;
 }) {
   const { me } = useSession();
   const pal = usePalette();
@@ -116,7 +117,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         </View>
         {/* Ikona ustawień poza pigułką (pigułka bez menu jest nieaktywnym przyciskiem – w środku nie dałoby się jej dotknąć). */}
         {!enabled && onSettings ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Konto testera: powiadomienia, hasło i wylogowanie" onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder }]}>
             <Icon name="settings" size={17} color={pal.text} />
           </Pressable>
         ) : null}

@@ -4,6 +4,7 @@ import { Image, Platform, Pressable, Share, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { PushCard } from '../components/PushCard';
+import { SettingsSheet } from '../components/SettingsSheet';
 import { isVideoUrl, MediaThumb } from '../components/MediaThumb';
 import { T } from '../components/Text';
 import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow } from '../components/ui';
@@ -36,6 +37,7 @@ function AdminInner() {
   const router = useRouter();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [tab, setTab] = useState<Tab>('testerzy');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [testers, setTesters] = useState<TesterSignup[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [code, setCode] = useState<TesterCodeInfo | null>(null);
@@ -115,7 +117,19 @@ function AdminInner() {
   const openCases = moderation.filter((m) => m.status === 'open').length;
 
   return (
-    <Screen header="Panel" menu={false}>
+    <Screen header="Panel" menu={false} onSettings={() => setSettingsOpen(true)} settingsLabel="Ustawienia panelu: powiadomienia i blokada">
+      {/* Zębatka w wyspie (5.12.2026): powiadomienia na telefon i blokada panelu – poza głównym widokiem. */}
+      <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)}>
+        <T variant="label">Ustawienia panelu</T>
+        <PushCard place="admin" bare />
+        {!api.demo ? (
+          <>
+            <View style={{ height: 1, backgroundColor: colors.glassBorder, marginVertical: space.xs }} />
+            <Button title="Zablokuj panel na tym urządzeniu" variant="ghost" onPress={async () => { setSettingsOpen(false); await api.admin.lock(); setAllowed(false); }} />
+          </>
+        ) : null}
+        <Button title="Zamknij" variant="ghost" onPress={() => setSettingsOpen(false)} />
+      </SettingsSheet>
       <Row style={{ justifyContent: 'space-between' }}>
         <T variant="title" accessibilityRole="header">Panel.</T>
         <Button title={loading ? '…' : 'Odśwież'} variant="secondary" onPress={load} style={{ minHeight: 40, paddingHorizontal: space.lg }} />
@@ -141,9 +155,7 @@ function AdminInner() {
       {tab === 'osoby' ? <ModerationList items={moderation} run={run} /> : null}
       {tab === 'zdjecia' ? <VerificationList items={verifications} run={run} /> : null}
       {launch ? <LaunchCard data={launch} run={run} /> : null}
-      <PushCard place="admin" />
       <Settings run={run} />
-      {!api.demo ? <Button title="Zablokuj panel na tym urządzeniu" variant="ghost" onPress={async () => { await api.admin.lock(); setAllowed(false); }} /> : null}
       <Button title="Wróć" variant="ghost" onPress={back} />
       <Footer />
     </Screen>

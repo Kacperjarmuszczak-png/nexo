@@ -1,7 +1,6 @@
 import { Link, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Linking, Platform, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
@@ -9,6 +8,7 @@ import { Checkbox, Chip, ErrorText, Field, Footer, Screen } from '../components/
 import { api, toNexoError, type TesterChat, type TesterPlatform } from '../lib/api';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { PushCard } from '../components/PushCard';
+import { SettingsSheet } from '../components/SettingsSheet';
 import { DEVICE_FIELD, TESTER_PLATFORMS } from '../lib/feedback';
 import { normalizeTesterNick } from '../../shared/testerNick.ts';
 import { useOwnManifest } from '../lib/webManifest';
@@ -41,8 +41,6 @@ function TestersInner() {
   const [pwSaved, setPwSaved] = useState(false);
   // „Konto testera” (5.12.2026, wariant 1): hasło i wylogowanie pod ikoną ustawień w wyspie, nie na ekranie czatu
   const [account, setAccount] = useState(false);
-  const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
   const [platform, setPlatform] = useState<TesterPlatform | null>(null);
   const [device, setDevice] = useState('');
   const [city, setCity] = useState('');
@@ -108,7 +106,7 @@ function TestersInner() {
 
   if (chat) {
     return (
-      <Screen header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} footer={chat.muted
+      <Screen header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} settingsLabel="Konto testera: powiadomienia, hasło i wylogowanie" footer={chat.muted
         ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na czacie. Nadal możesz czytać i wysyłać zgłoszenia.</T>
         : <TesterChatInput onSend={async (body) => { await api.testerSend(body); await loadChat(); }} />}>
         <T variant="title" accessibilityRole="header">{`Cześć, ${chat.name}.`}</T>
@@ -122,11 +120,7 @@ function TestersInner() {
           <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość.</T>
           <TesterChatList messages={chat.messages} me="tester" />
         </GlassCard>
-        <Modal visible={account} transparent animationType="fade" onRequestClose={() => setAccount(false)}>
-          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} accessibilityLabel="Zamknij" onPress={() => setAccount(false)} />
-          <View style={{ position: 'absolute', top: insets.top + 72, right: space.md, left: space.md, maxWidth: 420, alignSelf: 'flex-end' }} pointerEvents="box-none">
-            <ScrollView style={{ maxHeight: height - insets.top - insets.bottom - 72 - space.md }} keyboardShouldPersistTaps="handled">
-            <GlassCard style={{ gap: space.sm, backgroundColor: colors.glassSolid }}>
+        <SettingsSheet visible={account} onClose={() => setAccount(false)}>
               <T variant="label">{`Konto testera · ${chat.name}`}</T>
               {/* Powiadomienia też tutaj (5.12.2026, prośba właściciela) – ekran czatu bez dodatkowych kart. */}
               <PushCard place="tester" bare />
@@ -140,10 +134,7 @@ function TestersInner() {
               <ErrorText>{error}</ErrorText>
               <Button title="Wyloguj z czatu na tym urządzeniu" variant="ghost" onPress={async () => { setAccount(false); await api.testerLogout(); setChat(null); setDone(false); }} />
               <Button title="Zamknij" variant="ghost" onPress={() => { setAccount(false); setPwSaved(false); }} />
-            </GlassCard>
-            </ScrollView>
-          </View>
-        </Modal>
+        </SettingsSheet>
       </Screen>
     );
   }

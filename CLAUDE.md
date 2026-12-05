@@ -33,7 +33,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   / „Przywróć pisanie” (`POST /api/panel/testerzy/wycisz`, `testers.muted`; wyciszony czyta, pisanie = `NEXO_TESTER_MUTED`).
   Dawną tabelę `tester_messages` (czaty 1:1) usunięto 3.12.2026.
 - **Powiadomienia na telefon przez przeglądarkę (5.12.2026, Web Push):** karta „Powiadomienia na telefon” (`PushCard`) na `/testy` w okienku „Konto testera” pod ikoną ustawień w wyspie (od 5.12.2026, `bare`)
-  (tester dostaje wiadomości moderatora z czatu) i w panelu `/admin` (właściciel: wiadomości testerów, nowe zapisy, zgłoszenia błędów/pomysłów,
+  (tester dostaje wiadomości moderatora z czatu) i w panelu `/admin` (też pod ikoną ustawień w wyspie, razem z „Zablokuj panel”; wspólne okienko `SettingsSheet`) (właściciel: wiadomości testerów, nowe zapisy, zgłoszenia błędów/pomysłów,
   zgłoszone osoby, selfie do weryfikacji). `server/webpush.ts`: treść szyfrowana (aes128gcm, RFC 8291), podpis VAPID – klucze tworzą się same
   (ustawienie `vapid`, bez sekretu w Cloudflare; zmiana = wszyscy włączają od nowa). Tabela `web_push` (klucz `endpoint` + `kind`), wygasłe (404/410) znikają,
   „Usuń z zapisu” usuwa też powiadomienia testera. Adresy `/api/push/klucz`, `/api/tester/push`, `/api/panel/push`. Service worker `public/sw.js`
