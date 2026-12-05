@@ -22,8 +22,10 @@ export interface ChatModeration { onDelete: (m: TesterChatMessage) => void; onDe
  * bez przewijania całej strony z góry na dół. Nowe wiadomości przewijają w dół, jeśli ktoś jest na dole;
  * po przewinięciu w górę przycisk „↓ Najnowsze” (albo „↓ Nowe wiadomości”) wraca na dół jednym dotknięciem.
  */
-export function TesterChatList({ messages, me, moderate, reserve = 360 }: {
+export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 360 }: {
   messages: TesterChatMessage[]; me: 'tester' | 'admin'; moderate?: ChatModeration;
+  /** Tester (5.12.2026): dotknięcie własnej wiadomości pokazuje „Usuń” – znika u wszystkich. */
+  onDeleteOwn?: (m: TesterChatMessage) => void;
   /** Ile wysokości ekranu zostaje na resztę (wyspa, nagłówek karty, pole wiadomości) – okienko czatu mieści się na ekranie. */
   reserve?: number;
 }) {
@@ -75,9 +77,9 @@ export function TesterChatList({ messages, me, moderate, reserve = 360 }: {
           <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', gap: 2 }}>
             {!mine ? <T variant="small" style={{ fontFamily: font.semibold, fontSize: 12, color: nexo ? colors.accent : colors.textMuted, marginLeft: space.sm }}>{`${m.author ?? (nexo ? 'Nexo' : 'Tester')}${isMuted ? ' · wyciszony' : ''}`}</T> : null}
             <Pressable
-              disabled={!moderate}
+              disabled={!moderate && !(onDeleteOwn && mine)}
               onPress={() => setPicked(picked === m.id ? null : m.id)}
-              accessibilityLabel={moderate ? 'Wiadomość – dotknij, żeby zobaczyć opcje' : undefined}
+              accessibilityLabel={moderate || (onDeleteOwn && mine) ? 'Wiadomość – dotknij, żeby zobaczyć opcje' : undefined}
               style={{ backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: m.photo ? 4 : space.lg, paddingVertical: m.photo ? 4 : space.md, borderWidth: mine ? 0 : 1, borderColor: nexo ? colors.accent : colors.glassBorder, gap: 4 }}
             >
               {m.photo ? <ChatPhoto uri={m.photo} /> : null}
@@ -87,6 +89,11 @@ export function TesterChatList({ messages, me, moderate, reserve = 360 }: {
               <View style={{ flexDirection: 'row', gap: space.md, alignSelf: mine ? 'flex-end' : 'flex-start', marginHorizontal: space.sm }}>
                 <ModLink label="Usuń" onPress={() => { setPicked(null); moderate.onDelete(m); }} />
                 {!nexo && m.testerId != null ? <ModLink label="Szczegóły osoby" onPress={() => { setPicked(null); moderate.onDetails(m.testerId!); }} /> : null}
+              </View>
+            ) : null}
+            {!moderate && onDeleteOwn && mine && picked === m.id ? (
+              <View style={{ flexDirection: 'row', alignSelf: 'flex-end', marginHorizontal: space.sm }}>
+                <ModLink label="Usuń" onPress={() => { setPicked(null); onDeleteOwn(m); }} />
               </View>
             ) : null}
           </View>

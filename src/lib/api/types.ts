@@ -316,6 +316,8 @@ export interface NexoApi {
   testerSend(body: string): Promise<void>;
   /** Zdjęcie na czat testerów (5.12.2026). */
   testerSendPhoto(uri: string): Promise<void>;
+  /** Usuwa własną wiadomość z czatu testerów (u wszystkich). */
+  testerDeleteMessage(id: number): Promise<void>;
   /** Wejście do czatu imieniem i hasłem (inne urządzenie). */
   testerLogin(name: string, password: string): Promise<void>;
   testerSetPassword(password: string): Promise<void>;

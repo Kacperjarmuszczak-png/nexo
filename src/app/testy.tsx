@@ -130,8 +130,17 @@ function TestersInner() {
         {report}
         <GlassCard nativeID="testy-czat" style={{ gap: space.md }}>
           <T variant="label">Czat testerów</T>
-          <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość. 📷 obok pola wysyła zdjęcie (np. zrzut ekranu).</T>
-          <TesterChatList messages={chat.messages} me="tester" reserve={320} />
+          <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość. 📷 obok pola wysyła zdjęcie (np. zrzut ekranu). Dotknij swojej wiadomości, żeby ją usunąć.</T>
+          <ErrorText>{error}</ErrorText>
+          <TesterChatList
+            messages={chat.messages}
+            me="tester"
+            reserve={320}
+            onDeleteOwn={(m) => {
+              const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość? Zniknie u wszystkich.');
+              if (ok) void api.testerDeleteMessage(m.id).then(loadChat).catch((e) => setError(toNexoError(e).message));
+            }}
+          />
         </GlassCard>
         <SettingsSheet visible={account} onClose={() => setAccount(false)}>
               <T variant="label">{`Konto testera · ${chat.name}`}</T>

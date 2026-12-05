@@ -1189,6 +1189,16 @@ route('POST', '/api/tester/czat', async (ctx) => {
   ctx.waitUntil(notify(ctx, 'admin', { title: `Czat testerów · ${me.name}`, body: text, url: '/admin' }).catch(() => undefined));
   return json({ ok: true });
 });
+// Tester usuwa własną wiadomość (5.12.2026) – znika u wszystkich, razem ze zdjęciem. Cudzej nie usunie (404).
+route('POST', '/api/tester/czat/usun', async (ctx) => {
+  const me = await requireTester(ctx);
+  const id = Number((await body<{ id?: number }>(ctx.request)).id);
+  const own = await ctx.env.DB.prepare("SELECT 1 FROM group_messages WHERE id = ? AND tester_id = ? AND sender = 'tester'").bind(id, me.id).first();
+  if (!own) fail('NEXO_NOT_FOUND', 404);
+  await dropGroupPhotos(ctx, 'id = ?', id);
+  await ctx.env.DB.prepare('DELETE FROM group_messages WHERE id = ?').bind(id).run();
+  return json({ ok: true });
+});
 route('POST', '/api/tester/czat/zdjecie', async (ctx) => {
   const me = await requireTester(ctx);
   const db = ctx.env.DB;

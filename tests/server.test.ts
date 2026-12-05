@@ -454,6 +454,12 @@ describe('czat testerów: zdjęcia, ostatnia aktywność i profile w panelu (5.1
     expect(res.status).toBe(200);
     expect(new Uint8Array(await res.arrayBuffer())[0]).toBe(0xff);
     expect((await handle(new Request(`https://nexo.test${msgs[0].photo.replace(/s=\w/, 's=0')}x`), env, () => undefined, now)).status).toBe(403);
+    // tester nie usunie cudzej wiadomości (moderatora), swoją – tak, razem ze zdjęciem
+    expect((await call('POST', '/api/tester/czat/usun', { tester: ola, body: { id: msgs[1].id } })).status).toBe(404);
+    await call('POST', '/api/tester/czat', { tester: ola, body: { body: 'Ups, nie to' } });
+    const extra = (await call('GET', '/api/tester/czat', { tester: ola })).data.messages[2];
+    expect((await call('POST', '/api/tester/czat/usun', { tester: ola, body: { id: extra.id } })).status).toBe(200);
+    expect((await call('GET', '/api/tester/czat', { tester: ola })).data.messages).toHaveLength(2);
     await call('POST', '/api/panel/grupa/usun', { admin: 'haslo-panelu', body: { id: msgs[1].id } });
     expect(files.size).toBe(1);
     // usunięcie z zapisu usuwa też zdjęcia tej osoby

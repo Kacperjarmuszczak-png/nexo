@@ -327,6 +327,10 @@ export const remoteApi: NexoApi = {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     await request('POST', '/api/tester/czat', { body: text }, { 'X-Tester-Token': t });
   },
+  async testerDeleteMessage(id) {
+    const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    await request('POST', '/api/tester/czat/usun', { id }, { 'X-Tester-Token': t });
+  },
   async testerSendPhoto(uri) {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     await request('POST', '/api/tester/czat/zdjecie', await chatJpeg(uri), { 'X-Tester-Token': t });
