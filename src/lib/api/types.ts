@@ -139,10 +139,28 @@ export interface TesterSignup {
   accountName?: string | null;
   /** Wyciszony na wspólnym czacie (czyta, nie pisze). */
   muted?: boolean;
+  /** 5.12.2026: kiedy ostatnio była na stronie – /testy albo aplikacja (późniejsze z obu). */
+  lastActive?: string | null;
+  lastActiveTesty?: string | null;
+  lastActiveApp?: string | null;
+  /** Konto w aplikacji połączone z zapisem (do „Profile na Nexo”). */
+  accountId?: string | null;
+  hasPassword?: boolean;
+  /** Wiadomości na czacie testerów i zgłoszenia błędów / pomysłów. */
+  chatMessages?: number;
+  reports?: number;
+}
+
+/** Konto w aplikacji widziane w panelu („Profile na Nexo”, 5.12.2026). Bez płci i tego, kogo ktoś szuka. */
+export interface AdminProfile {
+  id: string; name: string | null; bio: string | null; city: string | null; age: number | null; photoUrl: string | null;
+  status: string; step: string; verified: boolean; createdAt: string; lastActive: string | null;
+  joinedVia: string | null; testerName: string | null; lang: string; tags: string[];
+  yes: number; no: number; matches: number; messages: number; reported: number;
 }
 
 /** Wiadomość na wspólnym czacie testerów. author – imię (moderator to „Nexo”), mine – moja wiadomość. */
-export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; testerId?: number | null; author?: string; mine?: boolean; body: string; accessCode: string | null; createdAt: string }
+export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; testerId?: number | null; author?: string; mine?: boolean; body: string; /** Zdjęcie (5.12.2026) – adres podpisany. */ photo?: string | null; accessCode: string | null; createdAt: string }
 export interface TesterChat { name: string; joined: boolean; hasPassword?: boolean; /** Moderator wyłączył tej osobie pisanie na czacie. */ muted?: boolean; messages: TesterChatMessage[] }
 
 export interface ModerationItem {
@@ -189,6 +207,10 @@ export interface AdminApi {
   /** Wspólny czat testerów – moderator pisze jako „Nexo”. */
   groupChat(after?: number): Promise<TesterChatMessage[]>;
   groupSend(body: string): Promise<void>;
+  /** Zdjęcie na czat testerów (uri z galerii; kodowane ponownie do JPEG). */
+  groupSendPhoto(uri: string): Promise<void>;
+  /** Wszystkie konta w aplikacji („Profile na Nexo”). */
+  listProfiles(): Promise<AdminProfile[]>;
   /** Powiadomienia na telefon dla właściciela (wiadomości testerów, zapisy, zgłoszenia). */
   push(subscription: PushSubscriptionJSON | null, endpoint?: string): Promise<void>;
   pushTest(): Promise<PushTestResult>;
@@ -292,6 +314,8 @@ export interface NexoApi {
   /** Czat zapisanej osoby z Tobą (null = na tym urządzeniu nikt się nie zapisał). */
   testerChat(after?: number): Promise<TesterChat | null>;
   testerSend(body: string): Promise<void>;
+  /** Zdjęcie na czat testerów (5.12.2026). */
+  testerSendPhoto(uri: string): Promise<void>;
   /** Wejście do czatu imieniem i hasłem (inne urządzenie). */
   testerLogin(name: string, password: string): Promise<void>;
   testerSetPassword(password: string): Promise<void>;

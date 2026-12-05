@@ -8,7 +8,7 @@ import { SettingsSheet } from '../components/SettingsSheet';
 import { isVideoUrl, MediaThumb } from '../components/MediaThumb';
 import { T } from '../components/Text';
 import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow } from '../components/ui';
-import { api, toNexoError, type AdminToday, type LaunchChecklist, type VerificationItem, type FeedbackItem, type ModerationItem, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
+import { api, toNexoError, type AdminProfile, type AdminToday, type LaunchChecklist, type VerificationItem, type FeedbackItem, type ModerationItem, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
 import { REPORT_REASONS } from '../content/copy';
 import { useOwnManifest } from '../lib/webManifest';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
@@ -38,6 +38,10 @@ function AdminInner() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [tab, setTab] = useState<Tab>('testerzy');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Zębatka (5.12.2026): menu → zarządzanie testerami / szczegóły testera / profile na Nexo / szczegóły profilu
+  const [view, setView] = useState<SheetView>({ kind: 'menu' });
+  const [profiles, setProfiles] = useState<AdminProfile[] | null>(null);
+  const openSheet = (v: SheetView) => { setView(v); setSettingsOpen(true); };
   const [testers, setTesters] = useState<TesterSignup[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [code, setCode] = useState<TesterCodeInfo | null>(null);
@@ -117,16 +121,42 @@ function AdminInner() {
   const openCases = moderation.filter((m) => m.status === 'open').length;
 
   return (
-    <Screen header="Panel" menu={false} onSettings={() => setSettingsOpen(true)} settingsLabel="Ustawienia panelu: powiadomienia i blokada">
-      {/* Zębatka w wyspie (5.12.2026): powiadomienia na telefon i blokada panelu – poza głównym widokiem. */}
+    <Screen header="Panel" menu={false} onSettings={() => openSheet({ kind: 'menu' })} settingsLabel="Ustawienia panelu: zarządzanie testerami, profile, powiadomienia i blokada">
+      {/* Zębatka w wyspie (5.12.2026): zarządzanie testerami, profile na Nexo, powiadomienia na telefon i blokada panelu. */}
       <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)}>
-        <T variant="label">Ustawienia panelu</T>
-        <PushCard place="admin" bare />
-        {!api.demo ? (
+        {view.kind === 'menu' ? (
           <>
+            <T variant="label">Ustawienia panelu</T>
+            <MenuRow title="Zarządzanie testerami" note={`${testers.length} zapisanych · szczegóły, hasła, wyciszanie, usuwanie`} onPress={() => setView({ kind: 'testerzy' })} />
+            <MenuRow title="Profile na Nexo" note="Konta założone w aplikacji – zdjęcie, opis, aktywność" onPress={() => setView({ kind: 'profile' })} />
             <View style={{ height: 1, backgroundColor: colors.glassBorder, marginVertical: space.xs }} />
-            <Button title="Zablokuj panel na tym urządzeniu" variant="ghost" onPress={async () => { setSettingsOpen(false); await api.admin.lock(); setAllowed(false); }} />
+            <PushCard place="admin" bare />
+            {!api.demo ? (
+              <>
+                <View style={{ height: 1, backgroundColor: colors.glassBorder, marginVertical: space.xs }} />
+                <Button title="Zablokuj panel na tym urządzeniu" variant="ghost" onPress={async () => { setSettingsOpen(false); await api.admin.lock(); setAllowed(false); }} />
+              </>
+            ) : null}
           </>
+        ) : null}
+        {view.kind === 'testerzy' ? <TesterManager items={testers} onBack={() => setView({ kind: 'menu' })} onOpen={(id) => setView({ kind: 'tester', id })} /> : null}
+        {view.kind === 'tester' ? (
+          <TesterDetails
+            tester={testers.find((t) => t.id === view.id) ?? null}
+            run={run}
+            onBack={() => setView({ kind: 'testerzy' })}
+            onProfile={(id) => setView({ kind: 'konto', id, from: view.id })}
+          />
+        ) : null}
+        {view.kind === 'profile' || view.kind === 'konto' ? (
+          <ProfilesView
+            profiles={profiles}
+            setProfiles={setProfiles}
+            openId={view.kind === 'konto' ? view.id : null}
+            onOpen={(id) => setView({ kind: 'konto', id })}
+            onBack={() => (view.kind === 'konto' ? setView(view.from != null ? { kind: 'tester', id: view.from } : { kind: 'profile' }) : setView({ kind: 'menu' }))}
+            backLabel={view.kind === 'konto' ? (view.from != null ? '← Tester' : '← Wszystkie profile') : '← Ustawienia panelu'}
+          />
         ) : null}
         <Button title="Zamknij" variant="ghost" onPress={() => setSettingsOpen(false)} />
       </SettingsSheet>
@@ -149,8 +179,8 @@ function AdminInner() {
         <Stat label="Weryfikacja zdjęć" value={verifications.length} highlight={verifications.length > 0} active={tab === 'zdjecia'} onPress={() => setTab('zdjecia')} />
       </Row>
       <ErrorText>{error}</ErrorText>
-      {tab === 'testerzy' ? <TesterList items={testers} run={run} /> : null}
-      {tab === 'czat' ? <GroupChat testers={testers} run={run} /> : null}
+      {tab === 'testerzy' ? <TesterList items={testers} onOpen={(id) => openSheet({ kind: 'tester', id })} /> : null}
+      {tab === 'czat' ? <GroupChat testers={testers} onDetails={(id) => openSheet({ kind: 'tester', id })} /> : null}
       {tab === 'zgloszenia' ? <FeedbackList items={feedback} run={run} /> : null}
       {tab === 'osoby' ? <ModerationList items={moderation} run={run} /> : null}
       {tab === 'zdjecia' ? <VerificationList items={verifications} run={run} /> : null}
@@ -263,10 +293,17 @@ function TesterCodeCard({ info, run }: { info: TesterCodeInfo; run: Run }) {
 
 /* ---------------------------- Testerzy ---------------------------- */
 
-function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
+/** Kiedy ostatnio na stronie: „aktywny 5 min temu” / „nie był(a) jeszcze aktywny(a)”. */
+function activeLabel(iso: string | null | undefined): string {
+  return iso ? `aktywność ${timeAgo(iso)}` : 'brak aktywności od 5.12.2026';
+}
+
+/**
+ * Lista testerów (od 5.12.2026 bez przycisków – „Wycisz”, „Usuń z zapisu” i „Nowe hasło” są w szczegółach
+ * pod zębatką). Dotknięcie osoby otwiera jej szczegóły.
+ */
+function TesterList({ items, onOpen }: { items: TesterSignup[]; onOpen: (id: number) => void }) {
   const [filter, setFilter] = useState<'all' | 'yes' | 'no'>('all');
-  // Nowe hasło (4.12.2026): pokazane tylko tutaj, raz – moderator przekazuje je testerowi, który zapomniał swojego.
-  const [passwords, setPasswords] = useState<Record<number, string>>({});
   const shown = items.filter((t) => filter === 'all' || (filter === 'yes') === !!t.joined);
   const yes = items.filter((t) => t.joined).length;
   return (
@@ -276,54 +313,252 @@ function TesterList({ items, run }: { items: TesterSignup[]; run: Run }) {
         <Chip small label={`Mają konto · ${yes}`} selected={filter === 'yes'} onPress={() => setFilter('yes')} />
         <Chip small label={`Bez konta · ${items.length - yes}`} selected={filter === 'no'} onPress={() => setFilter('no')} />
       </View>
-      <T variant="small">„Ma konto” – konto założone na tym samym telefonie co zapis do testów (albo tester wszedł na /testy, będąc zalogowanym w aplikacji).</T>
+      <T variant="small">Dotknij osoby, żeby zobaczyć szczegóły i nią zarządzać (też pod ⚙︎ → „Zarządzanie testerami”).</T>
       {shown.length === 0 ? <Empty>Brak osób w tym widoku.</Empty> : shown.map((t) => (
-        <GlassCard key={t.id} style={{ gap: 4 }}>
-          <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-            <T style={{ fontFamily: font.semibold, flexShrink: 1 }} selectable>{t.name}</T>
-            {t.joined ? <Badge label={t.accountName && t.accountName !== t.name ? `Ma konto · ${t.accountName}` : 'Ma konto'} tone="success" /> : <Badge label="Bez konta" />}
-          </Row>
-          {t.muted ? <View style={{ alignSelf: 'flex-start' }}><Badge label="Wyciszony na czacie" tone="danger" /></View> : null}
-          <Meta>{[PLATFORM_LABEL[t.platform] ?? t.platform, t.device, t.city, `zapis ${timeAgo(t.createdAt)}`].filter(Boolean).join(' · ')}</Meta>
-          {t.motivation ? <T variant="muted">„{t.motivation}”</T> : null}
-          {passwords[t.id] ? (
-            <T selectable style={{ fontFamily: font.semibold }}>{`Nowe hasło: ${passwords[t.id]} – przekaż je osobie (nick ${t.name}). Po wejściu może je zmienić na własne.`}</T>
-          ) : null}
-          <Row style={{ justifyContent: 'flex-end', gap: space.sm, flexWrap: 'wrap' }}>
-          <Button
-            title="Nowe hasło"
-            variant="ghost"
-            style={{ minHeight: 36, paddingHorizontal: space.sm }}
-            onPress={() => {
-              const ok = Platform.OS !== 'web' || globalThis.confirm?.(`Ustawić nowe hasło dla ${t.name}? Dotychczasowe przestanie działać.`);
-              if (ok) void run(async () => { const pw = await api.admin.resetTesterPassword(t.id); setPasswords((all) => ({ ...all, [t.id]: pw })); });
-            }}
-          />
-          <Button
-            title={t.muted ? 'Przywróć pisanie' : 'Wycisz na czacie'}
-            variant="ghost"
-            style={{ minHeight: 36, paddingHorizontal: space.sm }}
-            onPress={() => run(() => api.admin.muteTester(t.id, !t.muted))}
-          />
-          <Button
-            title="Usuń z zapisu"
-            variant="ghost"
-            style={{ minHeight: 36, paddingHorizontal: space.sm }}
-            onPress={() => {
-              const ok = Platform.OS !== 'web' || globalThis.confirm?.(`Usunąć ${t.name} z zapisu do testów? Znikną też wiadomości tej osoby na czacie. Konto w aplikacji zostaje.`);
-              if (ok) run(() => api.admin.deleteTester(t.id));
-            }}
-          />
-          </Row>
-        </GlassCard>
+        <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={`${t.name} – szczegóły`} onPress={() => onOpen(t.id)}>
+          <GlassCard style={{ gap: 4 }}>
+            <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+              <T style={{ fontFamily: font.semibold, flexShrink: 1 }}>{t.name}</T>
+              {t.joined ? <Badge label={t.accountName && t.accountName !== t.name ? `Ma konto · ${t.accountName}` : 'Ma konto'} tone="success" /> : <Badge label="Bez konta" />}
+            </Row>
+            <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
+              <ActiveDot iso={t.lastActive} />
+              <Meta>{activeLabel(t.lastActive)}</Meta>
+              {t.muted ? <Badge label="Wyciszony na czacie" tone="danger" /> : null}
+            </Row>
+            <Meta>{[PLATFORM_LABEL[t.platform] ?? t.platform, t.device, t.city, `zapis ${timeAgo(t.createdAt)}`].filter(Boolean).join(' · ')}</Meta>
+          </GlassCard>
+        </Pressable>
       ))}
+    </>
+  );
+}
+
+/** Zielona kropka: aktywność w ostatnich 10 minutach (jest teraz na stronie). */
+function ActiveDot({ iso }: { iso: string | null | undefined }) {
+  const now = !!iso && Date.now() - new Date(iso).getTime() < 10 * 60_000;
+  return <View accessibilityLabel={now ? 'Teraz na stronie' : undefined} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: now ? colors.success : colors.glassBorder }} />;
+}
+
+/* ---------------------------- Zębatka: zarządzanie ---------------------------- */
+
+type SheetView =
+  | { kind: 'menu' } | { kind: 'testerzy' } | { kind: 'tester'; id: number }
+  | { kind: 'profile' } | { kind: 'konto'; id: string; from?: number };
+
+function MenuRow({ title, note, onPress }: { title: string; note: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, padding: space.md, minHeight: 56 }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T style={{ fontFamily: font.semibold }}>{title}</T>
+        <Meta>{note}</Meta>
+      </View>
+      <T style={{ color: colors.accent, fontSize: 20 }}>›</T>
+    </Pressable>
+  );
+}
+
+function BackLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+      <T style={{ color: colors.accent, fontFamily: font.semibold }}>{label}</T>
+    </Pressable>
+  );
+}
+
+/** Lista testerów w zębatce: najpierw ostatnio aktywni. */
+function TesterManager({ items, onBack, onOpen }: { items: TesterSignup[]; onBack: () => void; onOpen: (id: number) => void }) {
+  const [q, setQ] = useState('');
+  const sorted = [...items]
+    .filter((t) => !q.trim() || t.name.toLocaleLowerCase('pl').includes(q.trim().toLocaleLowerCase('pl')))
+    .sort((a, b) => (b.lastActive ?? '').localeCompare(a.lastActive ?? '') || b.createdAt.localeCompare(a.createdAt));
+  return (
+    <>
+      <BackLink label="← Ustawienia panelu" onPress={onBack} />
+      <T variant="label">{`Zarządzanie testerami · ${items.length}`}</T>
+      <Field label="Szukaj nicku" autoCapitalize="none" autoCorrect={false} value={q} onChangeText={setQ} />
+      {sorted.length === 0 ? <Meta>Nikogo nie znaleziono.</Meta> : sorted.map((t) => (
+        <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={`${t.name} – szczegóły`} onPress={() => onOpen(t.id)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingVertical: space.sm, minHeight: 48 }}>
+          <ActiveDot iso={t.lastActive} />
+          <View style={{ flex: 1 }}>
+            <T style={{ fontFamily: font.semibold }}>{t.name}</T>
+            <Meta>{[activeLabel(t.lastActive), t.joined ? 'ma konto' : 'bez konta', t.muted ? 'wyciszony' : null].filter(Boolean).join(' · ')}</Meta>
+          </View>
+          <T style={{ color: colors.textMuted, fontSize: 18 }}>›</T>
+        </Pressable>
+      ))}
+    </>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <Row style={{ justifyContent: 'space-between', gap: space.md, alignItems: 'flex-start' }}>
+      <Meta>{label}</Meta>
+      <T selectable style={{ flex: 1, textAlign: 'right', fontSize: 14 }}>{value}</T>
+    </Row>
+  );
+}
+
+const fullDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('pl-PL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const whenLabel = (iso: string | null | undefined) => (iso ? `${timeAgo(iso)} (${fullDate(iso)})` : '—');
+
+/** Szczegóły testera: dane z zapisu, ostatnia aktywność, konto w aplikacji i działania (hasło, wyciszenie, usunięcie). */
+function TesterDetails({ tester: t, run, onBack, onProfile }: { tester: TesterSignup | null; run: Run; onBack: () => void; onProfile: (accountId: string) => void }) {
+  // Nowe hasło (4.12.2026): pokazane tylko tutaj, raz – moderator przekazuje je testerowi, który zapomniał swojego.
+  const [password, setPassword] = useState<string | null>(null);
+  if (!t) return <><BackLink label="← Wszyscy testerzy" onPress={onBack} /><Meta>Tej osoby nie ma już na liście.</Meta></>;
+  return (
+    <>
+      <BackLink label="← Wszyscy testerzy" onPress={onBack} />
+      <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+        <T selectable style={{ fontFamily: font.bold, fontSize: 20, flexShrink: 1 }}>{t.name}</T>
+        {t.joined ? <Badge label="Ma konto" tone="success" /> : <Badge label="Bez konta" />}
+      </Row>
+      <Row style={{ gap: space.sm }}>
+        <ActiveDot iso={t.lastActive} />
+        <T style={{ fontFamily: font.semibold }}>{t.lastActive ? `Ostatnio aktywny(a) ${timeAgo(t.lastActive)}` : 'Brak aktywności od 5.12.2026'}</T>
+      </Row>
+      {t.muted ? <View style={{ alignSelf: 'flex-start' }}><Badge label="Wyciszony na czacie" tone="danger" /></View> : null}
+      <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: space.sm }}>
+        <InfoRow label="Strona /testy (czat)" value={whenLabel(t.lastActiveTesty)} />
+        <InfoRow label="Aplikacja" value={t.joined ? whenLabel(t.lastActiveApp) : 'bez konta'} />
+        <InfoRow label="Zapis do testów" value={fullDate(t.createdAt)} />
+        <InfoRow label="Na czym testuje" value={[PLATFORM_LABEL[t.platform] ?? t.platform, t.device].filter(Boolean).join(' · ')} />
+        {t.city ? <InfoRow label="Miasto" value={t.city} /> : null}
+        <InfoRow label="Hasło do czatu" value={t.hasPassword ? 'ustawione' : 'brak'} />
+        <InfoRow label="Wiadomości na czacie" value={String(t.chatMessages ?? 0)} />
+        <InfoRow label="Błędy i pomysły" value={String(t.reports ?? 0)} />
+        {t.accountName ? <InfoRow label="Imię w aplikacji" value={t.accountName} /> : null}
+      </View>
+      {t.motivation ? <T variant="muted" selectable>„{t.motivation}”</T> : null}
+      {t.accountId ? <Button title="Zobacz profil na Nexo" variant="secondary" onPress={() => onProfile(t.accountId!)} /> : null}
+      <View style={{ height: 1, backgroundColor: colors.glassBorder, marginVertical: space.xs }} />
+      <T variant="label">Zarządzanie</T>
+      {password ? <T selectable style={{ fontFamily: font.semibold }}>{`Nowe hasło: ${password} – przekaż je osobie (nick ${t.name}). Po wejściu może je zmienić na własne.`}</T> : null}
+      <Button
+        title="Nowe hasło do czatu"
+        variant="secondary"
+        onPress={() => {
+          const ok = Platform.OS !== 'web' || globalThis.confirm?.(`Ustawić nowe hasło dla ${t.name}? Dotychczasowe przestanie działać.`);
+          if (ok) void run(async () => { setPassword(await api.admin.resetTesterPassword(t.id)); });
+        }}
+      />
+      <Button
+        title={t.muted ? 'Przywróć pisanie na czacie' : 'Wycisz na czacie'}
+        variant="secondary"
+        onPress={() => {
+          const ok = t.muted || Platform.OS !== 'web' || globalThis.confirm?.(`Wyciszyć ${t.name}? Będzie czytać czat, ale nie napisze nic, dopóki nie przywrócisz pisania.`);
+          if (ok) void run(() => api.admin.muteTester(t.id, !t.muted));
+        }}
+      />
+      <Button
+        title="Usuń z zapisu do testów"
+        variant="ghost"
+        onPress={() => {
+          const ok = Platform.OS !== 'web' || globalThis.confirm?.(`Usunąć ${t.name} z zapisu do testów? Znikną też wiadomości i zdjęcia tej osoby na czacie. Konto w aplikacji zostaje.`);
+          if (ok) void run(async () => { await api.admin.deleteTester(t.id); onBack(); });
+        }}
+      />
+    </>
+  );
+}
+
+const STEP_LABEL: Record<string, string> = { age: 'wiek i zgody', profile: 'profil', quiz: 'quiz', how: 'jak to działa', training: 'nauka gustu', done: 'gotowe' };
+
+/** Profile na Nexo: wszystkie konta z aplikacji (najpierw ostatnio aktywne) i szczegóły jednego. */
+function ProfilesView({ profiles, setProfiles, openId, onOpen, onBack, backLabel }: {
+  profiles: AdminProfile[] | null; setProfiles: (p: AdminProfile[]) => void; openId: string | null;
+  onOpen: (id: string) => void; onBack: () => void; backLabel: string;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<'all' | 'active' | 'other'>('all');
+  useEffect(() => {
+    api.admin.listProfiles().then(setProfiles).catch((e) => setError(toNexoError(e).message));
+  }, [setProfiles]);
+  if (!profiles) return <><BackLink label={backLabel} onPress={onBack} /><Meta>{error ?? 'Ładowanie profili…'}</Meta></>;
+  if (openId) {
+    const p = profiles.find((x) => x.id === openId);
+    return (
+      <>
+        <BackLink label={backLabel} onPress={onBack} />
+        {p ? <ProfileDetails p={p} /> : <Meta>Nie ma już tego konta.</Meta>}
+      </>
+    );
+  }
+  const shown = profiles
+    .filter((p) => filter === 'all' || (filter === 'active') === (p.status === 'active'))
+    .filter((p) => !q.trim() || `${p.name ?? ''} ${p.city ?? ''} ${p.testerName ?? ''}`.toLocaleLowerCase('pl').includes(q.trim().toLocaleLowerCase('pl')));
+  const active = profiles.filter((p) => p.status === 'active').length;
+  return (
+    <>
+      <BackLink label={backLabel} onPress={onBack} />
+      <T variant="label">{`Profile na Nexo · ${profiles.length}`}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <Chip small label={`Wszystkie · ${profiles.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
+        <Chip small label={`Aktywne · ${active}`} selected={filter === 'active'} onPress={() => setFilter('active')} />
+        <Chip small label={`Pozostałe · ${profiles.length - active}`} selected={filter === 'other'} onPress={() => setFilter('other')} />
+      </View>
+      <Field label="Szukaj (imię, miasto, nick testera)" autoCorrect={false} value={q} onChangeText={setQ} />
+      <ErrorText>{error}</ErrorText>
+      {shown.length === 0 ? <Meta>Brak kont w tym widoku.</Meta> : shown.map((p) => (
+        <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${p.name ?? 'Konto bez imienia'} – profil`} onPress={() => onOpen(p.id)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingVertical: space.sm }}>
+          {p.photoUrl
+            ? <Image source={{ uri: p.photoUrl }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.glass }} accessibilityLabel="Zdjęcie profilu" />
+            : <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder }} />}
+          <View style={{ flex: 1 }}>
+            <T style={{ fontFamily: font.semibold }}>{[p.name ?? 'Bez imienia', p.age].filter((x) => x != null).join(', ')}</T>
+            <Meta>{[p.city, ACCOUNT_LABEL[p.status] ?? p.status, p.lastActive ? `aktywność ${timeAgo(p.lastActive)}` : null].filter(Boolean).join(' · ')}</Meta>
+          </View>
+          {p.verified ? <T style={{ color: colors.success, fontFamily: font.bold }}>✓</T> : null}
+          <T style={{ color: colors.textMuted, fontSize: 18 }}>›</T>
+        </Pressable>
+      ))}
+    </>
+  );
+}
+
+function ProfileDetails({ p }: { p: AdminProfile }) {
+  return (
+    <>
+      {p.photoUrl
+        ? <Image source={{ uri: p.photoUrl }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.md, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Zdjęcie profilu" />
+        : <View style={{ width: '100%', aspectRatio: 3 / 2, borderRadius: radius.md, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' }}><Meta>Bez zdjęcia</Meta></View>}
+      <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+        <T selectable style={{ fontFamily: font.bold, fontSize: 20, flexShrink: 1 }}>{[p.name ?? 'Bez imienia', p.age].filter((x) => x != null).join(', ')}</T>
+        <Badge label={ACCOUNT_LABEL[p.status] ?? p.status} tone={p.status === 'active' ? 'success' : p.status === 'banned' || p.status === 'suspended' ? 'danger' : 'muted'} />
+      </Row>
+      {p.verified ? <View style={{ alignSelf: 'flex-start' }}><Badge label="✓ Zweryfikowane" tone="success" /></View> : null}
+      {p.bio ? <T selectable variant="muted">„{p.bio}”</T> : <Meta>Bez opisu.</Meta>}
+      {p.tags.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {p.tags.map((tag) => <Badge key={tag} label={tag} tone="accent" />)}
+        </View>
+      ) : null}
+      <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: space.sm }}>
+        <InfoRow label="Miasto" value={p.city ?? '—'} />
+        <InfoRow label="Ostatnia aktywność" value={whenLabel(p.lastActive)} />
+        <InfoRow label="Konto założone" value={fullDate(p.createdAt)} />
+        <InfoRow label="Rejestracja" value={p.step === 'done' ? 'ukończona' : `w trakcie – ${STEP_LABEL[p.step] ?? p.step}`} />
+        <InfoRow label="Skąd" value={[p.joinedVia === 'wspolny' ? 'kod testerów' : p.joinedVia ? 'kod jednorazowy' : 'otwarta rejestracja', p.testerName ? `tester ${p.testerName}` : null].filter(Boolean).join(' · ')} />
+        <InfoRow label="Język" value={p.lang === 'es' ? 'hiszpański' : 'polski'} />
+        <InfoRow label="„Tak” / „Nie”" value={`${p.yes} / ${p.no}`} />
+        <InfoRow label="Dopasowania" value={String(p.matches)} />
+        <InfoRow label="Wysłane wiadomości" value={String(p.messages)} />
+        <InfoRow label="Zgłoszenia na tę osobę" value={String(p.reported)} />
+      </View>
+      <Meta>Płci i tego, kogo ktoś szuka, panel nie pokazuje – to dane szczególne, zaszyfrowane (RODO art. 9).</Meta>
     </>
   );
 }
 
 /* ---------------------------- Czat testerów ---------------------------- */
 
-function GroupChat({ testers, run }: { testers: TesterSignup[]; run: Run }) {
+function GroupChat({ testers, onDetails }: { testers: TesterSignup[]; onDetails: (testerId: number) => void }) {
   const muted = new Set(testers.filter((t) => t.muted).map((t) => t.id));
   const [messages, setMessages] = useState<TesterChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -350,7 +585,7 @@ function GroupChat({ testers, run }: { testers: TesterSignup[]; run: Run }) {
   return (
     <GlassCard nativeID="panel-czat" style={{ gap: space.md }}>
       <T variant="label">Czat testerów</T>
-      <T variant="small">Wszyscy zapisani do testów piszą tu razem i widzą każdą wiadomość. Twoje wiadomości podpisane są „Nexo”. Pod wiadomościami: „Usuń” (znika u wszystkich) i „Wycisz” (osoba dalej czyta, ale nie pisze).</T>
+      <T variant="small">Wszyscy zapisani do testów piszą tu razem i widzą każdą wiadomość. Twoje wiadomości podpisane są „Nexo”. Dotknij wiadomości: „Usuń” (znika u wszystkich) albo „Szczegóły osoby” (wyciszanie i reszta). 📷 wysyła zdjęcie.</T>
       <TesterChatList
         messages={messages}
         me="admin"
@@ -361,13 +596,10 @@ function GroupChat({ testers, run }: { testers: TesterSignup[]; run: Run }) {
             const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość u wszystkich?');
             if (ok) void api.admin.deleteGroupMessage(m.id).then(load).catch((e) => setError(toNexoError(e).message));
           },
-          onMute: (m, mute) => {
-            const ok = !mute || Platform.OS !== 'web' || globalThis.confirm?.(`Wyciszyć ${m.author ?? 'tę osobę'}? Będzie czytać czat, ale nie napisze nic, dopóki nie przywrócisz pisania.`);
-            if (ok && m.testerId != null) void run(() => api.admin.muteTester(m.testerId!, mute));
-          },
+          onDetails,
         }}
       />
-      <TesterChatInput onSend={async (body) => { await api.admin.groupSend(body); await load(); }} />
+      <TesterChatInput onSend={async (body) => { await api.admin.groupSend(body); await load(); }} onSendPhoto={async (uri) => { await api.admin.groupSendPhoto(uri); await load(); }} />
       <ErrorText>{error}</ErrorText>
     </GlassCard>
   );

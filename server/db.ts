@@ -122,6 +122,11 @@ const COLUMNS = [
   'ALTER TABLE profiles ADD COLUMN last_seen TEXT',
   // 4.12.2026: wersja pytań quizu (1 = dawne pytania o tempo i humor, 2 = psychologiczne) – starsze odpowiedzi trzeba powtórzyć
   'ALTER TABLE quiz_responses ADD COLUMN version INTEGER NOT NULL DEFAULT 1',
+  // 5.12.2026: zdjęcia na czacie testerów (klucz pliku w R2 `g/…`; treść może być wtedy pusta)
+  'ALTER TABLE group_messages ADD COLUMN photo_key TEXT',
+  // 5.12.2026: kiedy ostatnio ktoś był na stronie (dokładny czas, zapis najwyżej co 2 minuty) – panel: „aktywny 5 min temu”
+  'ALTER TABLE testers ADD COLUMN last_active_at TEXT',
+  'ALTER TABLE profiles ADD COLUMN last_active_at TEXT',
 ];
 
 let ready = false;

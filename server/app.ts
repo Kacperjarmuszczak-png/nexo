@@ -66,11 +66,15 @@ async function sessionUser(ctx: Ctx): Promise<string | null> {
 async function requireUser(ctx: Ctx): Promise<string> {
   const uid = await sessionUser(ctx);
   if (!uid) fail('NEXO_AUTH_REQUIRED', 401);
-  // Licznik „Dziś” w panelu: dzień ostatniego wejścia (zapis najwyżej raz na dobę na osobę).
+  // Licznik „Dziś” w panelu: dzień ostatniego wejścia; od 5.12.2026 też dokładny czas („aktywny 5 min temu”) –
+  // zapis najwyżej co 2 minuty na osobę.
   const day = warsawDate(ctx.now);
-  ctx.waitUntil(ctx.env.DB.prepare('UPDATE profiles SET last_seen = ? WHERE id = ? AND (last_seen IS NULL OR last_seen <> ?)').bind(day, uid, day).run().catch(() => undefined));
+  ctx.waitUntil(ctx.env.DB.prepare('UPDATE profiles SET last_seen = ?, last_active_at = ? WHERE id = ? AND (last_seen IS NULL OR last_seen <> ? OR last_active_at IS NULL OR last_active_at < ?)')
+    .bind(day, ctx.now.toISOString(), uid, day, activeThreshold(ctx)).run().catch(() => undefined));
   return uid!;
 }
+/** Czas ostatniej aktywności zapisujemy najwyżej co 2 minuty (czat odpytuje serwer co kilka sekund). */
+const activeThreshold = (ctx: Ctx) => new Date(ctx.now.getTime() - 120e3).toISOString();
 async function newSession(ctx: Ctx, uid: string): Promise<string> {
   const token = randomToken();
   await ctx.env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at) VALUES (?, ?, ?)').bind(await hmac(ctx.env.CODE_PEPPER, `s:${token}`), uid, ctx.now.toISOString()).run();
@@ -1006,7 +1010,8 @@ async function feedbackPhotoUrl(ctx: Ctx, key: string): Promise<string> {
 }
 route('GET', '/api/zgloszenie-zdjecie', async (ctx) => {
   const k = ctx.url.searchParams.get('k') ?? '', e = Number(ctx.url.searchParams.get('e')), s = ctx.url.searchParams.get('s') ?? '';
-  if (!ctx.env.ZDJECIA || !k.startsWith('f/') || !(e * 1000 > ctx.now.getTime())) return new Response('', { status: 404 });
+  // f/ – pliki zgłoszeń, g/ – zdjęcia z czatu testerów (5.12.2026)
+  if (!ctx.env.ZDJECIA || !(k.startsWith('f/') || k.startsWith('g/')) || !(e * 1000 > ctx.now.getTime())) return new Response('', { status: 404 });
   if ((await hmac(ctx.env.CODE_PEPPER, `fz:${k}|${e}`)).slice(0, 32) !== s) return new Response('', { status: 403 });
   const type = MEDIA_TYPES[k.split('.').pop() ?? ''] ?? 'image/jpeg';
   // Nagrania: Safari odtwarza wideo tylko z obsługą fragmentów (Range).
@@ -1063,18 +1068,37 @@ route('POST', '/api/testy', async (ctx) => {
 // Tester: nagłówek X-Tester-Token z zapisu albo z wejścia imieniem i hasłem.
 // ---------------------------------------------------------------------------
 
-type GroupRow = { id: number; tester_id: number | null; sender: string; body: string; created_at: string; author: string | null };
-const groupOut = (r: GroupRow, me: number | null) => ({
+type GroupRow = { id: number; tester_id: number | null; sender: string; body: string; photo_key: string | null; created_at: string; author: string | null };
+const groupOut = async (ctx: Ctx, r: GroupRow, me: number | null) => ({
   id: r.id, from: r.sender, testerId: r.tester_id, author: r.sender === 'admin' ? 'Nexo' : r.author ?? 'Tester', mine: r.sender === 'admin' ? me === null : r.tester_id === me,
-  body: r.body, accessCode: null, createdAt: r.created_at,
+  body: r.body, photo: r.photo_key ? await feedbackPhotoUrl(ctx, r.photo_key) : null, accessCode: null, createdAt: r.created_at,
 });
 /** Ostatnie 300 wiadomości albo tylko nowsze niż `after`. me – tester, który patrzy (null = panel). */
-async function groupMessages(db: D1Database, after: number, me: number | null) {
-  const sql = 'SELECT g.id, g.tester_id, g.sender, g.body, g.created_at, t.name AS author FROM group_messages g LEFT JOIN testers t ON t.id = g.tester_id';
+async function groupMessages(ctx: Ctx, after: number, me: number | null) {
+  const db = ctx.env.DB;
+  const sql = 'SELECT g.id, g.tester_id, g.sender, g.body, g.photo_key, g.created_at, t.name AS author FROM group_messages g LEFT JOIN testers t ON t.id = g.tester_id';
   const { results } = after > 0
     ? await db.prepare(`${sql} WHERE g.id > ? ORDER BY g.id LIMIT 500`).bind(after).all<GroupRow>()
     : await db.prepare(`SELECT * FROM (${sql} ORDER BY g.id DESC LIMIT 300) ORDER BY id`).all<GroupRow>();
-  return results.map((r) => groupOut(r, me));
+  return Promise.all(results.map((r) => groupOut(ctx, r, me)));
+}
+/**
+ * Zdjęcie na czacie testerów (5.12.2026): JPEG/PNG do 3 MB (aplikacja koduje je ponownie do JPEG – bez metadanych),
+ * plik w R2 `g/…`, wiadomość z pustą treścią. Podgląd przez ten sam podpisany adres co pliki zgłoszeń.
+ */
+async function saveGroupPhoto(ctx: Ctx): Promise<string> {
+  if (!ctx.env.ZDJECIA) fail('NEXO_PHOTOS_OFF', 503);
+  const data = await ctx.request.arrayBuffer();
+  const ext = data.byteLength >= 100 ? mediaKind(new Uint8Array(data, 0, 12)) : null;
+  if ((ext !== 'jpg' && ext !== 'png') || data.byteLength > 3 * 1024 * 1024) fail('NEXO_INVALID_PHOTO');
+  const key = `g/${warsawDate(ctx.now)}/${randomToken().slice(0, 16)}.${ext}`;
+  await ctx.env.ZDJECIA!.put(key, data, { httpMetadata: { contentType: MEDIA_TYPES[ext!] } });
+  return key;
+}
+/** Usuwa pliki zdjęć z czatu (przy usuwaniu wiadomości albo osoby z zapisu). */
+async function dropGroupPhotos(ctx: Ctx, where: string, arg: number) {
+  const { results } = await ctx.env.DB.prepare(`SELECT photo_key FROM group_messages WHERE ${where} AND photo_key IS NOT NULL`).bind(arg).all<{ photo_key: string }>();
+  if (results.length && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(results.map((r) => r.photo_key)).catch(() => undefined);
 }
 /** Czy osoba z zapisów ma konto w aplikacji (konto założone z przepustką albo dawnym kodem dla niej). */
 async function testerHasAccount(db: D1Database, testerId: number): Promise<boolean> {
@@ -1085,6 +1109,9 @@ async function requireTester(ctx: Ctx) {
   const id = await testerFromToken(ctx);
   const row = id ? await ctx.env.DB.prepare('SELECT id, name, status, password_hash, muted FROM testers WHERE id = ?').bind(id).first<{ id: number; name: string; status: string; password_hash: string | null; muted: number }>() : null;
   if (!row) fail('NEXO_TESTER_UNKNOWN', 401);
+  // panel: kiedy tester ostatnio był na stronie (/testy odpytuje czat co 5 s – zapis najwyżej co 2 minuty)
+  ctx.waitUntil(ctx.env.DB.prepare('UPDATE testers SET last_active_at = ? WHERE id = ? AND (last_active_at IS NULL OR last_active_at < ?)')
+    .bind(ctx.now.toISOString(), row!.id, activeThreshold(ctx)).run().catch(() => undefined));
   return row!;
 }
 /** Tester z przepustki: z zapisu na tym urządzeniu (testers.token_hash) albo z logowania hasłem (tester_sessions). */
@@ -1103,7 +1130,7 @@ route('GET', '/api/tester/czat', async (ctx) => {
   // zalogowana w aplikacji osoba z przepustką testera → połącz konto z zapisem (widać w panelu)
   const uid = await sessionUser(ctx);
   if (uid) await db.prepare('UPDATE profiles SET tester_id = ? WHERE id = ? AND tester_id IS NULL').bind(me.id, uid).run();
-  return json({ name: me.name, hasPassword: !!me.password_hash, muted: !!me.muted, joined: await testerHasAccount(db, me.id), messages: await groupMessages(db, Number(ctx.url.searchParams.get('po') ?? 0) || 0, me.id) });
+  return json({ name: me.name, hasPassword: !!me.password_hash, muted: !!me.muted, joined: await testerHasAccount(db, me.id), messages: await groupMessages(ctx, Number(ctx.url.searchParams.get('po') ?? 0) || 0, me.id) });
 });
 // Wejście do czatu nickiem i hasłem (inne urządzenie). Bez blokady po złych hasłach (prośba właściciela 4.12.2026).
 route('POST', '/api/tester/wejdz', async (ctx) => {
@@ -1160,6 +1187,17 @@ route('POST', '/api/tester/czat', async (ctx) => {
   if ((recent?.n ?? 0) >= 30) fail('NEXO_LIMIT', 429);
   await db.prepare("INSERT INTO group_messages (tester_id, sender, body, created_at) VALUES (?, 'tester', ?, ?)").bind(me.id, text, ctx.now.toISOString()).run();
   ctx.waitUntil(notify(ctx, 'admin', { title: `Czat testerów · ${me.name}`, body: text, url: '/admin' }).catch(() => undefined));
+  return json({ ok: true });
+});
+route('POST', '/api/tester/czat/zdjecie', async (ctx) => {
+  const me = await requireTester(ctx);
+  const db = ctx.env.DB;
+  if (me.muted) fail('NEXO_TESTER_MUTED', 403);
+  const recent = await db.prepare("SELECT COUNT(*) AS n FROM group_messages WHERE tester_id = ? AND created_at > ?").bind(me.id, new Date(ctx.now.getTime() - 3600e3).toISOString()).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= 30) fail('NEXO_LIMIT', 429);
+  const key = await saveGroupPhoto(ctx);
+  await db.prepare("INSERT INTO group_messages (tester_id, sender, body, photo_key, created_at) VALUES (?, 'tester', '', ?, ?)").bind(me.id, key, ctx.now.toISOString()).run();
+  ctx.waitUntil(notify(ctx, 'admin', { title: `Czat testerów · ${me.name}`, body: '📷 Zdjęcie', url: '/admin' }).catch(() => undefined));
   return json({ ok: true });
 });
 
@@ -1242,15 +1280,24 @@ route('POST', '/api/panel/problemy', async (ctx) => {
 
 route('GET', '/api/panel/testerzy', async (ctx) => {
   await requireAdmin(ctx);
+  // 5.12.2026: do „Zarządzania testerami” – ostatnia aktywność (strona /testy albo aplikacja), konto, liczba wiadomości i zgłoszeń
   const { results } = await ctx.env.DB.prepare(`SELECT t.id, t.name, t.platform, t.device, t.city, t.motivation, t.status, t.admin_notes, t.created_at, t.muted,
+       t.last_active_at, t.password_hash IS NOT NULL AS has_password,
        (SELECT p.display_name FROM profiles p WHERE p.tester_id = t.id ORDER BY p.created_at LIMIT 1) AS account_name,
+       (SELECT p.id FROM profiles p WHERE p.tester_id = t.id ORDER BY p.created_at LIMIT 1) AS account_id,
+       (SELECT MAX(p.last_active_at) FROM profiles p WHERE p.tester_id = t.id) AS account_active,
        (SELECT COUNT(*) FROM profiles p WHERE p.tester_id = t.id) AS accounts,
-       (SELECT COUNT(*) FROM access_codes c WHERE c.tester_id = t.id AND c.used_at IS NOT NULL) AS joined
+       (SELECT COUNT(*) FROM access_codes c WHERE c.tester_id = t.id AND c.used_at IS NOT NULL) AS joined,
+       (SELECT COUNT(*) FROM group_messages g WHERE g.tester_id = t.id) AS chat_messages,
+       (SELECT COUNT(*) FROM feedback f WHERE f.tester_id = t.id) AS reports
      FROM testers t ORDER BY t.created_at DESC LIMIT 2000`).all<Record<string, string | number | null>>();
+  const later = (a: string | number | null, b: string | number | null) => (a && b ? (String(a) > String(b) ? a : b) : a ?? b ?? null);
   return json(results.map((r) => ({
     id: r.id, name: r.name, platform: r.platform, device: r.device, city: r.city, motivation: r.motivation,
     status: r.status, notes: r.admin_notes, createdAt: r.created_at,
-    joined: Number(r.accounts) > 0 || Number(r.joined) > 0, accountName: r.account_name ?? null, muted: !!r.muted,
+    joined: Number(r.accounts) > 0 || Number(r.joined) > 0, accountName: r.account_name ?? null, accountId: r.account_id ?? null, muted: !!r.muted,
+    lastActive: later(r.last_active_at, r.account_active), lastActiveTesty: r.last_active_at ?? null, lastActiveApp: r.account_active ?? null,
+    hasPassword: !!r.has_password, chatMessages: Number(r.chat_messages), reports: Number(r.reports),
   })));
 });
 route('POST', '/api/panel/testerzy', async (ctx) => {
@@ -1262,6 +1309,34 @@ route('POST', '/api/panel/testerzy', async (ctx) => {
   return json({ ok: true });
 });
 
+// Profile na Nexo (5.12.2026): podgląd wszystkich kont w panelu – zdjęcie, imię, wiek, miasto, opis, zainteresowania,
+// stan konta, kiedy ostatnio aktywne i liczby (decyzje, dopasowania, wiadomości, zgłoszenia). Bez płci i tego,
+// kogo ktoś szuka (zaszyfrowane dane szczególne, RODO art. 9 – panel ich nie odszyfrowuje).
+route('GET', '/api/panel/profile', async (ctx) => {
+  await requireAdmin(ctx);
+  const { results } = await ctx.env.DB.prepare(`SELECT p.id, p.display_name, p.bio, p.city, p.photo_key, p.status, p.onboarding_step, p.verified,
+       p.created_at, p.last_seen, p.last_active_at, p.joined_via, p.lang, t.name AS tester_name, pp.birthdate, q.tags,
+       (SELECT COUNT(*) FROM decisions d WHERE d.actor_id = p.id AND d.decision = 'approve') AS yes_count,
+       (SELECT COUNT(*) FROM decisions d WHERE d.actor_id = p.id AND d.decision <> 'approve') AS no_count,
+       (SELECT COUNT(*) FROM matches m WHERE m.user_a = p.id OR m.user_b = p.id) AS matches,
+       (SELECT COUNT(*) FROM messages ms WHERE ms.sender_id = p.id) AS messages,
+       (SELECT COUNT(*) FROM reports r WHERE r.reported_id = p.id) AS reported
+     FROM profiles p LEFT JOIN testers t ON t.id = p.tester_id LEFT JOIN profile_private pp ON pp.user_id = p.id
+     LEFT JOIN quiz_responses q ON q.user_id = p.id
+     ORDER BY COALESCE(p.last_active_at, p.created_at) DESC LIMIT 1000`).all<Record<string, string | number | null>>();
+  const out = [];
+  for (const r of results) {
+    out.push({
+      id: r.id, name: r.display_name ?? null, bio: r.bio ?? null, city: r.city ?? null, age: r.birthdate ? ageOn(String(r.birthdate), ctx.now) : null,
+      photoUrl: await photoUrl(ctx, String(r.id), (r.photo_key as string | null) ?? null), status: r.status, step: r.onboarding_step, verified: !!r.verified,
+      createdAt: r.created_at, lastActive: r.last_active_at ?? r.last_seen ?? null, joinedVia: r.joined_via ?? null, testerName: r.tester_name ?? null,
+      lang: r.lang ?? 'pl', tags: parseJson<string[]>(r.tags as string | null, []),
+      yes: Number(r.yes_count), no: Number(r.no_count), matches: Number(r.matches), messages: Number(r.messages), reported: Number(r.reported),
+    });
+  }
+  return json(out);
+});
+
 // Usunięcie osoby z zapisu do testów (3.12.2026): zapis, przepustki, wiadomości na czatach. Konto w aplikacji zostaje
 // (tylko traci powiązanie z zapisem), zgłoszenia błędów zostają bez imienia.
 route('POST', '/api/panel/testerzy/usun', async (ctx) => {
@@ -1269,6 +1344,7 @@ route('POST', '/api/panel/testerzy/usun', async (ctx) => {
   const db = ctx.env.DB;
   const id = Number((await body<{ id?: number }>(ctx.request)).id);
   if (!(await db.prepare('SELECT 1 FROM testers WHERE id = ?').bind(id).first())) fail('NEXO_NOT_FOUND', 404);
+  await dropGroupPhotos(ctx, 'tester_id = ?', id);
   await db.batch([
     db.prepare('DELETE FROM group_messages WHERE tester_id = ?').bind(id),
     db.prepare('DELETE FROM tester_sessions WHERE tester_id = ?').bind(id),
@@ -1381,7 +1457,7 @@ route('POST', '/api/panel/push', async (ctx) => {
 // Wspólny czat testerów – strona panelu (moderator pisze jako „Nexo”).
 route('GET', '/api/panel/grupa', async (ctx) => {
   await requireAdmin(ctx);
-  return json(await groupMessages(ctx.env.DB, Number(ctx.url.searchParams.get('po') ?? 0) || 0, null));
+  return json(await groupMessages(ctx, Number(ctx.url.searchParams.get('po') ?? 0) || 0, null));
 });
 route('POST', '/api/panel/grupa', async (ctx) => {
   await requireAdmin(ctx);
@@ -1391,11 +1467,19 @@ route('POST', '/api/panel/grupa', async (ctx) => {
   ctx.waitUntil(notify(ctx, 'tester', { title: 'Nexo · czat testerów', body: text, url: '/testy' }).catch(() => undefined));
   return json({ ok: true });
 });
+route('POST', '/api/panel/grupa/zdjecie', async (ctx) => {
+  await requireAdmin(ctx);
+  const key = await saveGroupPhoto(ctx);
+  await ctx.env.DB.prepare("INSERT INTO group_messages (tester_id, sender, body, photo_key, created_at) VALUES (NULL, 'admin', '', ?, ?)").bind(key, ctx.now.toISOString()).run();
+  ctx.waitUntil(notify(ctx, 'tester', { title: 'Nexo · czat testerów', body: '📷 Zdjęcie', url: '/testy' }).catch(() => undefined));
+  return json({ ok: true });
+});
 
 // Moderacja wspólnego czatu (3.12.2026): usunięcie wiadomości i wyciszenie osoby (nadal czyta, nie może pisać).
 route('POST', '/api/panel/grupa/usun', async (ctx) => {
   await requireAdmin(ctx);
   const id = Number((await body<{ id?: number }>(ctx.request)).id);
+  await dropGroupPhotos(ctx, 'id = ?', id);
   const r = await ctx.env.DB.prepare('DELETE FROM group_messages WHERE id = ?').bind(id).run();
   if (!r.meta?.changes) fail('NEXO_NOT_FOUND', 404);
   return json({ ok: true });

@@ -436,6 +436,59 @@ describe('wspólny czat testerów', () => {
   });
 });
 
+describe('czat testerów: zdjęcia, ostatnia aktywność i profile w panelu (5.12.2026)', () => {
+  it('tester i moderator wysyłają zdjęcia; usunięcie wiadomości usuwa plik', async () => {
+    const ola = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'OlaW21', device: 'Pixel', platform: 'android', consent: true } })).data.token;
+    const files = (env.ZDJECIA as ReturnType<typeof fakeR2>).files;
+    const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
+    expect((await call('POST', '/api/tester/czat/zdjecie', { tester: ola, raw: new Uint8Array(200).buffer })).data.blad).toBe('NEXO_INVALID_PHOTO');
+    expect((await call('POST', '/api/tester/czat/zdjecie', { tester: 'zla', raw: jpeg.buffer })).data.blad).toBe('NEXO_TESTER_UNKNOWN');
+    expect((await call('POST', '/api/tester/czat/zdjecie', { tester: ola, raw: jpeg.buffer })).status).toBe(200);
+    expect((await call('POST', '/api/panel/grupa/zdjecie', { admin: 'zle', raw: jpeg.buffer })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    expect((await call('POST', '/api/panel/grupa/zdjecie', { admin: 'haslo-panelu', raw: jpeg.buffer })).status).toBe(200);
+    expect(files.size).toBe(2);
+    const msgs = (await call('GET', '/api/tester/czat', { tester: ola })).data.messages;
+    expect(msgs.map((m: { author: string; body: string; mine: boolean }) => [m.author, m.body, m.mine])).toEqual([['OlaW21', '', true], ['Nexo', '', false]]);
+    // podpisany adres podaje plik, zmieniony podpis – nie
+    const res = await handle(new Request(`https://nexo.test${msgs[0].photo}`), env, () => undefined, now);
+    expect(res.status).toBe(200);
+    expect(new Uint8Array(await res.arrayBuffer())[0]).toBe(0xff);
+    expect((await handle(new Request(`https://nexo.test${msgs[0].photo.replace(/s=\w/, 's=0')}x`), env, () => undefined, now)).status).toBe(403);
+    await call('POST', '/api/panel/grupa/usun', { admin: 'haslo-panelu', body: { id: msgs[1].id } });
+    expect(files.size).toBe(1);
+    // usunięcie z zapisu usuwa też zdjęcia tej osoby
+    const id = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0].id;
+    await call('POST', '/api/panel/testerzy/usun', { admin: 'haslo-panelu', body: { id } });
+    expect(files.size).toBe(0);
+  });
+
+  it('panel widzi, kiedy tester ostatnio był na stronie i w aplikacji, oraz profile kont', async () => {
+    const tt = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'OlaW21', device: 'Pixel', platform: 'android', consent: true } })).data.token;
+    let t = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0];
+    expect(t).toMatchObject({ lastActive: null, hasPassword: true, chatMessages: 0, reports: 0, accountId: null });
+    await call('GET', '/api/tester/czat', { tester: tt });
+    t = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0];
+    expect(t.lastActiveTesty).toBe(now.toISOString());
+    expect(t.lastActive).toBe(now.toISOString());
+    // konto w aplikacji z przepustką testera – późniejsza aktywność w aplikacji
+    const acc = (await handle(new Request('https://nexo.test/api/konto/nowe', { method: 'POST', headers: { 'X-Tester-Token': tt } }), env, () => undefined, now).then((r) => r.json())) as { token: string };
+    const later = new Date(now.getTime() + 600e3);
+    await handle(new Request('https://nexo.test/api/ja', { headers: { Authorization: `Bearer ${acc.token}` } }), env, (p) => pending.push(p), later);
+    await Promise.all(pending.splice(0));
+    t = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0];
+    expect(t.joined).toBe(true);
+    expect(t.lastActiveApp).toBe(later.toISOString());
+    expect(t.lastActive).toBe(later.toISOString());
+    expect(t.accountId).toBeTruthy();
+    // profile na Nexo
+    expect((await call('GET', '/api/panel/profile', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    const profiles = (await call('GET', '/api/panel/profile', { admin: 'haslo-panelu' })).data;
+    const mine = profiles.find((p: { id: string }) => p.id === t.accountId);
+    expect(mine).toMatchObject({ testerName: 'OlaW21', status: 'onboarding', lastActive: later.toISOString(), yes: 0, matches: 0 });
+    expect(JSON.stringify(profiles)).not.toMatch(/gender|seeking|code_hash/);
+  });
+});
+
 describe('powiadomienia na telefon (Web Push)', () => {
   const te = new TextEncoder();
   type Bytes = Uint8Array<ArrayBuffer>;

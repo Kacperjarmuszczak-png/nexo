@@ -104,8 +104,8 @@ function sampleFeedback(): FeedbackItem[] {
 }
 function sampleTesters(): TesterSignup[] {
   return [
-    { id: 4, name: 'Marta', platform: 'ios', device: 'iPhone 15', city: 'Kraków', motivation: 'Chcę pomóc, sama szukam kogoś na spokojnie.', status: 'aktywny', notes: null, createdAt: ago(1), joined: true, accountName: 'Marta' },
-    { id: 3, name: 'Piotr', platform: 'android', device: 'Pixel 8', city: 'Gdańsk', motivation: null, status: 'nowy', notes: null, createdAt: ago(5) },
+    { id: 4, name: 'Marta', platform: 'ios', device: 'iPhone 15', city: 'Kraków', motivation: 'Chcę pomóc, sama szukam kogoś na spokojnie.', status: 'aktywny', notes: null, createdAt: ago(1), joined: true, accountName: 'Marta', lastActive: ago(0.2), lastActiveApp: ago(0.2), hasPassword: true, chatMessages: 4, reports: 1 },
+    { id: 3, name: 'Piotr', platform: 'android', device: 'Pixel 8', city: 'Gdańsk', motivation: null, status: 'nowy', notes: null, createdAt: ago(5), lastActive: ago(3), lastActiveTesty: ago(3), hasPassword: true, chatMessages: 0, reports: 0 },
     { id: 2, name: 'Zuza', platform: 'android', device: 'Samsung S23', city: 'Warszawa', motivation: 'Testuję aplikacje zawodowo.', status: 'zaproszony', notes: 'Link wysłany.', createdAt: ago(30) },
     { id: 1, name: 'Adam', platform: 'web', device: null, city: 'Poznań', motivation: null, status: 'aktywny', notes: null, createdAt: ago(80), joined: true, accountName: null },
   ];
@@ -597,6 +597,10 @@ const rawDemoApi: NexoApi = {
     if (s.testers.find((t) => t.name === demoTester)?.muted) fail('NEXO_TESTER_MUTED');
     group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'tester', testerId: s.testers.find((t) => t.name === demoTester)?.id ?? null, author: demoTester ?? 'Tester', body, accessCode: null, createdAt: now() });
   },
+  async testerSendPhoto(uri) {
+    if (s.testers.find((t) => t.name === demoTester)?.muted) fail('NEXO_TESTER_MUTED');
+    group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'tester', testerId: s.testers.find((t) => t.name === demoTester)?.id ?? null, author: demoTester ?? 'Tester', body: '', photo: uri, accessCode: null, createdAt: now() });
+  },
   async testerLogin(name) {
     demoTester = name!;
   },
@@ -669,6 +673,18 @@ const rawDemoApi: NexoApi = {
     },
     async groupSend(body) {
       group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'admin', author: 'Nexo', body, accessCode: null, createdAt: now() });
+    },
+    async groupSendPhoto(uri) {
+      group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'admin', author: 'Nexo', body: '', photo: uri, accessCode: null, createdAt: now() });
+    },
+    // demo: jedno konto – to na tym urządzeniu
+    async listProfiles() {
+      await wait(100);
+      return [{
+        id: s.me.id, name: s.me.displayName, bio: s.me.bio ?? null, city: s.me.city ?? null, age: 24, photoUrl: s.me.photoUrl, status: s.me.status,
+        step: 'done', verified: !!s.me.verified, createdAt: ago(48), lastActive: now(), joinedVia: 'wspolny', testerName: s.testers[0]?.name ?? null, lang: 'pl',
+        tags: [], yes: [...s.decisions.values()].filter((d) => d === 'approve').length, no: [...s.decisions.values()].filter((d) => d === 'reject').length, matches: s.sparks.size, messages: [...s.messages.values()].reduce((n, m) => n + m.length, 0), reported: 0,
+      }];
     },
     async push() {},
     async pushTest() {

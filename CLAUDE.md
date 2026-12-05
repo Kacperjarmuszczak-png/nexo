@@ -35,6 +35,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Długi czat (6.12.2026): `TesterChatList` we własnym przewijanym okienku na wysokość ekranu (`reserve`), otwiera się na najnowszych
   wiadomościach, nowe przewijają w dół, gdy ktoś jest na dole; po przewinięciu w górę przycisk „↓ Najnowsze” / „↓ Nowe wiadomości”.
   `/testy` po wejściu sama zjeżdża do czatu, w panelu dotknięcie „Czat” zjeżdża do rozmowy (web: `scrollIntoView`).
+  Zdjęcia na czacie (5.12.2026): przycisk 📷 obok pola (tester i panel) – z galerii, ponownie kodowane do JPEG (bez metadanych), do 3 MB,
+  R2 `g/…`, `group_messages.photo_key`, wiadomość z pustą treścią; `POST /api/tester/czat/zdjecie` i `/api/panel/grupa/zdjecie` (surowy plik),
+  podgląd przez podpisany adres `/api/zgloszenie-zdjecie` (jak pliki zgłoszeń). Usunięcie wiadomości / osoby z zapisu usuwa też pliki.
+  W panelu pod wiadomościami nie ma już linków – dotknięcie wiadomości pokazuje „Usuń” i „Szczegóły osoby”.
 - **Powiadomienia na telefon przez przeglądarkę (5.12.2026, Web Push):** karta „Powiadomienia na telefon” (`PushCard`) na `/testy` w okienku „Konto testera” pod ikoną ustawień w wyspie (od 5.12.2026, `bare`)
   (tester dostaje wiadomości moderatora z czatu) i w panelu `/admin` (też pod ikoną ustawień w wyspie, razem z „Zablokuj panel”; wspólne okienko `SettingsSheet`) (właściciel: wiadomości testerów, nowe zapisy, zgłoszenia błędów/pomysłów,
   zgłoszone osoby, selfie do weryfikacji). `server/webpush.ts`: treść szyfrowana (aes128gcm, RFC 8291), podpis VAPID – klucze tworzą się same
@@ -168,6 +172,11 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (strona, rejestracja). Od 4.12.2026 na górze karta „Dziś” (`/api/panel/dzis`: osoby, które weszły – `profiles.last_seen` zapisywane w `requireUser`
   raz na dobę, decyzje, dopasowania, wiadomości, nowe konta; obok wczoraj), zakładka „Weryfikacja zdjęć” i karta „Przed premierą · 1.04.2027”
   (`/api/panel/premiera`: strona, rejestracja, karencja z przełącznikiem `/api/panel/karencja`, zaległe zgłoszenia / selfie / błędy + lista rzeczy poza panelem).
+  Od 5.12.2026 lista testerów bez przycisków (dotknięcie = szczegóły), a pod zębatką w wyspie: „Zarządzanie testerami” (lista od ostatnio aktywnych,
+  szczegóły: ostatnia aktywność na `/testy` i w aplikacji, dane z zapisu, liczba wiadomości i zgłoszeń, „Nowe hasło”, „Wycisz”, „Usuń z zapisu”,
+  „Zobacz profil na Nexo”) i „Profile na Nexo” (`GET /api/panel/profile`: zdjęcie, imię, wiek, miasto, opis, zainteresowania, stan, aktywność,
+  decyzje, dopasowania, wiadomości, zgłoszenia – bez płci i tego, kogo ktoś szuka). Ostatnia aktywność: `testers.last_active_at`
+  (w `requireTester`) i `profiles.last_active_at` (w `requireUser`), zapis najwyżej co 2 minuty.
   Statystyki i usuwanie wszystkich kont zostały tylko w API (bez ekranu). W demo otwiera się bez hasła (przykładowe wpisy).
 - `/o-nexo` (4.12.2026) – „Co będziesz testować?”: statyczna strona `public/o-nexo.html` (z artefaktu „Nexo – zostań testerem”, neonowy styl,
   poza aplikacją – Expo kopiuje `public/` do `dist`, Cloudflare podaje ją pod `/o-nexo`). Przycisk na `/testy` otwiera ją pełnym przejściem.

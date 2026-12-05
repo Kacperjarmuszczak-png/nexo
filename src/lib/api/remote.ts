@@ -10,7 +10,7 @@ import { secureStorage } from '../secureStorage';
 import { reportSiteOffline } from '../siteStatus';
 import { toNexoError } from './errors';
 import { getLang } from '../../i18n';
-import type { AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
+import type { AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -67,6 +67,13 @@ const get = <T>(path: string) => request<T>('GET', path);
 const post = <T = unknown>(path: string, data: unknown = {}) => request<T>('POST', path, data);
 
 const withHue = <T extends { photoUrl: string | null }>(c: T & { id?: string; otherId?: string }) => ({ ...c, photoUrl: abs(c.photoUrl), hue: hueOf(c.otherId ?? c.id ?? '') });
+
+/** Zdjęcie na czat testerów: ponowne kodowanie do JPEG (bez metadanych, m.in. lokalizacji) i zmniejszenie. */
+async function chatJpeg(uri: string): Promise<ArrayBuffer> {
+  const img = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1280 } }], { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG });
+  return (await fetch(img.uri)).arrayBuffer();
+}
+const withChatPhoto = (m: TesterChatMessage): TesterChatMessage => ({ ...m, photo: abs(m.photo ?? null) });
 
 async function adminKey(): Promise<string | null> {
   return secureStorage.getItem(ADMIN_KEY).catch(() => null);
@@ -280,7 +287,8 @@ export const remoteApi: NexoApi = {
     const t = await secureStorage.getItem(TESTER_KEY).catch(() => null);
     if (!t) return null;
     try {
-      return await request<TesterChat>('GET', `/api/tester/czat?po=${after}`, undefined, { 'X-Tester-Token': t });
+      const chat = await request<TesterChat>('GET', `/api/tester/czat?po=${after}`, undefined, { 'X-Tester-Token': t });
+      return { ...chat, messages: chat.messages.map(withChatPhoto) };
     } catch (e) {
       if (toNexoError(e).code === 'NEXO_TESTER_UNKNOWN') {
         await secureStorage.removeItem(TESTER_KEY).catch(() => undefined);
@@ -319,6 +327,10 @@ export const remoteApi: NexoApi = {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     await request('POST', '/api/tester/czat', { body: text }, { 'X-Tester-Token': t });
   },
+  async testerSendPhoto(uri) {
+    const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    await request('POST', '/api/tester/czat/zdjecie', await chatJpeg(uri), { 'X-Tester-Token': t });
+  },
 
   admin: {
     async isModerator() {
@@ -351,10 +363,16 @@ export const remoteApi: NexoApi = {
       return admin<TesterCodeInfo>(renew ? 'POST' : 'GET', 'kod-testow');
     },
     async groupChat(after = 0) {
-      return admin<TesterChatMessage[]>('GET', `grupa?po=${after}`);
+      return (await admin<TesterChatMessage[]>('GET', `grupa?po=${after}`)).map(withChatPhoto);
     },
     async groupSend(text) {
       await admin('POST', 'grupa', { body: text });
+    },
+    async groupSendPhoto(uri) {
+      await admin('POST', 'grupa/zdjecie', await chatJpeg(uri));
+    },
+    async listProfiles() {
+      return (await admin<AdminProfile[]>('GET', 'profile')).map((p) => ({ ...p, photoUrl: abs(p.photoUrl) }));
     },
     async push(subscription, endpoint) {
       await admin('POST', 'push', { subscription, endpoint });
