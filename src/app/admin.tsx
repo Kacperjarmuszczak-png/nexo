@@ -339,13 +339,22 @@ function GroupChat({ testers, run }: { testers: TesterSignup[]; run: Run }) {
     const timer = setInterval(() => { if (!globalThis.document || globalThis.document.visibilityState === 'visible') void load(); }, 5000);
     return () => clearInterval(timer);
   }, [load]);
+  // 6.12.2026: po dotknięciu „Czat” strona sama zjeżdża do czatu (bez przewijania przez kartę „Dziś” i kod)
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const el = globalThis.document?.getElementById('panel-czat');
+    if (!el) return;
+    el.style.scrollMarginTop = '96px';
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
   return (
-    <GlassCard style={{ gap: space.md }}>
+    <GlassCard nativeID="panel-czat" style={{ gap: space.md }}>
       <T variant="label">Czat testerów</T>
       <T variant="small">Wszyscy zapisani do testów piszą tu razem i widzą każdą wiadomość. Twoje wiadomości podpisane są „Nexo”. Pod wiadomościami: „Usuń” (znika u wszystkich) i „Wycisz” (osoba dalej czyta, ale nie pisze).</T>
       <TesterChatList
         messages={messages}
         me="admin"
+        reserve={470}
         moderate={{
           muted,
           onDelete: (m) => {

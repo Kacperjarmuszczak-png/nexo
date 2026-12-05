@@ -32,6 +32,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   → w panelu „Ma konto”. Moderacja (3.12.2026): pod wiadomościami w panelu „Usuń” (`POST /api/panel/grupa/usun`) i „Wycisz”
   / „Przywróć pisanie” (`POST /api/panel/testerzy/wycisz`, `testers.muted`; wyciszony czyta, pisanie = `NEXO_TESTER_MUTED`).
   Dawną tabelę `tester_messages` (czaty 1:1) usunięto 3.12.2026.
+  Długi czat (6.12.2026): `TesterChatList` we własnym przewijanym okienku na wysokość ekranu (`reserve`), otwiera się na najnowszych
+  wiadomościach, nowe przewijają w dół, gdy ktoś jest na dole; po przewinięciu w górę przycisk „↓ Najnowsze” / „↓ Nowe wiadomości”.
+  `/testy` po wejściu sama zjeżdża do czatu, w panelu dotknięcie „Czat” zjeżdża do rozmowy (web: `scrollIntoView`).
 - **Powiadomienia na telefon przez przeglądarkę (5.12.2026, Web Push):** karta „Powiadomienia na telefon” (`PushCard`) na `/testy` w okienku „Konto testera” pod ikoną ustawień w wyspie (od 5.12.2026, `bare`)
   (tester dostaje wiadomości moderatora z czatu) i w panelu `/admin` (też pod ikoną ustawień w wyspie, razem z „Zablokuj panel”; wspólne okienko `SettingsSheet`) (właściciel: wiadomości testerów, nowe zapisy, zgłoszenia błędów/pomysłów,
   zgłoszone osoby, selfie do weryfikacji). `server/webpush.ts`: treść szyfrowana (aes128gcm, RFC 8291), podpis VAPID – klucze tworzą się same

@@ -65,6 +65,19 @@ function TestersInner() {
     return () => clearInterval(timer);
   }, [loadChat, done]);
 
+  // 6.12.2026: po wejściu strona sama zjeżdża do czatu (okienko czatu otwiera się na najnowszych wiadomościach)
+  const chatShown = !!chat;
+  useEffect(() => {
+    if (!chatShown || Platform.OS !== 'web') return undefined;
+    const timer = setTimeout(() => {
+      const el = globalThis.document?.getElementById('testy-czat');
+      if (!el) return;
+      el.style.scrollMarginTop = '84px';
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [chatShown]);
+
   const nick = normalizeTesterNick(name);
   // Zalogowany w aplikacji? Konto połączone z zapisem wchodzi do czatu bez hasła (4.12.2026 – po przypadkowym wylogowaniu).
   const { me } = useSession();
@@ -115,10 +128,10 @@ function TestersInner() {
           : 'Jesteś na liście testerów. Kod dostępu do założenia konta dostaniesz 1 stycznia – wpiszesz go po „Otwórz aplikację”.'}</T>
         {openApp}
         {report}
-        <GlassCard style={{ gap: space.md }}>
+        <GlassCard nativeID="testy-czat" style={{ gap: space.md }}>
           <T variant="label">Czat testerów</T>
           <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość.</T>
-          <TesterChatList messages={chat.messages} me="tester" />
+          <TesterChatList messages={chat.messages} me="tester" reserve={320} />
         </GlassCard>
         <SettingsSheet visible={account} onClose={() => setAccount(false)}>
               <T variant="label">{`Konto testera · ${chat.name}`}</T>
