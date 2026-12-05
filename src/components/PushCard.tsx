@@ -4,7 +4,7 @@ import { GlassCard } from './GlassCard';
 import { T } from './Text';
 import { ErrorText } from './ui';
 import { api, toNexoError } from '../lib/api';
-import { disablePush, enablePush, pushEnabled, pushSupport, registration, type PushPlace } from '../lib/webPush';
+import { androidInBrowser, disablePush, enablePush, pushEnabled, pushSupport, registration, type PushPlace } from '../lib/webPush';
 import type { PushTestResult } from '../lib/api';
 import { usePalette } from '../theme/palette';
 import { space } from '../theme/tokens';
@@ -83,6 +83,9 @@ export function PushCard({ place }: { place: PushPlace }) {
         <T variant="small">{`Na iPhonie powiadomienia działają ze strony dodanej do ekranu początkowego: w Safari dotknij „Udostępnij” → „Do ekranu początkowego”, otwórz ikonę ${place === 'tester' ? '„Nexo Testy”' : '„Nexo Panel”'} i włącz je tutaj.`}</T>
       ) : (
         <>
+          {androidInBrowser() ? (
+            <T variant="small">{`Android: powiadomienia działają od razu w Chrome. Żeby mieć ikonę jak aplikację, w Chrome dotknij menu ⋮ (prawy górny róg) → „Dodaj do ekranu głównego” albo „Zainstaluj aplikację”, potem „Zainstaluj”. Ikona ${place === 'tester' ? '„Nexo Testy”' : '„Nexo Panel”'} otworzy od razu tę stronę.`}</T>
+          ) : null}
           {on ? <T variant="small" style={{ color: p.success }}>Włączone na tym urządzeniu.</T> : null}
           {on ? <Button title="Wyślij próbne powiadomienie" variant="secondary" onPress={test} /> : null}
           {testMsg ? <T variant="small">{testMsg}</T> : null}

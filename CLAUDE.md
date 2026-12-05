@@ -38,6 +38,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (ustawienie `vapid`, bez sekretu w Cloudflare; zmiana = wszyscy włączają od nowa). Tabela `web_push` (klucz `endpoint` + `kind`), wygasłe (404/410) znikają,
   „Usuń z zapisu” usuwa też powiadomienia testera. Adresy `/api/push/klucz`, `/api/tester/push`, `/api/panel/push`. Service worker `public/sw.js`
   (tylko powiadomienia, bez pamięci podręcznej), `src/lib/webPush.ts`. Na iPhonie tylko ze strony dodanej do ekranu początkowego (iOS 16.4+) – karta to podpowiada.
+  Na Androidzie (Chrome poza aplikacją z ekranu) karta podpowiada „⋮ → Dodaj do ekranu głównego / Zainstaluj aplikację” (`androidInBrowser`).
   W demo karta ukryta. Wysyłka zawsze w `ctx.waitUntil` – błąd powiadomienia nie psuje zapisu wiadomości.
   Wzorem strony fotograficznej (`functions/_push.js` tam, sprawdzone na iPhonie): bez nagłówka `Topic` (Apple: 400 BadWebPushTopic),
   „Wyślij próbne powiadomienie” (`{ test: true }` na `/api/tester/push` i `/api/panel/push`) pokazuje odpowiedź usługi push przy błędzie.
@@ -47,7 +48,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Po przypadkowym wylogowaniu (4.12.2026): nick bez wielkości liter i spacji (też Ł, Ś – porównanie w JS), spacja na końcu hasła przechodzi,
   osobne błędy `NEXO_TESTER_NICK_UNKNOWN` / `NEXO_TESTER_NO_PASSWORD` / `NEXO_TESTER_LOGIN`; „Wejdź kontem z aplikacji” na `/testy`
   (`POST /api/tester/z-konta` – konto z `profiles.tester_id`, bez hasła); w panelu przy testerze „Nowe hasło” (`/api/panel/testerzy/haslo`,
-  8 znaków, pokazane raz); w czacie zawsze „Zmień hasło”.
+  8 znaków, pokazane raz); w czacie „Zmień hasło” i „Wyloguj” od 5.12.2026 pod ikoną ustawień w wyspie (okienko „Konto testera”,
+  `Screen onSettings` → `HeaderPill`; wariant 1 z artefaktu „Nexo – gdzie schować „Zmień hasło” u testerów (1–5)”).
 - **Wyłączenie strony (29.11.2026):** panel → karta „Strona” (ustawienie `strona` = `wylaczona` w `ustawienia`). Wtedy API odpowiada
   `NEXO_OFFLINE` (503) – działa tylko `/api/panel/...`, `/api/status`, `/api/rejestracja`, podpisane zdjęcia oraz zapisy do testów
   (`/api/testy`, `/api/tester/...`, zgłoszenia). Ekrany `/admin`, `/testy`, `/menu/feedback`, `/legal` działają (`OFFLINE_OPEN`), reszta aplikacji

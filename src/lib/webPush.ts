@@ -19,6 +19,13 @@ export function pushSupport(): PushSupport {
   return ok ? 'ok' : 'unsupported';
 }
 
+/** Android poza aplikacją z ekranu głównego – karta podpowiada, jak dodać ikonę (powiadomienia i tak działają w Chrome). */
+export function androidInBrowser(): boolean {
+  if (!web()) return false;
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches;
+  return /Android/i.test(navigator.userAgent) && !standalone;
+}
+
 let reg: Promise<ServiceWorkerRegistration> | null = null;
 /** Rejestracja service workera – raz, już przy wejściu na ekran (jak na stronie fotograficznej), żeby dotknięcie „Włącz” nie czekało. */
 export function registration() {

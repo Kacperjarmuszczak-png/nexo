@@ -39,7 +39,11 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  * (sprężyście rośnie z miejsca pigułki, zawartość pojawia się chwilę później): przełączanie widoków,
  * postęp poznawania typu, granice i zgoda, ustawienia. Zamknięcie zwija panel z powrotem do pigułki.
  */
-export function HeaderPill({ title, menu = true, person, actions, count, verified }: { title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number; verified?: boolean }) {
+export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings }: {
+  title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number; verified?: boolean;
+  /** Ekran bez menu (np. czat testerów, 5.12.2026): mała ikona ustawień obok tytułu. */
+  onSettings?: () => void;
+}) {
   const { me } = useSession();
   const pal = usePalette();
   const [rect, setRect] = useState<Rect | null>(null);
@@ -104,11 +108,18 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
               <T style={[styles.section, { color: pal.text }]} numberOfLines={1}>{t(title)}</T>
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
+              {!enabled && onSettings ? <View style={{ width: 34, height: 34 }} /> : null}
             </View>
           </GlassCard>
         </Pressable>
         </Animated.View>
         </View>
+        {/* Ikona ustawień poza pigułką (pigułka bez menu jest nieaktywnym przyciskiem – w środku nie dałoby się jej dotknąć). */}
+        {!enabled && onSettings ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Konto testera: hasło i wylogowanie" onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder }]}>
+            <Icon name="settings" size={17} color={pal.text} />
+          </Pressable>
+        ) : null}
         {enabled ? (
           <Pressable style={[showCheck ? { zIndex: 2 } : null, bubbleGone ? { opacity: 0 } : null]} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
@@ -387,6 +398,7 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
 }
 
 const styles = StyleSheet.create({
+  settingsBtn: { position: 'absolute', right: space.xl, top: '50%', marginTop: -17, width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)' },
   wrap: { alignItems: 'center' },
   group: { flexDirection: 'row', gap: BUBBLE_GAP },
   checkBubble: { position: 'absolute', top: 0, right: 0 },

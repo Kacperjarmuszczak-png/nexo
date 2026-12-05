@@ -1,6 +1,7 @@
 import { Link, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
@@ -38,6 +39,9 @@ function TestersInner() {
   const [loginMode, setLoginMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [pwSaved, setPwSaved] = useState(false);
+  // „Konto testera” (5.12.2026, wariant 1): hasło i wylogowanie pod ikoną ustawień w wyspie, nie na ekranie czatu
+  const [account, setAccount] = useState(false);
+  const insets = useSafeAreaInsets();
   const [platform, setPlatform] = useState<TesterPlatform | null>(null);
   const [device, setDevice] = useState('');
   const [city, setCity] = useState('');
@@ -103,7 +107,7 @@ function TestersInner() {
 
   if (chat) {
     return (
-      <Screen header="Testy" menu={false} footer={chat.muted
+      <Screen header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} footer={chat.muted
         ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na czacie. Nadal możesz czytać i wysyłać zgłoszenia.</T>
         : <TesterChatInput onSend={async (body) => { await api.testerSend(body); await loadChat(); }} />}>
         <T variant="title" accessibilityRole="header">{`Cześć, ${chat.name}.`}</T>
@@ -118,18 +122,23 @@ function TestersInner() {
           <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość.</T>
           <TesterChatList messages={chat.messages} me="tester" />
         </GlassCard>
-        {/* Zawsze można zmienić hasło – np. na własne po haśle tymczasowym od moderatora. */}
-        {chat ? (
-          <GlassCard style={{ gap: space.sm }}>
-            <T variant="label">{chat.hasPassword ? 'Zmień hasło' : 'Ustaw hasło'}</T>
-            <T variant="small">{`Z hasłem wejdziesz do tego czatu na innym telefonie albo po wylogowaniu (nick ${chat.name} + hasło).`}</T>
-            <Field label="Nowe hasło (min. 6 znaków)" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={newPassword} onChangeText={setNewPassword} />
-            <Button title="Zapisz hasło" variant="secondary" disabled={newPassword.length < 6} onPress={async () => { try { await api.testerSetPassword(newPassword); setNewPassword(''); setPwSaved(true); await loadChat(); } catch (e) { setError(toNexoError(e).message); } }} />
-            {pwSaved ? <T variant="small" style={{ color: colors.success }}>Hasło zapisane.</T> : null}
-            <ErrorText>{error}</ErrorText>
-          </GlassCard>
-        ) : null}
-        <Button title="Wyloguj z czatu na tym urządzeniu" variant="ghost" onPress={async () => { await api.testerLogout(); setChat(null); setDone(false); }} />
+        <Modal visible={account} transparent animationType="fade" onRequestClose={() => setAccount(false)}>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} accessibilityLabel="Zamknij" onPress={() => setAccount(false)} />
+          <View style={{ position: 'absolute', top: insets.top + 72, right: space.md, left: space.md, maxWidth: 420, alignSelf: 'flex-end' }}>
+            <GlassCard style={{ gap: space.sm, backgroundColor: colors.glassSolid }}>
+              <T variant="label">{`Konto testera · ${chat.name}`}</T>
+              {/* Zawsze można zmienić hasło – np. na własne po haśle tymczasowym od moderatora. */}
+              <T variant="label">{chat.hasPassword ? 'Zmień hasło' : 'Ustaw hasło'}</T>
+              <T variant="small">{`Z hasłem wejdziesz do tego czatu na innym telefonie albo po wylogowaniu (nick ${chat.name} + hasło).`}</T>
+              <Field label="Nowe hasło (min. 6 znaków)" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={newPassword} onChangeText={setNewPassword} />
+              <Button title="Zapisz hasło" variant="secondary" disabled={newPassword.length < 6} onPress={async () => { try { await api.testerSetPassword(newPassword); setNewPassword(''); setPwSaved(true); await loadChat(); } catch (e) { setError(toNexoError(e).message); } }} />
+              {pwSaved ? <T variant="small" style={{ color: colors.success }}>Hasło zapisane.</T> : null}
+              <ErrorText>{error}</ErrorText>
+              <Button title="Wyloguj z czatu na tym urządzeniu" variant="ghost" onPress={async () => { setAccount(false); await api.testerLogout(); setChat(null); setDone(false); }} />
+              <Button title="Zamknij" variant="ghost" onPress={() => { setAccount(false); setPwSaved(false); }} />
+            </GlassCard>
+          </View>
+        </Modal>
       </Screen>
     );
   }
