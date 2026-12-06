@@ -246,7 +246,7 @@ export const SCREENS: Record<string, string> = {
   'Zdjęcia lub nagrania ekranu (opcjonalnie, do 3)': 'Capturas o grabaciones de pantalla (opcional, hasta 3)',
   'Zrzut ekranu albo nagranie ekranu z telefonu (nagranie do 50 MB).': 'Una captura o una grabación de la pantalla del teléfono (vídeo de hasta 50 MB).',
   'Usuń': 'Eliminar',
-  'Zagrożenie życia lub zdrowia? Dzwoń pod 112.': '¿Hay peligro para la vida o la salud? Llama al 112.',
+  '+ Dodaj': '+ Añadir',
   'Błąd': 'Error',
   'Konto / logowanie': 'Cuenta / inicio de sesión',
   'Pomysł': 'Idea',

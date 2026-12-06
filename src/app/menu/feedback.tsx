@@ -105,12 +105,11 @@ function FeedbackInner() {
               <T variant="small" style={{ textAlign: 'center' }}>{t('Usuń')}</T>
             </View>
           ))}
-          {media.length < 3 ? <Button title="+ Dodaj" variant="secondary" onPress={addMedia} style={{ minHeight: 112, width: 112, paddingHorizontal: space.sm, borderRadius: 12 }} /> : null}
+          {media.length < 3 ? <Button title={t('+ Dodaj')} variant="secondary" onPress={addMedia} style={{ minHeight: 112, width: 112, paddingHorizontal: space.sm, borderRadius: 12 }} /> : null}
         </View>
         <T variant="small">{t('Dołączymy też: {info}. Nic więcej.', { info: `${PLATFORM}${APP_VERSION ? `, ${t('wersja')} ${APP_VERSION}` : ''}` })}</T>
       </GlassCard>
       <ErrorText>{error}</ErrorText>
-      <T variant="small" style={{ color: colors.textMuted }}>{t('Zagrożenie życia lub zdrowia? Dzwoń pod 112.')}</T>
     </Screen>
   );
 }
