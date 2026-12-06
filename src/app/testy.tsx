@@ -4,12 +4,13 @@ import { Linking, Platform, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
-import { Checkbox, Chip, ErrorText, Field, Footer, Screen } from '../components/ui';
+import { ErrorText, Field, Footer, Screen } from '../components/ui';
 import { api, toNexoError, type TesterChat, type TesterPlatform } from '../lib/api';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { PushCard } from '../components/PushCard';
 import { SettingsSheet } from '../components/SettingsSheet';
 import { TestyHero } from '../components/TestyHero';
+import { GoldButton, Group, GroupNote, GroupTitle, InputRow, Segmented, SwitchRow, TextLink } from '../components/IosForm';
 import { DEVICE_FIELD, TESTER_PLATFORMS } from '../lib/feedback';
 import { normalizeTesterNick } from '../../shared/testerNick.ts';
 import { useOwnManifest } from '../lib/webManifest';
@@ -180,22 +181,20 @@ function TestersInner() {
       <Screen
         header="Testy"
         menu={false}
-        footer={<><Button title="Wejdź" loading={busy} disabled={!name.trim() || password.length < 6} onPress={login} /><Button title="Nie mam zapisu – zapisz mnie" variant="ghost" onPress={() => { setLoginMode(false); setError(null); }} /></>}
+        footer={<><GoldButton title="Wejdź" loading={busy} disabled={!name.trim() || password.length < 6} onPress={login} /><TextLink title="Nie mam zapisu – zapisz mnie" muted onPress={() => { setLoginMode(false); setError(null); }} /></>}
       >
         <T variant="title" accessibilityRole="header">Masz już zapis?</T>
         <T variant="muted">Wpisz nick i hasło z zapisu do testów – wejdziesz do czatu testerów.</T>
-        <GlassCard style={{ gap: space.md }}>
-          <Field
-            label="Nick z zapisu (np. WiktoriaN20)" placeholder="np. WiktoriaN20" maxLength={60} value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false}
-            hint={nick ? `Twój nick: ${nick}` : 'Imię, pierwsza litera nazwiska i wiek razem, np. WiktoriaN20.'}
-          />
-          <Field
-            label="Hasło z zapisu" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" maxLength={100} value={password} onChangeText={setPassword} onSubmitEditing={login}
-            hint="To samo hasło co przy zapisie (min. 6 znaków). Wielkość liter ma znaczenie."
-          />
-        </GlassCard>
+        <View style={{ gap: space.sm }}>
+          <GroupTitle>Wejście</GroupTitle>
+          <Group>
+            <InputRow label="Nick" placeholder="WiktoriaN20" maxLength={60} value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false} />
+            <InputRow label="Hasło" placeholder="z zapisu" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" maxLength={100} value={password} onChangeText={setPassword} onSubmitEditing={login} />
+          </Group>
+          <GroupNote tone={nick ? 'ok' : 'muted'}>{nick ? `Twój nick: ${nick}` : 'Imię, pierwsza litera nazwiska i wiek razem, np. WiktoriaN20. Wielkość liter i spacje nie mają znaczenia.'}</GroupNote>
+        </View>
         <ErrorText>{error}</ErrorText>
-        <T variant="small">Nie pamiętasz hasła? Napisz do moderatora Nexo – ustawi Ci nowe. Wielkość liter i spacje w nicku nie mają znaczenia.</T>
+        <T variant="small">Nie pamiętasz hasła? Napisz do moderatora Nexo – ustawi Ci nowe.</T>
         {accountEntry}
       </Screen>
     );
@@ -217,38 +216,36 @@ function TestersInner() {
       header="Testy"
       menu={false}
       // Nabór to osobna strona: bez menu i bez przycisku powrotu do aplikacji (zamknięte testy).
-      footer={<><Button title="Zapisz się do testów" loading={busy} disabled={!ready} onPress={send} /><Footer /></>}
+      footer={<><GoldButton title="Zapisz się do testów" loading={busy} disabled={!ready} onPress={send} /><Footer /></>}
     >
-      {/* 6.12.2026: wejście w stylu B (wizualizacja jak na /o-nexo) – zamiast samego nagłówka „Zostań testerem.” */}
+      {/* 6.12.2026: wygląd B (wizualizacja jak na /o-nexo), formularz i przyciski w stylu A (grupy jak w ustawieniach iPhone'a) */}
       <TestyHero />
-      <Button title="Zobacz, jak działa Nexo" variant="secondary" onPress={openAbout} />
-      <T variant="label" style={{ marginTop: space.md }}>Twój zapis</T>
-      <GlassCard style={{ gap: space.md }}>
-        <Field
-          label="Nick: imię + pierwsza litera nazwiska + wiek"
-          placeholder="np. WiktoriaN20"
-          maxLength={40} value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false}
-          hint={!name.trim() ? 'Imię, pierwsza litera nazwiska i wiek (18–35) razem, np. WiktoriaN20.' : nick ? `Twój nick: ${nick}` : 'Jeszcze nie pasuje – wpisz imię, literę nazwiska i wiek, np. WiktoriaN20.'}
-        />
-        <Field label="Hasło (min. 6 znaków)" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={password} onChangeText={setPassword} hint="Min. 6 znaków. Zapamiętaj je – nickiem (np. WiktoriaN20) i tym hasłem wejdziesz do czatu testerów na innym telefonie albo po wylogowaniu." />
-        <T variant="label">Na czym testujesz</T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {TESTER_PLATFORMS.map((p) => <Chip key={p.id} small label={p.label} selected={platform === p.id} onPress={() => setPlatform(p.id)} />)}
-        </View>
-        {platform ? (
-          <Field label={DEVICE_FIELD[platform].label} maxLength={80} value={device} onChangeText={setDevice} placeholder={DEVICE_FIELD[platform].placeholder} />
-        ) : null}
-        <Field label="Miasto (opcjonalnie)" maxLength={60} value={city} onChangeText={setCity} />
-        <Field label="Dlaczego chcesz testować? (opcjonalnie)" multiline maxLength={1000} value={motivation} onChangeText={setMotivation} />
-      </GlassCard>
-      <GlassCard style={{ gap: space.sm }}>
-        <Checkbox label="Mam 18–35 lat" checked={adult} onChange={setAdult}><T>Mam 18–35 lat.</T></Checkbox>
-        <Checkbox label="Zgoda na zapis do testów" checked={consent} onChange={setConsent}>
-          <T>Zgadzam się na zapisanie podanych danych na liście testerów Nexo. Mogę poprosić o ich usunięcie w każdej chwili. <Link href="/legal/prywatnosc" style={{ color: colors.accent }}>Polityka prywatności</Link></T>
-        </Checkbox>
-      </GlassCard>
+      <TextLink title="Zobacz, jak działa Nexo ›" onPress={openAbout} />
+      <View style={{ gap: space.sm, marginTop: space.sm }}>
+        <GroupTitle>Twój zapis</GroupTitle>
+        <Group>
+          <InputRow label="Nick" placeholder="WiktoriaN20" maxLength={40} value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false} />
+          <InputRow label="Hasło" placeholder="min. 6 znaków" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={100} value={password} onChangeText={setPassword} />
+        </Group>
+        <GroupNote tone={nick ? 'ok' : 'muted'}>{!name.trim() ? 'Nick: imię, pierwsza litera nazwiska i wiek (18–35) razem. Nickiem i hasłem wejdziesz też do czatu testerów na innym telefonie.' : nick ? `Twój nick: ${nick}` : 'Jeszcze nie pasuje – wpisz imię, literę nazwiska i wiek, np. WiktoriaN20.'}</GroupNote>
+      </View>
+      <View style={{ gap: space.sm }}>
+        <GroupTitle>Na czym testujesz</GroupTitle>
+        <Segmented label="Na czym testujesz" options={TESTER_PLATFORMS} value={platform} onChange={setPlatform} />
+        <Group>
+          <InputRow label={platform === 'web' ? 'Przegląd.' : 'Model'} placeholder={platform ? DEVICE_FIELD[platform].placeholder : 'najpierw wybierz wyżej'} editable={!!platform} maxLength={80} value={device} onChangeText={setDevice} />
+          <InputRow label="Miasto" placeholder="opcjonalnie" maxLength={60} value={city} onChangeText={setCity} />
+          <InputRow label="Dlaczego chcesz testować? (opcjonalnie)" multiline maxLength={1000} value={motivation} onChangeText={setMotivation} />
+        </Group>
+      </View>
+      <Group>
+        <SwitchRow label="Mam 18–35 lat" value={adult} onChange={setAdult}><T style={{ fontSize: 16 }}>Mam 18–35 lat</T></SwitchRow>
+        <SwitchRow label="Zgoda na zapis do testów" value={consent} onChange={setConsent}>
+          <T style={{ fontSize: 15, lineHeight: 21 }}>Zgoda na zapis na liście testerów (możesz poprosić o usunięcie w każdej chwili) · <Link href="/legal/prywatnosc" style={{ color: colors.accent }}>Prywatność</Link></T>
+        </SwitchRow>
+      </Group>
       <ErrorText>{error}</ErrorText>
-      <Button title="Masz już zapis? Wejdź nickiem i hasłem" variant="ghost" onPress={() => { setLoginMode(true); setError(null); }} />
+      <TextLink title="Mam już zapis – wejdź nickiem" onPress={() => { setLoginMode(true); setError(null); }} />
       {accountEntry}
     </Screen>
   );
