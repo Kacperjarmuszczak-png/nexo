@@ -17,16 +17,6 @@ export const LANGS: { id: Lang; label: string }[] = [
 const KEY = 'nexo-jezyk';
 const subs = new Set<() => void>();
 
-function deviceLang(): Lang {
-  try {
-    const loc = Intl.DateTimeFormat().resolvedOptions().locale ?? '';
-    const nav = typeof navigator !== 'undefined' ? (navigator as { language?: string }).language ?? '' : '';
-    return /^es\b/i.test(nav || loc) ? 'es' : 'pl';
-  } catch {
-    return 'pl';
-  }
-}
-
 function storedWeb(): Lang | null {
   try {
     const v = Platform.OS === 'web' && typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
@@ -36,7 +26,9 @@ function storedWeb(): Lang | null {
   }
 }
 
-let lang: Lang = storedWeb() ?? deviceLang();
+// 6.12.2026 (prośba właściciela): zawsze najpierw polski – hiszpański tylko po wyborze w Ustawieniach („Język · Idioma”),
+// już nie według języka telefonu.
+let lang: Lang = storedWeb() ?? 'pl';
 
 /** Na telefonie zapisany wybór czytamy asynchronicznie przy starcie (na webie od razu, z localStorage). */
 export async function loadLang(): Promise<void> {
@@ -48,7 +40,7 @@ export async function loadLang(): Promise<void> {
       subs.forEach((f) => f());
     }
   } catch {
-    // bez pamięci – zostaje język urządzenia
+    // bez pamięci – zostaje polski
   }
 }
 

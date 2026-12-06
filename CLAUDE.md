@@ -119,7 +119,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   `POST /api/przeczytane`. Licznik odświeża się przy zmianie ekranu, co 30 s i po przeczytaniu.
 - **Języki (3.12.2026): polski i hiszpański.** `src/i18n` – `t('polski tekst', { zmienne })` tłumaczy według słownika
   `src/i18n/es/*.ts` (kluczem jest polski tekst; brak tłumaczenia = polski), `pick({ pl, es })` do odmian, `useLang`/`setLang`.
-  Język: zapisany wybór (`nexo-jezyk`), inaczej język urządzenia (es → hiszpański). Wybór w Ustawieniach („Język · Idioma”);
+  Język: zapisany wybór (`nexo-jezyk`), inaczej zawsze polski (od 6.12.2026 – wcześniej język urządzenia, es → hiszpański). Wybór w Ustawieniach („Język · Idioma”);
   na webie zmiana przeładowuje stronę. Stałe (płeć, quiz, zainteresowania, gust, powody, dokumenty) zostają po polsku w kodzie
   i są tłumaczone przy wyświetlaniu (`t(GENDER_LABELS[g])`, `t(tag)`); „Twój typ” (`describeSeeking`) ma osobną składnię hiszpańską.
   Nowy tekst w aplikacji = `t('…')` + wpis w słowniku – `tests/i18n.test.ts` sprawdza, że niczego nie brakuje.
