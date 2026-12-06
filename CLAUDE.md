@@ -167,6 +167,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   („Bez znaczenia” pomijane), bez cech z quizu (np. „Powoli”).
 - **„beta” przy logo (6.12.2026):** na wyspie (zamkniętej i otwartej, w całej aplikacji, na `/testy` i w panelu) obok „nexo” mały dopisek „beta”
   (`Wordmark beta` w `HeaderPill`). Po premierze usunąć `beta` z obu miejsc w `HeaderPill.tsx`.
+- **Pasek zakładek na Podobieństwie (6.12.2026, z nagrania właściciela):** na ekranie spoza paska (`/results`) soczewka i podświetlenie są schowane
+  (`activeIndex` = -1, widać je tylko w czasie przeciągania), każda zakładka – też Odkrywaj – przenosi. Blokada dotknięć po przeciąganiu liczy się
+  czasem (`draggedAt`, 400 ms), a przerwane przeciąganie (`canceled`) wraca soczewką na miejsce – dawniej flaga mogła zostać na stałe.
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
 

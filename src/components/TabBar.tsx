@@ -40,9 +40,9 @@ export function tabBarSpace(insetBottom: number): number {
 const PAD = 5;
 const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 
+/** Aktywna zakładka; -1 na ekranie spoza paska (np. Podobieństwo) – wtedy soczewka jest schowana. */
 function activeIndex(pathname: string): number {
-  const i = TABS.findIndex((tab) => pathname === tab.path);
-  return i < 0 ? 0 : i;
+  return TABS.findIndex((tab) => pathname === tab.path);
 }
 
 /**
@@ -58,6 +58,7 @@ export function TabBar() {
   const unread = useUnread();
   const [width, setWidth] = useState(0);
   const current = activeIndex(pathname);
+  const off = current < 0;
   const tabW = width > 0 ? (width - PAD * 2) / TABS.length : 0;
 
   const x = useSharedValue(0);
@@ -72,7 +73,7 @@ export function TabBar() {
   const placed = useSharedValue(false);
   useEffect(() => {
     if (!tabW) return;
-    const target = current * tabW;
+    const target = Math.max(current, 0) * tabW;
     if (placed.value) x.value = withSpring(target, SPRING);
     else {
       x.value = target;
@@ -85,18 +86,23 @@ export function TabBar() {
   };
   // Po przeciągnięciu soczewki przeglądarka/system zgłasza jeszcze „dotknięcie” zakładki, na której
   // zaczął się ruch – ignorujemy je chwilę, żeby nie cofało wyboru.
-  const dragged = useRef(false);
+  // 6.12.2026 (z nagrania właściciela): dawniej flaga „przeciągano” zostawała włączona na stałe, gdy system przerwał
+  // przeciąganie (iPhone) – wtedy żadne dotknięcie zakładki już nie działało. Teraz liczy się czas ostatniego przeciągania.
+  const draggedAt = useRef(0);
   const markDrag = () => {
-    dragged.current = true;
+    draggedAt.current = Date.now();
   };
   const endDrag = (i: number) => {
+    draggedAt.current = Date.now();
     go(i);
-    setTimeout(() => {
-      dragged.current = false;
-    }, 400);
   };
   const tap = (i: number) => {
-    if (!dragged.current) go(i);
+    if (Date.now() - draggedAt.current > 400) go(i);
+  };
+  // Przerwane przeciąganie: soczewka wraca na aktywną zakładkę.
+  const snapBack = () => {
+    draggedAt.current = Date.now();
+    if (tabW) x.value = withSpring(Math.max(activeIndex(pathname), 0) * tabW, SPRING);
   };
 
   const pan = usePanGesture({
@@ -113,9 +119,13 @@ export function TabBar() {
       const nx = Math.min(Math.max(startX.value + e.translationX, -PAD), tabW * (TABS.length - 1) + PAD);
       x.value = nx;
     },
-    onDeactivate: () => {
+    onDeactivate: (e) => {
       'worklet';
       drag.value = withSpring(0, SPRING);
+      if (e.canceled) {
+        scheduleOnRN(snapBack);
+        return;
+      }
       if (!tabW) return;
       const idx = Math.round(Math.min(Math.max(x.value / tabW, 0), TABS.length - 1));
       x.value = withSpring(idx * tabW, SPRING);
@@ -126,7 +136,8 @@ export function TabBar() {
   const lensStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }, { scaleX: 1 + drag.value * 0.14 }, { scaleY: 1 + drag.value * 0.2 }],
     // Do pierwszego ustawienia na aktywnej zakładce niewidoczna – bez mignięcia na „Odkrywaj” po powrocie z czatu.
-    opacity: placed.value ? 1 : 0,
+    // Na ekranie spoza paska (Podobieństwo) widoczna tylko w czasie przeciągania.
+    opacity: placed.value ? (off ? drag.value : 1) : 0,
     // Aktywna kapsułka: przejrzysta soczewka z jasną krawędzią; przy przeciąganiu jeszcze jaśniejsza krawędź.
     backgroundColor: `rgba(255,255,255,${0.12 - drag.value * 0.08})`,
     // Jednolita ramka dookoła; przy przeciąganiu jaśniejsza.
@@ -140,7 +151,7 @@ export function TabBar() {
           <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.glass]} />
           {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, { width: tabW }, lensStyle]} /> : null}
           {TABS.map((tab, i) => (
-            <TabItem key={tab.path} tab={tab} index={i} active={i === current} x={x} tabW={tabW} badge={tab.path === '/sparks' ? unread : 0} onPress={() => tap(i)} />
+            <TabItem key={tab.path} tab={tab} index={i} active={i === current} off={off} x={x} drag={drag} tabW={tabW} badge={tab.path === '/sparks' ? unread : 0} onPress={() => tap(i)} />
           ))}
         </View>
       </GestureDetector>
@@ -153,16 +164,18 @@ export function TabBar() {
  * jest soczewka – kolor przechodzi płynnie przy przeciąganiu, bez przerenderowania paska (gest trwa dalej).
  * Biała wersja gaśnie w tym samym tempie, w jakim zapala się różowa (bez białej obwódki pod aktywną zakładką).
  */
-function TabItem({ tab, index, active, x, tabW, badge, onPress }: {
-  tab: (typeof TABS)[number]; index: number; active: boolean; x: SharedValue<number>; tabW: number; badge: number; onPress: () => void;
+function TabItem({ tab, index, active, off, x, drag, tabW, badge, onPress }: {
+  tab: (typeof TABS)[number]; index: number; active: boolean; off: boolean; x: SharedValue<number>; drag: SharedValue<number>; tabW: number; badge: number; onPress: () => void;
 }) {
-  const lit = useAnimatedStyle(() => ({
-    opacity: tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / (tabW * 0.6)) : active ? 1 : 0,
-  }));
+  // Na ekranie spoza paska (Podobieństwo) żadna zakładka nie świeci – tylko w czasie przeciągania soczewki.
+  const glow = () => {
+    'worklet';
+    const near = tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / (tabW * 0.6)) : active ? 1 : 0;
+    return off ? near * drag.value : near;
+  };
+  const lit = useAnimatedStyle(() => ({ opacity: glow() }));
   // 6.12.2026: biała wersja gaśnie, gdy zapala się różowa – inaczej spod grubszej różowej ikony i podpisu wystawały białe brzegi
-  const dim = useAnimatedStyle(() => ({
-    opacity: 1 - (tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / (tabW * 0.6)) : active ? 1 : 0),
-  }));
+  const dim = useAnimatedStyle(() => ({ opacity: 1 - glow() }));
   const content = (color: string, bold: boolean) => (
     <>
       <Icon name={tab.icon} size={22} color={color} strokeWidth={bold ? 2.2 : 1.8} />

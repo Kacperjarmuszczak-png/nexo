@@ -13,7 +13,7 @@ export function Wordmark({ size = 24, beta = false }: { size?: number; beta?: bo
   const id = `nexoWordmark${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const p = usePalette();
   // „beta” (6.12.2026, prośba właściciela): mały dopisek u góry po prawej, w czasie testów przed premierą.
-  const width = Math.round(size * (beta ? 3.25 : 2.55));
+  const width = Math.round(size * (beta ? 3.12 : 2.55));
   const height = Math.round(size * 1.25);
   return (
     // View (position: relative na webie) – inaczej warstwy szkła z pozycją absolutną przykrywają SVG.
@@ -29,7 +29,7 @@ export function Wordmark({ size = 24, beta = false }: { size?: number; beta?: bo
           nexo
         </SvgText>
         {beta ? (
-          <SvgText x={size * 2.32} y={size * 0.5} fill={`url(#${id})`} fontFamily="Nunito_800ExtraBold" fontSize={size * 0.42} letterSpacing={0.3}>
+          <SvgText x={size * 2.27} y={size * 0.5} fill={`url(#${id})`} fontFamily="Nunito_800ExtraBold" fontSize={size * 0.38} letterSpacing={0.2}>
             beta
           </SvgText>
         ) : null}
