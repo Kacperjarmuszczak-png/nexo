@@ -1,4 +1,4 @@
-import { usePathname } from 'expo-router';
+import { useIsFocused, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
@@ -18,7 +18,7 @@ import { Wordmark } from './Wordmark';
 import { usePalette } from '../theme/palette';
 import { describeSeeking, messagesLabel } from '../content/copy';
 import { BodyPortal } from './portal';
-import { goTo } from '../lib/nav';
+import { goTo, setLeaveAnimation } from '../lib/nav';
 import { registerIsland } from '../lib/celebrate';
 import { Chip } from './ui-chip';
 import { t } from '../i18n';
@@ -79,6 +79,16 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
     reveal.value = 0;
     reveal.value = withDelay(REVEAL_DELAY, withTiming(1, { duration: REVEAL_MS, easing: Easing.inOut(Easing.cubic) }));
   }, [showCheck, reveal]);
+  // Wyjście z ekranu (6.12.2026): ta sama animacja w drugą stronę – % wraca na ✓ i je zakrywa, pigułka się rozszerza.
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!showCheck || !focused) return undefined;
+    return setLeaveAnimation((done) => {
+      reveal.value = withTiming(0, { duration: HIDE_MS, easing: Easing.inOut(Easing.cubic) }, (finished) => {
+        if (finished) scheduleOnRN(done);
+      });
+    });
+  }, [showCheck, focused, reveal]);
   const pillAnim = useAnimatedStyle(() => ({ width: pillW - (BUBBLE + BUBBLE_GAP) * reveal.value }));
   // Miejsce na ✓ rośnie tyle, ile pigułka traci – cała grupa ma stałą szerokość, a ✓ stoi w miejscu.
   const checkSlot = useAnimatedStyle(() => ({ width: BUBBLE * reveal.value, marginLeft: -BUBBLE_GAP * (1 - reveal.value) }));
@@ -167,6 +177,8 @@ const BUBBLE_GAP = 8;
 /** Odsłonięcie kółka ✓ przy wejściu na ekran: opóźnienie i czas przesuwania. */
 const REVEAL_DELAY = 150;
 const REVEAL_MS = 450;
+/** Schowanie ✓ przy wyjściu z ekranu – ta sama krzywa, trochę krócej (przejście czeka na koniec). */
+const HIDE_MS = 380;
 /** Grubość ramki szkła. */
 const BORDER = 1;
 /** Pierścień w bańce i w nagłówku otwartej wyspy. */

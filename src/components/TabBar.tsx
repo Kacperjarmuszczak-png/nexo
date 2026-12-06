@@ -1,4 +1,5 @@
 import { usePathname, useRouter, type Href } from 'expo-router';
+import { leaveThen } from '../lib/nav';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -80,7 +81,7 @@ export function TabBar() {
   }, [current, tabW, x, placed]);
 
   const go = (i: number) => {
-    if (i !== activeIndex(pathname)) router.replace(TABS[i].href);
+    if (i !== activeIndex(pathname)) leaveThen(() => router.replace(TABS[i].href));
   };
   // Po przeciągnięciu soczewki przeglądarka/system zgłasza jeszcze „dotknięcie” zakładki, na której
   // zaczął się ruch – ignorujemy je chwilę, żeby nie cofało wyboru.

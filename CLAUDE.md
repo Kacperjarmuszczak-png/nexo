@@ -109,6 +109,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Wejście na taki ekran (4.12.2026, styl B z efektem E z artefaktu „Nexo – animacje wyspy i kółka weryfikacji (A–E)”): ✓ czeka schowane pod kółkiem %,
   pigułka się zwęża i % odjeżdża w lewo, odsłaniając je (reanimated, `REVEAL_DELAY`/`REVEAL_MS`), potem rysuje się zielony pierścień i ptaszek
   (`VerifiedRing drawDelay`; przy „Ogranicz ruch” od razu cały).
+  Wyjście z takiego ekranu (6.12.2026, z nagrania właściciela): ta sama animacja w drugą stronę – % wraca i zakrywa ✓, pigułka się rozszerza
+  (`HIDE_MS`), dopiero potem zmiana ekranu (`setLeaveAnimation` / `leaveThen` w `src/lib/nav.ts`; używają `goTo`, `backOr` i pasek zakładek).
   Selfie usuwane z R2 zaraz po decyzji (też przy usunięciu konta). Bez automatycznego rozpoznawania twarzy. Nowe zdjęcie profilu zdejmuje znaczek.
   Wymaga zdjęcia profilu (`NEXO_PHOTO_REQUIRED`). W demo selfie tylko w pamięci karty.
 - **Nieprzeczytane (3.12.2026):** przy zakładce „Czaty” i przy rozmowie na liście różowy licznik (`src/lib/unread.ts`, „9+” powyżej 9)
