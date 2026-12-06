@@ -104,7 +104,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           onPress={openMenu}
         >
           <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck ? '100%' : pillW }]}>
-            <Wordmark size={24} />
+            <Wordmark size={24} beta />
             <View style={styles.right} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               <T style={[styles.section, { color: pal.text }]} numberOfLines={1}>{t(title)}</T>
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
@@ -336,7 +336,7 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: CLOSED_GLASS.tint }, tintClosed]} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ISLAND_GLASS.tint }, tintOpen]} />
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h - BORDER * 2 }]}>
-          <Wordmark size={24} />
+          <Wordmark size={24} beta />
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
             <T style={[styles.section, { flexShrink: 0 }]} numberOfLines={1}>{t(title)}</T>
             {count !== undefined ? (

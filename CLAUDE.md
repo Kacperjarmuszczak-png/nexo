@@ -163,6 +163,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   „Twój gust”, zgody RODO z wycofaniem i „zero tolerancji” (`ConsentsSection`) w Ustawieniach; `/menu/boundaries` przekierowuje do Ustawień.
   „Twój typ” w wyspie i na zakładce „Ty” = opis zdaniami (`describeSeeking` w `copy.ts`): kogo szukasz, wiek, wygląd i styl życia z gustu
   („Bez znaczenia” pomijane), bez cech z quizu (np. „Powoli”).
+- **„beta” przy logo (6.12.2026):** na wyspie (zamkniętej i otwartej, w całej aplikacji, na `/testy` i w panelu) obok „nexo” mały dopisek „beta”
+  (`Wordmark beta` w `HeaderPill`). Po premierze usunąć `beta` z obu miejsc w `HeaderPill.tsx`.
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
 
