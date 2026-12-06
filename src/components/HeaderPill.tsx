@@ -13,7 +13,7 @@ import { Icon, type IconName } from './Icon';
 import { Portrait } from './Portrait';
 import { T } from './Text';
 import { TypeRing } from './TypeRing';
-import { VerifiedRing } from './VerifiedBadge';
+import { ERASE_MS, VerifiedRing } from './VerifiedBadge';
 import { Wordmark } from './Wordmark';
 import { usePalette } from '../theme/palette';
 import { describeSeeking, messagesLabel } from '../content/copy';
@@ -80,13 +80,20 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
     reveal.value = withDelay(REVEAL_DELAY, withTiming(1, { duration: REVEAL_MS, easing: Easing.inOut(Easing.cubic) }));
   }, [showCheck, reveal]);
   // Wyjście z ekranu (6.12.2026): ta sama animacja w drugą stronę – % wraca na ✓ i je zakrywa, pigułka się rozszerza.
+  // 6.12.2026 (drugie nagranie): najpierw ✓ i zielony okrąg cofają się (odwrotność rysowania), w połowie tego
+  // % zaczyna wracać – jak przy wejściu, tylko od końca.
   const focused = useIsFocused();
+  const [erasing, setErasing] = useState(false);
+  useEffect(() => {
+    if (!showCheck) setErasing(false);
+  }, [showCheck]);
   useEffect(() => {
     if (!showCheck || !focused) return undefined;
     return setLeaveAnimation((done) => {
-      reveal.value = withTiming(0, { duration: HIDE_MS, easing: Easing.inOut(Easing.cubic) }, (finished) => {
+      setErasing(true);
+      reveal.value = withDelay(ERASE_MS * 0.55, withTiming(0, { duration: HIDE_MS, easing: Easing.inOut(Easing.cubic) }, (finished) => {
         if (finished) scheduleOnRN(done);
-      });
+      }));
     });
   }, [showCheck, focused, reveal]);
   const pillAnim = useAnimatedStyle(() => ({ width: pillW - (BUBBLE + BUBBLE_GAP) * reveal.value }));
@@ -141,7 +148,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         {showCheck ? (
           <Animated.View style={[{ height: BUBBLE, zIndex: 1 }, checkSlot]}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.bubble, styles.checkBubble, bubbleGone ? { opacity: 0 } : null]}>
-              <VerifiedRing size={BUBBLE_RING} drawDelay={REVEAL_DELAY + REVEAL_MS * 0.7} />
+              <VerifiedRing size={BUBBLE_RING} drawDelay={REVEAL_DELAY + REVEAL_MS * 0.7} erase={erasing} />
             </GlassCard>
           </Animated.View>
         ) : null}
@@ -178,7 +185,7 @@ const BUBBLE_GAP = 8;
 const REVEAL_DELAY = 150;
 const REVEAL_MS = 450;
 /** Schowanie ✓ przy wyjściu z ekranu – ta sama krzywa, trochę krócej (przejście czeka na koniec). */
-const HIDE_MS = 380;
+const HIDE_MS = 420;
 /** Grubość ramki szkła. */
 const BORDER = 1;
 /** Pierścień w bańce i w nagłówku otwartej wyspy. */

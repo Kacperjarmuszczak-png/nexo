@@ -38,7 +38,7 @@ export function leaveThen(go: () => void) {
     go();
   };
   hook(once);
-  setTimeout(once, 600); // zapas, gdyby animacja nie zgłosiła końca
+  setTimeout(once, 1100); // zapas, gdyby animacja nie zgłosiła końca
 }
 
 /** Przejście do sekcji albo ekranu menu z dowolnego miejsca (wyspa, przyciski). */

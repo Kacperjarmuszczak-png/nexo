@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { font } from '../theme/tokens';
@@ -41,11 +41,38 @@ export function VerifiedBadge({ small }: { small?: boolean }) {
  * drawDelay (efekt E): po tylu ms pierścień rysuje się dookoła, a na końcu ptaszek; przy „Ogranicz ruch” od razu cały.
  */
 const DRAW_MS = 600;
+/** Cofanie ✓ i okręgu przy wyjściu z ekranu (szybciej niż rysowanie – przejście na nie czeka). */
+export const ERASE_MS = 380;
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
-export function VerifiedRing({ size = 46, stroke = 4, drawDelay }: { size?: number; stroke?: number; drawDelay?: number }) {
+export function VerifiedRing({ size = 46, stroke = 4, drawDelay, erase = false }: {
+  size?: number; stroke?: number; drawDelay?: number;
+  /** 6.12.2026: przy wyjściu z ekranu ✓ i okrąg cofają się płynnie (odwrotność rysowania), zamiast znikać naraz. */
+  erase?: boolean;
+}) {
   const [k, setK] = useState(drawDelay === undefined ? 1 : 0);
+  const kRef = useRef(k);
+  kRef.current = k;
   useEffect(() => {
-    if (drawDelay === undefined) return undefined;
+    if (!erase) return undefined;
+    const from = kRef.current;
+    let raf = 0;
+    let start = 0;
+    let alive = true;
+    const step = (now: number) => {
+      if (!alive) return;
+      if (!start) start = now;
+      const v = Math.max(0, from * (1 - (now - start) / ERASE_MS));
+      setK(v);
+      if (v > 0) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+    };
+  }, [erase]);
+  useEffect(() => {
+    if (drawDelay === undefined || erase) return undefined;
     let raf = 0;
     let start = 0;
     let alive = true;
