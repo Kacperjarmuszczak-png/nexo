@@ -41,8 +41,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (zwraca klucz R2 `g/t<id>/…` albo `g/n/…`), potem wiadomość `{ body, photos: [klucze] }` – tylko własne, nieużyte klucze.
   `group_messages.photo_keys` (JSON), dawne wiadomości – `photo_key`; API zwraca `photos` (podpisane adresy `/api/zgloszenie-zdjecie`).
   Usunięcie wiadomości / osoby z zapisu usuwa też pliki.
-  W panelu pod każdą wiadomością zawsze widoczne „Usuń” i (przy testerach) „Szczegóły osoby” – wyciszanie w szczegółach pod zębatką.
-  Tester usuwa własne wiadomości (5.12.2026): dotknięcie swojej wiadomości na `/testy` → „Usuń” (znika u wszystkich, ze zdjęciem;
+  W panelu pod każdą wiadomością zawsze widoczna pigułka „⋯ Opcje” (6.12.2026, wariant C z propozycji A–C; wcześniej czerwone „🗑 Usuń”) – menu
+  „Usuń z czatu” (czerwone), przy testerach „Szczegóły osoby”, ✕ zamyka (`MessageActions` w `TesterChat.tsx`); wyciszanie w szczegółach pod zębatką.
+  Tester usuwa własne wiadomości (5.12.2026): dotknięcie swojej wiadomości na `/testy` → menu „Usuń z czatu” / ✕ (znika u wszystkich, ze zdjęciem;
   `POST /api/tester/czat/usun`, cudzej nie usunie – 404).
 - **Powiadomienia na telefon przez przeglądarkę (5.12.2026, Web Push):** karta „Powiadomienia na telefon” (`PushCard`) na `/testy` w okienku „Konto testera” pod ikoną ustawień w wyspie (od 5.12.2026, `bare`)
   (tester dostaje wiadomości moderatora z czatu) i w panelu `/admin` (też pod ikoną ustawień w wyspie, razem z „Zablokuj panel”; wspólne okienko `SettingsSheet`) (właściciel: wiadomości testerów, nowe zapisy, zgłoszenia błędów/pomysłów,

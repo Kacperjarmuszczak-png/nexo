@@ -13,9 +13,9 @@ import { T } from './Text';
  * moje wiadomości po prawej (serwer oznacza je `mine`), przy cudzych imię autora (moderator to „Nexo”).
  */
 /**
- * Moderacja w panelu (`muted` – numery wyciszonych z zapisu): pod każdą wiadomością zawsze widoczne „Usuń” i przy testerach
- * „Szczegóły osoby” (wyciszanie i reszta – w „Zarządzaniu testerami” pod zębatką). 5.12.2026: na chwilę schowane pod dotknięciem –
- * właściciel ich nie znalazł, więc wróciły na stałe.
+ * Moderacja w panelu (`muted` – numery wyciszonych z zapisu): pod każdą wiadomością zawsze widoczna pigułka „⋯ Opcje”
+ * (od 6.12.2026, wcześniej czerwone „🗑 Usuń”) – menu „Usuń z czatu”, przy testerach „Szczegóły osoby” (wyciszanie i reszta –
+ * w „Zarządzaniu testerami” pod zębatką), „Anuluj”.
  */
 export interface ChatModeration { onDelete: (m: TesterChatMessage) => void; onDetails: (testerId: number) => void; muted: Set<number> }
 
@@ -92,14 +92,12 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
                 alignEnd={mine}
                 open={picked === m.id}
                 onToggle={() => setPicked(picked === m.id ? null : m.id)}
-                deleteLabel={DEL === 'B' ? 'Usuń dla wszystkich' : DEL === 'C' ? 'Usuń z czatu' : 'Usuń wiadomość'}
                 onDelete={() => { setPicked(null); moderate.onDelete(m); }}
                 onDetails={!nexo && m.testerId != null ? () => moderate.onDetails(m.testerId!) : undefined}
               />
             ) : null}
             {!moderate && onDeleteOwn && mine && picked === m.id ? (
               <MessageActions alignEnd open onToggle={() => setPicked(null)} own
-                deleteLabel={DEL === 'B' ? 'Cofnij wysłanie' : DEL === 'C' ? 'Usuń z czatu' : 'Usuń wiadomość'}
                 onDelete={() => { setPicked(null); onDeleteOwn(m); }} />
             ) : null}
           </View>
@@ -154,74 +152,41 @@ function ChatPhotos({ uris }: { uris: string[] }) {
   );
 }
 
-/** Wariant akcji pod wiadomością (propozycje A–C, 6.12.2026). */
-const DEL: 'A' | 'B' | 'C' = (process.env.EXPO_PUBLIC_DEL as 'A' | 'B' | 'C' | undefined) ?? 'A';
-
-function MessageActions({ alignEnd, open, onToggle, deleteLabel, onDelete, onDetails, own = false }: {
-  alignEnd: boolean; open: boolean; onToggle: () => void; deleteLabel: string; onDelete: () => void; onDetails?: () => void; own?: boolean;
+/**
+ * Akcje pod wiadomością (6.12.2026, wariant C z propozycji A–C): w panelu pod każdą wiadomością mała pigułka „⋯ Opcje”,
+ * po dotknięciu menu „Usuń z czatu” (czerwone), przy testerach „Szczegóły osoby” i ✕ (zamyka). Tester – po dotknięciu
+ * własnej wiadomości od razu menu.
+ */
+function MessageActions({ alignEnd, open, onToggle, onDelete, onDetails, own = false }: {
+  alignEnd: boolean; open: boolean; onToggle: () => void; onDelete: () => void; onDetails?: () => void; own?: boolean;
 }) {
-  const row = { flexDirection: 'row' as const, flexWrap: 'nowrap' as const, gap: space.sm, alignSelf: alignEnd ? 'flex-end' as const : 'flex-start' as const, marginHorizontal: space.sm, alignItems: 'center' as const };
-  if (DEL === 'A') {
-    return (
-      <View style={row}>
-        <Chip icon="trash" label={deleteLabel} onPress={onDelete} />
-        {onDetails ? <Chip icon="person" label="Szczegóły osoby" onPress={onDetails} /> : null}
-      </View>
-    );
-  }
-  if (DEL === 'B') {
-    return (
-      <View style={row}>
-        <Plain label={deleteLabel} onPress={onDelete} />
-        {onDetails ? <><T variant="small" style={{ color: colors.textMuted, fontSize: 13 }}>·</T><Plain label="Szczegóły osoby" onPress={onDetails} /></> : null}
-      </View>
-    );
-  }
-  // C: „⋯” rozwija małe menu
+  const row = { flexDirection: 'row' as const, gap: space.sm, alignSelf: alignEnd ? 'flex-end' as const : 'flex-start' as const, marginHorizontal: space.sm, alignItems: 'center' as const };
   if (!open && !own) {
-    return <View style={row}><Chip icon="more" label="Opcje" onPress={onToggle} /></View>;
+    return (
+      <View style={row}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Opcje wiadomości" onPress={onToggle} hitSlop={6}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: colors.glassBorder }}>
+          <Icon name="more" size={14} color={colors.textMuted} />
+          <T variant="small" style={{ fontSize: 12.5, color: colors.textMuted }}>Opcje</T>
+        </Pressable>
+      </View>
+    );
   }
   return (
     <View style={[row, { padding: 4, borderRadius: 14, backgroundColor: colors.glassStrong, borderWidth: 1, borderColor: colors.glassBorder, gap: 2 }]}>
-      <MenuItem icon="trash" label={deleteLabel} danger onPress={onDelete} />
+      <MenuItem icon="trash" label="Usuń z czatu" danger onPress={onDelete} />
       {onDetails ? <MenuItem icon="person" label="Szczegóły osoby" onPress={onDetails} /> : null}
-      <MenuItem icon="x" label="Anuluj" onPress={onToggle} />
+      <MenuItem icon="x" label="Anuluj" iconOnly onPress={onToggle} />
     </View>
   );
 }
 
-function Chip({ icon, label, onPress }: { icon: 'trash' | 'person' | 'more'; label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: colors.glassBorder }}>
-      <Icon name={icon} size={14} color={colors.textMuted} />
-      <T variant="small" style={{ fontSize: 12.5, color: colors.textMuted }}>{label}</T>
-    </Pressable>
-  );
-}
-
-function Plain({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={10} style={{ paddingVertical: 4 }}>
-      <T variant="small" style={{ fontSize: 13, color: colors.textMuted }}>{label}</T>
-    </Pressable>
-  );
-}
-
-function MenuItem({ icon, label, onPress, danger = false }: { icon: 'trash' | 'person' | 'x'; label: string; onPress: () => void; danger?: boolean }) {
+function MenuItem({ icon, label, onPress, danger = false, iconOnly = false }: { icon: 'trash' | 'person' | 'x'; label: string; onPress: () => void; danger?: boolean; iconOnly?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10, borderRadius: 10 }}>
+      hitSlop={4} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: iconOnly ? 8 : 9, borderRadius: 10 }}>
       <Icon name={icon} size={14} color={danger ? colors.danger : colors.textMuted} />
-      <T variant="small" style={{ fontSize: 12.5, color: danger ? colors.danger : colors.text }}>{label}</T>
-    </Pressable>
-  );
-}
-
-function ModLink({ label, onPress, danger = false }: { label: string; onPress: () => void; danger?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={10} style={{ paddingVertical: 4 }}>
-      <T variant="small" style={{ fontSize: 13, color: danger ? colors.danger : colors.textMuted, textDecorationLine: 'underline' }}>{label}</T>
+      {iconOnly ? null : <T variant="small" numberOfLines={1} style={{ fontSize: 12.5, color: danger ? colors.danger : colors.text }}>{label}</T>}
     </Pressable>
   );
 }
