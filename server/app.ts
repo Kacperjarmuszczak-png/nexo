@@ -1068,37 +1068,61 @@ route('POST', '/api/testy', async (ctx) => {
 // Tester: nagłówek X-Tester-Token z zapisu albo z wejścia imieniem i hasłem.
 // ---------------------------------------------------------------------------
 
-type GroupRow = { id: number; tester_id: number | null; sender: string; body: string; photo_key: string | null; created_at: string; author: string | null };
+type GroupRow = { id: number; tester_id: number | null; sender: string; body: string; photo_key: string | null; photo_keys: string | null; created_at: string; author: string | null };
+/** Klucze zdjęć wiadomości: od 6.12.2026 lista (`photo_keys`), wcześniej jedno zdjęcie (`photo_key`). */
+const groupPhotoKeys = (r: { photo_key: string | null; photo_keys: string | null }) => [...(r.photo_key ? [r.photo_key] : []), ...parseJson<string[]>(r.photo_keys, [])];
 const groupOut = async (ctx: Ctx, r: GroupRow, me: number | null) => ({
   id: r.id, from: r.sender, testerId: r.tester_id, author: r.sender === 'admin' ? 'Nexo' : r.author ?? 'Tester', mine: r.sender === 'admin' ? me === null : r.tester_id === me,
-  body: r.body, photo: r.photo_key ? await feedbackPhotoUrl(ctx, r.photo_key) : null, accessCode: null, createdAt: r.created_at,
+  body: r.body, photos: await Promise.all(groupPhotoKeys(r).map((k) => feedbackPhotoUrl(ctx, k))), accessCode: null, createdAt: r.created_at,
 });
 /** Ostatnie 300 wiadomości albo tylko nowsze niż `after`. me – tester, który patrzy (null = panel). */
 async function groupMessages(ctx: Ctx, after: number, me: number | null) {
   const db = ctx.env.DB;
-  const sql = 'SELECT g.id, g.tester_id, g.sender, g.body, g.photo_key, g.created_at, t.name AS author FROM group_messages g LEFT JOIN testers t ON t.id = g.tester_id';
+  const sql = 'SELECT g.id, g.tester_id, g.sender, g.body, g.photo_key, g.photo_keys, g.created_at, t.name AS author FROM group_messages g LEFT JOIN testers t ON t.id = g.tester_id';
   const { results } = after > 0
     ? await db.prepare(`${sql} WHERE g.id > ? ORDER BY g.id LIMIT 500`).bind(after).all<GroupRow>()
     : await db.prepare(`SELECT * FROM (${sql} ORDER BY g.id DESC LIMIT 300) ORDER BY id`).all<GroupRow>();
   return Promise.all(results.map((r) => groupOut(ctx, r, me)));
 }
+/** Najwyżej tyle zdjęć w jednej wiadomości czatu testerów. */
+export const GROUP_PHOTOS = 6;
 /**
- * Zdjęcie na czacie testerów (5.12.2026): JPEG/PNG do 3 MB (aplikacja koduje je ponownie do JPEG – bez metadanych),
- * plik w R2 `g/…`, wiadomość z pustą treścią. Podgląd przez ten sam podpisany adres co pliki zgłoszeń.
+ * Zdjęcia na czacie testerów. 6.12.2026: najpierw wybór i podgląd (z podpisem) w aplikacji, potem wysyłka – każde zdjęcie
+ * trafia osobno na serwer (`…/zdjecie` zwraca tylko klucz), a wiadomość z tekstem i listą kluczy idzie na końcu.
+ * JPEG/PNG do 3 MB (aplikacja koduje je ponownie do JPEG – bez metadanych). Klucz z przedrostkiem osoby (`g/t<id>/`,
+ * moderator `g/n/`) – do wiadomości można dołączyć tylko własne, jeszcze nieużyte pliki.
  */
-async function saveGroupPhoto(ctx: Ctx): Promise<string> {
+async function saveGroupPhoto(ctx: Ctx, owner: string): Promise<string> {
   if (!ctx.env.ZDJECIA) fail('NEXO_PHOTOS_OFF', 503);
+  const ip = clientIp(ctx.request);
+  if (await tooMany(ctx.env.DB, ip, 'czat-zdjecie', 120, 3600, ctx.now)) fail('NEXO_LIMIT', 429);
   const data = await ctx.request.arrayBuffer();
   const ext = data.byteLength >= 100 ? mediaKind(new Uint8Array(data, 0, 12)) : null;
   if ((ext !== 'jpg' && ext !== 'png') || data.byteLength > 3 * 1024 * 1024) fail('NEXO_INVALID_PHOTO');
-  const key = `g/${warsawDate(ctx.now)}/${randomToken().slice(0, 16)}.${ext}`;
+  await recordAttempt(ctx.env.DB, ip, 'czat-zdjecie', ctx.now);
+  const key = `g/${owner}/${warsawDate(ctx.now)}-${randomToken().slice(0, 16)}.${ext}`;
   await ctx.env.ZDJECIA!.put(key, data, { httpMetadata: { contentType: MEDIA_TYPES[ext!] } });
   return key;
 }
+/** Treść i zdjęcia nowej wiadomości: tekst może być pusty, gdy są zdjęcia; klucze tylko własne i nieużyte. */
+async function groupMessageInput(ctx: Ctx, owner: string): Promise<{ text: string; keys: string[] }> {
+  const b = await body<{ body?: string; photos?: unknown }>(ctx.request);
+  const text = String(b.body ?? '').trim();
+  const keys = Array.isArray(b.photos) ? [...new Set(b.photos.map(String))] : [];
+  if (keys.length > GROUP_PHOTOS) fail('NEXO_TOO_MANY_FILES');
+  if (text.length > 2000 || (!text && !keys.length)) fail('NEXO_INVALID_MESSAGE');
+  for (const k of keys) {
+    if (!new RegExp(`^g/${owner}/[\\w-]+\\.(jpg|png)$`).test(k)) fail('NEXO_INVALID_PHOTO');
+    if (await ctx.env.DB.prepare('SELECT 1 FROM group_messages WHERE photo_key = ? OR photo_keys LIKE ?').bind(k, `%"${k}"%`).first()) fail('NEXO_INVALID_PHOTO');
+  }
+  return { text, keys };
+}
+const photoNote = (keys: string[]) => (keys.length === 1 ? '📷 Zdjęcie' : `📷 Zdjęcia (${keys.length})`);
 /** Usuwa pliki zdjęć z czatu (przy usuwaniu wiadomości albo osoby z zapisu). */
 async function dropGroupPhotos(ctx: Ctx, where: string, arg: number) {
-  const { results } = await ctx.env.DB.prepare(`SELECT photo_key FROM group_messages WHERE ${where} AND photo_key IS NOT NULL`).bind(arg).all<{ photo_key: string }>();
-  if (results.length && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(results.map((r) => r.photo_key)).catch(() => undefined);
+  const { results } = await ctx.env.DB.prepare(`SELECT photo_key, photo_keys FROM group_messages WHERE ${where} AND (photo_key IS NOT NULL OR photo_keys IS NOT NULL)`).bind(arg).all<{ photo_key: string | null; photo_keys: string | null }>();
+  const keys = results.flatMap(groupPhotoKeys);
+  if (keys.length && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(keys).catch(() => undefined);
 }
 /** Czy osoba z zapisów ma konto w aplikacji (konto założone z przepustką albo dawnym kodem dla niej). */
 async function testerHasAccount(db: D1Database, testerId: number): Promise<boolean> {
@@ -1180,13 +1204,13 @@ route('POST', '/api/tester/haslo', async (ctx) => {
 route('POST', '/api/tester/czat', async (ctx) => {
   const me = await requireTester(ctx);
   const db = ctx.env.DB;
-  const text = String((await body<{ body?: string }>(ctx.request)).body ?? '').trim();
-  if (text.length < 1 || text.length > 2000) fail('NEXO_INVALID_MESSAGE');
   if (me.muted) fail('NEXO_TESTER_MUTED', 403);
+  const { text, keys } = await groupMessageInput(ctx, `t${me.id}`);
   const recent = await db.prepare("SELECT COUNT(*) AS n FROM group_messages WHERE tester_id = ? AND created_at > ?").bind(me.id, new Date(ctx.now.getTime() - 3600e3).toISOString()).first<{ n: number }>();
   if ((recent?.n ?? 0) >= 30) fail('NEXO_LIMIT', 429);
-  await db.prepare("INSERT INTO group_messages (tester_id, sender, body, created_at) VALUES (?, 'tester', ?, ?)").bind(me.id, text, ctx.now.toISOString()).run();
-  ctx.waitUntil(notify(ctx, 'admin', { title: `Czat testerów · ${me.name}`, body: text, url: '/admin' }).catch(() => undefined));
+  await db.prepare("INSERT INTO group_messages (tester_id, sender, body, photo_keys, created_at) VALUES (?, 'tester', ?, ?, ?)")
+    .bind(me.id, text, keys.length ? JSON.stringify(keys) : null, ctx.now.toISOString()).run();
+  ctx.waitUntil(notify(ctx, 'admin', { title: `Czat testerów · ${me.name}`, body: [keys.length ? photoNote(keys) : '', text].filter(Boolean).join(' · '), url: '/admin' }).catch(() => undefined));
   return json({ ok: true });
 });
 // Tester usuwa własną wiadomość (5.12.2026) – znika u wszystkich, razem ze zdjęciem. Cudzej nie usunie (404).
@@ -1199,16 +1223,11 @@ route('POST', '/api/tester/czat/usun', async (ctx) => {
   await ctx.env.DB.prepare('DELETE FROM group_messages WHERE id = ?').bind(id).run();
   return json({ ok: true });
 });
+// Plik zdjęcia do wiadomości (6.12.2026): tylko zapis, wiadomość wysyła potem `POST /api/tester/czat` z kluczami.
 route('POST', '/api/tester/czat/zdjecie', async (ctx) => {
   const me = await requireTester(ctx);
-  const db = ctx.env.DB;
   if (me.muted) fail('NEXO_TESTER_MUTED', 403);
-  const recent = await db.prepare("SELECT COUNT(*) AS n FROM group_messages WHERE tester_id = ? AND created_at > ?").bind(me.id, new Date(ctx.now.getTime() - 3600e3).toISOString()).first<{ n: number }>();
-  if ((recent?.n ?? 0) >= 30) fail('NEXO_LIMIT', 429);
-  const key = await saveGroupPhoto(ctx);
-  await db.prepare("INSERT INTO group_messages (tester_id, sender, body, photo_key, created_at) VALUES (?, 'tester', '', ?, ?)").bind(me.id, key, ctx.now.toISOString()).run();
-  ctx.waitUntil(notify(ctx, 'admin', { title: `Czat testerów · ${me.name}`, body: '📷 Zdjęcie', url: '/admin' }).catch(() => undefined));
-  return json({ ok: true });
+  return json({ key: await saveGroupPhoto(ctx, `t${me.id}`) });
 });
 
 // ---------------------------------------------------------------------------
@@ -1471,18 +1490,15 @@ route('GET', '/api/panel/grupa', async (ctx) => {
 });
 route('POST', '/api/panel/grupa', async (ctx) => {
   await requireAdmin(ctx);
-  const text = String((await body<{ body?: string }>(ctx.request)).body ?? '').trim();
-  if (text.length < 1 || text.length > 2000) fail('NEXO_INVALID_MESSAGE');
-  await ctx.env.DB.prepare("INSERT INTO group_messages (tester_id, sender, body, created_at) VALUES (NULL, 'admin', ?, ?)").bind(text, ctx.now.toISOString()).run();
-  ctx.waitUntil(notify(ctx, 'tester', { title: 'Nexo · czat testerów', body: text, url: '/testy' }).catch(() => undefined));
+  const { text, keys } = await groupMessageInput(ctx, 'n');
+  await ctx.env.DB.prepare("INSERT INTO group_messages (tester_id, sender, body, photo_keys, created_at) VALUES (NULL, 'admin', ?, ?, ?)")
+    .bind(text, keys.length ? JSON.stringify(keys) : null, ctx.now.toISOString()).run();
+  ctx.waitUntil(notify(ctx, 'tester', { title: 'Nexo · czat testerów', body: [keys.length ? photoNote(keys) : '', text].filter(Boolean).join(' · '), url: '/testy' }).catch(() => undefined));
   return json({ ok: true });
 });
 route('POST', '/api/panel/grupa/zdjecie', async (ctx) => {
   await requireAdmin(ctx);
-  const key = await saveGroupPhoto(ctx);
-  await ctx.env.DB.prepare("INSERT INTO group_messages (tester_id, sender, body, photo_key, created_at) VALUES (NULL, 'admin', '', ?, ?)").bind(key, ctx.now.toISOString()).run();
-  ctx.waitUntil(notify(ctx, 'tester', { title: 'Nexo · czat testerów', body: '📷 Zdjęcie', url: '/testy' }).catch(() => undefined));
-  return json({ ok: true });
+  return json({ key: await saveGroupPhoto(ctx, 'n') });
 });
 
 // Moderacja wspólnego czatu (3.12.2026): usunięcie wiadomości i wyciszenie osoby (nadal czyta, nie może pisać).

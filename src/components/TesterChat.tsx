@@ -81,10 +81,10 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
               disabled={!!moderate || !(onDeleteOwn && mine)}
               onPress={() => setPicked(picked === m.id ? null : m.id)}
               accessibilityLabel={!moderate && onDeleteOwn && mine ? 'Wiadomość – dotknij, żeby zobaczyć opcje' : undefined}
-              style={{ backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: m.photo ? 4 : space.lg, paddingVertical: m.photo ? 4 : space.md, borderWidth: mine ? 0 : 1, borderColor: nexo ? colors.accent : colors.glassBorder, gap: 4 }}
+              style={{ backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: m.photos?.length ? 4 : space.lg, paddingVertical: m.photos?.length ? 4 : space.md, borderWidth: mine ? 0 : 1, borderColor: nexo ? colors.accent : colors.glassBorder, gap: 4 }}
             >
-              {m.photo ? <ChatPhoto uri={m.photo} /> : null}
-              {m.body ? <T selectable style={{ color: mine ? colors.textOnAccent : colors.text, paddingHorizontal: m.photo ? space.md : 0, paddingBottom: m.photo ? space.xs : 0 }}>{m.body}</T> : null}
+              {m.photos?.length ? <ChatPhotos uris={m.photos} /> : null}
+              {m.body ? <T selectable style={{ color: mine ? colors.textOnAccent : colors.text, paddingHorizontal: m.photos?.length ? space.md : 0, paddingBottom: m.photos?.length ? space.xs : 0 }}>{m.body}</T> : null}
             </Pressable>
             {moderate ? (
               <View style={{ flexDirection: 'row', gap: space.md, alignSelf: mine ? 'flex-end' : 'flex-start', marginHorizontal: space.sm }}>
@@ -116,20 +116,36 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
   );
 }
 
-/** Zdjęcie w wiadomości: szerokość 220, proporcje z pliku; dotknięcie otwiera je w pełnym rozmiarze. */
-function ChatPhoto({ uri }: { uri: string }) {
+const openPhoto = (uri: string) => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(uri, '_blank', 'noopener');
+  else void Linking.openURL(uri);
+};
+
+/**
+ * Zdjęcia w wiadomości: jedno – szerokość 220 i proporcje z pliku; kilka – kafelki 2 w rzędzie.
+ * Dotknięcie otwiera zdjęcie w pełnym rozmiarze.
+ */
+function ChatPhotos({ uris }: { uris: string[] }) {
   const [ratio, setRatio] = useState(3 / 4);
+  const single = uris.length === 1 ? uris[0] : null;
   useEffect(() => {
-    Image.getSize(uri, (w, h) => { if (w > 0 && h > 0) setRatio(Math.min(2, Math.max(0.5, w / h))); }, () => undefined);
-  }, [uri]);
-  const open = () => {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(uri, '_blank', 'noopener');
-    else void Linking.openURL(uri);
-  };
+    if (single) Image.getSize(single, (w, h) => { if (w > 0 && h > 0) setRatio(Math.min(2, Math.max(0.5, w / h))); }, () => undefined);
+  }, [single]);
+  if (single) {
+    return (
+      <Pressable onPress={() => openPhoto(single)} accessibilityRole="imagebutton" accessibilityLabel="Zdjęcie – otwórz w pełnym rozmiarze">
+        <Image source={{ uri: single }} style={{ width: 220, aspectRatio: ratio, borderRadius: radius.md - 2, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Zdjęcie z czatu" />
+      </Pressable>
+    );
+  }
   return (
-    <Pressable onPress={open} accessibilityRole="imagebutton" accessibilityLabel="Zdjęcie – otwórz w pełnym rozmiarze">
-      <Image source={{ uri }} style={{ width: 220, aspectRatio: ratio, borderRadius: radius.md - 2, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Zdjęcie z czatu" />
-    </Pressable>
+    <View style={{ width: 220, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+      {uris.map((uri, i) => (
+        <Pressable key={uri} onPress={() => openPhoto(uri)} accessibilityRole="imagebutton" accessibilityLabel={`Zdjęcie ${i + 1} z ${uris.length} – otwórz w pełnym rozmiarze`}>
+          <Image source={{ uri }} style={{ width: 108, height: 108, borderRadius: radius.md - 4, backgroundColor: colors.glass }} resizeMode="cover" />
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -141,56 +157,91 @@ function ModLink({ label, onPress, danger = false }: { label: string; onPress: (
   );
 }
 
-/** Pole wiadomości z przyciskiem „Wyślij”; od 5.12.2026 obok przycisk zdjęcia (z galerii, wysyła od razu). */
-export function TesterChatInput({ onSend, onSendPhoto, placeholder = 'Napisz do wszystkich' }: { onSend: (text: string) => Promise<void>; onSendPhoto?: (uri: string) => Promise<void>; placeholder?: string }) {
+/** Najwyżej tyle zdjęć w jednej wiadomości (tak samo na serwerze: GROUP_PHOTOS). */
+const MAX_PHOTOS = 6;
+
+/**
+ * Pole wiadomości z przyciskiem „Wyślij”. Zdjęcia (6.12.2026): 📷 dodaje zdjęcia z galerii do podglądu nad polem
+ * (miniatury z ×, najwyżej 6) – nic nie wysyła się samo; można dopisać tekst i dopiero „Wyślij” wysyła całość jako jedną wiadomość.
+ */
+export function TesterChatInput({ onSend, photos: withPhotos = false, placeholder = 'Napisz do wszystkich' }: {
+  onSend: (text: string, photos: string[]) => Promise<void>;
+  /** Przycisk 📷 i podgląd wybranych zdjęć. */
+  photos?: boolean;
+  placeholder?: string;
+}) {
   const [text, setText] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [photoBusy, setPhotoBusy] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const pickPhoto = async () => {
-    if (!onSendPhoto || photoBusy) return;
-    setPhotoError(null);
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, exif: false });
-    if (res.canceled || !res.assets?.[0]) return;
-    setPhotoBusy(true);
-    try {
-      await onSendPhoto(res.assets[0].uri);
-    } catch (e) {
-      setPhotoError(e instanceof Error ? e.message : 'Nie udało się wysłać zdjęcia.');
-    } finally {
-      setPhotoBusy(false);
-    }
+  const [error, setError] = useState<string | null>(null);
+  const pickPhotos = async () => {
+    if (busy || picked.length >= MAX_PHOTOS) return;
+    setError(null);
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'], quality: 0.9, exif: false, allowsMultipleSelection: true, selectionLimit: MAX_PHOTOS - picked.length,
+    });
+    if (res.canceled || !res.assets?.length) return;
+    setPicked((now) => [...now, ...res.assets.map((a) => a.uri)].slice(0, MAX_PHOTOS));
   };
+  const ready = !!text.trim() || picked.length > 0;
   const send = async () => {
-    const body = text.trim();
-    if (!body || busy) return;
+    if (!ready || busy) return;
+    setError(null);
     setBusy(true);
     try {
-      await onSend(body);
+      await onSend(text.trim(), picked);
       setText('');
+      setPicked([]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Nie udało się wysłać wiadomości.');
     } finally {
       setBusy(false);
     }
   };
   return (
-    <View style={{ gap: 4 }}>
+    <View style={{ gap: space.sm }}>
+    {picked.length ? (
+      <View accessibilityLabel={`Wybrane zdjęcia: ${picked.length}`} style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassSolid, padding: space.sm, gap: 6 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingTop: 6, paddingRight: 6 }}>
+          {picked.map((uri, i) => (
+            <View key={uri}>
+              <Image source={{ uri }} style={{ width: 72, height: 72, borderRadius: radius.sm, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel={`Wybrane zdjęcie ${i + 1}`} />
+              <Pressable
+                accessibilityRole="button" accessibilityLabel={`Usuń zdjęcie ${i + 1} z wiadomości`} hitSlop={8} disabled={busy}
+                onPress={() => setPicked((now) => now.filter((u) => u !== uri))}
+                style={{ position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glassSolid, borderWidth: 1, borderColor: colors.glassBorder }}
+              >
+                <T style={{ fontSize: 13, lineHeight: 16, color: colors.text }}>✕</T>
+              </Pressable>
+            </View>
+          ))}
+          {picked.length < MAX_PHOTOS ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Dodaj kolejne zdjęcia" onPress={pickPhotos} disabled={busy}
+              style={{ width: 72, height: 72, borderRadius: radius.sm, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center' }}>
+              <T style={{ fontSize: 24, color: colors.textMuted }}>+</T>
+            </Pressable>
+          ) : null}
+        </ScrollView>
+        <T variant="small" style={{ fontSize: 12 }}>{`${picked.length === 1 ? '1 zdjęcie' : `${picked.length} zdjęcia`} (najwyżej ${MAX_PHOTOS}) · dopisz tekst, jeśli chcesz, i dotknij „Wyślij”`}</T>
+      </View>
+    ) : null}
     <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
-      {onSendPhoto ? (
+      {withPhotos ? (
         <Pressable
-          accessibilityRole="button" accessibilityLabel="Wyślij zdjęcie" onPress={pickPhoto} disabled={photoBusy}
-          style={{ width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, opacity: photoBusy ? 0.5 : 1 }}
+          accessibilityRole="button" accessibilityLabel="Dodaj zdjęcia" onPress={pickPhotos} disabled={busy || picked.length >= MAX_PHOTOS}
+          style={{ width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: picked.length ? colors.accent : colors.glassBorder, backgroundColor: colors.glass, opacity: busy || picked.length >= MAX_PHOTOS ? 0.5 : 1 }}
         >
-          <T style={{ fontSize: 20 }}>{photoBusy ? '…' : '📷'}</T>
+          <T style={{ fontSize: 20 }}>📷</T>
         </Pressable>
       ) : null}
       <TextInput
-        value={text} onChangeText={setText} placeholder={placeholder} placeholderTextColor={colors.textMuted} multiline maxLength={2000}
+        value={text} onChangeText={setText} placeholder={picked.length ? 'Dodaj tekst (opcjonalnie)' : placeholder} placeholderTextColor={colors.textMuted} multiline maxLength={2000}
         accessibilityLabel="Treść wiadomości"
         style={{ flex: 1, minHeight: MIN_TOUCH, maxHeight: 112, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingVertical: 10, fontFamily: font.regular, fontSize: 16 }}
       />
-      <Button title="Wyślij" onPress={send} loading={busy} disabled={!text.trim()} style={{ paddingHorizontal: space.lg }} />
+      <Button title="Wyślij" onPress={send} loading={busy} disabled={!ready} style={{ paddingHorizontal: space.lg }} />
     </View>
-    {photoError ? <T variant="small" style={{ color: colors.danger }}>{photoError}</T> : null}
+    {error ? <T variant="small" style={{ color: colors.danger }}>{error}</T> : null}
     </View>
   );
 }

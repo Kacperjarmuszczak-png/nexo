@@ -121,7 +121,7 @@ function TestersInner() {
     return (
       <Screen header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} settingsLabel="Konto testera: powiadomienia, hasło i wylogowanie" footer={chat.muted
         ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na czacie. Nadal możesz czytać i wysyłać zgłoszenia.</T>
-        : <TesterChatInput onSend={async (body) => { await api.testerSend(body); await loadChat(); }} onSendPhoto={async (uri) => { await api.testerSendPhoto(uri); await loadChat(); }} />}>
+        : <TesterChatInput photos onSend={async (body, photos) => { await api.testerSend(body, photos); await loadChat(); }} />}>
         <T variant="title" accessibilityRole="header">{`Cześć, ${chat.name}.`}</T>
         <T variant="muted">{chat.joined
           ? 'Masz już konto w aplikacji. Testuj śmiało – a gdy coś nie działa, zgłoś to ze zrzutem albo nagraniem ekranu.'
@@ -130,7 +130,7 @@ function TestersInner() {
         {report}
         <GlassCard nativeID="testy-czat" style={{ gap: space.md }}>
           <T variant="label">Czat testerów</T>
-          <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość. 📷 obok pola wysyła zdjęcie (np. zrzut ekranu). Dotknij swojej wiadomości, żeby ją usunąć.</T>
+          <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość. 📷 obok pola dodaje zdjęcia (np. zrzuty ekranu) – przed wysłaniem zobaczysz podgląd i możesz dopisać tekst. Dotknij swojej wiadomości, żeby ją usunąć.</T>
           <ErrorText>{error}</ErrorText>
           <TesterChatList
             messages={chat.messages}

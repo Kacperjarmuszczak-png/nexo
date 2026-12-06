@@ -443,17 +443,27 @@ describe('czat testerów: zdjęcia, ostatnia aktywność i profile w panelu (5.1
     const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
     expect((await call('POST', '/api/tester/czat/zdjecie', { tester: ola, raw: new Uint8Array(200).buffer })).data.blad).toBe('NEXO_INVALID_PHOTO');
     expect((await call('POST', '/api/tester/czat/zdjecie', { tester: 'zla', raw: jpeg.buffer })).data.blad).toBe('NEXO_TESTER_UNKNOWN');
-    expect((await call('POST', '/api/tester/czat/zdjecie', { tester: ola, raw: jpeg.buffer })).status).toBe(200);
+    // 6.12.2026: najpierw pliki (zwracają klucz), potem jedna wiadomość z tekstem i kluczami
+    const k1 = (await call('POST', '/api/tester/czat/zdjecie', { tester: ola, raw: jpeg.buffer })).data.key;
+    const k2 = (await call('POST', '/api/tester/czat/zdjecie', { tester: ola, raw: jpeg.buffer })).data.key;
+    expect(k1).toMatch(/^g\/t\d+\//);
     expect((await call('POST', '/api/panel/grupa/zdjecie', { admin: 'zle', raw: jpeg.buffer })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
-    expect((await call('POST', '/api/panel/grupa/zdjecie', { admin: 'haslo-panelu', raw: jpeg.buffer })).status).toBe(200);
-    expect(files.size).toBe(2);
+    const kn = (await call('POST', '/api/panel/grupa/zdjecie', { admin: 'haslo-panelu', raw: jpeg.buffer })).data.key;
+    expect(files.size).toBe(3);
+    // cudzego pliku (moderatora) tester nie dołączy; pusta wiadomość bez zdjęć – błąd
+    expect((await call('POST', '/api/tester/czat', { tester: ola, body: { body: 'hej', photos: [kn] } })).data.blad).toBe('NEXO_INVALID_PHOTO');
+    expect((await call('POST', '/api/tester/czat', { tester: ola, body: { body: '', photos: [] } })).data.blad).toBe('NEXO_INVALID_MESSAGE');
+    expect((await call('POST', '/api/tester/czat', { tester: ola, body: { body: 'Zrzuty z błędu', photos: [k1, k2] } })).status).toBe(200);
+    // ten sam plik drugi raz – nie
+    expect((await call('POST', '/api/tester/czat', { tester: ola, body: { photos: [k1] } })).data.blad).toBe('NEXO_INVALID_PHOTO');
+    expect((await call('POST', '/api/panel/grupa', { admin: 'haslo-panelu', body: { photos: [kn] } })).status).toBe(200);
     const msgs = (await call('GET', '/api/tester/czat', { tester: ola })).data.messages;
-    expect(msgs.map((m: { author: string; body: string; mine: boolean }) => [m.author, m.body, m.mine])).toEqual([['OlaW21', '', true], ['Nexo', '', false]]);
+    expect(msgs.map((m: { author: string; body: string; mine: boolean; photos: string[] }) => [m.author, m.body, m.mine, m.photos.length])).toEqual([['OlaW21', 'Zrzuty z błędu', true, 2], ['Nexo', '', false, 1]]);
     // podpisany adres podaje plik, zmieniony podpis – nie
-    const res = await handle(new Request(`https://nexo.test${msgs[0].photo}`), env, () => undefined, now);
+    const res = await handle(new Request(`https://nexo.test${msgs[0].photos[0]}`), env, () => undefined, now);
     expect(res.status).toBe(200);
     expect(new Uint8Array(await res.arrayBuffer())[0]).toBe(0xff);
-    expect((await handle(new Request(`https://nexo.test${msgs[0].photo.replace(/s=\w/, 's=0')}x`), env, () => undefined, now)).status).toBe(403);
+    expect((await handle(new Request(`https://nexo.test${msgs[0].photos[0]}x`), env, () => undefined, now)).status).toBe(403);
     // tester nie usunie cudzej wiadomości (moderatora), swoją – tak, razem ze zdjęciem
     expect((await call('POST', '/api/tester/czat/usun', { tester: ola, body: { id: msgs[1].id } })).status).toBe(404);
     await call('POST', '/api/tester/czat', { tester: ola, body: { body: 'Ups, nie to' } });
@@ -461,7 +471,7 @@ describe('czat testerów: zdjęcia, ostatnia aktywność i profile w panelu (5.1
     expect((await call('POST', '/api/tester/czat/usun', { tester: ola, body: { id: extra.id } })).status).toBe(200);
     expect((await call('GET', '/api/tester/czat', { tester: ola })).data.messages).toHaveLength(2);
     await call('POST', '/api/panel/grupa/usun', { admin: 'haslo-panelu', body: { id: msgs[1].id } });
-    expect(files.size).toBe(1);
+    expect(files.size).toBe(2);
     // usunięcie z zapisu usuwa też zdjęcia tej osoby
     const id = (await call('GET', '/api/panel/testerzy', { admin: 'haslo-panelu' })).data[0].id;
     await call('POST', '/api/panel/testerzy/usun', { admin: 'haslo-panelu', body: { id } });

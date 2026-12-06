@@ -593,18 +593,14 @@ const rawDemoApi: NexoApi = {
   async testerChat() {
     return demoTester ? { name: demoTester, joined: s.signedIn, hasPassword: true, muted: !!s.testers.find((t) => t.name === demoTester)?.muted, messages: groupFor(demoTester) } : null;
   },
-  async testerSend(body) {
+  async testerSend(body, photos = []) {
     if (s.testers.find((t) => t.name === demoTester)?.muted) fail('NEXO_TESTER_MUTED');
-    group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'tester', testerId: s.testers.find((t) => t.name === demoTester)?.id ?? null, author: demoTester ?? 'Tester', body, accessCode: null, createdAt: now() });
+    group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'tester', testerId: s.testers.find((t) => t.name === demoTester)?.id ?? null, author: demoTester ?? 'Tester', body, photos, accessCode: null, createdAt: now() });
   },
   async testerDeleteMessage(id) {
     const i = group.findIndex((m) => m.id === id && m.from === 'tester' && m.author === demoTester);
     if (i < 0) fail('NEXO_NOT_FOUND');
     group.splice(i, 1);
-  },
-  async testerSendPhoto(uri) {
-    if (s.testers.find((t) => t.name === demoTester)?.muted) fail('NEXO_TESTER_MUTED');
-    group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'tester', testerId: s.testers.find((t) => t.name === demoTester)?.id ?? null, author: demoTester ?? 'Tester', body: '', photo: uri, accessCode: null, createdAt: now() });
   },
   async testerLogin(name) {
     demoTester = name!;
@@ -676,11 +672,8 @@ const rawDemoApi: NexoApi = {
       item!.muted = muted;
       persist();
     },
-    async groupSend(body) {
-      group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'admin', author: 'Nexo', body, accessCode: null, createdAt: now() });
-    },
-    async groupSendPhoto(uri) {
-      group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'admin', author: 'Nexo', body: '', photo: uri, accessCode: null, createdAt: now() });
+    async groupSend(body, photos = []) {
+      group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'admin', author: 'Nexo', body, photos, accessCode: null, createdAt: now() });
     },
     // demo: jedno konto – to na tym urządzeniu
     async listProfiles() {

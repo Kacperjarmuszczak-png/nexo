@@ -585,7 +585,7 @@ function GroupChat({ testers, onDetails }: { testers: TesterSignup[]; onDetails:
   return (
     <GlassCard nativeID="panel-czat" style={{ gap: space.md }}>
       <T variant="label">Czat testerów</T>
-      <T variant="small">Wszyscy zapisani do testów piszą tu razem i widzą każdą wiadomość. Twoje wiadomości podpisane są „Nexo”. Pod każdą wiadomością: „Usuń” (znika u wszystkich, też zdjęcie) i „Szczegóły osoby” (wyciszanie i reszta). 📷 wysyła zdjęcie.</T>
+      <T variant="small">Wszyscy zapisani do testów piszą tu razem i widzą każdą wiadomość. Twoje wiadomości podpisane są „Nexo”. Pod każdą wiadomością: „Usuń” (znika u wszystkich, też zdjęcie) i „Szczegóły osoby” (wyciszanie i reszta). 📷 dodaje zdjęcia (podgląd i tekst przed wysłaniem).</T>
       <TesterChatList
         messages={messages}
         me="admin"
@@ -599,7 +599,7 @@ function GroupChat({ testers, onDetails }: { testers: TesterSignup[]; onDetails:
           onDetails,
         }}
       />
-      <TesterChatInput onSend={async (body) => { await api.admin.groupSend(body); await load(); }} onSendPhoto={async (uri) => { await api.admin.groupSendPhoto(uri); await load(); }} />
+      <TesterChatInput photos onSend={async (body, photos) => { await api.admin.groupSend(body, photos); await load(); }} />
       <ErrorText>{error}</ErrorText>
     </GlassCard>
   );

@@ -35,9 +35,12 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Długi czat (6.12.2026): `TesterChatList` we własnym przewijanym okienku na wysokość ekranu (`reserve`), otwiera się na najnowszych
   wiadomościach, nowe przewijają w dół, gdy ktoś jest na dole; po przewinięciu w górę przycisk „↓ Najnowsze” / „↓ Nowe wiadomości”.
   `/testy` po wejściu sama zjeżdża do czatu, w panelu dotknięcie „Czat” zjeżdża do rozmowy (web: `scrollIntoView`).
-  Zdjęcia na czacie (5.12.2026): przycisk 📷 obok pola (tester i panel) – z galerii, ponownie kodowane do JPEG (bez metadanych), do 3 MB,
-  R2 `g/…`, `group_messages.photo_key`, wiadomość z pustą treścią; `POST /api/tester/czat/zdjecie` i `/api/panel/grupa/zdjecie` (surowy plik),
-  podgląd przez podpisany adres `/api/zgloszenie-zdjecie` (jak pliki zgłoszeń). Usunięcie wiadomości / osoby z zapisu usuwa też pliki.
+  Zdjęcia na czacie (5.12.2026, od 6.12.2026 z podglądem): 📷 obok pola (tester i panel) dodaje zdjęcia z galerii (kilka naraz, najwyżej 6 –
+  `GROUP_PHOTOS`) do podglądu nad polem (miniatury z ✕, „+”); nic nie wysyła się samo – można dopisać tekst i „Wyślij” wysyła jedną wiadomość.
+  Zdjęcia kodowane ponownie do JPEG (bez metadanych), do 3 MB; najpierw każdy plik `POST /api/tester/czat/zdjecie` / `/api/panel/grupa/zdjecie`
+  (zwraca klucz R2 `g/t<id>/…` albo `g/n/…`), potem wiadomość `{ body, photos: [klucze] }` – tylko własne, nieużyte klucze.
+  `group_messages.photo_keys` (JSON), dawne wiadomości – `photo_key`; API zwraca `photos` (podpisane adresy `/api/zgloszenie-zdjecie`).
+  Usunięcie wiadomości / osoby z zapisu usuwa też pliki.
   W panelu pod każdą wiadomością zawsze widoczne „Usuń” i (przy testerach) „Szczegóły osoby” – wyciszanie w szczegółach pod zębatką.
   Tester usuwa własne wiadomości (5.12.2026): dotknięcie swojej wiadomości na `/testy` → „Usuń” (znika u wszystkich, ze zdjęciem;
   `POST /api/tester/czat/usun`, cudzej nie usunie – 404).

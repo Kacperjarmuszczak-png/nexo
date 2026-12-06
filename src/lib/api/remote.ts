@@ -73,7 +73,7 @@ async function chatJpeg(uri: string): Promise<ArrayBuffer> {
   const img = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1280 } }], { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG });
   return (await fetch(img.uri)).arrayBuffer();
 }
-const withChatPhoto = (m: TesterChatMessage): TesterChatMessage => ({ ...m, photo: abs(m.photo ?? null) });
+const withChatPhoto = (m: TesterChatMessage): TesterChatMessage => ({ ...m, photos: (m.photos ?? []).map((u) => abs(u) ?? u) });
 
 async function adminKey(): Promise<string | null> {
   return secureStorage.getItem(ADMIN_KEY).catch(() => null);
@@ -323,17 +323,15 @@ export const remoteApi: NexoApi = {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     return request<PushTestResult>('POST', '/api/tester/push', { test: true }, { 'X-Tester-Token': t });
   },
-  async testerSend(text) {
+  async testerSend(text, photos = []) {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
-    await request('POST', '/api/tester/czat', { body: text }, { 'X-Tester-Token': t });
+    const keys: string[] = [];
+    for (const uri of photos) keys.push((await request<{ key: string }>('POST', '/api/tester/czat/zdjecie', await chatJpeg(uri), { 'X-Tester-Token': t })).key);
+    await request('POST', '/api/tester/czat', { body: text, photos: keys }, { 'X-Tester-Token': t });
   },
   async testerDeleteMessage(id) {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     await request('POST', '/api/tester/czat/usun', { id }, { 'X-Tester-Token': t });
-  },
-  async testerSendPhoto(uri) {
-    const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
-    await request('POST', '/api/tester/czat/zdjecie', await chatJpeg(uri), { 'X-Tester-Token': t });
   },
 
   admin: {
@@ -369,11 +367,10 @@ export const remoteApi: NexoApi = {
     async groupChat(after = 0) {
       return (await admin<TesterChatMessage[]>('GET', `grupa?po=${after}`)).map(withChatPhoto);
     },
-    async groupSend(text) {
-      await admin('POST', 'grupa', { body: text });
-    },
-    async groupSendPhoto(uri) {
-      await admin('POST', 'grupa/zdjecie', await chatJpeg(uri));
+    async groupSend(text, photos = []) {
+      const keys: string[] = [];
+      for (const uri of photos) keys.push((await admin<{ key: string }>('POST', 'grupa/zdjecie', await chatJpeg(uri))).key);
+      await admin('POST', 'grupa', { body: text, photos: keys });
     },
     async listProfiles() {
       return (await admin<AdminProfile[]>('GET', 'profile')).map((p) => ({ ...p, photoUrl: abs(p.photoUrl) }));

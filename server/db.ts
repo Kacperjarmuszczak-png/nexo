@@ -127,6 +127,8 @@ const COLUMNS = [
   // 5.12.2026: kiedy ostatnio ktoś był na stronie (dokładny czas, zapis najwyżej co 2 minuty) – panel: „aktywny 5 min temu”
   'ALTER TABLE testers ADD COLUMN last_active_at TEXT',
   'ALTER TABLE profiles ADD COLUMN last_active_at TEXT',
+  // 6.12.2026: kilka zdjęć w jednej wiadomości czatu testerów, z podpisem (JSON z kluczami R2; dawne wiadomości – photo_key)
+  'ALTER TABLE group_messages ADD COLUMN photo_keys TEXT',
 ];
 
 let ready = false;

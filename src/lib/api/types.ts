@@ -160,7 +160,7 @@ export interface AdminProfile {
 }
 
 /** Wiadomość na wspólnym czacie testerów. author – imię (moderator to „Nexo”), mine – moja wiadomość. */
-export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; testerId?: number | null; author?: string; mine?: boolean; body: string; /** Zdjęcie (5.12.2026) – adres podpisany. */ photo?: string | null; accessCode: string | null; createdAt: string }
+export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; testerId?: number | null; author?: string; mine?: boolean; body: string; /** Zdjęcia (od 6.12.2026 kilka w jednej wiadomości) – adresy podpisane. */ photos?: string[]; accessCode: string | null; createdAt: string }
 export interface TesterChat { name: string; joined: boolean; hasPassword?: boolean; /** Moderator wyłączył tej osobie pisanie na czacie. */ muted?: boolean; messages: TesterChatMessage[] }
 
 export interface ModerationItem {
@@ -206,9 +206,8 @@ export interface AdminApi {
   testerCode(renew?: boolean): Promise<TesterCodeInfo>;
   /** Wspólny czat testerów – moderator pisze jako „Nexo”. */
   groupChat(after?: number): Promise<TesterChatMessage[]>;
-  groupSend(body: string): Promise<void>;
-  /** Zdjęcie na czat testerów (uri z galerii; kodowane ponownie do JPEG). */
-  groupSendPhoto(uri: string): Promise<void>;
+  /** Wiadomość z tekstem i/lub zdjęciami (uri z galerii, kodowane ponownie do JPEG; najwyżej 6). */
+  groupSend(body: string, photos?: string[]): Promise<void>;
   /** Wszystkie konta w aplikacji („Profile na Nexo”). */
   listProfiles(): Promise<AdminProfile[]>;
   /** Powiadomienia na telefon dla właściciela (wiadomości testerów, zapisy, zgłoszenia). */
@@ -313,9 +312,8 @@ export interface NexoApi {
   signupTester(input: TesterInput): Promise<void>;
   /** Czat zapisanej osoby z Tobą (null = na tym urządzeniu nikt się nie zapisał). */
   testerChat(after?: number): Promise<TesterChat | null>;
-  testerSend(body: string): Promise<void>;
-  /** Zdjęcie na czat testerów (5.12.2026). */
-  testerSendPhoto(uri: string): Promise<void>;
+  /** Wiadomość na czat testerów: tekst i/lub zdjęcia (6.12.2026 – podgląd i podpis przed wysłaniem). */
+  testerSend(body: string, photos?: string[]): Promise<void>;
   /** Usuwa własną wiadomość z czatu testerów (u wszystkich). */
   testerDeleteMessage(id: number): Promise<void>;
   /** Wejście do czatu imieniem i hasłem (inne urządzenie). */
