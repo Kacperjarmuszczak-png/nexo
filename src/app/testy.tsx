@@ -58,7 +58,8 @@ function TestersInner() {
     try {
       setChat(await api.testerChat());
     } catch {
-      // brak sieci – spróbujemy przy kolejnym odświeżeniu
+      // brak sieci – spróbujemy przy kolejnym odświeżeniu (przy starcie pokażemy zapis zamiast pustego ekranu)
+      setChat((c) => (c === undefined ? null : c));
     }
   }, []);
   useEffect(() => {
@@ -118,6 +119,10 @@ function TestersInner() {
       setBusy(false);
     }
   };
+
+  // Start (6.12.2026, z nagrania właściciela): dopóki nie wiadomo, czy telefon ma zapis, pusty ekran –
+  // inaczej przez chwilę migał formularz zapisu, zanim pojawił się czat.
+  if (chat === undefined) return <Screen header="Testy" menu={false}>{null}</Screen>;
 
   if (chat) {
     return (
@@ -202,7 +207,7 @@ function TestersInner() {
 
   if (done) {
     return (
-      <Screen header="Testy" menu={false} footer={<Footer />}>
+      <Screen header="Testy" menu={false} footer={<Footer polish />}>
         <T variant="title" accessibilityRole="header">Jesteś na liście.</T>
         <T variant="muted">Dzięki! Kod dostępu dostaniesz 1 stycznia na czacie testerów.</T>
         {openApp}
@@ -216,7 +221,7 @@ function TestersInner() {
       header="Testy"
       menu={false}
       // Nabór to osobna strona: bez menu i bez przycisku powrotu do aplikacji (zamknięte testy).
-      footer={<><GoldButton title="Zapisz się do testów" loading={busy} disabled={!ready} onPress={send} /><Footer /></>}
+      footer={<><GoldButton title="Zapisz się do testów" loading={busy} disabled={!ready} onPress={send} /><Footer polish /></>}
     >
       {/* 6.12.2026: wygląd B (wizualizacja jak na /o-nexo), formularz i przyciski w stylu A (grupy jak w ustawieniach iPhone'a) */}
       <TestyHero />

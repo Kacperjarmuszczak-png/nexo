@@ -187,7 +187,7 @@ function AdminInner() {
       {launch ? <LaunchCard data={launch} run={run} /> : null}
       <Settings run={run} />
       <Button title="Wróć" variant="ghost" onPress={back} />
-      <Footer />
+      <Footer polish />
     </Screen>
   );
 }

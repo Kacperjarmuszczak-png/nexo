@@ -122,6 +122,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Nowy tekst w aplikacji = `t('…')` + wpis w słowniku – `tests/i18n.test.ts` sprawdza, że niczego nie brakuje.
   Po polsku zostają: panel `/admin` i zapisy `/testy` z czatem testerów. Powiadomienia push (4.12.2026) w języku osoby: aplikacja wysyła
   nagłówek `X-Nexo-Lang`, serwer zapisuje `profiles.lang` (przy `/api/ja` i `/api/powiadomienia`), teksty w `PUSH_ES` w `server/app.ts`.
+- **Start bez migania (6.12.2026, z nagrań właściciela):** `/` przy wczytywaniu sesji i przekierowaniu zalogowanego pokazuje samo tło (nie „Zaczynamy / Mam już konto”),
+  `/testy` – dopóki nie wiadomo, czy telefon ma zapis (`chat === undefined`), pusty ekran zamiast formularza. Stopka na `/testy` i w panelu po polsku (`Footer polish`).
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
 - **Przed startem:** włączyć karencję nowych kont – od 4.12.2026 przełącznik w panelu (karta „Przed premierą”, ustawienie `karencja` = `wlaczona`,
   serwer odfiltrowuje konta młodsze niż `LAUNCH_GRACE_MS` w `candidatesFor`); na czas testów wyłączona, nowe konta proponowane od razu.

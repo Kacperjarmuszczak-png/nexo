@@ -32,6 +32,10 @@ export default function Start() {
     router.replace((back ?? routeFor(me)) as Href);
   }, [focused, loading, me, router]);
 
+  // Start (6.12.2026, z nagrania właściciela): dopóki sesja się wczytuje albo zalogowany jest przekierowywany,
+  // samo tło – inaczej przez chwilę migał ekran „Zaczynamy / Mam już konto”.
+  if (loading || me) return <Screen scroll={false}>{null}</Screen>;
+
   return (
     <Screen
       style={{ flexGrow: 1, justifyContent: 'center' }}

@@ -12,8 +12,9 @@ import { t } from '../i18n';
 
 export const FOOTER_TEXT = '© 2026 Kacper Jarmuszczak, twórca aplikacji Nexo.';
 
-export function Footer() {
-  return <T variant="small" style={{ textAlign: 'center', marginTop: space.sm, fontSize: 12 }}>{t(FOOTER_TEXT)}</T>;
+/** Stopka z autorem. `polish` – zawsze po polsku (panel, /testy: te ekrany nie są tłumaczone). */
+export function Footer({ polish = false }: { polish?: boolean } = {}) {
+  return <T variant="small" style={{ textAlign: 'center', marginTop: space.sm, fontSize: 12 }}>{polish ? FOOTER_TEXT : t(FOOTER_TEXT)}</T>;
 }
 
 /** Wysokość górnej kapsułki „Nexo · widok” (patrz HeaderPill). */
