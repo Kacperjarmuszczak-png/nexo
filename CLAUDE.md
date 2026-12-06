@@ -186,6 +186,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - `/o-nexo` (4.12.2026) – „Co będziesz testować?”: statyczna strona `public/o-nexo.html` (z artefaktu „Nexo – zostań testerem”, neonowy styl,
   poza aplikacją – Expo kopiuje `public/` do `dist`, Cloudflare podaje ją pod `/o-nexo`). Przycisk na `/testy` otwiera ją pełnym przejściem.
   Przy zmianach w aplikacji (quiz, funkcje) poprawiać też jej tekst. Przyciski zawsze na środku (prośba właściciela 4.12.2026).
+- `/testy` – wejście (6.12.2026, wariant B z artefaktu „Nexo – nowe wejście na /testy (A–C)”, telefon z wariantu C): `TestyHero` –
+  wizualizacja jak na `/o-nexo` (telefon z kartą i 93%, dymki), „Randki od tego, kim jesteś.”, 3 kroki, daty 18–35 / 1.01 / 1.04, niżej formularz.
 - `/testy` – publiczny zapis do testów (po zapisie czat i „Zgłoś problem lub pomysł”), `/menu/feedback` – zgłoszenie problemu (tylko testerzy:
   przepustka z zapisu albo zalogowane konto)
   – wymagany opis (min. 10 znaków); przy rodzaju „Błąd” także 1–3 zdjęcia lub nagrania ekranu, pomysł/pytanie/inne – pliki opcjonalne

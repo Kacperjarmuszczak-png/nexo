@@ -9,6 +9,7 @@ import { api, toNexoError, type TesterChat, type TesterPlatform } from '../lib/a
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { PushCard } from '../components/PushCard';
 import { SettingsSheet } from '../components/SettingsSheet';
+import { TestyHero } from '../components/TestyHero';
 import { DEVICE_FIELD, TESTER_PLATFORMS } from '../lib/feedback';
 import { normalizeTesterNick } from '../../shared/testerNick.ts';
 import { useOwnManifest } from '../lib/webManifest';
@@ -216,11 +217,12 @@ function TestersInner() {
       header="Testy"
       menu={false}
       // Nabór to osobna strona: bez menu i bez przycisku powrotu do aplikacji (zamknięte testy).
-      footer={<><Button title="Zapisz mnie" loading={busy} disabled={!ready} onPress={send} /><Footer /></>}
+      footer={<><Button title="Zapisz się do testów" loading={busy} disabled={!ready} onPress={send} /><Footer /></>}
     >
-      <T variant="title" accessibilityRole="header">Zostań testerem.</T>
-      <T variant="muted">Przed startem (1 kwietnia 2027) szukamy osób 18–35, które sprawdzą Nexo na swoim telefonie i powiedzą szczerze, co działa, a co nie.</T>
-      <Button title="Co będziesz testować? Zobacz, jak działa Nexo" variant="secondary" onPress={openAbout} />
+      {/* 6.12.2026: wejście w stylu B (wizualizacja jak na /o-nexo) – zamiast samego nagłówka „Zostań testerem.” */}
+      <TestyHero />
+      <Button title="Zobacz, jak działa Nexo" variant="secondary" onPress={openAbout} />
+      <T variant="label" style={{ marginTop: space.md }}>Twój zapis</T>
       <GlassCard style={{ gap: space.md }}>
         <Field
           label="Nick: imię + pierwsza litera nazwiska + wiek"
