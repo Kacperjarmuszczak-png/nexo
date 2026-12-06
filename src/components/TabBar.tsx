@@ -150,12 +150,17 @@ export function TabBar() {
 /**
  * Zakładka: biała ikona i podpis, a nad nimi różowa wersja, której widoczność zależy od tego, jak blisko
  * jest soczewka – kolor przechodzi płynnie przy przeciąganiu, bez przerenderowania paska (gest trwa dalej).
+ * Biała wersja gaśnie w tym samym tempie, w jakim zapala się różowa (bez białej obwódki pod aktywną zakładką).
  */
 function TabItem({ tab, index, active, x, tabW, badge, onPress }: {
   tab: (typeof TABS)[number]; index: number; active: boolean; x: SharedValue<number>; tabW: number; badge: number; onPress: () => void;
 }) {
   const lit = useAnimatedStyle(() => ({
     opacity: tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / (tabW * 0.6)) : active ? 1 : 0,
+  }));
+  // 6.12.2026: biała wersja gaśnie, gdy zapala się różowa – inaczej spod grubszej różowej ikony i podpisu wystawały białe brzegi
+  const dim = useAnimatedStyle(() => ({
+    opacity: 1 - (tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / (tabW * 0.6)) : active ? 1 : 0),
   }));
   const content = (color: string, bold: boolean) => (
     <>
@@ -165,7 +170,7 @@ function TabItem({ tab, index, active, x, tabW, badge, onPress }: {
   );
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={badge ? t('{tab}, nieprzeczytane: {n}', { tab: t(tab.label), n: badge }) : t(tab.label)} onPress={onPress} style={styles.tab}>
-      <View style={styles.tabInner}>{content(colors.text, false)}</View>
+      <Animated.View style={[styles.tabInner, dim]}>{content(colors.text, false)}</Animated.View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabInner, lit]}>{content(colors.accent, true)}</Animated.View>
       {badge ? (
         <View style={styles.badge} pointerEvents="none">
