@@ -5,7 +5,7 @@ import { GlassCard } from './GlassCard';
 import { T } from './Text';
 import { ErrorText } from './ui';
 import { api, toNexoError } from '../lib/api';
-import { androidInBrowser, disablePush, enablePush, pushEnabled, pushSupport, registration, type PushPlace } from '../lib/webPush';
+import { androidInBrowser, disablePush, enablePush, pushEnabled, pushSupport, registration, type PushPlace, type PushStep } from '../lib/webPush';
 import type { PushTestResult } from '../lib/api';
 import { usePalette } from '../theme/palette';
 import { space } from '../theme/tokens';
@@ -13,6 +13,14 @@ import { space } from '../theme/tokens';
 const ABOUT: Record<PushPlace, string> = {
   tester: 'Dostaniesz powiadomienie, gdy zespół Nexo napisze na czacie testerów.',
   admin: 'Na tym telefonie: wiadomości testerów, nowe zapisy, zgłoszenia błędów, zgłoszone osoby i selfie do weryfikacji.',
+};
+
+/** Co dzieje się w trakcie włączania (6.12.2026) – żeby samo kółko nie wyglądało na zawieszenie. */
+const STEP: Record<PushStep, string> = {
+  permission: 'Zezwól na powiadomienia w okienku przeglądarki. Nie widać okienka? Dotknij kłódki albo dzwonka obok adresu strony.',
+  worker: 'Przygotowuję powiadomienia…',
+  subscribe: 'Łączę z usługą powiadomień telefonu…',
+  save: 'Zapisuję to urządzenie…',
 };
 
 const TEST = { tester: () => api.testerPushTest(), admin: () => api.admin.pushTest() };
@@ -40,6 +48,7 @@ export function PushCard({ place, bare = false }: { place: PushPlace; bare?: boo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [testMsg, setTestMsg] = useState<string | null>(null);
+  const [step, setStep] = useState<PushStep | null>(null);
   useEffect(() => {
     if (support !== 'ok') return;
     void registration().catch(() => undefined);
@@ -67,7 +76,7 @@ export function PushCard({ place, bare = false }: { place: PushPlace; bare?: boo
         await disablePush(place, save);
         setOn(false);
       } else if (key) {
-        const err = await enablePush(place, key, save);
+        const err = await enablePush(place, key, save, setStep);
         if (err) setError(err);
         else setOn(true);
       }
@@ -75,6 +84,7 @@ export function PushCard({ place, bare = false }: { place: PushPlace; bare?: boo
       setError(e instanceof Error && /NEXO_/.test(e.message) ? toNexoError(e).message : 'Nie udało się włączyć powiadomień na tym urządzeniu.');
     } finally {
       setBusy(false);
+      setStep(null);
     }
   };
   const Wrap = bare ? View : GlassCard;
@@ -92,6 +102,7 @@ export function PushCard({ place, bare = false }: { place: PushPlace; bare?: boo
           {on ? <T variant="small" style={{ color: p.success }}>Włączone na tym urządzeniu.</T> : null}
           {on ? <Button title="Wyślij próbne powiadomienie" variant="secondary" onPress={test} /> : null}
           {testMsg ? <T variant="small">{testMsg}</T> : null}
+          {busy && step ? <T variant="small">{STEP[step]}</T> : null}
           <Button title={on ? 'Wyłącz powiadomienia' : 'Włącz powiadomienia'} variant={on ? 'ghost' : 'secondary'} loading={busy} disabled={key === undefined} onPress={toggle} />
         </>
       )}

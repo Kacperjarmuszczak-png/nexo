@@ -55,6 +55,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   W demo karta ukryta. Wysyłka zawsze w `ctx.waitUntil` – błąd powiadomienia nie psuje zapisu wiadomości.
   Wzorem strony fotograficznej (`functions/_push.js` tam, sprawdzone na iPhonie): bez nagłówka `Topic` (Apple: 400 BadWebPushTopic),
   „Wyślij próbne powiadomienie” (`{ test: true }` na `/api/tester/push` i `/api/panel/push`) pokazuje odpowiedź usługi push przy błędzie.
+  Bez kółka bez końca (6.12.2026, tester z Samsungiem S24 Ultra): `enablePush` ma limit czasu na każdym etapie (zgoda 25 s, service worker 15 s
+  – bez `serviceWorker.ready`, subskrypcja 30 s, zapis 20 s), karta pokazuje, na co czeka (`PushStep`), a błąd kończy się podpowiedzią
+  (ciche pytanie o zgodę w Chrome – kłódka/dzwonek przy adresie; zablokowane – uprawnienia strony i aplikacji Chrome w Androidzie; nazwa błędu przeglądarki w nawiasie).
+  Subskrypcja z innym kluczem VAPID jest wymieniana, nieudana rejestracja SW próbuje od nowa przy kolejnym dotknięciu.
 - **Hasło testera (29.11.2026):** wymagane przy zapisie (min. 6 znaków; PBKDF2 10 000 iteracji + sól + pieprz `CODE_PEPPER`,
   `testers.password_hash`). Imieniem i hasłem wejście do czatu na innym urządzeniu (`/api/tester/wejdz`, tabela `tester_sessions`,
   bez blokady po złych hasłach – zdjęta 4.12.2026 na prośbę właściciela); w czacie można ustawić/zmienić hasło.
