@@ -5,6 +5,7 @@ import type { TesterChatMessage } from '../lib/api';
 import { font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { GOLD_PALETTE as colors } from '../theme/palette';
 import { Button } from './Button';
+import { Icon } from './Icon';
 import { T } from './Text';
 
 /**
@@ -159,12 +160,14 @@ function ModLink({ label, onPress, danger = false }: { label: string; onPress: (
 
 /** Najwyżej tyle zdjęć w jednej wiadomości (tak samo na serwerze: GROUP_PHOTOS). */
 const MAX_PHOTOS = 6;
+/** Jedna wysokość dla aparatu, pola i „Wyślij” (6.12.2026) – wszystko w jednej linii. */
+const ROW_H = MIN_TOUCH + 8;
 
 /**
  * Pole wiadomości z przyciskiem „Wyślij”. Zdjęcia (6.12.2026): 📷 dodaje zdjęcia z galerii do podglądu nad polem
  * (miniatury z ×, najwyżej 6) – nic nie wysyła się samo; można dopisać tekst i dopiero „Wyślij” wysyła całość jako jedną wiadomość.
  */
-export function TesterChatInput({ onSend, photos: withPhotos = false, placeholder = 'Napisz do wszystkich' }: {
+export function TesterChatInput({ onSend, photos: withPhotos = false, placeholder = 'Wiadomość…' }: {
   onSend: (text: string, photos: string[]) => Promise<void>;
   /** Przycisk 📷 i podgląd wybranych zdjęć. */
   photos?: boolean;
@@ -174,6 +177,7 @@ export function TesterChatInput({ onSend, photos: withPhotos = false, placeholde
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [inputH, setInputH] = useState(ROW_H);
   const pickPhotos = async () => {
     if (busy || picked.length >= MAX_PHOTOS) return;
     setError(null);
@@ -192,6 +196,7 @@ export function TesterChatInput({ onSend, photos: withPhotos = false, placeholde
       await onSend(text.trim(), picked);
       setText('');
       setPicked([]);
+      setInputH(ROW_H);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Nie udało się wysłać wiadomości.');
     } finally {
@@ -229,17 +234,21 @@ export function TesterChatInput({ onSend, photos: withPhotos = false, placeholde
       {withPhotos ? (
         <Pressable
           accessibilityRole="button" accessibilityLabel="Dodaj zdjęcia" onPress={pickPhotos} disabled={busy || picked.length >= MAX_PHOTOS}
-          style={{ width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: picked.length ? colors.accent : colors.glassBorder, backgroundColor: colors.glass, opacity: busy || picked.length >= MAX_PHOTOS ? 0.5 : 1 }}
+          style={{ width: ROW_H, height: ROW_H, borderRadius: ROW_H / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: picked.length ? colors.accent : colors.glassBorder, backgroundColor: colors.glass, opacity: busy || picked.length >= MAX_PHOTOS ? 0.5 : 1 }}
         >
-          <T style={{ fontSize: 20 }}>📷</T>
+          {/* 6.12.2026: rysowany złoty aparat (linie) zamiast emotki */}
+          <Icon name="camera" size={24} color={colors.accent} strokeWidth={1.7} />
         </Pressable>
       ) : null}
       <TextInput
-        value={text} onChangeText={setText} placeholder={picked.length ? 'Dodaj tekst (opcjonalnie)' : placeholder} placeholderTextColor={colors.textMuted} multiline maxLength={2000}
+        value={text} onChangeText={setText} placeholder={picked.length ? 'Dodaj tekst…' : placeholder} placeholderTextColor={colors.textMuted} multiline maxLength={2000}
+        // web: pole rośnie razem z tekstem (od jednej linii – równo z aparatem i „Wyślij”), do maxHeight
+        numberOfLines={1}
+        onContentSizeChange={(e) => setInputH(Math.min(120, Math.max(ROW_H, Math.ceil(e.nativeEvent.contentSize.height))))}
         accessibilityLabel="Treść wiadomości"
-        style={{ flex: 1, minHeight: MIN_TOUCH, maxHeight: 112, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingVertical: 10, fontFamily: font.regular, fontSize: 16 }}
+        style={{ flex: 1, height: inputH, minHeight: ROW_H, maxHeight: 120, borderRadius: ROW_H / 2, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingTop: 15, paddingBottom: 13, fontFamily: font.regular, fontSize: 16, lineHeight: 22 }}
       />
-      <Button title="Wyślij" onPress={send} loading={busy} disabled={!ready} style={{ paddingHorizontal: space.lg }} />
+      <Button title="Wyślij" onPress={send} loading={busy} disabled={!ready} style={{ paddingHorizontal: space.lg, height: ROW_H, minHeight: ROW_H }} />
     </View>
     {error ? <T variant="small" style={{ color: colors.danger }}>{error}</T> : null}
     </View>
