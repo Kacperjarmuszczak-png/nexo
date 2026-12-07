@@ -185,7 +185,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (te widoczne przy otwarciu stoją). Przy „Ogranicz ruch” bez ruchu. Przy okazji: podświetlenie zakładki na pasku liczone wprost w `useAnimatedStyle`
   (wcześniej przez osobną funkcję – na webie świeciła poprzednia zakładka).
 - **„Wstecz” w czacie i profilu osoby (7.12.2026, z nagrania właściciela – z czatu nie dało się wrócić):** po lewej od wyspy okrągła szklana bańka ‹
-  (`Screen onBack` → `HeaderPill`; `backOr('/sparks')` w czacie, `backOr('/discover')` w profilu). Pigułka jest wtedy węższa i bez logo (samo imię / „Profil”).
+  (`Screen onBack` → `HeaderPill`; `backOr('/sparks')` w czacie, `backOr('/discover')` w profilu). Pigułka jest wtedy węższa: po lewej „nexo beta” (mniejsze, `headLayout`), po prawej imię z licznikiem
+  wiadomości / „Profil”. Przy otwieraniu wyspy bańka ‹ zlewa się z pigułką lustrzanie do bańki po prawej (`backGlass`), wyspa rośnie też w lewo,
+  a logo i imię stoją w miejscu (`markMove`, `titleMove` z `backW`).
 - **Pasek zakładek pamięta pozycję (7.12.2026, z nagrania właściciela):** pasek czeka pod czatem / profilem / menu – poza zakładkami soczewka
   zostaje na ostatniej zakładce (dawniej jechała na „Odkrywaj”, a po powrocie z powrotem). Po ponownym zamontowaniu startuje od razu na miejscu
   (`lastWidth`). Przeciąganie zaczęte przy lewej krawędzi ekranu (`EDGE`, gest „wstecz” iPhone'a) nie rusza soczewki.

@@ -73,6 +73,8 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   const showCheck = enabled && !person && !!verified;
   // „Wstecz” (7.12.2026): okrągła bańka po lewej zabiera miejsce pigułce – w pigułce wtedy samo imię, bez logo.
   const pillW = (enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW) - (onBack ? BUBBLE + BUBBLE_GAP : 0);
+  // Z „wstecz” pigułka jest węższa: mniejsze marginesy i logo, żeby zmieściło się imię (7.12.2026).
+  const head = headLayout(!!onBack);
   // Wejście na taki ekran (wybór właściciela 4.12.2026: styl B z efektem E): ✓ czeka schowane pod kółkiem %,
   // pigułka się zwęża, % odjeżdża w lewo i je odsłania, potem rysuje się zielony pierścień i ptaszek (VerifiedRing).
   const reveal = useSharedValue(0);
@@ -115,7 +117,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
       {/* Wyspa rozrasta się z pigułki, a pierścień z bańki wlatuje do niej osobno. */}
       <View style={[styles.group, hidden ? { opacity: 0 } : null]}>
         {onBack ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('Wstecz')} onPress={onBack} hitSlop={6} style={({ pressed }) => [pressed ? styles.pressed : null, bubbleGone ? { opacity: 0 } : null]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Wstecz')} onPress={onBack} hitSlop={6} style={({ pressed }) => [pressed ? styles.pressed : null, INLINE && rect ? { opacity: 0 } : null]}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
               <Icon name="chevron-left" size={26} color={pal.text} strokeWidth={2.2} />
             </GlassCard>
@@ -129,9 +131,9 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           disabled={!enabled}
           onPress={openMenu}
         >
-          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck ? '100%' : pillW }]}>
-            {onBack ? null : <Wordmark size={24} beta />}
-            <View style={[styles.right, onBack ? { flex: 1, justifyContent: 'space-between' } : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
+          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck ? '100%' : pillW, paddingHorizontal: head.pad, gap: head.gap }]}>
+            <Wordmark size={head.mark} beta />
+            <View style={styles.right} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               <T style={[styles.section, { color: pal.text }]} numberOfLines={1}>{t(title)}</T>
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
@@ -170,6 +172,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           person={person}
           actions={actions}
           count={count}
+          back={!!onBack}
           onShown={() => setHidden(true)}
           // Przy zamykaniu: najpierw wraca pigułka, wyspa znika klatkę później – bez mrugnięcia.
           onClosed={() => {
@@ -240,7 +243,15 @@ const OPEN = { damping: 10, stiffness: 71.4, mass: 1.1 };
 const CLOSE = { damping: 24, stiffness: 230, mass: 0.9, overshootClamping: true };
 const PANEL_RADIUS = 30;
 
-function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClosed }: { rect: Rect; title: string; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; onShown: () => void; onClosed: () => void }) {
+/** Układ pigułki i nagłówka wyspy – z „wstecz” (czat, profil) ciaśniejszy, ale taki sam w obu, żeby wyspa rosła bez przeskoku. */
+function headLayout(back: boolean) {
+  return back ? { pad: space.md, gap: space.sm, mark: 20 } : { pad: space.xl, gap: space.lg, mark: 24 };
+}
+
+function MenuIsland({ rect, title, pct, person, actions, count, back = false, onShown, onClosed }: { rect: Rect; title: string; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; onShown: () => void; onClosed: () => void }) {
+  const head = headLayout(back);
+  // Bańka „wstecz” po lewej (7.12.2026): przy otwieraniu zlewa się z pigułką tak jak bańka po prawej.
+  const backW = back ? BUBBLE + BUBBLE_GAP : 0;
   const pathname = usePathname();
   // Co zrobić po zwinięciu wyspy (przejście na inny ekran, akcja rozmowy). Dopiero gdy wyspa jest zamknięta,
   // inaczej nowy ekran pojawia się pod zwijającą się wyspą i przez chwilę widać dwie pigułki (mignięcie).
@@ -299,11 +310,12 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
     const k = p.value;
     const merge = Math.min(Math.max(k / MERGE, 0), 1);
     const grow = (k - MERGE) / (1 - MERGE);
-    const w = k < MERGE ? rect.w + (groupW - rect.w) * merge : groupW + (targetW - groupW) * grow;
+    const w = k < MERGE ? rect.w + (groupW - rect.w + backW) * merge : groupW + backW + (targetW - groupW - backW) * grow;
     const g = Math.max(grow, 0);
+    const startX = rect.x - backW;
     return {
       top: rect.y,
-      left: rect.x + (targetX - rect.x) * Math.max(grow, 0),
+      left: k < MERGE ? rect.x - backW * merge : startX + (targetX - startX) * g,
       width: w,
       height: rect.h + (targetH - rect.h) * g,
       borderRadius: rect.h / 2 + (PANEL_RADIUS - rect.h / 2) * Math.min(g, 1),
@@ -322,9 +334,30 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
   }));
   // Napis z nazwą widoku przesuwa się z prawej strony pigułki na środek nagłówka, strzałka obraca się w górę.
   // Pozycje liczone wewnątrz ramki (1 px z każdej strony) – tak jak w pigułce, co do piksela.
-  const titleFrom = rect.w - BORDER * 2 - space.xl - rect.titleW;
+  const titleFrom = rect.w - BORDER * 2 - head.pad - rect.titleW;
   const titleTo = (targetW - BORDER * 2 - rect.titleW) / 2;
-  const titleMove = useAnimatedStyle(() => ({ left: titleFrom + (titleTo - titleFrom) * Math.max((p.value - MERGE) / (1 - MERGE), 0) }));
+  // Z „wstecz” wyspa rozszerza się też w lewo – napis i logo przesuwamy o tyle samo, żeby stały w miejscu,
+  // a do swoich miejsc w wyspie jechały dopiero przy rośnięciu.
+  const titleMove = useAnimatedStyle(() => {
+    const merge = Math.min(Math.max(p.value / MERGE, 0), 1);
+    const g = Math.max((p.value - MERGE) / (1 - MERGE), 0);
+    return { left: p.value < MERGE ? titleFrom + backW * merge : titleFrom + backW + (titleTo - titleFrom - backW) * g };
+  });
+  const markMove = useAnimatedStyle(() => {
+    const merge = Math.min(Math.max(p.value / MERGE, 0), 1);
+    const g = Math.max((p.value - MERGE) / (1 - MERGE), 0);
+    return { transform: [{ translateX: p.value < MERGE ? backW * merge : backW * (1 - Math.min(g, 1)) }] };
+  });
+  // Bańka „wstecz”: szkło rozpływa się w pigułce (lustrzanie do bańki po prawej), strzałka gaśnie wcześniej.
+  const backGlass = useAnimatedStyle(() => {
+    const m = interpolate(p.value, [0, MERGE], [0, 1], Extrapolation.CLAMP);
+    return {
+      opacity: interpolate(p.value, [MERGE * 0.45, MERGE], [1, 0], Extrapolation.CLAMP),
+      borderColor: `rgba(255,255,255,${RIM_ALPHA * (closing.value ? 1 : interpolate(p.value, [0, MERGE * 0.25], [1, 0], Extrapolation.CLAMP))})`,
+      transform: [{ translateX: (BUBBLE_GAP + 10) * m }, { scaleX: 1 + 0.28 * m }, { scaleY: 1 - 0.08 * m }],
+    };
+  });
+  const backArrow = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, MERGE * 0.6], [1, 0], Extrapolation.CLAMP) }));
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${interpolate(p.value, [0, 1], [0, 180], Extrapolation.CLAMP)}deg` }] }));
   // Pierścień wylatuje z bańki (obok pigułki) i wlatuje w prawy róg nagłówka wyspy, lekko się zmniejszając;
   // szkło bańki rozpływa się po drodze.
@@ -363,8 +396,8 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
         <GlassFill blur={ISLAND_GLASS.blur} tint="transparent" />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: CLOSED_GLASS.tint }, tintClosed]} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ISLAND_GLASS.tint }, tintOpen]} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h - BORDER * 2 }]}>
-          <Wordmark size={24} beta />
+        <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h - BORDER * 2, paddingHorizontal: head.pad }]}>
+          <Animated.View style={markMove}><Wordmark size={head.mark} beta /></Animated.View>
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
             <T style={[styles.section, { flexShrink: 0 }]} numberOfLines={1}>{t(title)}</T>
             {count !== undefined ? (
@@ -421,6 +454,16 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
         </Animated.View>
         {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
       </Animated.View>
+      {back ? (
+        <View pointerEvents="none" style={[styles.ringFly, { left: rect.x - BUBBLE_GAP - BUBBLE, top: rect.y + rect.h / 2 - BUBBLE / 2 }]}>
+          <Animated.View style={[StyleSheet.absoluteFill, styles.bubbleGlass, backGlass]}>
+            <GlassFill {...CLOSED_GLASS} />
+          </Animated.View>
+          <Animated.View style={backArrow}>
+            <Icon name="chevron-left" size={26} color={colors.text} strokeWidth={2.2} />
+          </Animated.View>
+        </View>
+      ) : null}
     </Overlay>
   );
 }
