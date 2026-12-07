@@ -22,6 +22,17 @@ opis = 'Darmowa aplikacja randkowa.' if cloudflare else 'Darmowa aplikacja randk
 icons_src = Path(__file__).resolve().parent.parent / 'assets' / 'web'
 for icon in icons_src.glob('*.png'):
     shutil.copy(icon, out / icon.name)
+# Ekrany startowe iPhone'a (7.12.2026, z nagrania właściciela – po dotknięciu ikony był czarny ekran, potem różowe tło):
+# obraz tła aplikacji przycięty jak w GlowBackground (cover, środek, od góry) dla każdego rozmiaru ekranu.
+(out / 'splash').mkdir(exist_ok=True)
+splashe = []
+for img in sorted((icons_src / 'splash').glob('splash-*.jpg')):
+    shutil.copy(img, out / 'splash' / img.name)
+    m = re.match(r'splash-(\d+)x(\d+)@(\d)x\.jpg$', img.name)
+    w, h, r = m.groups()
+    splashe.append(f'    <link rel="apple-touch-startup-image" href="{base}/splash/{img.name}" media="(device-width: {w}px) and (device-height: {h}px) and (-webkit-device-pixel-ratio: {r}) and (orientation: portrait)" />\n')
+# Tło strony, zanim narysuje się aplikacja – ten sam obraz co GlowBackground (public/zachod-gwiazdy.jpg), bez czarnego mignięcia.
+TLO = '#2b0a1c'
 manifest = {
     'name': 'Nexo – Ktoś, kto ma podobnie.',
     'short_name': 'Nexo',
@@ -31,8 +42,8 @@ manifest = {
     'scope': f'{base}/',
     'display': 'standalone',
     'orientation': 'portrait',
-    'background_color': '#000000',
-    'theme_color': '#000000',
+    'background_color': '#2b0a1c',
+    'theme_color': '#2b0a1c',
     'icons': [
         {'src': f'{base}/icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
         {'src': f'{base}/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
@@ -80,16 +91,19 @@ html = re.sub(r'<title>.*?</title>', '<title>Nexo – Ktoś, kto ma podobnie.</t
 html = re.sub(r'<meta name="viewport"[^>]*/>', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />', html)
 html = html.replace('href="/favicon.ico"', f'href="{base}/favicon.ico"')
 extra = (
-    '<meta name="theme-color" content="#000000" />\n'
+    f'<meta name="theme-color" content="{TLO}" />\n'
     '    <meta name="description" content="Nexo – ' + opis.lower() + ' Ktoś, kto ma podobnie." />\n'
     '    <meta name="apple-mobile-web-app-capable" content="yes" />\n'
     '    <meta name="mobile-web-app-capable" content="yes" />\n'
     '    <meta name="apple-mobile-web-app-title" content="Nexo" />\n'
     f'    <link rel="apple-touch-icon" href="{base}/apple-touch-icon.png" />\n'
     f'    <link rel="manifest" href="{base}/manifest.webmanifest" />\n'
+    + ''.join(splashe) +
+    f'    <link rel="preload" as="image" href="{base}/zachod-gwiazdy.jpg" />\n'
     # Przezroczysty pasek statusu: zdjęcie sięga pod godzinę i baterię (od krawędzi do krawędzi).
     '    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />\n'
-    '    <style>html, body { background: #000000; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }\n'
+    f'    <style>html {{ background: {TLO} url({base}/zachod-gwiazdy.jpg) center top / cover no-repeat; }}\n'
+    '      body { background: transparent; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }\n'
     '      /* Strona nie może się przewijać jako całość (iOS podsuwa ją przy klawiaturze i nie wraca). */\n'
     '      html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }\n'
     # iOS 26 (błąd WebKit 301108): aplikacja z ekranu początkowego dostaje okno niższe o pasek statusu

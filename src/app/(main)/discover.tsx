@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -10,6 +10,7 @@ import { Button } from '../../components/Button';
 import { BLUR_FADE as FADE, BlurSheet } from '../../components/BlurSheet';
 import { CardInfo } from '../../components/CardInfo';
 import { GlassCard } from '../../components/GlassCard';
+import { GlowBackground } from '../../components/GlowBackground';
 import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
 import { tabBarSpace } from '../../components/TabBar';
 import { T } from '../../components/Text';
@@ -17,6 +18,8 @@ import { ErrorText, Screen, headerSpace } from '../../components/ui';
 import { api, peekDiscover, toNexoError, type Card } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { celebrateMatch } from '../../lib/celebrate';
+import { reducedMotion } from '../../lib/motion';
+import { holdStart } from '../../lib/startup';
 import { colors, font, space } from '../../theme/tokens';
 import { t } from '../../i18n';
 
@@ -31,6 +34,32 @@ export default function Discover() {
   const { refresh } = useSession();
   // Po powrocie do Odkrywaj od razu ostatnie karty (bez kręcącego się kółka); świeże dochodzą w tle.
   const [cards, setCards] = useState<Card[] | null>(() => peekDiscover());
+  // Start bez wskakiwania (7.12.2026, z nagrania właściciela): gdy kart jeszcze nie ma, ekran stoi na samym tle
+  // (kółko dopiero po chwili), a karta z przyciskami wyłania się spod kopii tła, gdy przyjdą dane i wczyta się zdjęcie (najwyżej 1,5 s).
+  const shown = useSharedValue(cards ? 1 : 0);
+  // Przy starcie aplikacji wspólna zasłona (`StartCurtain`) czeka na kartę – wyspa, pasek i karta wyłaniają się razem.
+  const [releaseStart] = useState(() => (cards ? () => undefined : holdStart()));
+  useEffect(() => releaseStart, [releaseStart]);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!cards) {
+      const id = setTimeout(() => setSlow(true), 900);
+      return () => clearTimeout(id);
+    }
+    if (shown.value === 1) return undefined;
+    let off = false;
+    const url = cards[0]?.photoUrl;
+    const ready = url ? Promise.race([Image.prefetch(url).catch(() => false), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
+    void ready.then(() => {
+      if (off) return;
+      releaseStart();
+      shown.value = reducedMotion() ? 1 : withTiming(1, { duration: 360 });
+    });
+    return () => {
+      off = true;
+    };
+  }, [cards, shown]);
+  const curtain = useAnimatedStyle(() => ({ opacity: 1 - shown.value }));
   const [seen, setSeen] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -201,9 +230,7 @@ export default function Discover() {
 
   return (
     <Screen header="Odkrywaj" bleed>
-      {cards === null ? (
-        <ActivityIndicator color={colors.accent} style={{ marginTop: 200 }} />
-      ) : card ? (
+      {cards === null ? null : card ? (
         layers.map((c) => {
           const top = c === card;
           return (
@@ -262,6 +289,11 @@ export default function Discover() {
           <ActionBar onNo={() => decide('left')} onYes={() => decide('right')} onUndo={undo} canUndo={!!lastCard} />
         </View>
       ) : null}
+
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, curtain]}>
+        <GlowBackground />
+        {cards === null && slow ? <ActivityIndicator color={colors.accent} style={{ marginTop: 200 }} /> : null}
+      </Animated.View>
 
       <View pointerEvents="box-none" style={{ position: 'absolute', left: space.lg, right: space.lg, top: headerSpace(insets.top) - space.sm, gap: space.sm }}>
         <ErrorText>{error}</ErrorText>

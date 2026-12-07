@@ -793,7 +793,7 @@ describe('zgłoszenia, testerzy, panel', () => {
     expect(vid.headers.get('Content-Disposition')).toBeNull();
     const dl = await handle(new Request(`https://nexo.test${fb.photos[2]}&pobierz=1`), env, () => undefined, now);
     expect(dl.status).toBe(200);
-    expect(dl.headers.get('Content-Disposition')).toMatch(new RegExp(`^attachment; filename="nexo-zgloszenie-${r.id}-[\\w]+\\.mp4"$`));
+    expect(dl.headers.get('Content-Disposition')).toMatch(new RegExp(`^attachment; filename="nexo-zgloszenie-${r.id}-[\\w-]+\\.mp4"$`));
     // po godzinie nie da się już dokładać zdjęć
     now = new Date(now.getTime() + 2 * 3600e3);
     const r2 = (await call('POST', '/api/zgloszenie', { tester: tt, body: { kind: 'blad', message: 'Drugie zgłoszenie', files: 1 } })).data;

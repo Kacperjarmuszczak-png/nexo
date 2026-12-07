@@ -141,6 +141,12 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Nowy tekst w aplikacji = `t('…')` + wpis w słowniku – `tests/i18n.test.ts` sprawdza, że niczego nie brakuje.
   Po polsku zostają: panel `/admin` i zapisy `/testy` z czatem testerów. Powiadomienia push (4.12.2026) w języku osoby: aplikacja wysyła
   nagłówek `X-Nexo-Lang`, serwer zapisuje `profiles.lang` (przy `/api/ja` i `/api/powiadomienia`), teksty w `PUSH_ES` w `server/app.ts`.
+- **Start z tła (7.12.2026, z nagrania właściciela – czarny ekran, samo tło, potem osobno wyspa, pasek i karta):** `prepare-pages.py` daje stronie
+  tło `public/zachod-gwiazdy.jpg` (zamiast czerni, kolor `#2b0a1c` też w manifeście i `theme-color`) i ekrany startowe iPhone'a
+  (`apple-touch-startup-image`, `assets/web/splash/` – obraz tła przycięty jak w `GlowBackground`; zmieniając tło, wygenerować je od nowa).
+  Nad całą aplikacją `StartCurtain` (kopia tła, zastąpiła zasłonę na czas `/api/status`) gaśnie raz, gdy pierwszy ekran jest gotowy
+  (`src/lib/startup.ts`: `Screen` → `screenShown`, Odkrywaj `holdStart` do danych i wczytania zdjęcia pierwszej karty, najwyżej 1,5 s; całość najpóźniej `START_MAX_MS`).
+  Odkrywaj ma też własną zasłonę z tła przy czekaniu na karty (kółko dopiero po 0,9 s).
 - **Start bez migania (6.12.2026, z nagrań właściciela):** `/` przy wczytywaniu sesji i przekierowaniu zalogowanego pokazuje samo tło (nie „Zaczynamy / Mam już konto”),
   `/testy` – dopóki nie wiadomo, czy telefon ma zapis (`chat === undefined`), pusty ekran zamiast formularza. Stopka na `/testy` i w panelu po polsku (`Footer polish`).
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.

@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GlowBackground } from '../components/GlowBackground';
 import { MatchCelebrationHost } from '../components/MatchCelebration';
 import { OfflineScreen } from '../components/OfflineScreen';
+import { StartCurtain } from '../components/StartCurtain';
 import { api } from '../lib/api';
 import { onSiteOffline } from '../lib/siteStatus';
 import { SessionProvider } from '../lib/session';
@@ -108,11 +109,8 @@ export default function RootLayout() {
             <MatchCelebrationHost />
           </View>
           {!openWhileOffline(pathname) && offline ? <OfflineScreen /> : null}
-          {!openWhileOffline(pathname) && offline === null ? (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bgTop, zIndex: 1000 }]}>
-              <GlowBackground />
-            </View>
-          ) : null}
+          {/* Do czasu sprawdzenia, czy strona działa, i do gotowości pierwszego ekranu – samo tło, potem płynne wyłonienie. */}
+          <StartCurtain hold={!openWhileOffline(pathname) && offline === null} />
         </SessionProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

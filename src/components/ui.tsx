@@ -1,4 +1,5 @@
-import { type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { screenShown } from '../lib/startup';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type TextInputProps, type ViewStyle, type StyleProp } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
@@ -53,6 +54,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   const contentTop = header ? headerSpace(insets.top) : insets.top + space.lg;
   const nearBottom = bottomOffset(insets.bottom);
   const bottom = tabBar ? tabBarSpace(insets.bottom) : 0;
+  useEffect(() => screenShown(), []);
   return (
     <View style={{ flex: 1, backgroundColor: pal.bgTop }}>
       <GlowBackground />
