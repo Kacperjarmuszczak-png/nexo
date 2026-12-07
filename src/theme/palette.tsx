@@ -76,6 +76,12 @@ export const GOLD_PALETTE: Palette = {
   glassTint: 'rgba(255,255,255,0.03)',
 };
 
+/**
+ * Nabór (/testy) i zgłoszenia (7.12.2026): kolory aplikacji (różowy akcent, tło „Zachód słońca z gwiazdami”),
+ * ale nagłówki tą samą szeryfową czcionką co wcześniej i w panelu (prośba właściciela).
+ */
+export const TESTY_PALETTE: Palette = { ...DEFAULT_PALETTE, headingFont: SERIF };
+
 const PaletteContext = createContext<Palette>(DEFAULT_PALETTE);
 
 export function PaletteProvider({ value, children }: { value: Palette; children: ReactNode }) {

@@ -222,7 +222,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   pod paskiem zakładek, drobne gwiazdy) – `backdrop` / `backdropBase` w palecie, rysuje `GlowBackground` (web: tło CSS, bez czekania na wczytanie).
   Dawne tła usunięte: Z8 „Zachód nieba” (łuna `sky`) i wcześniejsze.
   Od 7.12.2026 (prośba właściciela „wszystko wdróż”) to samo tło wszędzie: panel `/admin` (`GOLD_PALETTE` – obraz jako `backdrop`, akcenty złote,
-  jaśniejszy `textMuted`), `/testy` i `/menu/feedback` przeszły na `DEFAULT_PALETTE` (różowe akcenty zamiast złota), `/o-nexo` – `public/zachod-gwiazdy.jpg`
+  jaśniejszy `textMuted`), `/testy` i `/menu/feedback` przeszły na `TESTY_PALETTE` (= `DEFAULT_PALETTE` z różowymi akcentami zamiast złota, ale szeryfowe nagłówki jak wcześniej i w panelu), `/o-nexo` – `public/zachod-gwiazdy.jpg`
   w `body::before` (karty `.glass` ciemniejsze z rozmyciem). Wspólne elementy naboru (`IosForm`, `TesterChat`, `TestyHero`, `MediaThumb`) biorą kolory
   z `usePalette()` – bez wpisanych złotych kolorów; `GoldButton` = gradient `accent2` → `accent`.
 

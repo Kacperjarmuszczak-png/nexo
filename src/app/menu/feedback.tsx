@@ -11,7 +11,7 @@ import { api, toNexoError, type FeedbackKind, type FeedbackMedia } from '../../l
 import { APP_VERSION, FEEDBACK_KINDS, mediaRequired, PLATFORM } from '../../lib/feedback';
 import { useSession } from '../../lib/session';
 import { space } from '../../theme/tokens';
-import { DEFAULT_PALETTE as colors, PaletteProvider } from '../../theme/palette';
+import { TESTY_PALETTE as colors, PaletteProvider } from '../../theme/palette';
 import { t } from '../../i18n';
 
 /**
