@@ -1,5 +1,5 @@
 import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './Gradient';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 /** Wysokość płynnego przejścia między ostrym zdjęciem a rozmytą warstwą. */

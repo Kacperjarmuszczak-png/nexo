@@ -159,19 +159,31 @@ export function TabBar() {
     transform: [{ translateX: x.value }, { scaleX: 1 + drag.value * 0.14 }, { scaleY: 1 + drag.value * 0.2 }],
     // Do pierwszego ustawienia na aktywnej zakładce niewidoczna – bez mignięcia na „Odkrywaj” po powrocie z czatu.
     // Na ekranie spoza paska widoczna tylko w czasie przeciągania.
-    opacity: placed.value ? (off ? drag.value : 1) : 0,
+    opacity: placed.value ? 1 : 0,
     // Aktywna kapsułka: przejrzysta soczewka z jasną krawędzią; przy przeciąganiu jeszcze jaśniejsza krawędź.
     backgroundColor: `rgba(255,255,255,${0.12 - drag.value * 0.08})`,
     // Jednolita ramka dookoła; przy przeciąganiu jaśniejsza.
     borderColor: `rgba(255,255,255,${0.34 + drag.value * 0.4})`,
   }));
 
+  // Poza zakładkami soczewka widoczna tylko przy przeciąganiu. Przełączane zwykłym stylem (od razu w tej samej klatce):
+  // w stylu animowanym stara wartość `off` trzymała się jeszcze klatkę po powrocie z czatu – soczewka mrugała (7.12.2026).
+  const dragOnly = useAnimatedStyle(() => ({ opacity: drag.value }));
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset(insets.bottom) }]}>
       <GestureDetector gesture={pan}>
-        <View style={styles.bar} accessibilityRole="tablist" onLayout={(e) => { lastWidth = e.nativeEvent.layout.width; setWidth(lastWidth); }}>
+        <View style={styles.bar} accessibilityRole="tablist" onLayout={(e) => {
+          // Ukryty pasek (pod czatem / profilem) zgłasza szerokość 0 – nie zapamiętujemy jej, inaczej po powrocie
+          // soczewka znikała na kilka klatek i pojawiała się dopiero po nowym pomiarze (mrugnięcie, 7.12.2026).
+          const w = e.nativeEvent.layout.width;
+          if (w > 0) { lastWidth = w; setWidth(w); }
+        }}>
           <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.glass]} />
-          {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, { width: tabW }, lensStyle]} /> : null}
+          {tabW ? (
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, off ? dragOnly : { opacity: 1 }]}>
+              <Animated.View style={[styles.lens, { width: tabW }, lensStyle]} />
+            </Animated.View>
+          ) : null}
           {TABS.map((tab, i) => (
             <TabItem key={tab.path} tab={tab} index={i} active={i === current} off={off} x={x} drag={drag} tabW={tabW} badge={tab.path === '/sparks' ? unread : 0} onPress={() => tap(i)} />
           ))}

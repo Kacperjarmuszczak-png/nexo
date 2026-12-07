@@ -1,4 +1,4 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './Gradient';
 import { Children, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, TextInput, View, type TextInputProps } from 'react-native';
 import { GOLD_PALETTE as colors } from '../theme/palette';

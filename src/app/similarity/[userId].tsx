@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from '../../components/Gradient';
 import { BLUR_FADE, BlurSheet } from '../../components/BlurSheet';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';

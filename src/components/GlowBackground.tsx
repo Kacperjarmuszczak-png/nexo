@@ -1,4 +1,4 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient } from './Gradient';
 import { StyleSheet, View } from 'react-native';
 import { usePalette } from '../theme/palette';
 

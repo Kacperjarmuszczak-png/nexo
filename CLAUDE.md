@@ -201,6 +201,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   zostaje na ostatniej zakładce (dawniej jechała na „Odkrywaj”, a po powrocie z powrotem). Po ponownym zamontowaniu startuje od razu na miejscu
   (`lastWidth`). Przeciąganie zaczęte przy lewej krawędzi ekranu (`EDGE`, gest „wstecz” iPhone'a) nie rusza soczewki.
   Powrót gestem systemu (bez `markAppBack` z `backOr`) nie dostaje animacji `ScreenMotion` – system animuje sam, bez podwójnego przejścia.
+  Bez mrugania po wyjściu z czatu (7.12.2026, z nagrania): ukryty pasek zgłasza szerokość 0 – `lastWidth` zapamiętuje tylko > 0,
+  a chowanie soczewki poza zakładkami jest zwykłym stylem (nie w stylu animowanym, który na webie spóźniał się o klatkę).
+  Gradienty: `LinearGradient` z `src/components/Gradient.tsx` (nie wprost z `expo-linear-gradient`) – pionowe na webie w CSS,
+  bo `expo-linear-gradient` przed pierwszym pomiarem rysował je poziomo (łuna tła przez klatkę pionowym pasem z lewej).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
 
