@@ -6,6 +6,7 @@
  * - czat – jeśli jest już w stosie (np. czat → profil), wracamy do niego zamiast otwierać drugi raz.
  */
 import { router, type Href } from 'expo-router';
+import type { LeaveKind } from './motion';
 
 const MAIN = ['/discover', '/pending', '/sparks', '/me', '/results'];
 
@@ -17,27 +18,33 @@ const isMenu = (path: string) => path.startsWith('/menu/');
  * animacją co przy wejściu, tylko w drugą stronę – dopiero potem zmienia się ekran. Rejestruje ją `HeaderPill`
  * widocznego ekranu; `leaveThen` uruchamia ją (jeśli jest) i potem przejście.
  */
-let leaveHook: ((done: () => void) => void) | null = null;
-export function setLeaveAnimation(fn: (done: () => void) => void): () => void {
-  leaveHook = fn;
+type LeaveHook = (done: () => void, kind: LeaveKind) => void;
+const leaveHooks = new Set<LeaveHook>();
+/**
+ * Rejestruje animację wyjścia widocznego ekranu (wyspa z ✓, od 7.12.2026 też treść ekranu – `Screen`).
+ * `leaveThen` uruchamia wszystkie naraz i przechodzi, gdy skończy się najdłuższa.
+ */
+export function setLeaveAnimation(fn: LeaveHook): () => void {
+  leaveHooks.add(fn);
   return () => {
-    if (leaveHook === fn) leaveHook = null;
+    leaveHooks.delete(fn);
   };
 }
-export function leaveThen(go: () => void) {
-  const hook = leaveHook;
-  if (!hook) {
+export function leaveThen(go: () => void, kind: LeaveKind = 'tab') {
+  const hooks = [...leaveHooks];
+  leaveHooks.clear();
+  if (!hooks.length) {
     go();
     return;
   }
-  leaveHook = null;
+  let left = hooks.length;
   let done = false;
   const once = () => {
     if (done) return;
     done = true;
     go();
   };
-  hook(once);
+  for (const h of hooks) h(() => { if (--left <= 0) once(); }, kind);
   setTimeout(once, 1100); // zapas, gdyby animacja nie zgłosiła końca
 }
 
@@ -68,5 +75,5 @@ export function backOr(href: string) {
   leaveThen(() => {
     if (router.canGoBack()) router.back();
     else router.replace(href as Href);
-  });
+  }, 'back');
 }

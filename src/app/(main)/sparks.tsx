@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { Appear } from '../../components/Appear';
 import { Eyebrow } from '../../components/bits';
 import { GlassCard } from '../../components/GlassCard';
 import { Icon } from '../../components/Icon';
@@ -46,9 +47,9 @@ export default function Sparks() {
       {sparks && sparks.length === 0 ? (
         <GlassCard><T variant="muted">{t('Pierwsze dopasowanie jeszcze przed Tobą. Zatwierdzaj osoby w Odkrywaj i Oczekujących – rozmowa zacznie się, gdy obie strony się zgodzą.')}</T></GlassCard>
       ) : null}
-      {(sparks ?? []).map((s) => (
+      {(sparks ?? []).map((s, i) => (
+        <Appear key={s.matchId} index={i}>
         <Pressable
-          key={s.matchId}
           accessibilityRole="button"
           accessibilityLabel={`${s.name}. ${stateLabel(s, counts[s.matchId])}${s.unread ? `. Nieprzeczytane: ${s.unread}` : ''}`}
           onPress={() => router.push({ pathname: '/spark/[matchId]', params: { matchId: s.matchId } })}
@@ -72,6 +73,7 @@ export default function Sparks() {
             </Row>
           </GlassCard>
         </Pressable>
+        </Appear>
       ))}
     </Screen>
   );

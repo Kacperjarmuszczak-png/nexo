@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type TextIn
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { GlowBackground } from './GlowBackground';
+import { ScreenMotion } from './ScreenMotion';
 import { HeaderPill, type IslandAction, type IslandPerson } from './HeaderPill';
 import { bottomOffset, tabBarSpace } from './TabBar';
 export { Chip } from './ui-chip';
@@ -53,6 +54,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   return (
     <View style={{ flex: 1, backgroundColor: pal.bgTop }}>
       <GlowBackground />
+      <ScreenMotion>
       {bleed ? (
         <View style={StyleSheet.absoluteFill}>{children}</View>
       ) : scroll ? (
@@ -67,6 +69,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
         <View style={[styles.content, { flex: 1, paddingTop: contentTop, paddingBottom: space.md + (footer ? 0 : bottom || nearBottom) }, style]}>{children}</View>
       )}
       {footer ? <View style={[styles.footer, { paddingBottom: (tabBar ? space.md + bottom : nearBottom) }]}>{footer}</View> : null}
+      </ScreenMotion>
       {header ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
           <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} />

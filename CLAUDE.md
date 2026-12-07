@@ -174,6 +174,13 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Pasek zakładek na Podobieństwie (6.12.2026, z nagrania właściciela):** na ekranie spoza paska (`/results`) soczewka i podświetlenie są schowane
   (`activeIndex` = -1, widać je tylko w czasie przeciągania), każda zakładka – też Odkrywaj – przenosi. Blokada dotknięć po przeciąganiu liczy się
   czasem (`draggedAt`, 400 ms), a przerwane przeciąganie (`canceled`) wraca soczewką na miejsce – dawniej flaga mogła zostać na stałe.
+- **Animacje przejść (7.12.2026, prośba właściciela):** na webie stos ekranów nie ma własnych animacji, więc treść `Screen` (bez tła i wyspy)
+  wjeżdża przy każdym pokazaniu (`ScreenMotion`, kierunek z historii w `src/lib/motion.ts`): zakładka – lekko z dołu, czat/profil/menu – z prawej,
+  powrót – z lewej. Przed zmianą ekranu przez `goTo` / `backOr` / pasek zakładek treść gaśnie (`leaveThen` uruchamia wszystkie zarejestrowane
+  animacje wyjścia naraz – też wyspę z ✓; „wstecz” odjeżdża w prawo). Listy (Czaty, Oczekujące) wjeżdżają po kolei (`Appear`), karta w Oczekujących
+  po decyzji odjeżdża (w prawo „tak”, w lewo „nie”) i zwija miejsce (`Removable`), nowe wiadomości w rozmowie wyskakują jak dymek
+  (te widoczne przy otwarciu stoją). Przy „Ogranicz ruch” bez ruchu. Przy okazji: podświetlenie zakładki na pasku liczone wprost w `useAnimatedStyle`
+  (wcześniej przez osobną funkcję – na webie świeciła poprzednia zakładka).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
 

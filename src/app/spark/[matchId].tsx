@@ -14,6 +14,7 @@ import { goTo } from '../../lib/nav';
 import { markChatRead } from '../../lib/unread';
 import { icebreakers } from '../../lib/icebreakers';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
+import { Appear } from '../../components/Appear';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
 import { t } from '../../i18n';
 
@@ -47,6 +48,9 @@ export default function SparkScreen() {
   const [inputHeight, setInputHeight] = useState<number>(MIN_TOUCH);
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
+  // Wiadomości widoczne przy otwarciu rozmowy stoją; nowe (wysłane albo przychodzące) wyskakują jak dymek (7.12.2026).
+  const seen = useRef(new Set<string>((peekMessages(matchId) ?? []).map((m) => m.id)));
+  const freshIds = useRef<Record<string, boolean>>({});
 
   const loadSpark = useCallback(async () => {
     const all = await api.listSparks();
@@ -61,6 +65,7 @@ export default function SparkScreen() {
     void loadSpark();
     // Otwarta rozmowa = przeczytana; nowe wiadomości przy otwartej rozmowie też od razu przeczytane.
     api.listMessages(matchId).then((list) => {
+      list.forEach((m) => seen.current.add(m.id)); // pierwsze wczytanie – bez wyskakiwania
       setMessages(list);
       markChatRead(matchId);
     });
@@ -245,10 +250,13 @@ export default function SparkScreen() {
 
           {active ? messages.map((m) => {
             const mine = m.senderId === me?.id;
+            const fresh = (freshIds.current[m.id] ??= !seen.current.has(m.id));
             return (
-              <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%', backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderWidth: mine ? 0 : 1, borderColor: colors.glassBorder }}>
+              <Appear key={m.id} from={mine ? 'right' : 'left'} pop={fresh} index={0} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%' }} skip={!fresh}>
+              <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderWidth: mine ? 0 : 1, borderColor: colors.glassBorder }}>
                 <T style={{ color: mine ? colors.textOnAccent : colors.text, fontFamily: mine ? font.semibold : font.regular }}>{m.body}</T>
               </View>
+              </Appear>
             );
           }) : null}
 

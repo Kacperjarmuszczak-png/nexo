@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { Appear, Removable } from '../../components/Appear';
 import { Eyebrow, RoundButton } from '../../components/bits';
 import { GlassCard } from '../../components/GlassCard';
 import { Icon } from '../../components/Icon';
@@ -25,8 +26,15 @@ export default function Pending() {
     }, []),
   );
 
+  // Karta po decyzji odjeżdża (w prawo „tak”, w lewo „nie”) i zwija się, dopiero potem znika z listy (7.12.2026).
+  const [leaving, setLeaving] = useState<Record<string, 'left' | 'right'>>({});
+  const gone = (id: string) => {
+    setCards((all) => all?.filter((x) => x.id !== id) ?? null);
+    setLeaving(({ [id]: _, ...rest }) => rest);
+  };
   const decide = async (c: Card, decision: 'approve' | 'reject') => {
-    setCards((all) => all?.filter((x) => x.id !== c.id) ?? null);
+    if (leaving[c.id]) return;
+    setLeaving((l) => ({ ...l, [c.id]: decision === 'approve' ? 'right' : 'left' }));
     try {
       const { matchId } = await api.decide(c.id, decision);
       if (matchId) celebrateMatch({ matchId, name: c.name, photoUrl: c.photoUrl, hue: c.hue, seed: c.id });
@@ -47,8 +55,10 @@ export default function Pending() {
       {info ? <T style={{ color: colors.accent }} accessibilityLiveRegion="polite">{info}</T> : null}
       <ErrorText>{error}</ErrorText>
       <Eyebrow>{t('Pasują do Twojego typu')}</Eyebrow>
-      {(cards ?? []).map((c) => (
-        <GlassCard key={c.id} padded={false} style={{ padding: space.md }}>
+      {(cards ?? []).map((c, i) => (
+        <Removable key={c.id} leaving={leaving[c.id] ?? null} onGone={() => gone(c.id)}>
+        <Appear index={i}>
+        <GlassCard padded={false} style={{ padding: space.md }}>
           <Row>
             <Pressable
               style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}
@@ -68,6 +78,8 @@ export default function Pending() {
             <RoundButton icon="heart" label={t('Zatwierdź: {name}', { name: c.name })} variant="accent" onPress={() => decide(c, 'approve')} />
           </Row>
         </GlassCard>
+        </Appear>
+        </Removable>
       ))}
       <T variant="muted">{cards && cards.length === 0 ? `${t('Na razie nikogo nowego.')} ` : ''}{t('Nexo szuka na bieżąco: pierwsza osoba pojawia się od razu, druga po godzinie, potem nowa mniej więcej co 10 minut. Czeka tu najwyżej 10 osób – każde „tak” albo „nie” zwalnia miejsce dla kolejnej.')}</T>
     </Screen>

@@ -168,14 +168,17 @@ function TabItem({ tab, index, active, off, x, drag, tabW, badge, onPress }: {
   tab: (typeof TABS)[number]; index: number; active: boolean; off: boolean; x: SharedValue<number>; drag: SharedValue<number>; tabW: number; badge: number; onPress: () => void;
 }) {
   // Na ekranie spoza paska (Podobieństwo) żadna zakładka nie świeci – tylko w czasie przeciągania soczewki.
-  const glow = () => {
-    'worklet';
+  // 7.12.2026: wartości soczewki czytane wprost w stylach – na webie styl liczony przez osobną funkcję nie śledził
+  // przesunięcia soczewki i różowa była zawsze poprzednia zakładka.
+  const lit = useAnimatedStyle(() => {
     const near = tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / (tabW * 0.6)) : active ? 1 : 0;
-    return off ? near * drag.value : near;
-  };
-  const lit = useAnimatedStyle(() => ({ opacity: glow() }));
+    return { opacity: off ? near * drag.value : near };
+  });
   // 6.12.2026: biała wersja gaśnie, gdy zapala się różowa – inaczej spod grubszej różowej ikony i podpisu wystawały białe brzegi
-  const dim = useAnimatedStyle(() => ({ opacity: 1 - glow() }));
+  const dim = useAnimatedStyle(() => {
+    const near = tabW ? Math.max(0, 1 - Math.abs(x.value - index * tabW) / (tabW * 0.6)) : active ? 1 : 0;
+    return { opacity: 1 - (off ? near * drag.value : near) };
+  });
   const content = (color: string, bold: boolean) => (
     <>
       <Icon name={tab.icon} size={22} color={color} strokeWidth={bold ? 2.2 : 1.8} />
