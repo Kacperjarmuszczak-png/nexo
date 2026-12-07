@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexo – zostań testerem</title>
 <meta name="description" content="Nexo – aplikacja randkowa, w której to aplikacja szuka za Ciebie. Zapisz się na testy przed premierą 1 kwietnia 2027.">
-<meta name="theme-color" content="#14050E">
+<meta name="theme-color" content="#3a1020">
 <link rel="icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
@@ -13,18 +13,20 @@
 <style>
 :root{color-scheme:dark;--bg:#14050E;--ink:#F5E6EE;--soft:#E2CCD8;--pink:#F27BB4;--peach:#F6B494;--line:rgba(240,120,175,.45)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+html{background:#3a1020}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:#3a1020 url(/zachod-gwiazdy.jpg) center top/cover no-repeat}
+body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Quicksand,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
 h2{font-size:clamp(26px,5vw,36px);background:linear-gradient(90deg,#F06AAE,var(--peach));-webkit-background-clip:text;background-clip:text;color:transparent}
 p{margin:0}
 .band{padding:clamp(28px,5vw,64px) max(5vw,18px);max-width:1100px;margin:0 auto}
-.glass{background:rgba(255,190,215,.06);border:1.5px solid var(--line);border-radius:22px;box-shadow:0 0 24px rgba(240,90,160,.16),inset 0 0 24px rgba(240,90,160,.07)}
+.glass{background:rgba(24,6,16,.42);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1.5px solid var(--line);border-radius:22px;box-shadow:0 0 24px rgba(240,90,160,.16),inset 0 0 24px rgba(240,90,160,.07)}
 .cta{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 30px;border-radius:999px;background:linear-gradient(135deg,#E8559C,#F4A58E);color:#2A0816;font-weight:700;font-size:18px;text-decoration:none;box-shadow:0 0 30px rgba(240,100,160,.5)}
 .cta:focus-visible{outline:3px solid #fff;outline-offset:3px}
 ul{margin:0;padding-left:22px}li{margin:0 0 8px}li::marker{color:var(--pink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-.hero{background:radial-gradient(ellipse 90% 60% at 50% 30%,#4A1030 0%,#22081A 55%,var(--bg) 100%);text-align:center;overflow:hidden}
+.hero{background:transparent;text-align:center;overflow:hidden}
 .logo{position:relative;width:min(340px,86vw);aspect-ratio:1.25;margin:0 auto 18px;display:grid;place-items:center}
 .arc{position:absolute;inset:14% -6%;border-radius:50%;border:3px solid transparent;border-top-color:rgba(240,90,160,.85);border-right-color:rgba(255,190,160,.95);transform:rotate(-14deg);filter:drop-shadow(0 0 10px rgba(255,130,160,.9));animation:glow 3.5s ease-in-out infinite alternate}
 @keyframes glow{from{opacity:.65}to{opacity:1}}

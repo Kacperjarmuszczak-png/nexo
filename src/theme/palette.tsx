@@ -43,7 +43,7 @@ export const DEFAULT_PALETTE: Palette = {
 const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, "Times New Roman", serif' }) as string;
 
 /**
- * Styl 6 „Grafit i złoto” (wybór właściciela 29.11.2026) – nabór testerów, zgłoszenia i panel.
+ * Styl 6 „Grafit i złoto” (wybór właściciela 29.11.2026) – panel. Nabór (/testy) i zgłoszenia od 7.12.2026 w DEFAULT_PALETTE.
  * Pary tekst/tło mają kontrast ≥ 4,5:1 (tests/contrast.test.ts).
  */
 export const GOLD_PALETTE: Palette = {
@@ -54,7 +54,7 @@ export const GOLD_PALETTE: Palette = {
   accent: '#d4a857',
   accent2: '#e2bd6f',
   text: '#f2ede4',
-  textMuted: '#a39c90',
+  textMuted: '#c4bdb1',
   textOnAccent: '#1a1408',
   glass: 'rgba(255,255,255,0.045)',
   glassStrong: 'rgba(255,255,255,0.08)',
@@ -67,8 +67,9 @@ export const GOLD_PALETTE: Palette = {
   wordmarkFrom: '#e2bd6f',
   wordmarkTo: '#c39340',
   topGlow: 'rgba(212,168,87,0.13)',
-  backdrop: null,
-  backdropBase: '#121212',
+  // Od 7.12.2026 (prośba właściciela) panel też na tle „Zachód słońca z gwiazdami”, akcenty zostają złote.
+  backdrop: require('../../assets/bg/zachod-gwiazdy.jpg'),
+  backdropBase: '#3a1020',
   accentSoft: 'rgba(212,168,87,0.14)',
   headingFont: SERIF,
   glassRim: 'rgba(212,168,87,0.24)',

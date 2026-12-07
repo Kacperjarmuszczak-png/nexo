@@ -213,12 +213,15 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 
 ## Panel
 
-- **Wygląd (29.11.2026): styl 6 „Grafit i złoto”** tylko dla naboru (`/testy`), zgłoszeń (`/menu/feedback`), czatu testera i panelu
-  (`/admin`) – `GOLD_PALETTE` w `src/theme/palette.tsx` przez `PaletteProvider`; wspólne elementy biorą kolory z `usePalette()`.
+- **Wygląd (29.11.2026): styl 6 „Grafit i złoto”** – od 7.12.2026 tylko panel (`/admin`; wcześniej też nabór `/testy`, zgłoszenia i czat testera) – `GOLD_PALETTE` w `src/theme/palette.tsx` przez `PaletteProvider`; wspólne elementy biorą kolory z `usePalette()`.
   Reszta aplikacji (randki): `DEFAULT_PALETTE` – od 30.11.2026 neutralne szarości, różowy jako akcent. Tło (7.12.2026, wybór właściciela – wariant B
   z PDF „Serce na zachodzie słońca”, bez serca): obraz `assets/bg/zachod-gwiazdy.jpg` (śliwka u góry, malinowy róż, pomarańcz na dole – przyciemniony
   pod paskiem zakładek, drobne gwiazdy) – `backdrop` / `backdropBase` w palecie, rysuje `GlowBackground` (web: tło CSS, bez czekania na wczytanie).
-  Dawne tła usunięte: Z8 „Zachód nieba” (łuna `sky`) i wcześniejsze. Panel i nabór bez obrazu (grafit ze złotą poświatą).
+  Dawne tła usunięte: Z8 „Zachód nieba” (łuna `sky`) i wcześniejsze.
+  Od 7.12.2026 (prośba właściciela „wszystko wdróż”) to samo tło wszędzie: panel `/admin` (`GOLD_PALETTE` – obraz jako `backdrop`, akcenty złote,
+  jaśniejszy `textMuted`), `/testy` i `/menu/feedback` przeszły na `DEFAULT_PALETTE` (różowe akcenty zamiast złota), `/o-nexo` – `public/zachod-gwiazdy.jpg`
+  w `body::before` (karty `.glass` ciemniejsze z rozmyciem). Wspólne elementy naboru (`IosForm`, `TesterChat`, `TestyHero`, `MediaThumb`) biorą kolory
+  z `usePalette()` – bez wpisanych złotych kolorów; `GoldButton` = gradient `accent2` → `accent`.
 
 - `/admin` – panel na hasło `ADMIN_KEY` (5 błędnych = 15 min blokady), uproszczony 3.12.2026: kod dla testerów z kontami nim
   założonymi, Testerzy (czy mają konto; „Wycisz na czacie”; „Usuń z zapisu” – `POST /api/panel/testerzy/usun`: zapis, przepustki i wiadomości na czatach,

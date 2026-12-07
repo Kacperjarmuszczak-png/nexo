@@ -16,7 +16,7 @@ import { normalizeTesterNick } from '../../shared/testerNick.ts';
 import { useOwnManifest } from '../lib/webManifest';
 import { useSession } from '../lib/session';
 import { space } from '../theme/tokens';
-import { GOLD_PALETTE as colors, PaletteProvider } from '../theme/palette';
+import { DEFAULT_PALETTE as colors, PaletteProvider } from '../theme/palette';
 
 /** „Co będziesz testować?” – osobna strona poza aplikacją (public/o-nexo.html), więc pełne przejście, nie ekran routera. */
 const openAbout = () => {

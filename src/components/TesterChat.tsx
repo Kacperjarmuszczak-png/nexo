@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import type { TesterChatMessage } from '../lib/api';
 import { font, MIN_TOUCH, radius, space } from '../theme/tokens';
-import { GOLD_PALETTE as colors } from '../theme/palette';
+import { usePalette } from '../theme/palette';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { T } from './Text';
@@ -31,6 +31,7 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
   /** Ile wysokości ekranu zostaje na resztę (wyspa, nagłówek karty, pole wiadomości) – okienko czatu mieści się na ekranie. */
   reserve?: number;
 }) {
+  const colors = usePalette();
   const { height } = useWindowDimensions();
   const ref = useRef<ScrollViewInstance>(null);
   const atBottom = useRef(true);
@@ -129,6 +130,7 @@ const openPhoto = (uri: string) => {
  * Dotknięcie otwiera zdjęcie w pełnym rozmiarze.
  */
 function ChatPhotos({ uris }: { uris: string[] }) {
+  const colors = usePalette();
   const [ratio, setRatio] = useState(3 / 4);
   const single = uris.length === 1 ? uris[0] : null;
   useEffect(() => {
@@ -160,6 +162,7 @@ function ChatPhotos({ uris }: { uris: string[] }) {
 function MessageActions({ alignEnd, open, onToggle, onDelete, onDetails, own = false }: {
   alignEnd: boolean; open: boolean; onToggle: () => void; onDelete: () => void; onDetails?: () => void; own?: boolean;
 }) {
+  const colors = usePalette();
   const row = { flexDirection: 'row' as const, gap: space.sm, alignSelf: alignEnd ? 'flex-end' as const : 'flex-start' as const, marginHorizontal: space.sm, alignItems: 'center' as const };
   if (!open && !own) {
     return (
@@ -182,6 +185,7 @@ function MessageActions({ alignEnd, open, onToggle, onDelete, onDetails, own = f
 }
 
 function MenuItem({ icon, label, onPress, danger = false, iconOnly = false }: { icon: 'trash' | 'person' | 'x'; label: string; onPress: () => void; danger?: boolean; iconOnly?: boolean }) {
+  const colors = usePalette();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
       hitSlop={4} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: iconOnly ? 8 : 9, borderRadius: 10 }}>
@@ -206,6 +210,7 @@ export function TesterChatInput({ onSend, photos: withPhotos = false, placeholde
   photos?: boolean;
   placeholder?: string;
 }) {
+  const colors = usePalette();
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
