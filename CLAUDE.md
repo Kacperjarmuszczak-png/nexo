@@ -230,3 +230,5 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   – wymagany opis (min. 10 znaków); przy rodzaju „Błąd” także 1–3 zdjęcia lub nagrania ekranu, pomysł/pytanie/inne – pliki opcjonalne
   (`mediaRequired` w `src/lib/feedback.ts`; JPEG/PNG do 3 MB, MP4/MOV/WebM do 50 MB; R2 `f/<zgłoszenie>/…`,
   wysyłka z przepustką `uploadToken`, podgląd w panelu przez podpisany adres z obsługą Range dla wideo).
+  Pod każdym plikiem w panelu „⬇ Pobierz” (7.12.2026, `downloadMedia` w `MediaThumb.tsx`): podpisany adres z `&pobierz=1` –
+  serwer dokłada `Content-Disposition: attachment`, plik zapisuje się jako `nexo-zgloszenie-<nr>-<n>.<rozszerzenie>`.

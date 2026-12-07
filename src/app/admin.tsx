@@ -5,7 +5,7 @@ import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { PushCard } from '../components/PushCard';
 import { SettingsSheet } from '../components/SettingsSheet';
-import { isVideoUrl, MediaThumb } from '../components/MediaThumb';
+import { downloadMedia, isVideoUrl, MediaThumb } from '../components/MediaThumb';
 import { T } from '../components/Text';
 import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow } from '../components/ui';
 import { api, toNexoError, type AdminProfile, type AdminToday, type LaunchChecklist, type VerificationItem, type FeedbackItem, type ModerationItem, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
@@ -627,7 +627,21 @@ function FeedbackList({ items, run }: { items: FeedbackItem[]; run: Run }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
               {item.photos.map((uri, i) => {
                 const video = isVideoUrl(uri);
-                return <MediaThumb key={uri} uri={uri} video={video} width={video ? 150 : 84} height={video ? 200 : 112} label={`${video ? 'Nagranie' : 'Zdjęcie'} ${i + 1}`} />;
+                const label = `${video ? 'Nagranie' : 'Zdjęcie'} ${i + 1}`;
+                const ext = /\.(\w+)(&|$)/.exec(uri)?.[1] ?? (video ? 'mp4' : 'jpg');
+                return (
+                  <View key={uri} style={{ gap: space.xs, alignItems: 'center' }}>
+                    <MediaThumb uri={uri} video={video} width={video ? 150 : 84} height={video ? 200 : 112} label={label} />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Pobierz: ${label}`}
+                      onPress={() => downloadMedia(uri, `nexo-zgloszenie-${item.id}-${i + 1}.${ext}`)}
+                      style={({ pressed }) => ({ minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+                    >
+                      <T variant="small" style={{ color: colors.accent, fontFamily: font.bold }}>⬇ Pobierz</T>
+                    </Pressable>
+                  </View>
+                );
               })}
             </View>
           ) : <Meta>Bez zdjęć i nagrań (zgłoszenie sprzed 3.12.2026 albo plik nie doszedł).</Meta>}

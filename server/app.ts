@@ -1014,6 +1014,9 @@ route('GET', '/api/zgloszenie-zdjecie', async (ctx) => {
   if (!ctx.env.ZDJECIA || !(k.startsWith('f/') || k.startsWith('g/')) || !(e * 1000 > ctx.now.getTime())) return new Response('', { status: 404 });
   if ((await hmac(ctx.env.CODE_PEPPER, `fz:${k}|${e}`)).slice(0, 32) !== s) return new Response('', { status: 403 });
   const type = MEDIA_TYPES[k.split('.').pop() ?? ''] ?? 'image/jpeg';
+  // „Pobierz” w panelu (7.12.2026): &pobierz=1 – przeglądarka zapisuje plik zamiast go otwierać
+  const save: Record<string, string> = ctx.url.searchParams.get('pobierz') === '1'
+    ? { 'Content-Disposition': `attachment; filename="nexo-${k.startsWith('f/') ? 'zgloszenie' : 'czat'}-${k.split('/').slice(1).join('-').replace(/[^\w.-]/g, '')}"` } : {};
   // Nagrania: Safari odtwarza wideo tylko z obsługą fragmentów (Range).
   const m = /^bytes=(\d+)-(\d*)$/.exec(ctx.request.headers.get('Range') ?? '');
   if (m) {
@@ -1024,12 +1027,12 @@ route('GET', '/api/zgloszenie-zdjecie', async (ctx) => {
     const size = obj.size ?? 0;
     const last = Math.min(end ?? size - 1, size - 1);
     return new Response(obj.body as BodyInit, { status: 206, headers: {
-      'Content-Type': type, 'Content-Range': `bytes ${offset}-${last}/${size}`, 'Content-Length': String(last - offset + 1), 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600',
+      'Content-Type': type, 'Content-Range': `bytes ${offset}-${last}/${size}`, 'Content-Length': String(last - offset + 1), 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600', ...save,
     } });
   }
   const obj = await ctx.env.ZDJECIA.get(k);
   if (!obj) return new Response('', { status: 404 });
-  return new Response(obj.body as BodyInit, { headers: { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600' } });
+  return new Response(obj.body as BodyInit, { headers: { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600', ...save } });
 });
 
 route('POST', '/api/testy', async (ctx) => {

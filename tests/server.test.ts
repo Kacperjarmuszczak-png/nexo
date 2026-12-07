@@ -740,6 +740,11 @@ describe('zgłoszenia, testerzy, panel', () => {
     expect(part.headers.get('Content-Range')).toBe('bytes 0-1/1000');
     expect((await part.arrayBuffer()).byteLength).toBe(2);
     expect((await handle(new Request(`https://nexo.test${fb.photos[0].replace(/s=\w+/, 's=zly')}`), env, () => undefined, now)).status).toBe(403);
+    // „Pobierz” w panelu – plik do zapisania, nie do otwarcia
+    expect(vid.headers.get('Content-Disposition')).toBeNull();
+    const dl = await handle(new Request(`https://nexo.test${fb.photos[2]}&pobierz=1`), env, () => undefined, now);
+    expect(dl.status).toBe(200);
+    expect(dl.headers.get('Content-Disposition')).toMatch(new RegExp(`^attachment; filename="nexo-zgloszenie-${r.id}-[\\w]+\\.mp4"$`));
     // po godzinie nie da się już dokładać zdjęć
     now = new Date(now.getTime() + 2 * 3600e3);
     const r2 = (await call('POST', '/api/zgloszenie', { tester: tt, body: { kind: 'blad', message: 'Drugie zgłoszenie', files: 1 } })).data;

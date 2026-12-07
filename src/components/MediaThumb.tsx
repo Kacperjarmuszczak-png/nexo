@@ -9,6 +9,19 @@ import { t } from '../i18n';
 export const isVideoUrl = (uri: string) => /\.(mp4|mov|webm)(&|$)/i.test(uri);
 
 /**
+ * Pobranie pliku zgłoszenia (7.12.2026, panel): podpisany adres z `&pobierz=1` – serwer odsyła go jako załącznik,
+ * więc przeglądarka zapisuje plik (na iPhonie – do Plików / Pobranych) zamiast go otwierać. W demo plik jest
+ * w pamięci karty (blob:/data:) – wtedy wystarczy atrybut `download`.
+ */
+export function downloadMedia(uri: string, name: string) {
+  const url = uri.includes('/api/zgloszenie-zdjecie') ? `${uri}&pobierz=1` : uri;
+  if (Platform.OS !== 'web') { Linking.openURL(url); return; }
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/**
  * Podgląd zdjęcia albo nagrania ze zgłoszenia. Na webie nagranie odtwarza się na miejscu (<video>),
  * w aplikacji – dotknięcie otwiera plik.
  */
