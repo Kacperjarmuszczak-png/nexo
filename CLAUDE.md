@@ -215,7 +215,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 
 - **Wygląd (29.11.2026): styl 6 „Grafit i złoto”** tylko dla naboru (`/testy`), zgłoszeń (`/menu/feedback`), czatu testera i panelu
   (`/admin`) – `GOLD_PALETTE` w `src/theme/palette.tsx` przez `PaletteProvider`; wspólne elementy biorą kolory z `usePalette()`.
-  Reszta aplikacji (randki): `DEFAULT_PALETTE` – od 30.11.2026 czarne tło i neutralne szarości (bez bordo i fioletu), różowy tylko jako akcent. Tło: Z8 „Zachód nieba” – różowo-brzoskwiniowa łuna u góry (`sky` w palecie, rysuje `GlowBackground`), niżej czerń.
+  Reszta aplikacji (randki): `DEFAULT_PALETTE` – od 30.11.2026 neutralne szarości, różowy jako akcent. Tło (7.12.2026, wybór właściciela – wariant B
+  z PDF „Serce na zachodzie słońca”, bez serca): obraz `assets/bg/zachod-gwiazdy.jpg` (śliwka u góry, malinowy róż, pomarańcz na dole – przyciemniony
+  pod paskiem zakładek, drobne gwiazdy) – `backdrop` / `backdropBase` w palecie, rysuje `GlowBackground` (web: tło CSS, bez czekania na wczytanie).
+  Dawne tła usunięte: Z8 „Zachód nieba” (łuna `sky`) i wcześniejsze. Panel i nabór bez obrazu (grafit ze złotą poświatą).
 
 - `/admin` – panel na hasło `ADMIN_KEY` (5 błędnych = 15 min blokady), uproszczony 3.12.2026: kod dla testerów z kontami nim
   założonymi, Testerzy (czy mają konto; „Wycisz na czacie”; „Usuń z zapisu” – `POST /api/panel/testerzy/usun`: zapis, przepustki i wiadomości na czatach,
