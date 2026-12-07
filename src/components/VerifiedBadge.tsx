@@ -44,8 +44,10 @@ const DRAW_MS = 600;
 /** Cofanie ✓ i okręgu przy wyjściu z ekranu (szybciej niż rysowanie – przejście na nie czeka). */
 export const ERASE_MS = 380;
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
-export function VerifiedRing({ size = 46, stroke = 4, drawDelay, erase = false }: {
+export function VerifiedRing({ size = 46, stroke = 4, drawDelay, erase = false, ringOnly = false }: {
   size?: number; stroke?: number; drawDelay?: number;
+  /** 7.12.2026 (czat): sam zielony okrąg bez tła i ptaszka – wokół zdjęcia osoby, zdjęcie zostaje widoczne. */
+  ringOnly?: boolean;
   /** 6.12.2026: przy wyjściu z ekranu ✓ i okrąg cofają się płynnie (odwrotność rysowania), zamiast znikać naraz. */
   erase?: boolean;
 }) {
@@ -99,12 +101,12 @@ export function VerifiedRing({ size = 46, stroke = 4, drawDelay, erase = false }
   const c = size / 2;
   const circ = 2 * Math.PI * r;
   const tick = size * 0.49;
-  const ringK = ease(Math.min(1, k / 0.65));
+  const ringK = ease(Math.min(1, ringOnly ? k : k / 0.65));
   const tickK = ease(Math.max(0, (k - 0.6) / 0.4));
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={t('Zweryfikowane zdjęcie')} style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
-        <Circle cx={c} cy={c} r={r - stroke / 2} fill="rgba(24,24,26,0.96)" />
+        {ringOnly ? null : <Circle cx={c} cy={c} r={r - stroke / 2} fill="rgba(24,24,26,0.96)" />}
         <Circle
           cx={c} cy={c} r={r} fill="none" stroke={VERIFIED_GREEN} strokeWidth={stroke}
           strokeDasharray={`${circ} ${circ}`} strokeDashoffset={circ * (1 - ringK)} transform={`rotate(-90 ${c} ${c})`}
@@ -112,7 +114,7 @@ export function VerifiedRing({ size = 46, stroke = 4, drawDelay, erase = false }
         <Path
           d={`M${c - size * 0.17} ${c + size * 0.01} l${size * 0.11} ${size * 0.11} l${size * 0.22} ${-size * 0.24}`}
           fill="none" stroke={VERIFIED_GREEN} strokeWidth={size * 0.07} strokeLinecap="round" strokeLinejoin="round"
-          strokeDasharray={`${tick} ${tick}`} strokeDashoffset={tick * (1 - tickK)} opacity={tickK > 0 ? 1 : 0}
+          strokeDasharray={`${tick} ${tick}`} strokeDashoffset={tick * (1 - tickK)} opacity={!ringOnly && tickK > 0 ? 1 : 0}
         />
       </Svg>
     </View>

@@ -118,6 +118,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`VerifiedRing drawDelay`; przy „Ogranicz ruch” od razu cały).
   Wyjście z takiego ekranu (6.12.2026, z nagrania właściciela): ta sama animacja w drugą stronę – % wraca i zakrywa ✓, pigułka się rozszerza
   (`HIDE_MS`; od drugiego nagrania najpierw ✓ i zielony okrąg cofają się jak rysowanie od końca – `VerifiedRing erase`, `ERASE_MS`), dopiero potem zmiana ekranu (`setLeaveAnimation` / `leaveThen` w `src/lib/nav.ts`; używają `goTo`, `backOr` i pasek zakładek).
+  W czacie ze zweryfikowaną osobą (7.12.2026): wokół jej zdjęcia w bańce przy wyspie zielony okrąg (`VerifiedRing ringOnly`, zdjęcie zostaje) –
+  rysuje się przy wejściu (`REVEAL_DELAY`), cofa przed wyjściem (`erase`, przez `setLeaveAnimation`), w otwartej wyspie od razu cały (`IslandPerson.verified`).
   Selfie usuwane z R2 zaraz po decyzji (też przy usunięciu konta). Bez automatycznego rozpoznawania twarzy. Nowe zdjęcie profilu zdejmuje znaczek.
   Wymaga zdjęcia profilu (`NEXO_PHOTO_REQUIRED`). W demo selfie tylko w pamięci karty.
 - **Nieprzeczytane (3.12.2026):** przy zakładce „Czaty” i przy rozmowie na liście różowy licznik (`src/lib/unread.ts`, „9+” powyżej 9)

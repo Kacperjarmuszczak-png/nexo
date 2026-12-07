@@ -199,7 +199,7 @@ export default function SparkScreen() {
         style={{ paddingTop: 0 }}
         footer={<><ErrorText>{error}</ErrorText>{input}</>}
         // Wyspa w czacie: imię w pigułce, zdjęcie w bańce, opcje rozmowy po otwarciu.
-        person={spark ? { seed: spark.otherId, photoUrl: spark.photoUrl, hue: spark.hue } : undefined}
+        person={spark ? { seed: spark.otherId, photoUrl: spark.photoUrl, hue: spark.hue, verified: !!spark.verified } : undefined}
         // Licznik wymienionych wiadomości (obie strony) w kółku w pigułce – gdy rozmowa trwa.
         count={active ? messages.length : undefined}
         actions={spark ? [

@@ -27,7 +27,7 @@ export type Section = 'Odkrywaj' | 'Oczekujące' | 'Czaty' | 'Czat' | 'Ty' | 'Us
 
 /** Pozycja pigułki na ekranie – punkt startowy animacji „wyspy”. */
 /** Osoba, z którą rozmawiasz – w czacie jej zdjęcie zastępuje w bańce pierścień typu. */
-export interface IslandPerson { seed: string; photoUrl: string | null; hue: number }
+export interface IslandPerson { seed: string; photoUrl: string | null; hue: number; /** Zweryfikowane zdjęcie – zielony okrąg wokół (7.12.2026). */ verified?: boolean }
 /** Akcja w otwartej wyspie (np. opcje rozmowy). */
 export interface IslandAction { icon: IconName; title: string; subtitle?: string; onPress: () => void }
 
@@ -100,6 +100,16 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
       }));
     });
   }, [showCheck, focused, reveal]);
+  // Czat ze zweryfikowaną osobą: okrąg wokół zdjęcia cofa się przed zmianą ekranu (jak ✓ w profilu).
+  const personVerified = !!person?.verified;
+  useEffect(() => {
+    if (!personVerified || !focused) return undefined;
+    setErasing(false);
+    return setLeaveAnimation((done) => {
+      setErasing(true);
+      setTimeout(done, ERASE_MS);
+    });
+  }, [personVerified, focused]);
   const pillAnim = useAnimatedStyle(() => ({ width: pillW - (BUBBLE + BUBBLE_GAP) * reveal.value }));
   // Miejsce na ✓ rośnie tyle, ile pigułka traci – cała grupa ma stałą szerokość, a ✓ stoi w miejscu.
   const checkSlot = useAnimatedStyle(() => ({ width: BUBBLE * reveal.value, marginLeft: -BUBBLE_GAP * (1 - reveal.value) }));
@@ -152,7 +162,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         {enabled ? (
           <Pressable style={[showCheck ? { zIndex: 2 } : null, bubbleGone ? { opacity: 0 } : null]} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
-              {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
+              {person ? <Avatar person={person} size={BUBBLE_RING} drawDelay={REVEAL_DELAY} erase={erasing} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
             </GlassCard>
           </Pressable>
         ) : null}
@@ -234,8 +244,23 @@ function CountCircle({ n, size }: { n: number; size: number }) {
 }
 
 /** Zdjęcie osoby w kółku (bańka wyspy w czacie). */
-function Avatar({ person, size }: { person: IslandPerson; size: number }) {
-  return <Portrait uri={person.photoUrl} hue={person.hue} seed={person.seed} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+/**
+ * Zdjęcie osoby w bańce czatu. Zweryfikowane (7.12.2026): dookoła zielony okrąg – przy wejściu rysuje się jak ✓ w profilu
+ * (`drawDelay`), przy wyjściu cofa (`erase`); w wyspie od razu cały.
+ */
+function Avatar({ person, size, drawDelay, erase }: { person: IslandPerson; size: number; drawDelay?: number; erase?: boolean }) {
+  // Ze zweryfikowanym zdjęciem samo zdjęcie trochę mniejsze – okrąg mieści się w tym samym miejscu.
+  const photoSize = person.verified ? size - 6 : size;
+  const photo = <Portrait uri={person.photoUrl} hue={person.hue} seed={person.seed} style={{ width: photoSize, height: photoSize, borderRadius: photoSize / 2 }} />;
+  if (!person.verified) return photo;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {photo}
+      <View pointerEvents="none" style={{ position: 'absolute', left: -2, top: -2 }}>
+        <VerifiedRing size={size + 4} stroke={2.5} ringOnly drawDelay={drawDelay} erase={erase} />
+      </View>
+    </View>
+  );
 }
 
 const OPEN = { damping: 10, stiffness: 71.4, mass: 1.1 };
