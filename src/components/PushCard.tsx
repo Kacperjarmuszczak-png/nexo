@@ -5,7 +5,7 @@ import { GlassCard } from './GlassCard';
 import { T } from './Text';
 import { ErrorText } from './ui';
 import { api, toNexoError } from '../lib/api';
-import { androidInBrowser, disablePush, enablePush, pushEnabled, pushSupport, registration, type PushPlace, type PushStep } from '../lib/webPush';
+import { androidInBrowser, disablePush, enablePush, pushEnabled, pushSupport, registration, samsungBrowser, waitForPush, type PushPlace, type PushStep } from '../lib/webPush';
 import type { PushTestResult } from '../lib/api';
 import { usePalette } from '../theme/palette';
 import { space } from '../theme/tokens';
@@ -30,6 +30,16 @@ function testInfo(r: PushTestResult): string {
   if (!r.results.length) return 'Nie ma zapisanego urządzenia – wyłącz i włącz powiadomienia jeszcze raz.';
   if (r.sent === r.results.length) return r.sent === 1 ? 'Wysłane – powiadomienie powinno pojawić się za chwilę.' : `Wysłane na ${r.sent} urządzenia – powinny pojawić się za chwilę.`;
   return r.results.filter((x) => x.status < 200 || x.status >= 300).map((x) => `${x.service}: ${x.status || 'brak połączenia'} ${x.info}`).join('\n');
+}
+
+/** Gdzie Android chowa powiadomienia przeglądarki (7.12.2026, Samsung S24 z Samsung Internet – wysłane, ale niewidoczne). */
+function hiddenHint(): string {
+  const app = samsungBrowser() ? 'Samsung Internet' : 'Chrome';
+  return `Sprawdź w ustawieniach telefonu: Aplikacje → ${app} → Powiadomienia – muszą być włączone, także kategoria powiadomień stron (nexo-1sr.pages.dev). Sprawdź też tryb „Nie przeszkadzać”.`;
+}
+function lostHint(): string {
+  const app = samsungBrowser() ? 'Samsung Internet' : 'Chrome';
+  return `Telefon go nie odebrał w 25 s. Najczęściej usypia go oszczędzanie baterii: Ustawienia → Bateria → Limity użycia w tle – ${app} nie może być na liście aplikacji uśpionych ani głęboko uśpionych. Potem wyłącz i włącz powiadomienia tutaj i wyślij próbne jeszcze raz.${samsungBrowser() ? ' Jeśli dalej nic, otwórz tę stronę w Chrome – tam powiadomienia działają najpewniej.' : ''}`;
 }
 
 const SAVE = {
@@ -61,8 +71,16 @@ export function PushCard({ place, bare = false }: { place: PushPlace; bare?: boo
   const test = async () => {
     setError(null);
     setTestMsg(null);
+    // Nasłuch od razu – powiadomienie może dotrzeć, zanim serwer odpowie.
+    const arrived = waitForPush();
     try {
-      setTestMsg(testInfo(await TEST[place]()));
+      const r = await TEST[place]();
+      setTestMsg(testInfo(r));
+      if (!r.sent) return;
+      const got = await arrived;
+      if (!got) setTestMsg(`Wysłane, ale nie dotarło do tego telefonu. ${lostHint()}`);
+      else if (!got.shown) setTestMsg(`Dotarło do telefonu, ale przeglądarka nie pozwoliła go pokazać (${got.error ?? 'błąd'}). ${hiddenHint()}`);
+      else setTestMsg(`Dotarło do telefonu ✓ Nie widzisz go na górze ekranu? ${hiddenHint()}`);
     } catch (e) {
       setError(toNexoError(e).message);
     }
@@ -97,7 +115,11 @@ export function PushCard({ place, bare = false }: { place: PushPlace; bare?: boo
       ) : (
         <>
           {androidInBrowser() ? (
-            <T variant="small">{`Android: powiadomienia działają od razu w Chrome. Żeby mieć ikonę jak aplikację, w Chrome dotknij menu ⋮ (prawy górny róg) → „Dodaj do ekranu głównego” albo „Zainstaluj aplikację”, potem „Zainstaluj”. Ikona ${place === 'tester' ? '„Nexo Testy”' : '„Nexo Panel”'} otworzy od razu tę stronę.`}</T>
+            samsungBrowser() ? (
+              <T variant="small">{`Samsung Internet: powiadomienia działają, gdy w ustawieniach telefonu Samsung Internet może wysyłać powiadomienia i nie jest usypiany przez oszczędzanie baterii. Ikona jak aplikacja: menu ≡ (na dole) → „Dodaj stronę do” → „Ekran startowy”. Pewniej działa Chrome.`}</T>
+            ) : (
+              <T variant="small">{`Android: powiadomienia działają od razu w Chrome. Żeby mieć ikonę jak aplikację, w Chrome dotknij menu ⋮ (prawy górny róg) → „Dodaj do ekranu głównego” albo „Zainstaluj aplikację”, potem „Zainstaluj”. Ikona ${place === 'tester' ? '„Nexo Testy”' : '„Nexo Panel”'} otworzy od razu tę stronę.`}</T>
+            )
           ) : null}
           {on ? <T variant="small" style={{ color: p.success }}>Włączone na tym urządzeniu.</T> : null}
           {on ? <Button title="Wyślij próbne powiadomienie" variant="secondary" onPress={test} /> : null}

@@ -66,6 +66,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   – bez `serviceWorker.ready`, subskrypcja 30 s, zapis 20 s), karta pokazuje, na co czeka (`PushStep`), a błąd kończy się podpowiedzią
   (ciche pytanie o zgodę w Chrome – kłódka/dzwonek przy adresie; zablokowane – uprawnienia strony i aplikacji Chrome w Androidzie; nazwa błędu przeglądarki w nawiasie).
   Subskrypcja z innym kluczem VAPID jest wymieniana, nieudana rejestracja SW próbuje od nowa przy kolejnym dotknięciu.
+  Diagnoza próbnego powiadomienia (7.12.2026, Samsung S24 z Samsung Internet – „Wysłane”, ale nic się nie pokazało): `sw.js` po `push`
+  wysyła otwartym kartom wiadomość `nexo-push` (`shown`, `error`), karta czeka na nią 25 s (`waitForPush`) i mówi: dotarło ✓ / dotarło, ale
+  przeglądarka nie pokazała / nie dotarło – z podpowiedzią (Android: Aplikacje → przeglądarka → Powiadomienia; Bateria → Limity użycia w tle).
+  Samsung Internet rozpoznawany po `SamsungBrowser` (`samsungBrowser()`) – własna podpowiedź (menu ≡ → „Dodaj stronę do” → „Ekran startowy”, pewniej Chrome).
 - **Hasło testera (29.11.2026):** wymagane przy zapisie (min. 6 znaków; PBKDF2 10 000 iteracji + sól + pieprz `CODE_PEPPER`,
   `testers.password_hash`). Imieniem i hasłem wejście do czatu na innym urządzeniu (`/api/tester/wejdz`, tabela `tester_sessions`,
   bez blokady po złych hasłach – zdjęta 4.12.2026 na prośbę właściciela); w czacie można ustawić/zmienić hasło.

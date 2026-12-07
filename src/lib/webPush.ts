@@ -20,6 +20,32 @@ export function pushSupport(): PushSupport {
 }
 
 /** Android poza aplikacją z ekranu głównego – karta podpowiada, jak dodać ikonę (powiadomienia i tak działają w Chrome). */
+/** Samsung Internet (domyślna przeglądarka Samsungów) – inne menu i ustawienia niż Chrome (7.12.2026). */
+export function samsungBrowser(): boolean {
+  return typeof navigator !== 'undefined' && /SamsungBrowser/i.test(navigator.userAgent);
+}
+
+/**
+ * Czeka, aż service worker zgłosi, że próbne powiadomienie dotarło do telefonu (`public/sw.js`, wiadomość `nexo-push`).
+ * `null` = nic nie dotarło w `ms`.
+ */
+export function waitForPush(ms = 25000): Promise<{ shown: boolean; error?: string } | null> {
+  if (typeof navigator === 'undefined' || !navigator.serviceWorker) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const sw = navigator.serviceWorker;
+    const done = (v: { shown: boolean; error?: string } | null) => {
+      clearTimeout(timer);
+      sw.removeEventListener('message', onMsg);
+      resolve(v);
+    };
+    const onMsg = (e: MessageEvent) => {
+      if (e.data && e.data.type === 'nexo-push') done({ shown: !!e.data.shown, error: e.data.error });
+    };
+    const timer = setTimeout(() => done(null), ms);
+    sw.addEventListener('message', onMsg);
+  });
+}
+
 export function androidInBrowser(): boolean {
   if (!web()) return false;
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches;

@@ -12,6 +12,12 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' };
   }
   const url = data.url || '/testy';
+  // Diagnoza (7.12.2026, tester z Samsungiem S24 i Samsung Internet): otwarta karta „Powiadomienia na telefon”
+  // dostaje wiadomość, że powiadomienie dotarło do telefonu i czy przeglądarka pozwoliła je pokazać.
+  const tell = async (msg) => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) c.postMessage({ type: 'nexo-push', ...msg });
+  };
   event.waitUntil(self.registration.showNotification(data.title || 'Nexo', {
     body: data.body || '',
     icon: '/icon-192.png',
@@ -19,7 +25,7 @@ self.addEventListener('push', (event) => {
     tag: url,
     renotify: true,
     data: { url },
-  }));
+  }).then(() => tell({ shown: true }), (e) => tell({ shown: false, error: String((e && e.name) || e) + (e && e.message ? ': ' + e.message : '') })).catch(() => undefined));
 });
 
 self.addEventListener('notificationclick', (event) => {
