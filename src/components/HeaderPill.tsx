@@ -99,7 +99,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
       reveal.value = withDelay(ERASE_MS * 0.55, withTiming(0, { duration: HIDE_MS, easing: Easing.inOut(Easing.cubic) }, (finished) => {
         if (finished) scheduleOnRN(done);
       }));
-    });
+    }, ERASE_MS * 0.55 + HIDE_MS);
   }, [showCheck, focused, reveal]);
   // Czat ze zweryfikowaną osobą: okrąg wokół zdjęcia cofa się przed zmianą ekranu (jak ✓ w profilu).
   const personVerified = !!person?.verified;
@@ -109,7 +109,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
     return setLeaveAnimation((done) => {
       setErasing(true);
       setTimeout(done, ERASE_MS);
-    });
+    }, ERASE_MS);
   }, [personVerified, focused]);
   // Wyjście z czatu przyciskiem ‹ (7.12.2026, z nagrania właściciela – wyspa przeskakiwała): bańka ‹ wtapia się w pigułkę,
   // pigułka rośnie w lewo do szerokości z ekranu listy, imię z licznikiem gaśnie, logo rośnie do zwykłego rozmiaru,
@@ -128,7 +128,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
       exit.value = withTiming(1, { duration: EXIT_MS, easing: Easing.inOut(Easing.cubic) }, (finished) => {
         if (finished) scheduleOnRN(done);
       });
-    });
+    }, EXIT_MS);
   }, [morphs, focused, exit]);
   const backSlot = useAnimatedStyle(() => ({
     width: BUBBLE * (1 - exit.value),

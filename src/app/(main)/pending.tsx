@@ -63,7 +63,7 @@ export default function Pending() {
             <Pressable
               style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}
               accessibilityRole="button"
-              accessibilityLabel={t('{who}, {score} procent. Zobacz podobieństwo', { who: `${c.name}, ${c.age}${c.city ? `, ${c.city}` : ''}`, score: c.score })}
+              accessibilityLabel={t('{who}, {score}% dopasowania. Zobacz profil', { who: `${c.name}, ${c.age}${c.city ? `, ${c.city}` : ''}`, score: c.score })}
               onPress={() => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } })}
             >
               <Portrait uri={c.photoUrl} hue={c.hue} seed={c.id} style={{ width: 58, height: 58, borderRadius: radius.md }} />

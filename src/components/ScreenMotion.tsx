@@ -59,12 +59,14 @@ export function ScreenMotion({ children }: { children: ReactNode }) {
       y.value = withTiming(0, ease);
       s.value = withTiming(1, ease);
     }
-    return setLeaveAnimation((done, kind) => {
+    return setLeaveAnimation((done, kind, span) => {
       if (reducedMotion()) {
         done();
         return;
       }
-      const ease = { duration: LEAVE_MS, easing: Easing.in(Easing.quad) };
+      // Gdy wyspa ma dłuższą animację wyjścia (✓, przemiana z czatu), treść znika razem z nią, przez cały jej czas –
+      // bez pustego tła między zniknięciem treści a zmianą ekranu (7.12.2026, z przeglądu nagrań).
+      const ease = { duration: Math.max(LEAVE_MS, span), easing: Easing.in(Easing.quad) };
       if (kind === 'back') x.value = withTiming(SHIFT_X * 1.2, ease);
       else {
         y.value = withTiming(SHIFT_Y * 0.6, ease);
@@ -73,7 +75,7 @@ export function ScreenMotion({ children }: { children: ReactNode }) {
       o.value = withTiming(0, ease, (finished) => {
         if (finished) scheduleOnRN(done);
       });
-    });
+    }, LEAVE_MS);
     // path celowo pominięte – liczy się chwila pokazania ekranu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused]);

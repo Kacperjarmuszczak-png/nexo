@@ -203,7 +203,7 @@ export default function SparkScreen() {
         // Licznik wymienionych wiadomości (obie strony) w kółku w pigułce – gdy rozmowa trwa.
         count={active ? messages.length : undefined}
         actions={spark ? [
-          { icon: 'person', title: t('Profil: {name}', { name: spark.name }), subtitle: spark.score != null ? t('Zdjęcie, opis i podobieństwo {score}%', { score: spark.score }) : t('Zdjęcie, opis i podobieństwo'), onPress: () => router.push({ pathname: '/similarity/[userId]', params: { userId: spark.otherId } }) },
+          { icon: 'person', title: t('Profil: {name}', { name: spark.name }), subtitle: spark.score != null ? t('Zdjęcie, opis i {score}% dopasowania', { score: spark.score }) : t('Zdjęcie, opis i dopasowanie'), onPress: () => router.push({ pathname: '/similarity/[userId]', params: { userId: spark.otherId } }) },
           {
             icon: 'heart',
             title: spark.foundConfirmed ? t('Przechodzicie na {app}', { app: appName(spark.foundApp) }) : iProposed ? t('Cofnij „Znaleźliśmy się”') : t('Znaleźliśmy się'),

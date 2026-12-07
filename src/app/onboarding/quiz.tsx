@@ -81,7 +81,7 @@ export default function Quiz() {
       ) : (
         <>
           <T variant="title" accessibilityRole="header">{t('Wybierz do {n} zainteresowań.', { n: MAX_TAGS })}</T>
-          <T variant="muted">{t('Wybrano {n} z {max}. Wspólne zobaczysz przy podobieństwie.', { n: tags.length, max: MAX_TAGS })}</T>
+          <T variant="muted">{t('Wybrano {n} z {max}. Wspólne zobaczysz w profilu osoby.', { n: tags.length, max: MAX_TAGS })}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {TAGS.map((tag) => <Chip key={tag} small label={t(tag)} selected={tags.includes(tag)} onPress={() => toggleTag(tag)} disabled={!tags.includes(tag) && tags.length >= MAX_TAGS} />)}
           </View>

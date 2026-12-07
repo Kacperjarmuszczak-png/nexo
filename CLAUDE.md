@@ -200,7 +200,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (te widoczne przy otwarciu stoją). Przy „Ogranicz ruch” bez ruchu.
   Szkło stale jasne (7.12.2026, z nagrania właściciela – karty i przyciski przez chwilę ciemne, potem jasne): na webie rodzic z `opacity` < 1
   wyłącza `backdrop-filter` w środku, więc `ScreenMotion` nie zmienia przezroczystości treści, tylko nad nią gaśnie / zapala się kopia tła
-  (`curtain` z `GlowBackground`), a `Appear` i `Removable` na webie animują sam ruch. Nie dawać `opacity` na rodzicu szklanych elementów. Przy okazji: podświetlenie zakładki na pasku liczone wprost w `useAnimatedStyle`
+  (`curtain` z `GlowBackground`), a `Appear` i `Removable` na webie animują sam ruch. Nie dawać `opacity` na rodzicu szklanych elementów.
+  Bez pustego tła przy wyjściu (7.12.2026, z przeglądu): `setLeaveAnimation(fn, ms)` podaje czas animacji, `leaveThen` przekazuje
+  najdłuższy (`span`), a treść ekranu gaśnie przez cały ten czas (z czatu razem z przemianą wyspy 380 ms, z profilu ze zweryfikowaną osobą razem z chowaniem ✓). Przy okazji: podświetlenie zakładki na pasku liczone wprost w `useAnimatedStyle`
   (wcześniej przez osobną funkcję – na webie świeciła poprzednia zakładka).
 - **„Wstecz” w czacie i profilu osoby (7.12.2026, z nagrania właściciela – z czatu nie dało się wrócić):** po lewej od wyspy okrągła szklana bańka ‹
   (`Screen onBack` → `HeaderPill`; `backOr('/sparks')` w czacie, `backOr('/discover')` w profilu). Pigułka jest wtedy węższa: po lewej „nexo beta” (mniejsze, `headLayout`), po prawej imię z licznikiem

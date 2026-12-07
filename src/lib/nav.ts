@@ -18,21 +18,27 @@ const isMenu = (path: string) => path.startsWith('/menu/');
  * animacją co przy wejściu, tylko w drugą stronę – dopiero potem zmienia się ekran. Rejestruje ją `HeaderPill`
  * widocznego ekranu; `leaveThen` uruchamia ją (jeśli jest) i potem przejście.
  */
-type LeaveHook = (done: () => void, kind: LeaveKind) => void;
+/** `span` – czas najdłuższej zarejestrowanej animacji wyjścia (ms), żeby krótsze mogły skończyć się razem z nią. */
+type LeaveHook = (done: () => void, kind: LeaveKind, span: number) => void;
 const leaveHooks = new Set<LeaveHook>();
+const leaveSpans = new Map<LeaveHook, number>();
 /**
  * Rejestruje animację wyjścia widocznego ekranu (wyspa z ✓, od 7.12.2026 też treść ekranu – `Screen`).
  * `leaveThen` uruchamia wszystkie naraz i przechodzi, gdy skończy się najdłuższa.
  */
-export function setLeaveAnimation(fn: LeaveHook): () => void {
+export function setLeaveAnimation(fn: LeaveHook, ms = 0): () => void {
   leaveHooks.add(fn);
+  leaveSpans.set(fn, ms);
   return () => {
     leaveHooks.delete(fn);
+    leaveSpans.delete(fn);
   };
 }
 export function leaveThen(go: () => void, kind: LeaveKind = 'tab') {
   const hooks = [...leaveHooks];
+  const span = Math.max(0, ...hooks.map((h) => leaveSpans.get(h) ?? 0));
   leaveHooks.clear();
+  leaveSpans.clear();
   if (!hooks.length) {
     go();
     return;
@@ -44,7 +50,7 @@ export function leaveThen(go: () => void, kind: LeaveKind = 'tab') {
     done = true;
     go();
   };
-  for (const h of hooks) h(() => { if (--left <= 0) once(); }, kind);
+  for (const h of hooks) h(() => { if (--left <= 0) once(); }, kind, span);
   setTimeout(once, 1100); // zapas, gdyby animacja nie zgłosiła końca
 }
 
