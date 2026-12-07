@@ -186,6 +186,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (wcześniej przez osobną funkcję – na webie świeciła poprzednia zakładka).
 - **„Wstecz” w czacie i profilu osoby (7.12.2026, z nagrania właściciela – z czatu nie dało się wrócić):** po lewej od wyspy okrągła szklana bańka ‹
   (`Screen onBack` → `HeaderPill`; `backOr('/sparks')` w czacie, `backOr('/discover')` w profilu). Pigułka jest wtedy węższa i bez logo (samo imię / „Profil”).
+- **Pasek zakładek pamięta pozycję (7.12.2026, z nagrania właściciela):** pasek czeka pod czatem / profilem / menu – poza zakładkami soczewka
+  zostaje na ostatniej zakładce (dawniej jechała na „Odkrywaj”, a po powrocie z powrotem). Po ponownym zamontowaniu startuje od razu na miejscu
+  (`lastWidth`). Przeciąganie zaczęte przy lewej krawędzi ekranu (`EDGE`, gest „wstecz” iPhone'a) nie rusza soczewki.
+  Powrót gestem systemu (bez `markAppBack` z `backOr`) nie dostaje animacji `ScreenMotion` – system animuje sam, bez podwójnego przejścia.
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
 

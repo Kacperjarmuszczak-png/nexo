@@ -11,7 +11,16 @@
  */
 import { AccessibilityInfo, Platform } from 'react-native';
 
-export type EnterKind = 'tab' | 'push' | 'back';
+export type EnterKind = 'tab' | 'push' | 'back' | 'none';
+
+/**
+ * Powrót wywołany przez aplikację (przycisk ‹, `backOr`). Powrót bez tej flagi to gest systemu (przesunięcie od krawędzi
+ * na iPhonie, „wstecz” Androida) – system sam animuje przejście, więc nasza animacja nie dokłada drugiej (7.12.2026, z nagrania).
+ */
+let appBackAt = 0;
+export function markAppBack() {
+  appBackAt = Date.now();
+}
 
 const MAIN = ['/discover', '/pending', '/sparks', '/me'];
 
@@ -38,12 +47,14 @@ export function enterKind(path: string): EnterKind {
   if (back) history.pop();
   else history.push(path);
   if (history.length > 30) history.splice(0, history.length - 30);
+  const systemBack = back && Date.now() - appBackAt > 1500;
   if (MAIN.includes(path)) {
     // zakładka czyści stos – historia zaczyna się od niej
     history.splice(0, history.length, path);
-    return back ? 'back' : 'tab';
   }
-  return back ? 'back' : 'push';
+  if (systemBack) return 'none';
+  if (back) return 'back';
+  return MAIN.includes(path) ? 'tab' : 'push';
 }
 
 /** Kierunek wyjścia: „wstecz” = w prawo, przejście do zakładki = w dół z przygaszeniem. */

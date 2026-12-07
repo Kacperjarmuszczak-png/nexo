@@ -6,7 +6,7 @@
  * - czat – jeśli jest już w stosie (np. czat → profil), wracamy do niego zamiast otwierać drugi raz.
  */
 import { router, type Href } from 'expo-router';
-import type { LeaveKind } from './motion';
+import { markAppBack, type LeaveKind } from './motion';
 
 const MAIN = ['/discover', '/pending', '/sparks', '/me'];
 
@@ -73,6 +73,7 @@ export function openChat(matchId: string) {
 /** Wstecz, a gdy nie ma dokąd – do sekcji (np. strona otwarta wprost z linku). */
 export function backOr(href: string) {
   leaveThen(() => {
+    markAppBack();
     if (router.canGoBack()) router.back();
     else router.replace(href as Href);
   }, 'back');

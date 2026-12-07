@@ -39,6 +39,14 @@ export function tabBarSpace(insetBottom: number): number {
 /** Wewnętrzny margines paska (odstęp kapsułki od krawędzi). */
 const PAD = 5;
 const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
+/**
+ * Szerokość paska z poprzedniego pokazania (7.12.2026, z nagrania właściciela): pasek montuje się od nowa po powrocie
+ * z czatu czy profilu – dawniej soczewka startowała z „Odkrywaj” i dopiero dojeżdżała. Teraz od pierwszej klatki stoi
+ * na aktywnej zakładce.
+ */
+let lastWidth = 0;
+/** Pas przy lewej krawędzi ekranu – tam zaczyna się gest „wstecz” iPhone'a, nie przeciąganie soczewki. */
+const EDGE = 28;
 
 /** Aktywna zakładka; -1 na ekranie spoza paska (np. dawny adres Podobieństwa) – wtedy soczewka jest schowana. */
 function activeIndex(pathname: string): number {
@@ -56,29 +64,36 @@ export function TabBar() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const unread = useUnread();
-  const [width, setWidth] = useState(0);
+  const [width, setWidth] = useState(lastWidth);
   const current = activeIndex(pathname);
   const off = current < 0;
   const tabW = width > 0 ? (width - PAD * 2) / TABS.length : 0;
 
-  const x = useSharedValue(0);
+  const x = useSharedValue(tabW ? Math.max(current, 0) * tabW : 0);
   const drag = useSharedValue(0);
   const startX = useSharedValue(0);
+  const ignore = useSharedValue(false);
 
   useEffect(() => {
     void refreshUnread();
   }, [pathname]);
 
-  // Soczewka jedzie do aktywnej zakładki (pierwszy pomiar – bez animacji).
-  const placed = useSharedValue(false);
+  // Soczewka jedzie do aktywnej zakładki; pierwsze ustawienie i zmiana szerokości (obrót) – bez animacji.
+  const placed = useSharedValue(tabW > 0);
+  const placedW = useRef(tabW);
   useEffect(() => {
     if (!tabW) return;
+    // Poza zakładkami (czat, profil, menu – pasek czeka pod spodem) soczewka zostaje na ostatniej zakładce:
+    // dawniej jechała na „Odkrywaj”, a po powrocie z powrotem (7.12.2026, z nagrania właściciela).
+    if (current < 0 && placed.value && placedW.current === tabW) return;
     const target = Math.max(current, 0) * tabW;
-    if (placed.value) x.value = withSpring(target, SPRING);
-    else {
+    if (placed.value && placedW.current === tabW) {
+      if (Math.abs(x.value - target) > 0.5) x.value = withSpring(target, SPRING);
+    } else {
       x.value = target;
       placed.value = true;
     }
+    placedW.current = tabW;
   }, [current, tabW, x, placed]);
 
   const go = (i: number) => {
@@ -107,20 +122,27 @@ export function TabBar() {
 
   const pan = usePanGesture({
     activeOffsetX: [-6, 6],
-    onActivate: () => {
+    onActivate: (e) => {
       'worklet';
+      // Ruch od samej krawędzi ekranu to gest „wstecz” systemu – soczewka zostaje na miejscu.
+      ignore.value = e.absoluteX - e.translationX < EDGE;
+      if (ignore.value) return;
       startX.value = x.value;
       drag.value = withSpring(1, SPRING);
       scheduleOnRN(markDrag);
     },
     onUpdate: (e) => {
       'worklet';
-      if (!tabW) return;
+      if (!tabW || ignore.value) return;
       const nx = Math.min(Math.max(startX.value + e.translationX, -PAD), tabW * (TABS.length - 1) + PAD);
       x.value = nx;
     },
     onDeactivate: (e) => {
       'worklet';
+      if (ignore.value) {
+        ignore.value = false;
+        return;
+      }
       drag.value = withSpring(0, SPRING);
       if (e.canceled) {
         scheduleOnRN(snapBack);
@@ -147,7 +169,7 @@ export function TabBar() {
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset(insets.bottom) }]}>
       <GestureDetector gesture={pan}>
-        <View style={styles.bar} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <View style={styles.bar} accessibilityRole="tablist" onLayout={(e) => { lastWidth = e.nativeEvent.layout.width; setWidth(lastWidth); }}>
           <GlassCard padded={false} style={[StyleSheet.absoluteFill, styles.glass]} />
           {tabW ? <Animated.View pointerEvents="none" style={[styles.lens, { width: tabW }, lensStyle]} /> : null}
           {TABS.map((tab, i) => (

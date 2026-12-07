@@ -13,7 +13,7 @@ export const LEAVE_MS = 170;
 const SHIFT_X = 36;
 const SHIFT_Y = 14;
 
-const START: Record<EnterKind, { x: number; y: number; s: number }> = {
+const START: Record<Exclude<EnterKind, 'none'>, { x: number; y: number; s: number }> = {
   push: { x: SHIFT_X, y: 0, s: 1 },
   back: { x: -SHIFT_X * 0.6, y: 0, s: 1 },
   tab: { x: 0, y: SHIFT_Y, s: 0.985 },
@@ -34,7 +34,7 @@ export function ScreenMotion({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!focused) return undefined;
     const kind = enterKind(path);
-    if (reducedMotion()) {
+    if (reducedMotion() || kind === 'none') {
       o.value = 1;
       x.value = 0;
       y.value = 0;
