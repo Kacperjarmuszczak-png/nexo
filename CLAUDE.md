@@ -184,6 +184,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   po decyzji odjeżdża (w prawo „tak”, w lewo „nie”) i zwija miejsce (`Removable`), nowe wiadomości w rozmowie wyskakują jak dymek
   (te widoczne przy otwarciu stoją). Przy „Ogranicz ruch” bez ruchu. Przy okazji: podświetlenie zakładki na pasku liczone wprost w `useAnimatedStyle`
   (wcześniej przez osobną funkcję – na webie świeciła poprzednia zakładka).
+- **„Wstecz” w czacie i profilu osoby (7.12.2026, z nagrania właściciela – z czatu nie dało się wrócić):** po lewej od wyspy okrągła szklana bańka ‹
+  (`Screen onBack` → `HeaderPill`; `backOr('/sparks')` w czacie, `backOr('/discover')` w profilu). Pigułka jest wtedy węższa i bez logo (samo imię / „Profil”).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
 

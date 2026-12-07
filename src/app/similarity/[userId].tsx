@@ -69,7 +69,7 @@ export default function Profile() {
   if (card === undefined) {
     // Jeszcze bez danych: od razu zdjęcie (bez napisu „Ładowanie…”), karty pojawią się po chwili.
     return (
-      <Screen header="Profil" bleed>
+      <Screen header="Profil" bleed onBack={() => backOr('/discover')}>
         <Portrait uri={spark?.photoUrl ?? null} hue={spark?.hue ?? 0} seed={userId} style={StyleSheet.absoluteFill} large />
       </Screen>
     );
@@ -85,7 +85,7 @@ export default function Profile() {
 
   const eyebrow = [card.city, card.age, t('{score}% dopasowania', { score: card.score })].filter(Boolean).join(' · ');
   return (
-    <Screen header="Profil" bleed verified={!!card.verified}>
+    <Screen header="Profil" bleed verified={!!card.verified} onBack={() => backOr('/discover')}>
       <Portrait uri={card.photoUrl} hue={card.hue} seed={card.id} style={StyleSheet.absoluteFill} large />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: blurTop - BLUR_FADE, bottom: 0 }}>
         <BlurSheet />

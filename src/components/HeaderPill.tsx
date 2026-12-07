@@ -39,11 +39,12 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  * (sprężyście rośnie z miejsca pigułki, zawartość pojawia się chwilę później): przełączanie widoków,
  * postęp poznawania typu, granice i zgoda, ustawienia. Zamknięcie zwija panel z powrotem do pigułki.
  */
-export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia' }: {
+export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia', onBack }: {
   title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number; verified?: boolean;
   /** Ekran bez menu (np. czat testerów, 5.12.2026): mała ikona ustawień obok tytułu. */
   onSettings?: () => void;
   settingsLabel?: string;
+  onBack?: () => void;
 }) {
   const { me } = useSession();
   const pal = usePalette();
@@ -70,7 +71,8 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   // Po rejestracji obok pigułki stoi osobna okrągła bańka z pierścieniem „ile Nexo zna Twój typ”.
   // Profil osoby ze zweryfikowanym zdjęciem: druga bańka z zielonym ✓ obok kółka z procentem (projekt V).
   const showCheck = enabled && !person && !!verified;
-  const pillW = enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW;
+  // „Wstecz” (7.12.2026): okrągła bańka po lewej zabiera miejsce pigułce – w pigułce wtedy samo imię, bez logo.
+  const pillW = (enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW) - (onBack ? BUBBLE + BUBBLE_GAP : 0);
   // Wejście na taki ekran (wybór właściciela 4.12.2026: styl B z efektem E): ✓ czeka schowane pod kółkiem %,
   // pigułka się zwęża, % odjeżdża w lewo i je odsłania, potem rysuje się zielony pierścień i ptaszek (VerifiedRing).
   const reveal = useSharedValue(0);
@@ -112,6 +114,13 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
     <View style={styles.wrap}>
       {/* Wyspa rozrasta się z pigułki, a pierścień z bańki wlatuje do niej osobno. */}
       <View style={[styles.group, hidden ? { opacity: 0 } : null]}>
+        {onBack ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Wstecz')} onPress={onBack} hitSlop={6} style={({ pressed }) => [pressed ? styles.pressed : null, bubbleGone ? { opacity: 0 } : null]}>
+            <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
+              <Icon name="chevron-left" size={26} color={pal.text} strokeWidth={2.2} />
+            </GlassCard>
+          </Pressable>
+        ) : null}
         <View ref={ref} collapsable={false} style={INLINE && rect ? { opacity: 0 } : null}>
         <Animated.View style={showCheck ? pillAnim : null}>
         <Pressable
@@ -121,8 +130,8 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           onPress={openMenu}
         >
           <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck ? '100%' : pillW }]}>
-            <Wordmark size={24} beta />
-            <View style={styles.right} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
+            {onBack ? null : <Wordmark size={24} beta />}
+            <View style={[styles.right, onBack ? { flex: 1, justifyContent: 'space-between' } : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               <T style={[styles.section, { color: pal.text }]} numberOfLines={1}>{t(title)}</T>
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}

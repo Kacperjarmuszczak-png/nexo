@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FOUND_APP_LABELS, FOUND_APP_NAMES, REPORT_REASONS } from '../../content/copy';
 import { api, peekCard, peekMessages, peekSpark, type Card, toNexoError, type FoundApp, type Message, type ReportReason, type Spark } from '../../lib/api';
 import { useSession } from '../../lib/session';
-import { goTo } from '../../lib/nav';
+import { backOr, goTo } from '../../lib/nav';
 import { markChatRead } from '../../lib/unread';
 import { icebreakers } from '../../lib/icebreakers';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
@@ -194,6 +194,7 @@ export default function SparkScreen() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bgTop }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
         header={spark?.name ?? t('Czat')}
+        onBack={() => backOr('/sparks')}
         scroll={false}
         style={{ paddingTop: 0 }}
         footer={<><ErrorText>{error}</ErrorText>{input}</>}

@@ -58,6 +58,7 @@ export const COMPONENTS: Record<string, string> = {
   'Wróć do listy rozmów': 'Volver a la lista de conversaciones',
   'Osoby, które mają podobnie': 'Personas que sienten parecido',
   'Do zatwierdzenia': 'Por aprobar',
+  'Wstecz': 'Atrás',
   'Twój typ · {pct}% poznany': 'Tu tipo · conocido al {pct}%',
   'Zaznacz w „Twój gust”, co Ci się podoba – Nexo opisze tu Twój typ dokładniej.': 'Marca en «Tus gustos» lo que te atrae y Nexo describirá aquí tu tipo con más detalle.',
   'Kogo szukasz, wygląd i styl życia': 'A quién buscas, aspecto y estilo de vida',
