@@ -191,7 +191,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   powrót – z lewej. Przed zmianą ekranu przez `goTo` / `backOr` / pasek zakładek treść gaśnie (`leaveThen` uruchamia wszystkie zarejestrowane
   animacje wyjścia naraz – też wyspę z ✓; „wstecz” odjeżdża w prawo). Listy (Czaty, Oczekujące) wjeżdżają po kolei (`Appear`), karta w Oczekujących
   po decyzji odjeżdża (w prawo „tak”, w lewo „nie”) i zwija miejsce (`Removable`), nowe wiadomości w rozmowie wyskakują jak dymek
-  (te widoczne przy otwarciu stoją). Przy „Ogranicz ruch” bez ruchu. Przy okazji: podświetlenie zakładki na pasku liczone wprost w `useAnimatedStyle`
+  (te widoczne przy otwarciu stoją). Przy „Ogranicz ruch” bez ruchu.
+  Szkło stale jasne (7.12.2026, z nagrania właściciela – karty i przyciski przez chwilę ciemne, potem jasne): na webie rodzic z `opacity` < 1
+  wyłącza `backdrop-filter` w środku, więc `ScreenMotion` nie zmienia przezroczystości treści, tylko nad nią gaśnie / zapala się kopia tła
+  (`curtain` z `GlowBackground`), a `Appear` i `Removable` na webie animują sam ruch. Nie dawać `opacity` na rodzicu szklanych elementów. Przy okazji: podświetlenie zakładki na pasku liczone wprost w `useAnimatedStyle`
   (wcześniej przez osobną funkcję – na webie świeciła poprzednia zakładka).
 - **„Wstecz” w czacie i profilu osoby (7.12.2026, z nagrania właściciela – z czatu nie dało się wrócić):** po lewej od wyspy okrągła szklana bańka ‹
   (`Screen onBack` → `HeaderPill`; `backOr('/sparks')` w czacie, `backOr('/discover')` w profilu). Pigułka jest wtedy węższa: po lewej „nexo beta” (mniejsze, `headLayout`), po prawej imię z licznikiem

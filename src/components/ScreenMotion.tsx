@@ -1,10 +1,18 @@
 import { useIsFocused, usePathname } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { enterKind, reducedMotion, type EnterKind } from '../lib/motion';
 import { setLeaveAnimation } from '../lib/nav';
+import { GlowBackground } from './GlowBackground';
+
+/**
+ * Na webie bez przezroczystości treści (7.12.2026, z nagrania właściciela): rodzic z `opacity` < 1 wyłącza rozmycie
+ * szkła (`backdrop-filter`) w środku, więc karty i przyciski przez chwilę były ciemne, a potem jasne. Zamiast tego nad treścią
+ * leży kopia tła (`curtain`), która znika przy wejściu i wraca przy wyjściu – wygląda jak zanikanie, a szkło cały czas jest rozmyte.
+ */
+const CURTAIN = Platform.OS === 'web';
 
 /** Czasy przejść (7.12.2026). Wejście dłuższe i miękkie, wyjście krótkie – zmiana ekranu nie może się dłużyć. */
 export const ENTER_MS = 280;
@@ -73,7 +81,17 @@ export function ScreenMotion({ children }: { children: ReactNode }) {
   const style = useAnimatedStyle(() => {
     const still = x.value === 0 && y.value === 0 && s.value === 1;
     // W spoczynku bez transformacji (stałe położenie okienek i szkła na webie).
-    return { opacity: o.value, transform: still ? [] : [{ translateX: x.value }, { translateY: y.value }, { scale: s.value }] };
+    const transform = still ? [] : [{ translateX: x.value }, { translateY: y.value }, { scale: s.value }];
+    return CURTAIN ? { transform } : { opacity: o.value, transform };
   });
-  return <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>;
+  const curtain = useAnimatedStyle(() => ({ opacity: 1 - o.value }));
+  if (!CURTAIN) return <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>;
+  return (
+    <>
+      <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, curtain]}>
+        <GlowBackground />
+      </Animated.View>
+    </>
+  );
 }

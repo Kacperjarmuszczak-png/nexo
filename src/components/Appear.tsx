@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { reducedMotion } from '../lib/motion';
@@ -10,6 +10,8 @@ import { space } from '../theme/tokens';
  * `from` – skąd (np. wiadomość: własna z prawej, cudza z lewej), `pop` – małe „wyskoczenie” jak dymek.
  */
 const STAGGER_MS = 45;
+/** Na webie bez `opacity` – przezroczysty rodzic wyłącza rozmycie szkła w środku (karty były na chwilę ciemne, 7.12.2026). */
+const FADE = Platform.OS !== 'web';
 const MAX_STAGGER = 8;
 
 export function Appear({ index = 0, from = 'below', pop = false, skip = false, children, style }: {
@@ -26,10 +28,11 @@ export function Appear({ index = 0, from = 'below', pop = false, skip = false, c
   }, [k, index, pop, reduce]);
   const anim = useAnimatedStyle(() => {
     const r = 1 - k.value;
-    if (r === 0) return { opacity: 1, transform: [] };
+    if (r === 0) return FADE ? { opacity: 1, transform: [] } : { transform: [] };
     const dx = from === 'left' ? -14 * r : from === 'right' ? 14 * r : 0;
     const dy = from === 'below' ? 12 * r : 6 * r;
-    return { opacity: Math.min(1, k.value * 1.4), transform: [{ translateX: dx }, { translateY: dy }, { scale: pop ? 0.9 + 0.1 * k.value : 1 }] };
+    const transform = [{ translateX: dx }, { translateY: dy }, { scale: pop ? 0.9 + 0.1 * k.value : 1 }];
+    return FADE ? { opacity: Math.min(1, k.value * 1.4), transform } : { transform };
   });
   return <Animated.View style={[style, anim]}>{children}</Animated.View>;
 }
@@ -64,7 +67,7 @@ export function Removable({ leaving, onGone, children, gap = space.lg }: { leavi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving]);
   const anim = useAnimatedStyle(() => ({
-    opacity: o.value,
+    ...(FADE ? { opacity: o.value } : {}),
     transform: x.value === 0 ? [] : [{ translateX: x.value }],
     ...(height.value >= 0 ? { height: height.value, overflow: 'hidden' as const, marginBottom: -gap * (1 - full.value) } : {}),
   }));
