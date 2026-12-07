@@ -436,6 +436,55 @@ describe('wspólny czat testerów', () => {
   });
 });
 
+describe('rozmowy prywatne z testerami (7.12.2026)', () => {
+  it('moderator pisze do jednej osoby, tylko ona to widzi i może odpisać', async () => {
+    const A = 'haslo-panelu';
+    const ola = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'OlaW21', device: 'Pixel', platform: 'android', consent: true } })).data.token;
+    const ewa = (await call('POST', '/api/testy', { body: { password: 'tajne456', name: 'EwaK22', device: 'iPhone', platform: 'ios', consent: true } })).data.token;
+    const ids = Object.fromEntries((await call('GET', '/api/panel/testerzy', { admin: A })).data.map((t: { name: string; id: number }) => [t.name, t.id]));
+    expect((await call('GET', '/api/panel/prywatne', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    expect((await call('GET', '/api/panel/prywatne', { admin: A })).data).toEqual([]);
+    expect((await call('POST', '/api/panel/prywatne?tester=999', { admin: A, body: { body: 'hej' } })).status).toBe(404);
+    expect((await call('POST', `/api/panel/prywatne?tester=${ids.OlaW21}`, { admin: A, body: { body: 'Cześć Ola, możesz opisać błąd?' } })).status).toBe(200);
+    // Ola widzi i ma nieprzeczytaną; Ewa nie widzi nic; na wspólnym czacie też nic
+    expect((await call('GET', '/api/tester/czat', { tester: ola })).data).toMatchObject({ messages: [], privateCount: 1, privateUnread: 1 });
+    expect((await call('GET', '/api/tester/czat', { tester: ewa })).data).toMatchObject({ privateCount: 0, privateUnread: 0 });
+    expect((await call('GET', '/api/tester/prywatne', { tester: ewa })).data.messages).toEqual([]);
+    const seen = (await call('GET', '/api/tester/prywatne', { tester: ola })).data.messages;
+    expect(seen.map((m: { author: string; body: string; mine: boolean }) => [m.author, m.body, m.mine])).toEqual([['Nexo', 'Cześć Ola, możesz opisać błąd?', false]]);
+    await call('POST', '/api/tester/prywatne/przeczytane', { tester: ola });
+    expect((await call('GET', '/api/tester/czat', { tester: ola })).data.privateUnread).toBe(0);
+    // odpowiedź – także wyciszona osoba może pisać prywatnie
+    await call('POST', '/api/panel/testerzy/wycisz', { admin: A, body: { id: ids.OlaW21, muted: true } });
+    expect((await call('POST', '/api/tester/czat', { tester: ola, body: { body: 'grupa' } })).data.blad).toBe('NEXO_TESTER_MUTED');
+    expect((await call('POST', '/api/tester/prywatne', { tester: ola, body: { body: 'Jasne, w Czatach.' } })).status).toBe(200);
+    const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
+    expect((await call('POST', '/api/tester/czat/zdjecie', { tester: ola, raw: jpeg.buffer })).data.blad).toBe('NEXO_TESTER_MUTED');
+    const key = (await call('POST', '/api/tester/czat/zdjecie?prywatne=1', { tester: ola, raw: jpeg.buffer })).data.key;
+    expect((await call('POST', '/api/tester/prywatne', { tester: ola, body: { body: 'Zrzut', photos: [key] } })).status).toBe(200);
+    // ten sam plik nie trafi drugi raz (ani na wspólny czat)
+    expect((await call('POST', '/api/tester/prywatne', { tester: ola, body: { photos: [key] } })).data.blad).toBe('NEXO_INVALID_PHOTO');
+    // panel: lista z licznikiem, rozmowa, przeczytane
+    const list = (await call('GET', '/api/panel/prywatne', { admin: A })).data;
+    expect(list).toMatchObject([{ testerId: ids.OlaW21, name: 'OlaW21', total: 3, unread: 2, last: { from: 'tester', body: 'Zrzut' } }]);
+    expect((await call('GET', '/api/panel/testerzy', { admin: A })).data.find((t: { id: number }) => t.id === ids.OlaW21).privateUnread).toBe(2);
+    const conv = (await call('GET', `/api/panel/prywatne/rozmowa?tester=${ids.OlaW21}`, { admin: A })).data;
+    expect(conv.map((m: { author: string; mine: boolean; photos: string[] }) => [m.author, m.mine, m.photos.length])).toEqual([['Nexo', true, 0], ['OlaW21', false, 0], ['OlaW21', false, 1]]);
+    await call('POST', '/api/panel/prywatne/przeczytane', { admin: A, body: { testerId: ids.OlaW21 } });
+    expect((await call('GET', '/api/panel/prywatne', { admin: A })).data[0].unread).toBe(0);
+    // usuwanie: tester tylko swoje, moderator każdą; usunięcie z zapisu czyści rozmowę i zdjęcia
+    expect((await call('POST', '/api/tester/prywatne/usun', { tester: ola, body: { id: conv[0].id } })).status).toBe(404);
+    expect((await call('POST', '/api/tester/prywatne/usun', { tester: ewa, body: { id: conv[1].id } })).status).toBe(404);
+    expect((await call('POST', '/api/tester/prywatne/usun', { tester: ola, body: { id: conv[1].id } })).status).toBe(200);
+    expect((await call('POST', '/api/panel/prywatne/usun', { admin: A, body: { id: conv[0].id } })).status).toBe(200);
+    const files = (env.ZDJECIA as ReturnType<typeof fakeR2>).files;
+    expect(files.size).toBe(1);
+    await call('POST', '/api/panel/testerzy/usun', { admin: A, body: { id: ids.OlaW21 } });
+    expect(files.size).toBe(0);
+    expect((await call('GET', '/api/panel/prywatne', { admin: A })).data).toEqual([]);
+  });
+});
+
 describe('czat testerów: zdjęcia, ostatnia aktywność i profile w panelu (5.12.2026)', () => {
   it('tester i moderator wysyłają zdjęcia; usunięcie wiadomości usuwa plik', async () => {
     const ola = (await call('POST', '/api/testy', { body: { password: 'tajne123', name: 'OlaW21', device: 'Pixel', platform: 'android', consent: true } })).data.token;

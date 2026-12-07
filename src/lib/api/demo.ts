@@ -117,6 +117,24 @@ const group: TesterChatMessage[] = [
   { id: 3, from: 'admin', author: 'Nexo', body: '1 stycznia – kod pojawi się tutaj.', accessCode: null, createdAt: ago(25) },
 ];
 let demoTester: string | null = null;
+/** Rozmowy prywatne moderatora z testerami w demo (7.12.2026, tylko w pamięci): testerId → wiadomości. */
+const priv = new Map<number, TesterChatMessage[]>([[4, [
+  { id: 101, from: 'admin', testerId: 4, author: 'Nexo', body: 'Cześć Marta! Dzięki za zgłoszenie – możesz napisać, na jakim ekranie to było?', accessCode: null, createdAt: ago(2) },
+  { id: 102, from: 'tester', testerId: 4, author: 'Marta', body: 'Jasne, w Czatach po powrocie z profilu.', accessCode: null, createdAt: ago(1.5) },
+]]]);
+const privRead = new Map<number, { tester: number; admin: number }>([[4, { tester: 101, admin: 101 }]]);
+let privId = 200;
+const demoTesterId = () => s.testers.find((t) => t.name === demoTester)?.id ?? -1;
+const privFor = (id: number, viewer: 'admin' | 'tester') => (priv.get(id) ?? []).map((m) => ({ ...m, mine: m.from === viewer }));
+function privPush(id: number, from: 'admin' | 'tester', body: string, photos: string[]) {
+  const name = s.testers.find((t) => t.id === id)?.name ?? 'Tester';
+  const m: TesterChatMessage = { id: ++privId, from, testerId: id, author: from === 'admin' ? 'Nexo' : name, body, photos, accessCode: null, createdAt: now() };
+  priv.set(id, [...(priv.get(id) ?? []), m]);
+  const r = privRead.get(id) ?? { tester: 0, admin: 0 };
+  privRead.set(id, from === 'admin' ? { ...r, admin: m.id } : { ...r, tester: m.id });
+}
+const privUnread = (id: number, viewer: 'admin' | 'tester') =>
+  (priv.get(id) ?? []).filter((m) => m.from !== viewer && m.id > (privRead.get(id)?.[viewer] ?? 0)).length;
 const groupFor = (mine: 'admin' | string) => group.map((m) => ({ ...m, mine: mine === 'admin' ? m.from === 'admin' : m.from === 'tester' && m.author === mine }));
 
 function sampleModeration(): ModerationItem[] {
@@ -593,11 +611,27 @@ const rawDemoApi: NexoApi = {
   },
   // W demo wspólny czat testerów działa tylko w pamięci tej karty.
   async testerChat() {
-    return demoTester ? { name: demoTester, joined: s.signedIn, hasPassword: true, muted: !!s.testers.find((t) => t.name === demoTester)?.muted, messages: groupFor(demoTester) } : null;
+    return demoTester ? { name: demoTester, joined: s.signedIn, hasPassword: true, muted: !!s.testers.find((t) => t.name === demoTester)?.muted, messages: groupFor(demoTester),
+      privateCount: (priv.get(demoTesterId()) ?? []).length, privateUnread: privUnread(demoTesterId(), 'tester') } : null;
   },
   async testerSend(body, photos = []) {
     if (s.testers.find((t) => t.name === demoTester)?.muted) fail('NEXO_TESTER_MUTED');
     group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'tester', testerId: s.testers.find((t) => t.name === demoTester)?.id ?? null, author: demoTester ?? 'Tester', body, photos, accessCode: null, createdAt: now() });
+  },
+  async testerPrivate() {
+    return privFor(demoTesterId(), 'tester');
+  },
+  async testerPrivateSend(body, photos = []) {
+    privPush(demoTesterId(), 'tester', body, photos);
+  },
+  async testerPrivateRead() {
+    const id = demoTesterId();
+    privRead.set(id, { admin: privRead.get(id)?.admin ?? 0, tester: Math.max(0, ...(priv.get(id) ?? []).map((m) => m.id)) });
+  },
+  async testerPrivateDelete(id) {
+    const list = priv.get(demoTesterId()) ?? [];
+    if (!list.some((m) => m.id === id && m.from === 'tester')) fail('NEXO_NOT_FOUND');
+    priv.set(demoTesterId(), list.filter((m) => m.id !== id));
   },
   async testerDeleteMessage(id) {
     const i = group.findIndex((m) => m.id === id && m.from === 'tester' && m.author === demoTester);
@@ -674,6 +708,26 @@ const rawDemoApi: NexoApi = {
       item!.muted = muted;
       persist();
     },
+    async privateThreads() {
+      return [...priv.entries()].filter(([, l]) => l.length).map(([id, l]) => {
+        const last = l[l.length - 1]!;
+        return { testerId: id, name: s.testers.find((t) => t.id === id)?.name ?? 'Tester', total: l.length, unread: privUnread(id, 'admin'),
+          last: { from: last.from, body: last.body || '📷 Zdjęcie', createdAt: last.createdAt } };
+      }).sort((a, b) => b.last.createdAt.localeCompare(a.last.createdAt));
+    },
+    async privateChat(id) {
+      return privFor(id, 'admin');
+    },
+    async privateSend(id, body, photos = []) {
+      if (!s.testers.some((t) => t.id === id)) fail('NEXO_NOT_FOUND');
+      privPush(id, 'admin', body, photos);
+    },
+    async privateRead(id) {
+      privRead.set(id, { tester: privRead.get(id)?.tester ?? 0, admin: Math.max(0, ...(priv.get(id) ?? []).map((m) => m.id)) });
+    },
+    async privateDelete(id) {
+      for (const [k, l] of priv) priv.set(k, l.filter((m) => m.id !== id));
+    },
     async groupSend(body, photos = []) {
       group.push({ id: Math.max(0, ...group.map((m) => m.id)) + 1, from: 'admin', author: 'Nexo', body, photos, accessCode: null, createdAt: now() });
     },
@@ -720,7 +774,7 @@ const rawDemoApi: NexoApi = {
     },
     async listTesters() {
       await wait(150);
-      return [...s.testers];
+      return s.testers.map((t) => ({ ...t, privateUnread: privUnread(t.id, 'admin') }));
     },
     async setTesterStatus(id, status, notes) {
       const item = s.testers.find((t) => t.id === id);

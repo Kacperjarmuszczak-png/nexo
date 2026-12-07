@@ -32,6 +32,13 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   → w panelu „Ma konto”. Moderacja (3.12.2026): pod wiadomościami w panelu „Usuń” (`POST /api/panel/grupa/usun`) i „Wycisz”
   / „Przywróć pisanie” (`POST /api/panel/testerzy/wycisz`, `testers.muted`; wyciszony czyta, pisanie = `NEXO_TESTER_MUTED`).
   Dawną tabelę `tester_messages` (czaty 1:1) usunięto 3.12.2026.
+  **Rozmowy prywatne (7.12.2026, prośba właściciela):** obok wspólnego czatu moderator pisze do jednej osoby – tabela `private_messages`
+  (`sender` = `admin`/`tester`, zdjęcia jak na czacie w `photo_keys`), przeczytane: `testers.private_read` / `private_admin_read`.
+  Tester na `/testy` – przełącznik „Wspólny czat” / „Prywatnie z Nexo” (licznik nowych; przy wejściu z nieprzeczytaną od razu otwiera prywatną),
+  `GET/POST /api/tester/prywatne`, `…/przeczytane`, `…/usun` (tylko własne); `GET /api/tester/czat` zwraca `privateCount`/`privateUnread`.
+  Wyciszenie dotyczy tylko wspólnego czatu (zdjęcie do prywatnej: `/api/tester/czat/zdjecie?prywatne=1`). Panel: kafelek „Prywatne rozmowy”
+  (lista od najnowszej z licznikiem, „+ Napisz do testera”), w szczegółach testera „Napisz prywatnie”; `/api/panel/prywatne` (lista, `POST ?tester=`),
+  `/api/panel/prywatne/rozmowa?tester=`, `…/przeczytane`, `…/usun`. Powiadomienia push w obie strony. „Usuń z zapisu” usuwa też rozmowę i zdjęcia.
   Długi czat (6.12.2026): `TesterChatList` we własnym przewijanym okienku na wysokość ekranu (`reserve`), otwiera się na najnowszych
   wiadomościach, nowe przewijają w dół, gdy ktoś jest na dole; po przewinięciu w górę przycisk „↓ Najnowsze” / „↓ Nowe wiadomości”.
   `/testy` po wejściu sama zjeżdża do czatu, w panelu dotknięcie „Czat” zjeżdża do rozmowy (web: `scrollIntoView`).

@@ -79,6 +79,11 @@ SCHEMA.push(`CREATE TABLE IF NOT EXISTS verifications (user_id TEXT PRIMARY KEY,
 SCHEMA.push(`CREATE TABLE IF NOT EXISTS web_push (endpoint TEXT NOT NULL, kind TEXT NOT NULL, tester_id INTEGER, p256dh TEXT NOT NULL,
   auth TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (endpoint, kind))`);
 
+// 7.12.2026: prywatne rozmowy moderatora z pojedynczym testerem (obok wspólnego czatu; dawne czaty 1:1 usunięto 3.12.2026)
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS private_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, tester_id INTEGER NOT NULL, sender TEXT NOT NULL,
+  body TEXT NOT NULL, photo_keys TEXT, created_at TEXT NOT NULL)`);
+SCHEMA.push('CREATE INDEX IF NOT EXISTS private_messages_tester ON private_messages (tester_id, id)');
+
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
   // 29.11.2026: hasło testera (PBKDF2 z solą i pieprzem)
@@ -129,6 +134,9 @@ const COLUMNS = [
   'ALTER TABLE profiles ADD COLUMN last_active_at TEXT',
   // 6.12.2026: kilka zdjęć w jednej wiadomości czatu testerów, z podpisem (JSON z kluczami R2; dawne wiadomości – photo_key)
   'ALTER TABLE group_messages ADD COLUMN photo_keys TEXT',
+  // 7.12.2026: prywatne rozmowy z testerami – do której wiadomości przeczytał tester, a do której moderator
+  'ALTER TABLE testers ADD COLUMN private_read INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE testers ADD COLUMN private_admin_read INTEGER NOT NULL DEFAULT 0',
 ];
 
 let ready = false;

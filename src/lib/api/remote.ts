@@ -10,7 +10,7 @@ import { secureStorage } from '../secureStorage';
 import { reportSiteOffline } from '../siteStatus';
 import { toNexoError } from './errors';
 import { getLang } from '../../i18n';
-import type { AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
+import type { AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -329,6 +329,24 @@ export const remoteApi: NexoApi = {
     for (const uri of photos) keys.push((await request<{ key: string }>('POST', '/api/tester/czat/zdjecie', await chatJpeg(uri), { 'X-Tester-Token': t })).key);
     await request('POST', '/api/tester/czat', { body: text, photos: keys }, { 'X-Tester-Token': t });
   },
+  async testerPrivate(after = 0) {
+    const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    return (await request<{ messages: TesterChatMessage[] }>('GET', `/api/tester/prywatne?po=${after}`, undefined, { 'X-Tester-Token': t })).messages.map(withChatPhoto);
+  },
+  async testerPrivateSend(text, photos = []) {
+    const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    const keys: string[] = [];
+    for (const uri of photos) keys.push((await request<{ key: string }>('POST', '/api/tester/czat/zdjecie?prywatne=1', await chatJpeg(uri), { 'X-Tester-Token': t })).key);
+    await request('POST', '/api/tester/prywatne', { body: text, photos: keys }, { 'X-Tester-Token': t });
+  },
+  async testerPrivateRead() {
+    const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    await request('POST', '/api/tester/prywatne/przeczytane', {}, { 'X-Tester-Token': t });
+  },
+  async testerPrivateDelete(id) {
+    const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
+    await request('POST', '/api/tester/prywatne/usun', { id }, { 'X-Tester-Token': t });
+  },
   async testerDeleteMessage(id) {
     const t = (await secureStorage.getItem(TESTER_KEY).catch(() => null)) ?? '';
     await request('POST', '/api/tester/czat/usun', { id }, { 'X-Tester-Token': t });
@@ -383,6 +401,23 @@ export const remoteApi: NexoApi = {
     },
     async deleteGroupMessage(id) {
       await admin('POST', 'grupa/usun', { id });
+    },
+    async privateThreads() {
+      return admin<PrivateThread[]>('GET', 'prywatne');
+    },
+    async privateChat(testerId, after = 0) {
+      return (await admin<TesterChatMessage[]>('GET', `prywatne/rozmowa?tester=${testerId}&po=${after}`)).map(withChatPhoto);
+    },
+    async privateSend(testerId, text, photos = []) {
+      const keys: string[] = [];
+      for (const uri of photos) keys.push((await admin<{ key: string }>('POST', 'grupa/zdjecie', await chatJpeg(uri))).key);
+      await admin('POST', `prywatne?tester=${testerId}`, { body: text, photos: keys });
+    },
+    async privateRead(testerId) {
+      await admin('POST', 'prywatne/przeczytane', { testerId });
+    },
+    async privateDelete(id) {
+      await admin('POST', 'prywatne/usun', { id });
     },
     async muteTester(id, muted) {
       await admin('POST', 'testerzy/wycisz', { id, muted });

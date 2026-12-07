@@ -1116,7 +1116,8 @@ async function groupMessageInput(ctx: Ctx, owner: string): Promise<{ text: strin
   if (text.length > 2000 || (!text && !keys.length)) fail('NEXO_INVALID_MESSAGE');
   for (const k of keys) {
     if (!new RegExp(`^g/${owner}/[\\w-]+\\.(jpg|png)$`).test(k)) fail('NEXO_INVALID_PHOTO');
-    if (await ctx.env.DB.prepare('SELECT 1 FROM group_messages WHERE photo_key = ? OR photo_keys LIKE ?').bind(k, `%"${k}"%`).first()) fail('NEXO_INVALID_PHOTO');
+    if (await ctx.env.DB.prepare('SELECT 1 FROM group_messages WHERE photo_key = ? OR photo_keys LIKE ? UNION ALL SELECT 1 FROM private_messages WHERE photo_keys LIKE ?')
+      .bind(k, `%"${k}"%`, `%"${k}"%`).first()) fail('NEXO_INVALID_PHOTO');
   }
   return { text, keys };
 }
@@ -1157,7 +1158,8 @@ route('GET', '/api/tester/czat', async (ctx) => {
   // zalogowana w aplikacji osoba z przepustką testera → połącz konto z zapisem (widać w panelu)
   const uid = await sessionUser(ctx);
   if (uid) await db.prepare('UPDATE profiles SET tester_id = ? WHERE id = ? AND tester_id IS NULL').bind(me.id, uid).run();
-  return json({ name: me.name, hasPassword: !!me.password_hash, muted: !!me.muted, joined: await testerHasAccount(db, me.id), messages: await groupMessages(ctx, Number(ctx.url.searchParams.get('po') ?? 0) || 0, me.id) });
+  return json({ name: me.name, hasPassword: !!me.password_hash, muted: !!me.muted, joined: await testerHasAccount(db, me.id), messages: await groupMessages(ctx, Number(ctx.url.searchParams.get('po') ?? 0) || 0, me.id),
+    ...(await privateState(db, me.id)) });
 });
 // Wejście do czatu nickiem i hasłem (inne urządzenie). Bez blokady po złych hasłach (prośba właściciela 4.12.2026).
 route('POST', '/api/tester/wejdz', async (ctx) => {
@@ -1229,8 +1231,76 @@ route('POST', '/api/tester/czat/usun', async (ctx) => {
 // Plik zdjęcia do wiadomości (6.12.2026): tylko zapis, wiadomość wysyła potem `POST /api/tester/czat` z kluczami.
 route('POST', '/api/tester/czat/zdjecie', async (ctx) => {
   const me = await requireTester(ctx);
-  if (me.muted) fail('NEXO_TESTER_MUTED', 403);
+  // ?prywatne=1 – zdjęcie do rozmowy prywatnej z moderatorem: wyciszenie dotyczy tylko wspólnego czatu
+  if (me.muted && ctx.url.searchParams.get('prywatne') !== '1') fail('NEXO_TESTER_MUTED', 403);
   return json({ key: await saveGroupPhoto(ctx, `t${me.id}`) });
+});
+
+// ---------------------------------------------------------------------------
+// Prywatne rozmowy z testerami (7.12.2026): moderator pisze do jednej osoby, tylko ona to widzi i może odpisać.
+// Obok wspólnego czatu; wyciszenie na wspólnym czacie nie blokuje rozmowy prywatnej. Zdjęcia jak na czacie
+// (te same pliki `g/t<id>/…` i `g/n/…`, każdy klucz tylko raz). Przeczytane: testers.private_read (tester)
+// i testers.private_admin_read (moderator) – numer ostatniej przeczytanej wiadomości.
+// ---------------------------------------------------------------------------
+
+type PrivateRow = { id: number; tester_id: number; sender: string; body: string; photo_keys: string | null; created_at: string };
+const privateOut = async (ctx: Ctx, r: PrivateRow, name: string, viewer: 'tester' | 'admin') => ({
+  id: r.id, from: r.sender, testerId: r.tester_id, author: r.sender === 'admin' ? 'Nexo' : name, mine: r.sender === viewer,
+  body: r.body, photos: await Promise.all(parseJson<string[]>(r.photo_keys, []).map((k) => feedbackPhotoUrl(ctx, k))), accessCode: null, createdAt: r.created_at,
+});
+async function privateMessages(ctx: Ctx, testerId: number, name: string, viewer: 'tester' | 'admin', after: number) {
+  const { results } = await ctx.env.DB.prepare(
+    'SELECT * FROM (SELECT id, tester_id, sender, body, photo_keys, created_at FROM private_messages WHERE tester_id = ? AND id > ? ORDER BY id DESC LIMIT 300) ORDER BY id',
+  ).bind(testerId, after).all<PrivateRow>();
+  return Promise.all(results.map((r) => privateOut(ctx, r, name, viewer)));
+}
+/** Dla testera: ile wiadomości od moderatora jeszcze nie przeczytał i czy rozmowa w ogóle jest. */
+async function privateState(db: D1Database, testerId: number) {
+  const r = await db.prepare(`SELECT COUNT(*) AS total,
+      SUM(CASE WHEN p.sender = 'admin' AND p.id > t.private_read THEN 1 ELSE 0 END) AS unread
+    FROM private_messages p JOIN testers t ON t.id = p.tester_id WHERE p.tester_id = ?`).bind(testerId).first<{ total: number; unread: number | null }>();
+  return { privateCount: Number(r?.total ?? 0), privateUnread: Number(r?.unread ?? 0) };
+}
+async function sendPrivate(ctx: Ctx, testerId: number, sender: 'tester' | 'admin', owner: string) {
+  const { text, keys } = await groupMessageInput(ctx, owner);
+  const res = await ctx.env.DB.prepare('INSERT INTO private_messages (tester_id, sender, body, photo_keys, created_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(testerId, sender, text, keys.length ? JSON.stringify(keys) : null, ctx.now.toISOString()).run();
+  // własna wiadomość = rozmowa przeczytana do niej
+  const id = Number(res.meta?.last_row_id ?? 0);
+  if (id) await ctx.env.DB.prepare(`UPDATE testers SET ${sender === 'tester' ? 'private_read' : 'private_admin_read'} = MAX(${sender === 'tester' ? 'private_read' : 'private_admin_read'}, ?) WHERE id = ?`).bind(id, testerId).run();
+  return { text, keys };
+}
+async function dropPrivatePhotos(ctx: Ctx, where: string, arg: number) {
+  const { results } = await ctx.env.DB.prepare(`SELECT photo_keys FROM private_messages WHERE ${where} AND photo_keys IS NOT NULL`).bind(arg).all<{ photo_keys: string | null }>();
+  const keys = results.flatMap((r) => parseJson<string[]>(r.photo_keys, []));
+  if (keys.length && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(keys).catch(() => undefined);
+}
+
+route('GET', '/api/tester/prywatne', async (ctx) => {
+  const me = await requireTester(ctx);
+  return json({ messages: await privateMessages(ctx, me.id, me.name, 'tester', Number(ctx.url.searchParams.get('po') ?? 0) || 0), ...(await privateState(ctx.env.DB, me.id)) });
+});
+route('POST', '/api/tester/prywatne', async (ctx) => {
+  const me = await requireTester(ctx);
+  const db = ctx.env.DB;
+  const recent = await db.prepare("SELECT COUNT(*) AS n FROM private_messages WHERE tester_id = ? AND sender = 'tester' AND created_at > ?").bind(me.id, new Date(ctx.now.getTime() - 3600e3).toISOString()).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= 30) fail('NEXO_LIMIT', 429);
+  const { text, keys } = await sendPrivate(ctx, me.id, 'tester', `t${me.id}`);
+  ctx.waitUntil(notify(ctx, 'admin', { title: `Prywatnie · ${me.name}`, body: [keys.length ? photoNote(keys) : '', text].filter(Boolean).join(' · '), url: '/admin' }).catch(() => undefined));
+  return json({ ok: true });
+});
+route('POST', '/api/tester/prywatne/przeczytane', async (ctx) => {
+  const me = await requireTester(ctx);
+  await ctx.env.DB.prepare('UPDATE testers SET private_read = MAX(private_read, (SELECT COALESCE(MAX(id), 0) FROM private_messages WHERE tester_id = ?)) WHERE id = ?').bind(me.id, me.id).run();
+  return json({ ok: true });
+});
+route('POST', '/api/tester/prywatne/usun', async (ctx) => {
+  const me = await requireTester(ctx);
+  const id = Number((await body<{ id?: number }>(ctx.request)).id);
+  if (!(await ctx.env.DB.prepare("SELECT 1 FROM private_messages WHERE id = ? AND tester_id = ? AND sender = 'tester'").bind(id, me.id).first())) fail('NEXO_NOT_FOUND', 404);
+  await dropPrivatePhotos(ctx, 'id = ?', id);
+  await ctx.env.DB.prepare('DELETE FROM private_messages WHERE id = ?').bind(id).run();
+  return json({ ok: true });
 });
 
 // ---------------------------------------------------------------------------
@@ -1321,7 +1391,8 @@ route('GET', '/api/panel/testerzy', async (ctx) => {
        (SELECT COUNT(*) FROM profiles p WHERE p.tester_id = t.id) AS accounts,
        (SELECT COUNT(*) FROM access_codes c WHERE c.tester_id = t.id AND c.used_at IS NOT NULL) AS joined,
        (SELECT COUNT(*) FROM group_messages g WHERE g.tester_id = t.id) AS chat_messages,
-       (SELECT COUNT(*) FROM feedback f WHERE f.tester_id = t.id) AS reports
+       (SELECT COUNT(*) FROM feedback f WHERE f.tester_id = t.id) AS reports,
+       (SELECT COUNT(*) FROM private_messages pm WHERE pm.tester_id = t.id AND pm.sender = 'tester' AND pm.id > t.private_admin_read) AS private_unread
      FROM testers t ORDER BY t.created_at DESC LIMIT 2000`).all<Record<string, string | number | null>>();
   const later = (a: string | number | null, b: string | number | null) => (a && b ? (String(a) > String(b) ? a : b) : a ?? b ?? null);
   return json(results.map((r) => ({
@@ -1329,7 +1400,7 @@ route('GET', '/api/panel/testerzy', async (ctx) => {
     status: r.status, notes: r.admin_notes, createdAt: r.created_at,
     joined: Number(r.accounts) > 0 || Number(r.joined) > 0, accountName: r.account_name ?? null, accountId: r.account_id ?? null, muted: !!r.muted,
     lastActive: later(r.last_active_at, r.account_active), lastActiveTesty: r.last_active_at ?? null, lastActiveApp: r.account_active ?? null,
-    hasPassword: !!r.has_password, chatMessages: Number(r.chat_messages), reports: Number(r.reports),
+    hasPassword: !!r.has_password, chatMessages: Number(r.chat_messages), reports: Number(r.reports), privateUnread: Number(r.private_unread ?? 0),
   })));
 });
 route('POST', '/api/panel/testerzy', async (ctx) => {
@@ -1377,8 +1448,10 @@ route('POST', '/api/panel/testerzy/usun', async (ctx) => {
   const id = Number((await body<{ id?: number }>(ctx.request)).id);
   if (!(await db.prepare('SELECT 1 FROM testers WHERE id = ?').bind(id).first())) fail('NEXO_NOT_FOUND', 404);
   await dropGroupPhotos(ctx, 'tester_id = ?', id);
+  await dropPrivatePhotos(ctx, 'tester_id = ?', id);
   await db.batch([
     db.prepare('DELETE FROM group_messages WHERE tester_id = ?').bind(id),
+    db.prepare('DELETE FROM private_messages WHERE tester_id = ?').bind(id),
     db.prepare('DELETE FROM tester_sessions WHERE tester_id = ?').bind(id),
     db.prepare('DELETE FROM web_push WHERE tester_id = ?').bind(id),
     db.prepare('UPDATE profiles SET tester_id = NULL WHERE tester_id = ?').bind(id),
@@ -1502,6 +1575,53 @@ route('POST', '/api/panel/grupa', async (ctx) => {
 route('POST', '/api/panel/grupa/zdjecie', async (ctx) => {
   await requireAdmin(ctx);
   return json({ key: await saveGroupPhoto(ctx, 'n') });
+});
+
+// Prywatne rozmowy – strona panelu (7.12.2026). Lista: osoby, z którymi jest rozmowa, od najnowszej wiadomości.
+route('GET', '/api/panel/prywatne', async (ctx) => {
+  await requireAdmin(ctx);
+  const { results } = await ctx.env.DB.prepare(`SELECT t.id, t.name, COUNT(p.id) AS total,
+      SUM(CASE WHEN p.sender = 'tester' AND p.id > t.private_admin_read THEN 1 ELSE 0 END) AS unread, MAX(p.id) AS last_id
+    FROM private_messages p JOIN testers t ON t.id = p.tester_id GROUP BY t.id ORDER BY last_id DESC`).all<{ id: number; name: string; total: number; unread: number | null; last_id: number }>();
+  const out = [];
+  for (const r of results) {
+    const last = await ctx.env.DB.prepare('SELECT sender, body, photo_keys, created_at FROM private_messages WHERE id = ?').bind(r.last_id).first<{ sender: string; body: string; photo_keys: string | null; created_at: string }>();
+    const photos = parseJson<string[]>(last?.photo_keys ?? null, []).length;
+    out.push({ testerId: r.id, name: r.name, total: Number(r.total), unread: Number(r.unread ?? 0),
+      last: last ? { from: last.sender, body: last.body || (photos ? photoNote(new Array(photos).fill('')) : ''), createdAt: last.created_at } : null });
+  }
+  return json(out);
+});
+async function panelTester(ctx: Ctx, id: number) {
+  const t = await ctx.env.DB.prepare('SELECT id, name FROM testers WHERE id = ?').bind(id).first<{ id: number; name: string }>();
+  if (!t) fail('NEXO_NOT_FOUND', 404);
+  return t!;
+}
+route('GET', '/api/panel/prywatne/rozmowa', async (ctx) => {
+  await requireAdmin(ctx);
+  const t = await panelTester(ctx, Number(ctx.url.searchParams.get('tester')));
+  return json(await privateMessages(ctx, t.id, t.name, 'admin', Number(ctx.url.searchParams.get('po') ?? 0) || 0));
+});
+route('POST', '/api/panel/prywatne', async (ctx) => {
+  await requireAdmin(ctx);
+  const t = await panelTester(ctx, Number(ctx.url.searchParams.get('tester')));
+  const { text, keys } = await sendPrivate(ctx, t.id, 'admin', 'n');
+  ctx.waitUntil(notify(ctx, 'tester', { title: 'Nexo · wiadomość prywatna', body: [keys.length ? photoNote(keys) : '', text].filter(Boolean).join(' · '), url: '/testy' }, { onlyTester: t.id }).catch(() => undefined));
+  return json({ ok: true });
+});
+route('POST', '/api/panel/prywatne/przeczytane', async (ctx) => {
+  await requireAdmin(ctx);
+  const t = await panelTester(ctx, Number((await body<{ testerId?: number }>(ctx.request)).testerId));
+  await ctx.env.DB.prepare('UPDATE testers SET private_admin_read = MAX(private_admin_read, (SELECT COALESCE(MAX(id), 0) FROM private_messages WHERE tester_id = ?)) WHERE id = ?').bind(t.id, t.id).run();
+  return json({ ok: true });
+});
+route('POST', '/api/panel/prywatne/usun', async (ctx) => {
+  await requireAdmin(ctx);
+  const id = Number((await body<{ id?: number }>(ctx.request)).id);
+  await dropPrivatePhotos(ctx, 'id = ?', id);
+  const r = await ctx.env.DB.prepare('DELETE FROM private_messages WHERE id = ?').bind(id).run();
+  if (!r.meta?.changes) fail('NEXO_NOT_FOUND', 404);
+  return json({ ok: true });
 });
 
 // Moderacja wspólnego czatu (3.12.2026): usunięcie wiadomości i wyciszenie osoby (nadal czyta, nie może pisać).

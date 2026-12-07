@@ -149,6 +149,8 @@ export interface TesterSignup {
   /** Wiadomości na czacie testerów i zgłoszenia błędów / pomysłów. */
   chatMessages?: number;
   reports?: number;
+  /** 7.12.2026: nieprzeczytane wiadomości tej osoby w rozmowie prywatnej z moderatorem. */
+  privateUnread?: number;
 }
 
 /** Konto w aplikacji widziane w panelu („Profile na Nexo”, 5.12.2026). Bez płci i tego, kogo ktoś szuka. */
@@ -161,7 +163,11 @@ export interface AdminProfile {
 
 /** Wiadomość na wspólnym czacie testerów. author – imię (moderator to „Nexo”), mine – moja wiadomość. */
 export interface TesterChatMessage { id: number; from: 'tester' | 'admin'; testerId?: number | null; author?: string; mine?: boolean; body: string; /** Zdjęcia (od 6.12.2026 kilka w jednej wiadomości) – adresy podpisane. */ photos?: string[]; accessCode: string | null; createdAt: string }
-export interface TesterChat { name: string; joined: boolean; hasPassword?: boolean; /** Moderator wyłączył tej osobie pisanie na czacie. */ muted?: boolean; messages: TesterChatMessage[] }
+export interface TesterChat { name: string; joined: boolean; hasPassword?: boolean; /** Moderator wyłączył tej osobie pisanie na czacie. */ muted?: boolean; messages: TesterChatMessage[];
+  /** 7.12.2026: rozmowa prywatna z moderatorem – ile w niej wiadomości i ile nieprzeczytanych od moderatora. */
+  privateCount?: number; privateUnread?: number }
+/** Rozmowa prywatna moderatora z testerem na liście w panelu (7.12.2026). */
+export interface PrivateThread { testerId: number; name: string; total: number; unread: number; last: { from: 'tester' | 'admin'; body: string; createdAt: string } | null }
 
 export interface ModerationItem {
   id: number; source: 'report' | 'auto'; status: 'open' | 'cleared' | 'banned'; createdAt: string; reviewedAt: string | null; notes: string | null;
@@ -213,6 +219,12 @@ export interface AdminApi {
   /** Powiadomienia na telefon dla właściciela (wiadomości testerów, zapisy, zgłoszenia). */
   push(subscription: PushSubscriptionJSON | null, endpoint?: string): Promise<void>;
   pushTest(): Promise<PushTestResult>;
+  /** 7.12.2026: rozmowy prywatne z testerami – lista, wiadomości z jedną osobą, wysyłka, przeczytane, usunięcie. */
+  privateThreads(): Promise<PrivateThread[]>;
+  privateChat(testerId: number, after?: number): Promise<TesterChatMessage[]>;
+  privateSend(testerId: number, body: string, photos?: string[]): Promise<void>;
+  privateRead(testerId: number): Promise<void>;
+  privateDelete(id: number): Promise<void>;
   /** Moderacja czatu: usuwa wiadomość u wszystkich. */
   deleteGroupMessage(id: number): Promise<void>;
   /** Wycisza osobę na czacie (dalej czyta) albo przywraca pisanie. */
@@ -314,6 +326,11 @@ export interface NexoApi {
   testerChat(after?: number): Promise<TesterChat | null>;
   /** Wiadomość na czat testerów: tekst i/lub zdjęcia (6.12.2026 – podgląd i podpis przed wysłaniem). */
   testerSend(body: string, photos?: string[]): Promise<void>;
+  /** 7.12.2026: rozmowa prywatna testera z moderatorem (widzi ją tylko ta osoba i moderator). */
+  testerPrivate(after?: number): Promise<TesterChatMessage[]>;
+  testerPrivateSend(body: string, photos?: string[]): Promise<void>;
+  testerPrivateRead(): Promise<void>;
+  testerPrivateDelete(id: number): Promise<void>;
   /** Usuwa własną wiadomość z czatu testerów (u wszystkich). */
   testerDeleteMessage(id: number): Promise<void>;
   /** Wejście do czatu imieniem i hasłem (inne urządzenie). */

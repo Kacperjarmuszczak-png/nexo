@@ -8,7 +8,7 @@ import { SettingsSheet } from '../components/SettingsSheet';
 import { downloadMedia, isVideoUrl, MediaThumb } from '../components/MediaThumb';
 import { T } from '../components/Text';
 import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow } from '../components/ui';
-import { api, toNexoError, type AdminProfile, type AdminToday, type LaunchChecklist, type VerificationItem, type FeedbackItem, type ModerationItem, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
+import { api, toNexoError, type AdminProfile, type AdminToday, type LaunchChecklist, type VerificationItem, type FeedbackItem, type ModerationItem, type PrivateThread, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
 import { REPORT_REASONS } from '../content/copy';
 import { useOwnManifest } from '../lib/webManifest';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
@@ -16,7 +16,7 @@ import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, timeAgo } fro
 import { font, radius, space } from '../theme/tokens';
 import { GOLD_PALETTE as colors, PaletteProvider } from '../theme/palette';
 
-type Tab = 'testerzy' | 'czat' | 'zgloszenia' | 'osoby' | 'zdjecia';
+type Tab = 'testerzy' | 'czat' | 'prywatne' | 'zgloszenia' | 'osoby' | 'zdjecia';
 const REASON_LABEL = Object.fromEntries(REPORT_REASONS.map((r) => [r.id, r.label])) as Record<string, string>;
 const PLATFORM_LABEL = Object.fromEntries(TESTER_PLATFORMS.map((p) => [p.id, p.label])) as Record<string, string>;
 const ACCOUNT_LABEL: Record<string, string> = { onboarding: 'w trakcie rejestracji', active: 'aktywne', paused: 'wstrzymane', suspended: 'zawieszone', banned: 'zablokowane' };
@@ -37,6 +37,9 @@ function AdminInner() {
   const router = useRouter();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [tab, setTab] = useState<Tab>('testerzy');
+  // 7.12.2026: otwarta rozmowa prywatna (null = lista rozmów)
+  const [privateWith, setPrivateWith] = useState<number | null>(null);
+  const writePrivately = (id: number) => { setSettingsOpen(false); setPrivateWith(id); setTab('prywatne'); };
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Zębatka (5.12.2026): menu → zarządzanie testerami / szczegóły testera / profile na Nexo / szczegóły profilu
   const [view, setView] = useState<SheetView>({ kind: 'menu' });
@@ -119,6 +122,7 @@ function AdminInner() {
   const withAccount = testers.filter((t) => t.joined).length;
   const newReports = feedback.filter((f) => f.status === 'nowe').length;
   const openCases = moderation.filter((m) => m.status === 'open').length;
+  const privateUnread = testers.reduce((n, t) => n + (t.privateUnread ?? 0), 0);
 
   return (
     <Screen header="Panel" menu={false} onSettings={() => openSheet({ kind: 'menu' })} settingsLabel="Ustawienia panelu: zarządzanie testerami, profile, powiadomienia i blokada">
@@ -146,6 +150,7 @@ function AdminInner() {
             run={run}
             onBack={() => setView({ kind: 'testerzy' })}
             onProfile={(id) => setView({ kind: 'konto', id, from: view.id })}
+            onWrite={writePrivately}
           />
         ) : null}
         {view.kind === 'profile' || view.kind === 'konto' ? (
@@ -171,16 +176,19 @@ function AdminInner() {
         <Stat label={`Testerzy · ${withAccount} z kontem`} value={testers.length} highlight={false} active={tab === 'testerzy'} onPress={() => setTab('testerzy')} />
         <Stat label="Czat" value={null} active={tab === 'czat'} onPress={() => setTab('czat')} />
       </Row>
+
       <Row style={{ gap: space.sm }}>
         <Stat label="Nowe błędy i pomysły" value={newReports} highlight={newReports > 0} active={tab === 'zgloszenia'} onPress={() => setTab('zgloszenia')} />
         <Stat label="Zgłoszone osoby" value={openCases} highlight={openCases > 0} active={tab === 'osoby'} onPress={() => setTab('osoby')} />
       </Row>
       <Row style={{ gap: space.sm }}>
         <Stat label="Weryfikacja zdjęć" value={verifications.length} highlight={verifications.length > 0} active={tab === 'zdjecia'} onPress={() => setTab('zdjecia')} />
+        <Stat label={privateUnread ? 'Prywatne · nowe' : 'Prywatne rozmowy'} value={privateUnread} highlight={privateUnread > 0} active={tab === 'prywatne'} onPress={() => { setPrivateWith(null); setTab('prywatne'); }} />
       </Row>
       <ErrorText>{error}</ErrorText>
       {tab === 'testerzy' ? <TesterList items={testers} onOpen={(id) => openSheet({ kind: 'tester', id })} /> : null}
       {tab === 'czat' ? <GroupChat testers={testers} onDetails={(id) => openSheet({ kind: 'tester', id })} /> : null}
+      {tab === 'prywatne' ? <PrivateChats testers={testers} openId={privateWith} onOpen={setPrivateWith} onRead={load} onDetails={(id) => openSheet({ kind: 'tester', id })} /> : null}
       {tab === 'zgloszenia' ? <FeedbackList items={feedback} run={run} /> : null}
       {tab === 'osoby' ? <ModerationList items={moderation} run={run} /> : null}
       {tab === 'zdjecia' ? <VerificationList items={verifications} run={run} /> : null}
@@ -406,7 +414,7 @@ const fullDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLoca
 const whenLabel = (iso: string | null | undefined) => (iso ? `${timeAgo(iso)} (${fullDate(iso)})` : '—');
 
 /** Szczegóły testera: dane z zapisu, ostatnia aktywność, konto w aplikacji i działania (hasło, wyciszenie, usunięcie). */
-function TesterDetails({ tester: t, run, onBack, onProfile }: { tester: TesterSignup | null; run: Run; onBack: () => void; onProfile: (accountId: string) => void }) {
+function TesterDetails({ tester: t, run, onBack, onProfile, onWrite }: { tester: TesterSignup | null; run: Run; onBack: () => void; onProfile: (accountId: string) => void; onWrite: (testerId: number) => void }) {
   // Nowe hasło (4.12.2026): pokazane tylko tutaj, raz – moderator przekazuje je testerowi, który zapomniał swojego.
   const [password, setPassword] = useState<string | null>(null);
   if (!t) return <><BackLink label="← Wszyscy testerzy" onPress={onBack} /><Meta>Tej osoby nie ma już na liście.</Meta></>;
@@ -437,6 +445,7 @@ function TesterDetails({ tester: t, run, onBack, onProfile }: { tester: TesterSi
       {t.accountId ? <Button title="Zobacz profil na Nexo" variant="secondary" onPress={() => onProfile(t.accountId!)} /> : null}
       <View style={{ height: 1, backgroundColor: colors.glassBorder, marginVertical: space.xs }} />
       <T variant="label">Zarządzanie</T>
+      <Button title={t.privateUnread ? `Napisz prywatnie · ${t.privateUnread} nowe` : 'Napisz prywatnie'} onPress={() => onWrite(t.id)} />
       {password ? <T selectable style={{ fontFamily: font.semibold }}>{`Nowe hasło: ${password} – przekaż je osobie (nick ${t.name}). Po wejściu może je zmienić na własne.`}</T> : null}
       <Button
         title="Nowe hasło do czatu"
@@ -600,6 +609,124 @@ function GroupChat({ testers, onDetails }: { testers: TesterSignup[]; onDetails:
         }}
       />
       <TesterChatInput photos onSend={async (body, photos) => { await api.admin.groupSend(body, photos); await load(); }} />
+      <ErrorText>{error}</ErrorText>
+    </GlassCard>
+  );
+}
+
+/* ---------------------------- Rozmowy prywatne (7.12.2026) ---------------------------- */
+
+/**
+ * Prywatne rozmowy z testerami: lista rozmów (od najnowszej, z licznikiem nieprzeczytanych) i „Nowa rozmowa” z wyborem osoby.
+ * Otwarta rozmowa: tylko ta osoba ją widzi (na /testy w „Prywatnie z Nexo”) i może odpisać; dostaje powiadomienie na telefon.
+ */
+function PrivateChats({ testers, openId, onOpen, onRead, onDetails }: {
+  testers: TesterSignup[]; openId: number | null; onOpen: (id: number | null) => void; onRead: () => void; onDetails: (testerId: number) => void;
+}) {
+  const [threads, setThreads] = useState<PrivateThread[] | null>(null);
+  const [messages, setMessages] = useState<TesterChatMessage[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [q, setQ] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      if (openId == null) setThreads(await api.admin.privateThreads());
+      else {
+        const list = await api.admin.privateChat(openId);
+        setMessages(list);
+        if (list.some((m) => m.from === 'tester')) await api.admin.privateRead(openId);
+      }
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  }, [openId]);
+  useEffect(() => {
+    setMessages([]);
+    void load().then(() => { if (openId != null) onRead(); });
+    const timer = setInterval(() => { if (!globalThis.document || globalThis.document.visibilityState === 'visible') void load(); }, 5000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [load]);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const el = globalThis.document?.getElementById('panel-prywatne');
+    if (!el) return;
+    el.style.scrollMarginTop = '96px';
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [openId]);
+
+  const person = openId != null ? testers.find((t) => t.id === openId) : null;
+  if (openId != null) {
+    return (
+      <GlassCard nativeID="panel-prywatne" style={{ gap: space.md }}>
+        <BackLink label="← Wszystkie rozmowy prywatne" onPress={() => onOpen(null)} />
+        <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+          <T style={{ fontFamily: font.bold, fontSize: 18, flexShrink: 1 }}>{`Prywatnie · ${person?.name ?? 'tester'}`}</T>
+          <Pressable accessibilityRole="button" accessibilityLabel="Szczegóły osoby" onPress={() => onDetails(openId)} hitSlop={8}>
+            <T style={{ color: colors.accent, fontFamily: font.semibold }}>Szczegóły</T>
+          </Pressable>
+        </Row>
+        <T variant="small">{`Widzi to tylko ${person?.name ?? 'ta osoba'} – na stronie /testy w „Prywatnie z Nexo”, z powiadomieniem na telefon (jeśli je włączyła). Może odpisać. Podpis: „Nexo”.`}</T>
+        {messages.length ? (
+          <TesterChatList
+            key={`lista-${openId}`}
+            messages={messages}
+            me="admin"
+            reserve={470}
+            moderate={{
+              muted: new Set(),
+              onDelete: (m) => {
+                const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość z rozmowy prywatnej?');
+                if (ok) void api.admin.privateDelete(m.id).then(load).catch((e) => setError(toNexoError(e).message));
+              },
+              onDetails,
+            }}
+          />
+        ) : <Meta>Jeszcze nic nie napisaliście. Pierwsza wiadomość pojawi się tej osobie od razu.</Meta>}
+        <TesterChatInput key={`pole-${openId}`} photos placeholder="Wiadomość prywatna…" onSend={async (body, photos) => { await api.admin.privateSend(openId, body, photos); await load(); }} />
+        <ErrorText>{error}</ErrorText>
+      </GlassCard>
+    );
+  }
+
+  const withThread = new Set((threads ?? []).map((t) => t.testerId));
+  const candidates = testers
+    .filter((t) => !q.trim() || t.name.toLocaleLowerCase('pl').includes(q.trim().toLocaleLowerCase('pl')))
+    .sort((a, b) => (b.lastActive ?? '').localeCompare(a.lastActive ?? ''));
+  return (
+    <GlassCard nativeID="panel-prywatne" style={{ gap: space.md }}>
+      <T variant="label">Rozmowy prywatne</T>
+      <T variant="small">Piszesz do jednej osoby – nikt inny tego nie widzi. Tester dostaje wiadomość na /testy (zakładka „Prywatnie z Nexo”) i może odpisać.</T>
+      <Button title={picking ? 'Anuluj' : '+ Napisz do testera'} variant={picking ? 'ghost' : 'secondary'} onPress={() => { setPicking(!picking); setQ(''); }} />
+      {picking ? (
+        <>
+          <Field label="Szukaj nicku" autoCapitalize="none" autoCorrect={false} value={q} onChangeText={setQ} />
+          {candidates.length === 0 ? <Meta>Nikogo nie znaleziono.</Meta> : candidates.slice(0, 30).map((t) => (
+            <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={`Napisz do ${t.name}`} onPress={() => { setPicking(false); onOpen(t.id); }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingVertical: space.sm, minHeight: 48 }}>
+              <ActiveDot iso={t.lastActive} />
+              <View style={{ flex: 1 }}>
+                <T style={{ fontFamily: font.semibold }}>{t.name}</T>
+                <Meta>{[activeLabel(t.lastActive), withThread.has(t.id) ? 'jest już rozmowa' : null].filter(Boolean).join(' · ')}</Meta>
+              </View>
+              <T style={{ color: colors.textMuted, fontSize: 18 }}>›</T>
+            </Pressable>
+          ))}
+        </>
+      ) : threads === null ? <Meta>Ładowanie…</Meta> : threads.length === 0 ? <Empty>Nie ma jeszcze rozmów prywatnych.</Empty> : threads.map((th) => (
+        <Pressable key={th.testerId} accessibilityRole="button" accessibilityLabel={`Rozmowa z ${th.name}${th.unread ? `, ${th.unread} nowe` : ''}`} onPress={() => onOpen(th.testerId)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingVertical: space.sm, minHeight: 56 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Row style={{ gap: space.sm }}>
+              <T style={{ fontFamily: font.semibold, flexShrink: 1 }}>{th.name}</T>
+              {th.last ? <Meta>{timeAgo(th.last.createdAt)}</Meta> : null}
+            </Row>
+            {th.last ? <T numberOfLines={1} style={{ fontSize: 14, color: th.unread ? colors.text : colors.textMuted }}>{`${th.last.from === 'admin' ? 'Ty: ' : ''}${th.last.body}`}</T> : null}
+          </View>
+          {th.unread ? <Badge label={th.unread > 9 ? '9+' : String(th.unread)} tone="accent" /> : null}
+          <T style={{ color: colors.textMuted, fontSize: 18 }}>›</T>
+        </Pressable>
+      ))}
       <ErrorText>{error}</ErrorText>
     </GlassCard>
   );

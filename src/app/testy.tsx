@@ -1,11 +1,11 @@
 import { Link, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
 import { ErrorText, Field, Footer, Screen } from '../components/ui';
-import { api, toNexoError, type TesterChat, type TesterPlatform } from '../lib/api';
+import { api, toNexoError, type TesterChat, type TesterChatMessage, type TesterPlatform } from '../lib/api';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { PushCard } from '../components/PushCard';
 import { SettingsSheet } from '../components/SettingsSheet';
@@ -62,6 +62,31 @@ function TestersInner() {
       setChat((c) => (c === undefined ? null : c));
     }
   }, []);
+  // 7.12.2026: rozmowa prywatna z moderatorem obok wspólnego czatu (przełącznik nad okienkiem czatu)
+  const [tab, setTab] = useState<'grupa' | 'prywatne'>('grupa');
+  const [priv, setPriv] = useState<TesterChatMessage[]>([]);
+  const autoPrivate = useRef(false);
+  const loadPrivate = useCallback(async () => {
+    try {
+      setPriv(await api.testerPrivate());
+      await api.testerPrivateRead();
+    } catch {
+      // brak sieci – kolejne odświeżenie
+    }
+  }, []);
+  // Nowa wiadomość od moderatora przy wejściu na stronę – od razu otwiera rozmowę prywatną (raz).
+  useEffect(() => {
+    if (chat && !autoPrivate.current) {
+      autoPrivate.current = true;
+      if ((chat.privateUnread ?? 0) > 0) setTab('prywatne');
+    }
+  }, [chat]);
+  useEffect(() => {
+    if (tab !== 'prywatne' || !chat) return undefined;
+    void loadPrivate().then(loadChat);
+    const timer = setInterval(() => { if (!globalThis.document || globalThis.document.visibilityState === 'visible') void loadPrivate(); }, 5000);
+    return () => clearInterval(timer);
+  }, [tab, !!chat, loadPrivate, loadChat]);
   useEffect(() => {
     void loadChat();
     const timer = setInterval(() => { if (!globalThis.document || globalThis.document.visibilityState === 'visible') void loadChat(); }, 5000);
@@ -126,9 +151,11 @@ function TestersInner() {
 
   if (chat) {
     return (
-      <Screen header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} settingsLabel="Konto testera: powiadomienia, hasło i wylogowanie" footer={chat.muted
-        ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na czacie. Nadal możesz czytać i wysyłać zgłoszenia.</T>
-        : <TesterChatInput photos onSend={async (body, photos) => { await api.testerSend(body, photos); await loadChat(); }} />}>
+      <Screen header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} settingsLabel="Konto testera: powiadomienia, hasło i wylogowanie" footer={tab === 'prywatne'
+        ? <TesterChatInput key="prywatne" photos placeholder="Wiadomość do Nexo…" onSend={async (body, photos) => { await api.testerPrivateSend(body, photos); await loadPrivate(); }} />
+        : chat.muted
+        ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na wspólnym czacie. Nadal możesz czytać, pisać prywatnie do Nexo i wysyłać zgłoszenia.</T>
+        : <TesterChatInput key="grupa" photos onSend={async (body, photos) => { await api.testerSend(body, photos); await loadChat(); }} />}>
         <T variant="title" accessibilityRole="header">{`Cześć, ${chat.name}.`}</T>
         <T variant="muted">{chat.joined
           ? 'Masz już konto w aplikacji. Testuj śmiało – a gdy coś nie działa, zgłoś to ze zrzutem albo nagraniem ekranu.'
@@ -136,18 +163,50 @@ function TestersInner() {
         {openApp}
         {report}
         <GlassCard nativeID="testy-czat" style={{ gap: space.md }}>
-          <T variant="label">Czat testerów</T>
-          <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość. 📷 obok pola dodaje zdjęcia (np. zrzuty ekranu) – przed wysłaniem zobaczysz podgląd i możesz dopisać tekst. Dotknij swojej wiadomości, żeby ją usunąć.</T>
-          <ErrorText>{error}</ErrorText>
-          <TesterChatList
-            messages={chat.messages}
-            me="tester"
-            reserve={320}
-            onDeleteOwn={(m) => {
-              const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość? Zniknie u wszystkich.');
-              if (ok) void api.testerDeleteMessage(m.id).then(loadChat).catch((e) => setError(toNexoError(e).message));
-            }}
+          <Segmented
+            label="Rozmowa"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { id: 'grupa', label: 'Wspólny czat' },
+              { id: 'prywatne', label: tab !== 'prywatne' && (chat.privateUnread ?? 0) > 0 ? `Prywatnie · ${chat.privateUnread} nowe` : 'Prywatnie z Nexo' },
+            ]}
           />
+          {tab === 'grupa' ? (
+            <>
+              <T variant="label">Czat testerów</T>
+              <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość. 📷 obok pola dodaje zdjęcia (np. zrzuty ekranu) – przed wysłaniem zobaczysz podgląd i możesz dopisać tekst. Dotknij swojej wiadomości, żeby ją usunąć.</T>
+              <ErrorText>{error}</ErrorText>
+              <TesterChatList
+                key="grupa"
+                messages={chat.messages}
+                me="tester"
+                reserve={360}
+                onDeleteOwn={(m) => {
+                  const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość? Zniknie u wszystkich.');
+                  if (ok) void api.testerDeleteMessage(m.id).then(loadChat).catch((e) => setError(toNexoError(e).message));
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <T variant="label">Prywatnie z Nexo</T>
+              <T variant="small">Tę rozmowę widzisz tylko Ty i zespół Nexo – nikt z testerów jej nie zobaczy. Napisz, jeśli wolisz coś zgłosić albo zapytać na osobności.</T>
+              <ErrorText>{error}</ErrorText>
+              {priv.length ? (
+                <TesterChatList
+                  key="prywatne"
+                  messages={priv}
+                  me="tester"
+                  reserve={360}
+                  onDeleteOwn={(m) => {
+                    const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość?');
+                    if (ok) void api.testerPrivateDelete(m.id).then(loadPrivate).catch((e) => setError(toNexoError(e).message));
+                  }}
+                />
+              ) : <T variant="muted" style={{ textAlign: 'center', paddingVertical: space.lg }}>Jeszcze nic tu nie ma.</T>}
+            </>
+          )}
         </GlassCard>
         <SettingsSheet visible={account} onClose={() => setAccount(false)}>
               <T variant="label">{`Konto testera · ${chat.name}`}</T>
