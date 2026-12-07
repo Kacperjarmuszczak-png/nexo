@@ -19,6 +19,7 @@ import { usePalette } from '../theme/palette';
 import { describeSeeking, messagesLabel } from '../content/copy';
 import { BodyPortal } from './portal';
 import { goTo, setLeaveAnimation } from '../lib/nav';
+import { reducedMotion } from '../lib/motion';
 import { registerIsland } from '../lib/celebrate';
 import { Chip } from './ui-chip';
 import { t } from '../i18n';
@@ -110,6 +111,40 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
       setTimeout(done, ERASE_MS);
     });
   }, [personVerified, focused]);
+  // Wyjście z czatu przyciskiem ‹ (7.12.2026, z nagrania właściciela – wyspa przeskakiwała): bańka ‹ wtapia się w pigułkę,
+  // pigułka rośnie w lewo do szerokości z ekranu listy, imię z licznikiem gaśnie, logo rośnie do zwykłego rozmiaru,
+  // a zdjęcie w bańce po prawej przechodzi w kółko „Twój typ” – po zmianie ekranu wyspa stoi już dokładnie tak jak na liście.
+  const morphs = !!person && !!onBack && enabled;
+  const exit = useSharedValue(0);
+  const markW = useSharedValue(0);
+  useEffect(() => {
+    exit.value = 0;
+    if (!morphs || !focused) return undefined;
+    return setLeaveAnimation((done) => {
+      if (reducedMotion()) {
+        done();
+        return;
+      }
+      exit.value = withTiming(1, { duration: EXIT_MS, easing: Easing.inOut(Easing.cubic) }, (finished) => {
+        if (finished) scheduleOnRN(done);
+      });
+    });
+  }, [morphs, focused, exit]);
+  const backSlot = useAnimatedStyle(() => ({
+    width: BUBBLE * (1 - exit.value),
+    marginRight: -BUBBLE_GAP * exit.value,
+    opacity: 1 - Math.min(1, exit.value * 1.6),
+    transform: [{ scale: 1 - 0.35 * exit.value }],
+  }));
+  const exitPill = useAnimatedStyle(() => ({ width: pillW + (BUBBLE + BUBBLE_GAP) * exit.value }));
+  const big = headLayout(false);
+  const markGrow = useAnimatedStyle(() => {
+    const sc = 1 + (big.mark / head.mark - 1) * exit.value;
+    return { transform: [{ translateX: (big.pad - head.pad) * exit.value + (markW.value * (sc - 1)) / 2 }, { scale: sc }] };
+  });
+  const titleOut = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, exit.value * 1.8) }));
+  const avatarOut = useAnimatedStyle(() => ({ opacity: 1 - exit.value }));
+  const ringIn = useAnimatedStyle(() => ({ opacity: exit.value }));
   const pillAnim = useAnimatedStyle(() => ({ width: pillW - (BUBBLE + BUBBLE_GAP) * reveal.value }));
   // Miejsce na ✓ rośnie tyle, ile pigułka traci – cała grupa ma stałą szerokość, a ✓ stoi w miejscu.
   const checkSlot = useAnimatedStyle(() => ({ width: BUBBLE * reveal.value, marginLeft: -BUBBLE_GAP * (1 - reveal.value) }));
@@ -127,29 +162,31 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
       {/* Wyspa rozrasta się z pigułki, a pierścień z bańki wlatuje do niej osobno. */}
       <View style={[styles.group, hidden ? { opacity: 0 } : null]}>
         {onBack ? (
+          <Animated.View style={[{ alignItems: 'center', justifyContent: 'center' }, morphs ? backSlot : null]}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('Wstecz')} onPress={onBack} hitSlop={6} style={({ pressed }) => [pressed ? styles.pressed : null, INLINE && rect ? { opacity: 0 } : null]}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
               <Icon name="chevron-left" size={26} color={pal.text} strokeWidth={2.2} />
             </GlassCard>
           </Pressable>
+          </Animated.View>
         ) : null}
         <View ref={ref} collapsable={false} style={INLINE && rect ? { opacity: 0 } : null}>
-        <Animated.View style={showCheck ? pillAnim : null}>
+        <Animated.View style={showCheck ? pillAnim : morphs ? exitPill : null}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
           accessibilityLabel={enabled ? t('Menu. Teraz: {title}', { title: t(title) }) : t(title)}
           disabled={!enabled}
           onPress={openMenu}
         >
-          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck ? '100%' : pillW, paddingHorizontal: head.pad, gap: head.gap }]}>
-            <Wordmark size={head.mark} beta />
-            <View style={styles.right} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
+          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck || morphs ? '100%' : pillW, paddingHorizontal: head.pad, gap: head.gap }]}>
+            <Animated.View style={morphs ? markGrow : null} onLayout={(e) => { markW.value = e.nativeEvent.layout.width; }}><Wordmark size={head.mark} beta /></Animated.View>
+            <Animated.View style={[styles.right, morphs ? titleOut : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               <T style={[styles.section, { color: pal.text }]} numberOfLines={1}>{t(title)}</T>
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {/* Profil zweryfikowanej osoby z „wstecz” (7.12.2026): pigułka najwęższa – bez strzałki, żeby zmieścił się napis. */}
               {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
               {!enabled && onSettings ? <View style={{ width: 34, height: 34 }} /> : null}
-            </View>
+            </Animated.View>
           </GlassCard>
         </Pressable>
         </Animated.View>
@@ -163,7 +200,12 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         {enabled ? (
           <Pressable style={[showCheck ? { zIndex: 2 } : null, bubbleGone ? { opacity: 0 } : null]} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
-              {person ? <Avatar person={person} size={BUBBLE_RING} drawDelay={REVEAL_DELAY} erase={erasing} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
+              {person ? (
+                <>
+                  <Animated.View style={morphs ? avatarOut : null}><Avatar person={person} size={BUBBLE_RING} drawDelay={REVEAL_DELAY} erase={erasing} /></Animated.View>
+                  {morphs ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, ringIn]}><TypeRing pct={pct} size={BUBBLE_RING} /></Animated.View> : null}
+                </>
+              ) : <TypeRing pct={pct} size={BUBBLE_RING} />}
             </GlassCard>
           </Pressable>
         ) : null}
@@ -209,6 +251,8 @@ const REVEAL_DELAY = 150;
 const REVEAL_MS = 450;
 /** Schowanie ✓ przy wyjściu z ekranu – ta sama krzywa, trochę krócej (przejście czeka na koniec). */
 const HIDE_MS = 420;
+/** Wyspa czatu zmienia się w wyspę listy przy wyjściu przyciskiem ‹ (7.12.2026). */
+const EXIT_MS = 380;
 /** Grubość ramki szkła. */
 const BORDER = 1;
 /** Pierścień w bańce i w nagłówku otwartej wyspy. */

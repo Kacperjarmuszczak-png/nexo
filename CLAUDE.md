@@ -197,6 +197,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`Screen onBack` → `HeaderPill`; `backOr('/sparks')` w czacie, `backOr('/discover')` w profilu). Pigułka jest wtedy węższa: po lewej „nexo beta” (mniejsze, `headLayout`), po prawej imię z licznikiem
   wiadomości / „Profil”. Przy otwieraniu wyspy bańka ‹ zlewa się z pigułką lustrzanie do bańki po prawej (`backGlass`), wyspa rośnie też w lewo,
   a logo i imię stoją w miejscu (`markMove`, `titleMove` z `backW`).
+  Wyjście z czatu przyciskiem ‹ (7.12.2026, z nagrania – wyspa przeskakiwała): bańka ‹ wtapia się w pigułkę, pigułka rośnie w lewo,
+  imię z licznikiem gaśnie, logo rośnie do zwykłego rozmiaru, zdjęcie w bańce przechodzi w kółko „Twój typ” (`exit`, `EXIT_MS` w `HeaderPill`,
+  przez `setLeaveAnimation`) – po zmianie ekranu wyspa stoi tak jak na liście.
 - **Pasek zakładek pamięta pozycję (7.12.2026, z nagrania właściciela):** pasek czeka pod czatem / profilem / menu – poza zakładkami soczewka
   zostaje na ostatniej zakładce (dawniej jechała na „Odkrywaj”, a po powrocie z powrotem). Po ponownym zamontowaniu startuje od razu na miejscu
   (`lastWidth`). Przeciąganie zaczęte przy lewej krawędzi ekranu (`EDGE`, gest „wstecz” iPhone'a) nie rusza soczewki.
