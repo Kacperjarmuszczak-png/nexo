@@ -83,7 +83,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`POST /api/cofnij` – usuwa decyzję, propozycja wraca do `pending`; błędy `NEXO_UNDO_NONE` / `NEXO_UNDO_MATCHED`).
 - **Profil osoby (30.11.2026, projekt 4):** `src/app/similarity/[userId].tsx` (z czatu „Profil: …” i po dotknięciu karty) – jedno zdjęcie
   na cały ekran, niżej `BlurSheet` (wspólny z Odkrywaj, `src/components/BlurSheet.tsx`), szklane karty: o mnie, dlaczego pasujecie, wspólne.
-  U góry zwykła pigułka „Profil” z kółkiem znajomości typu. „Podobieństwo” w menu (`/results`) zostało jako lista wyników.
+  U góry zwykła pigułka „Profil” z kółkiem znajomości typu.
+- **Bez „Podobieństwa” (7.12.2026, prośba właściciela):** ekran `/results` usunięty z menu „Ty”, z wyspy i z nawigacji – procent widać w profilu osoby,
+  w rozmowie i na liście Czatów przy każdej osobie („69% dopasowania” obok licznika nieprzeczytanych; Szymon – procent liczony w `preview.ts` / demo).
+  Stary adres `/results` przekierowuje do Czatów.
 - **„Znaleźliśmy się” (30.11.2026):** jedna osoba proponuje przejście na Instagram / Messengera / inną aplikację (`matches.found_app`),
   druga potwierdza (`found_confirmed_at`). Konta zostają, kontaktami para wymienia się w czacie. Wcześniej funkcja usuwała oba konta.
 - **Profil podglądowy (30.11.2026):** „Szymon” (t-m09, zdjęcia za zgodą w `assets/people/szymon`, lista w `src/components/faces.ts`)
@@ -158,7 +161,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   ekranu zasad ani limitu tempa). Stare pary w `rules_pending` serwer pokazuje jako otwarte. Tabelę `match_rules` i `shared/matching/rules.ts`
   usunięto 3.12.2026 (`DROP TABLE IF EXISTS` w `ensureSchema`). Wiadomości bez limitu.
 
-- **Płynność i nawigacja (30.11.2026):** `src/lib/nav.ts` – sekcje główne (`goTo`: Odkrywaj, Oczekujące, Czaty, Ty, Podobieństwo)
+- **Płynność i nawigacja (30.11.2026):** `src/lib/nav.ts` – sekcje główne (`goTo`: Odkrywaj, Oczekujące, Czaty, Ty)
   czyszczą stos ekranów, ekrany menu nie nawarstwiają się, `openChat` wraca do otwartego czatu (np. z profilu), `backOr` – wstecz albo do sekcji.
   Wyspa najpierw się zwija, dopiero potem zmienia ekran (bez dwóch pigułek naraz). `src/lib/api/cache.ts` (`withCache`, `peek…`) – ostatnie
   karty, pary, wiadomości, Odkrywaj i Oczekujące: ekrany startują od razu z tym, co znane (bez „Ładowanie…”), świeże dane dochodzą w tle.
@@ -171,7 +174,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   („Bez znaczenia” pomijane), bez cech z quizu (np. „Powoli”).
 - **„beta” przy logo (6.12.2026):** na wyspie (zamkniętej i otwartej, w całej aplikacji, na `/testy` i w panelu) obok „nexo” mały dopisek „beta”
   (`Wordmark beta` w `HeaderPill`). Po premierze usunąć `beta` z obu miejsc w `HeaderPill.tsx`.
-- **Pasek zakładek na Podobieństwie (6.12.2026, z nagrania właściciela):** na ekranie spoza paska (`/results`) soczewka i podświetlenie są schowane
+- **Pasek zakładek poza zakładkami (6.12.2026, z nagrania właściciela; ekran „Podobieństwo” usunięto 7.12.2026):** na ekranie spoza paska soczewka i podświetlenie są schowane
   (`activeIndex` = -1, widać je tylko w czasie przeciągania), każda zakładka – też Odkrywaj – przenosi. Blokada dotknięć po przeciąganiu liczy się
   czasem (`draggedAt`, 400 ms), a przerwane przeciąganie (`canceled`) wraca soczewką na miejsce – dawniej flaga mogła zostać na stałe.
 - **Animacje przejść (7.12.2026, prośba właściciela):** na webie stos ekranów nie ma własnych animacji, więc treść `Screen` (bez tła i wyspy)

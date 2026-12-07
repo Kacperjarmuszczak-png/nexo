@@ -23,7 +23,7 @@ import { registerIsland } from '../lib/celebrate';
 import { Chip } from './ui-chip';
 import { t } from '../i18n';
 
-export type Section = 'Odkrywaj' | 'Oczekujące' | 'Podobieństwo' | 'Czaty' | 'Czat' | 'Ty' | 'Ustawienia';
+export type Section = 'Odkrywaj' | 'Oczekujące' | 'Czaty' | 'Czat' | 'Ty' | 'Ustawienia';
 
 /** Pozycja pigułki na ekranie – punkt startowy animacji „wyspy”. */
 /** Osoba, z którą rozmawiasz – w czacie jej zdjęcie zastępuje w bańce pierścień typu. */
@@ -391,7 +391,6 @@ function MenuIsland({ rect, title, pct, person, actions, count, onShown, onClose
                 <>
               <IconRow subtitleColor={ON_GLASS} icon="card" title={t('Odkrywaj')} subtitle={t('Osoby, które mają podobnie')} active={title === 'Odkrywaj'} onPress={() => close('/discover')} />
               <IconRow subtitleColor={ON_GLASS} icon="list" title={t('Oczekujące')} subtitle={t('Do zatwierdzenia')} badge={pending || undefined} active={title === 'Oczekujące'} onPress={() => close('/pending')} />
-              <IconRow subtitleColor={ON_GLASS} icon="star" title={t('Podobieństwo')} subtitle={t('Wyniki z Waszych dopasowań')} active={title === 'Podobieństwo'} onPress={() => close('/results')} />
               <View style={styles.divider} />
               <View style={{ gap: space.sm, paddingHorizontal: space.sm, paddingVertical: space.xs }}>
                 <T variant="label" style={{ color: ON_GLASS }}>{t('Twój typ · {pct}% poznany', { pct })}</T>

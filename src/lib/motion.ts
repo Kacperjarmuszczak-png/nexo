@@ -4,7 +4,7 @@
  * i wyspa zostają na miejscu, więc przejście wygląda jak jedna aplikacja, nie przeładowanie strony.
  *
  * Kierunek wynika z historii ekranów:
- * - zakładka (Odkrywaj, Oczekujące, Czaty, Ty, Podobieństwo) – treść lekko podnosi się z dołu i rozjaśnia,
+ * - zakładka (Odkrywaj, Oczekujące, Czaty, Ty) – treść lekko podnosi się z dołu i rozjaśnia,
  * - głębiej (czat, profil, menu) – wjeżdża z prawej,
  * - powrót do poprzedniego ekranu – wjeżdża z lewej, a zamykany wyjeżdża w prawo.
  * Przy „Ogranicz ruch” wszystko bez ruchu.
@@ -13,7 +13,7 @@ import { AccessibilityInfo, Platform } from 'react-native';
 
 export type EnterKind = 'tab' | 'push' | 'back';
 
-const MAIN = ['/discover', '/pending', '/sparks', '/me', '/results'];
+const MAIN = ['/discover', '/pending', '/sparks', '/me'];
 
 let reduce = false;
 if (Platform.OS === 'web' && typeof window !== 'undefined') {

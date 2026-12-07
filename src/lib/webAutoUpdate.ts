@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
  */
 const ENTRY = /\/_expo\/static\/js\/web\/entry-[a-f0-9]+\.js/;
 /** Przeładowanie tylko na zakładce głównej – nie w trakcie czatu, profilu czy ustawień (nie gubimy miejsca ani wpisanego tekstu). */
-const SAFE = /^\/(discover|pending|sparks|me|results)?$/;
+const SAFE = /^\/(discover|pending|sparks|me)?$/;
 
 function reloadWhenIdle() {
   const go = () => {

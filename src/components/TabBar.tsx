@@ -40,7 +40,7 @@ export function tabBarSpace(insetBottom: number): number {
 const PAD = 5;
 const SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 
-/** Aktywna zakładka; -1 na ekranie spoza paska (np. Podobieństwo) – wtedy soczewka jest schowana. */
+/** Aktywna zakładka; -1 na ekranie spoza paska (np. dawny adres Podobieństwa) – wtedy soczewka jest schowana. */
 function activeIndex(pathname: string): number {
   return TABS.findIndex((tab) => pathname === tab.path);
 }
@@ -136,7 +136,7 @@ export function TabBar() {
   const lensStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }, { scaleX: 1 + drag.value * 0.14 }, { scaleY: 1 + drag.value * 0.2 }],
     // Do pierwszego ustawienia na aktywnej zakładce niewidoczna – bez mignięcia na „Odkrywaj” po powrocie z czatu.
-    // Na ekranie spoza paska (Podobieństwo) widoczna tylko w czasie przeciągania.
+    // Na ekranie spoza paska widoczna tylko w czasie przeciągania.
     opacity: placed.value ? (off ? drag.value : 1) : 0,
     // Aktywna kapsułka: przejrzysta soczewka z jasną krawędzią; przy przeciąganiu jeszcze jaśniejsza krawędź.
     backgroundColor: `rgba(255,255,255,${0.12 - drag.value * 0.08})`,
@@ -167,7 +167,7 @@ export function TabBar() {
 function TabItem({ tab, index, active, off, x, drag, tabW, badge, onPress }: {
   tab: (typeof TABS)[number]; index: number; active: boolean; off: boolean; x: SharedValue<number>; drag: SharedValue<number>; tabW: number; badge: number; onPress: () => void;
 }) {
-  // Na ekranie spoza paska (Podobieństwo) żadna zakładka nie świeci – tylko w czasie przeciągania soczewki.
+  // Na ekranie spoza paska żadna zakładka nie świeci – tylko w czasie przeciągania soczewki.
   // 7.12.2026: wartości soczewki czytane wprost w stylach – na webie styl liczony przez osobną funkcję nie śledził
   // przesunięcia soczewki i różowa była zawsze poprzednia zakładka.
   const lit = useAnimatedStyle(() => {

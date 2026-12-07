@@ -1,6 +1,6 @@
 /**
  * Nawigacja bez nawarstwiania ekranów (30.11.2026). Zasady:
- * - sekcje główne (Odkrywaj, Oczekujące, Czaty, Ty, Podobieństwo) – czyścimy stos (czat, profil, menu) i przechodzimy
+ * - sekcje główne (Odkrywaj, Oczekujące, Czaty, Ty) – czyścimy stos (czat, profil, menu) i przechodzimy
  *   w miejscu; „wstecz” nie przechodzi potem przez wszystkie wcześniej otwarte ekrany,
  * - ekrany menu (gust, granice, ustawienia…) – z innego ekranu menu zamiana, inaczej nowy ekran nad bieżącym,
  * - czat – jeśli jest już w stosie (np. czat → profil), wracamy do niego zamiast otwierać drugi raz.
@@ -8,7 +8,7 @@
 import { router, type Href } from 'expo-router';
 import type { LeaveKind } from './motion';
 
-const MAIN = ['/discover', '/pending', '/sparks', '/me', '/results'];
+const MAIN = ['/discover', '/pending', '/sparks', '/me'];
 
 const isMain = (path: string) => MAIN.includes(path);
 const isMenu = (path: string) => path.startsWith('/menu/');

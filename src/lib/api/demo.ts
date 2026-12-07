@@ -493,7 +493,9 @@ const rawDemoApi: NexoApi = {
 
   async listSparks() {
     await wait(100);
-    return [...s.sparks.values()].filter((x) => x.status !== 'closed').map((x) => ({ ...x, unread: demoUnread(x.matchId) }));
+    const list = [...s.sparks.values()].filter((x) => x.status !== 'closed');
+    // Profil przykładowy: procent liczony na bieżąco (7.12.2026 – procent przy każdej osobie w Czatach).
+    return Promise.all(list.map(async (x) => ({ ...x, score: x.score ?? (await this.getCard(x.otherId))?.score ?? null, unread: demoUnread(x.matchId) })));
   },
   async markRead(matchId) {
     s.read.set(matchId, (s.messages.get(matchId) ?? []).length);

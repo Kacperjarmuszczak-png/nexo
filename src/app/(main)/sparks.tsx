@@ -51,7 +51,7 @@ export default function Sparks() {
         <Appear key={s.matchId} index={i}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${s.name}. ${stateLabel(s, counts[s.matchId])}${s.unread ? `. Nieprzeczytane: ${s.unread}` : ''}`}
+          accessibilityLabel={`${s.name}${s.score !== null ? `, ${t('{score}% dopasowania', { score: s.score })}` : ''}. ${stateLabel(s, counts[s.matchId])}${s.unread ? `. Nieprzeczytane: ${s.unread}` : ''}`}
           onPress={() => router.push({ pathname: '/spark/[matchId]', params: { matchId: s.matchId } })}
         >
           <GlassCard padded={false} style={{ padding: space.md }}>
@@ -64,11 +64,18 @@ export default function Sparks() {
                 </View>
                 <T variant="small" style={{ color: counts[s.matchId] === 0 ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
               </View>
+              {/* 7.12.2026: procent zawsze przy osobie (zamiast dawnego ekranu „Podobieństwo”), licznik nieprzeczytanych obok. */}
+              {s.score !== null ? (
+                <View style={{ alignItems: 'center' }}>
+                  <T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 17 }}>{s.score}%</T>
+                  <T style={{ fontSize: 10, lineHeight: 12, color: colors.textMuted }}>{t('dopasowania')}</T>
+                </View>
+              ) : null}
               {s.unread ? (
                 <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>
                   <T style={{ fontFamily: font.bold, fontSize: 13, lineHeight: 16, color: '#1a0610' }}>{s.unread > 9 ? '9+' : s.unread}</T>
                 </View>
-              ) : s.score !== null ? <T style={{ color: colors.accent, fontFamily: font.bold }}>{s.score}%</T> : null}
+              ) : null}
               <Icon name="chevron-right" size={20} color={colors.textMuted} />
             </Row>
           </GlassCard>

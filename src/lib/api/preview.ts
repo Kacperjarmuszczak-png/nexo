@@ -106,11 +106,13 @@ function previewCard(me: Me | null): Card {
   return { id: PREVIEW_ID, name: profile.name, age: profile.age, bio: profile.bio, city: profile.city, photoUrl: null, hue, score, breakdown, sharedTags, looksMatched };
 }
 
-function previewSpark(meId: string | null): Spark {
+function previewSpark(me: Me | null): Spark {
+  const meId = me?.id ?? null;
   return {
     matchId: PREVIEW_MATCH, otherId: PREVIEW_ID, name: profile.name, photoUrl: null, hue,
     status: 'active',
-    score: null,
+    // 7.12.2026: procent przy osobie na liście Czatów (dawniej tylko na ekranie „Podobieństwo”)
+    score: me?.answers ? previewCard(me).score : null,
     foundRequestBy: state.foundByMe && meId ? meId : null,
     foundApp: state.foundApp,
     foundConfirmed: state.foundConfirmed,
@@ -153,7 +155,7 @@ export function withPreview(base: NexoApi): NexoApi {
     async listSparks() {
       const sparks = await base.listSparks();
       if (state.hidden) return sparks;
-      return [...sparks, previewSpark((await me())?.id ?? null)];
+      return [...sparks, previewSpark(await me())];
     },
     async listMessages(matchId) {
       return isPreviewMatch(matchId) ? state.messages : base.listMessages(matchId);
