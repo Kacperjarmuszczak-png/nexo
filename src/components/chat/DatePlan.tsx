@@ -31,13 +31,13 @@ export function whenLabel(iso: string): string {
 export function dateShareText(plan: { place: string; at: string }, name: string): string {
   const until = hhmm(new Date(Date.parse(plan.at) + CHECK_HOURS * 3600e3));
   return [
-    t('📍 Idę na randkę – daję Ci znać na wszelki wypadek.'),
+    t('Idę na randkę – daję Ci znać na wszelki wypadek.'),
     '',
-    t('👤 Z kim: {name} (z aplikacji Nexo)', { name }),
-    t('📌 Gdzie: {place}', { place: plan.place }),
-    t('🕒 Kiedy: {when}', { when: whenLabel(plan.at) }),
+    t('Z kim: {name} (z aplikacji Nexo)', { name }),
+    t('Gdzie: {place}', { place: plan.place }),
+    t('Kiedy: {when}', { when: whenLabel(plan.at) }),
     '',
-    t('⏰ Odezwę się najpóźniej do {until}.', { until }),
+    t('Odezwę się najpóźniej do {until}.', { until }),
     t('Jeśli do tej godziny nie napiszę – zadzwoń do mnie.'),
     t('Jeśli nie odbieram i nie oddzwaniam, dzwoń pod 112 i podaj miejsce spotkania z tej wiadomości.'),
   ].join('\n');
