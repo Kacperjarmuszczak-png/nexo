@@ -29,3 +29,12 @@ describe('pytanie dnia', () => {
     expect(new Set(days.map((d) => pairQuestionIndex('m-1', d))).size).toBe(PAIR_QUESTIONS.length);
   });
 });
+
+import { formatTime, parseTime } from '../src/lib/timeInput';
+describe('godzina randki z samych cyfr', () => {
+  test.each([['10', '10', [10, 0]], ['1030', '10:30', [10, 30]], ['930', '9:30', [9, 30]], ['1930', '19:30', [19, 30]], ['19:30', '19:30', [19, 30]], ['7', '7', [7, 0]], ['2500', '25:00', null]])(
+    '%s → %s', (raw, shown, parsed) => {
+      expect(formatTime(raw)).toBe(shown);
+      expect(parseTime(raw)).toEqual(parsed);
+    });
+});

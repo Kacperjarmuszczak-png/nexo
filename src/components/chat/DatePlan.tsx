@@ -7,6 +7,7 @@ import { Chip } from '../ui';
 import { colors, font, radius, space } from '../../theme/tokens';
 import type { DatePlan } from '../../lib/api';
 import { shareText } from '../../lib/share';
+import { formatTime, parseTime } from '../../lib/timeInput';
 import { getLang, t } from '../../i18n';
 
 /** Po tylu godzinach od spotkania Nexo pyta „Wszystko OK?” (jak DATE_CHECK_HOURS na serwerze). */
@@ -55,14 +56,14 @@ export function DateSheet({ visible, name, plan, onSave, onClose }: {
   }, [visible]);
 
   const save = async () => {
-    const m = /^(\d{1,2})[:.](\d{2})$/.exec(time.trim());
-    if (!place.trim() || !m || Number(m[1]) > 23 || Number(m[2]) > 59) {
+    const hm = parseTime(time);
+    if (!place.trim() || !hm) {
       setError(t('Wpisz miejsce i godzinę, np. 19:30.'));
       return;
     }
     const at = dayStart(new Date());
     at.setDate(at.getDate() + day);
-    at.setHours(Number(m[1]), Number(m[2]));
+    at.setHours(hm[0], hm[1]);
     try {
       const saved = await onSave(place.trim(), at.toISOString());
       const r = await shareText(dateShareText(saved ?? { place: place.trim(), at: at.toISOString() }, name));
@@ -89,7 +90,7 @@ export function DateSheet({ visible, name, plan, onSave, onClose }: {
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' }}>
               {[t('Dziś'), t('Jutro'), t('Pojutrze')].map((label, i) => <Chip key={label} label={label} selected={day === i} onPress={() => setDay(i)} />)}
-              <TextInput value={time} onChangeText={setTime} placeholder="19:30" placeholderTextColor={colors.textMuted} maxLength={5} inputMode="numeric"
+              <TextInput value={time} onChangeText={(v) => setTime(formatTime(v))} placeholder="19:30" placeholderTextColor={colors.textMuted} maxLength={5} inputMode="numeric"
                 accessibilityLabel={t('Godzina spotkania')}
                 style={{ width: 84, height: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, textAlign: 'center', fontFamily: font.semibold, fontSize: 16 }} />
             </View>
