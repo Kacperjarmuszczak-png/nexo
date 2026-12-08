@@ -83,6 +83,14 @@ SCHEMA.push(`CREATE TABLE IF NOT EXISTS web_push (endpoint TEXT NOT NULL, kind T
 SCHEMA.push(`CREATE TABLE IF NOT EXISTS private_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, tester_id INTEGER NOT NULL, sender TEXT NOT NULL,
   body TEXT NOT NULL, photo_keys TEXT, created_at TEXT NOT NULL)`);
 SCHEMA.push('CREATE INDEX IF NOT EXISTS private_messages_tester ON private_messages (tester_id, id)');
+// 8.12.2026: reakcje na wiadomości (jedna na osobę), pytanie dnia dla pary, „Idę na randkę” z pytaniem „Wszystko OK?”
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS message_reactions (message_id INTEGER NOT NULL, user_id TEXT NOT NULL, emoji TEXT NOT NULL,
+  created_at TEXT NOT NULL, PRIMARY KEY (message_id, user_id))`);
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS pair_answers (match_id TEXT NOT NULL, day TEXT NOT NULL, user_id TEXT NOT NULL, question INTEGER NOT NULL,
+  answer INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (match_id, day, user_id))`);
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS date_plans (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, match_id TEXT NOT NULL,
+  place TEXT NOT NULL, at TEXT NOT NULL, created_at TEXT NOT NULL, pushed INTEGER NOT NULL DEFAULT 0, answer TEXT, answered_at TEXT)`);
+SCHEMA.push('CREATE INDEX IF NOT EXISTS date_plans_user ON date_plans (user_id, match_id)');
 
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
@@ -137,6 +145,13 @@ const COLUMNS = [
   // 7.12.2026: prywatne rozmowy z testerami – do której wiadomości przeczytał tester, a do której moderator
   'ALTER TABLE testers ADD COLUMN private_read INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE testers ADD COLUMN private_admin_read INTEGER NOT NULL DEFAULT 0',
+  // 8.12.2026: wiadomości głosowe (plik w R2 `a/<para>/…`, długość w ms), ostrzeżenie przed oszustwem (money/account/link),
+  // przypomnienie o cichej rozmowie (kiedy ostatnio wysłane – raz na ciszę)
+  "ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'",
+  'ALTER TABLE messages ADD COLUMN audio_key TEXT',
+  'ALTER TABLE messages ADD COLUMN audio_ms INTEGER',
+  'ALTER TABLE messages ADD COLUMN warn TEXT',
+  'ALTER TABLE matches ADD COLUMN nudged_at TEXT',
 ];
 
 let ready = false;
@@ -166,4 +181,5 @@ export const USER_TABLES: [string, string][] = [
   ['suggestions', 'user_id'], ['suggestions', 'candidate_id'], ['decisions', 'actor_id'], ['decisions', 'target_id'],
   ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
   ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'], ['looks', 'user_id'], ['verifications', 'user_id'],
+  ['message_reactions', 'user_id'], ['pair_answers', 'user_id'], ['date_plans', 'user_id'],
 ];

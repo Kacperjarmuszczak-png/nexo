@@ -15,6 +15,7 @@ import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
 import { tabBarSpace } from '../../components/TabBar';
 import { T } from '../../components/Text';
 import { ErrorText, Screen, headerSpace } from '../../components/ui';
+import { VerifyNudge } from '../../components/VerifyNudge';
 import { api, peekDiscover, toNexoError, type Card } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { celebrateMatch } from '../../lib/celebrate';
@@ -297,6 +298,8 @@ export default function Discover() {
 
       <View pointerEvents="box-none" style={{ position: 'absolute', left: space.lg, right: space.lg, top: headerSpace(insets.top) - space.sm, gap: space.sm }}>
         <ErrorText>{error}</ErrorText>
+        {/* 8.12.2026: zachęta do weryfikacji selfie (pod paskami galerii, znika przy informacjach o osobie) */}
+        {card && stage === 0 ? <View style={{ marginTop: 12 }}><VerifyNudge /></View> : null}
       </View>
     </Screen>
   );

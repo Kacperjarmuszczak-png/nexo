@@ -8,7 +8,15 @@ import { T } from '../../components/Text';
 import { Chip, ErrorText, Field, Screen, headerSpace } from '../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FOUND_APP_LABELS, FOUND_APP_NAMES, REPORT_REASONS } from '../../content/copy';
-import { api, peekCard, peekMessages, peekSpark, type Card, toNexoError, type FoundApp, type Message, type ReportReason, type Spark } from '../../lib/api';
+import { api, peekCard, peekMessages, peekSpark, type Card, toNexoError, type FoundApp, type Message, type PairQuestionState, type ReportReason, type Spark } from '../../lib/api';
+import { withReaction } from '../../lib/api/local';
+import { canRecordVoice, formatMs, startRecording, type Recording } from '../../lib/voice';
+import { shareText } from '../../lib/share';
+import { VoiceMessage } from '../../components/chat/VoiceMessage';
+import { ReactionPicker, ReactionPills } from '../../components/chat/Reactions';
+import { ScamNotice } from '../../components/chat/ScamNotice';
+import { PairQuestionPill, PairQuestionSheet } from '../../components/chat/PairQuestion';
+import { DateCard, DateSheet, HelpSheet, dateShareText } from '../../components/chat/DatePlan';
 import { useSession } from '../../lib/session';
 import { backOr, goTo } from '../../lib/nav';
 import { markChatRead } from '../../lib/unread';
@@ -46,6 +54,14 @@ export default function SparkScreen() {
   const [reason, setReason] = useState<ReportReason>('obrazliwe_tresci');
   const [details, setDetails] = useState('');
   const [inputHeight, setInputHeight] = useState<number>(MIN_TOUCH);
+  // 8.12.2026: reakcje, głosówki, pytanie dnia, „Idę na randkę”
+  const [pickFor, setPickFor] = useState<string | null>(null);
+  const [recording, setRecording] = useState<Recording | null>(null);
+  const [recMs, setRecMs] = useState(0);
+  const [pq, setPq] = useState<PairQuestionState | null>(null);
+  const [pqOpen, setPqOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
   // Wiadomości widoczne przy otwarciu rozmowy stoją; nowe (wysłane albo przychodzące) wyskakują jak dymek (7.12.2026).
@@ -69,11 +85,86 @@ export default function SparkScreen() {
       setMessages(list);
       markChatRead(matchId);
     });
-    return api.subscribeMessages(matchId, (m) => {
+    api.getPairQuestion(matchId).then(setPq).catch(() => undefined);
+    // Reakcje drugiej osoby na starsze wiadomości – odświeżenie całej listy co 15 s (nowe wiadomości przychodzą co 3 s).
+    const refreshAll = setInterval(() => {
+      api.listMessages(matchId).then((list) => setMessages((all) => (list.length >= all.length ? list : all))).catch(() => undefined);
+    }, 15000);
+    const unsubscribe = api.subscribeMessages(matchId, (m) => {
       setMessages((all) => (all.some((x) => x.id === m.id) ? all : [...all, m]));
       markChatRead(matchId);
     });
+    return () => {
+      clearInterval(refreshAll);
+      unsubscribe();
+    };
   }, [matchId, loadSpark]);
+
+  // Licznik nagrania głosówki.
+  useEffect(() => {
+    if (!recording) return;
+    const timer = setInterval(() => setRecMs(Date.now() - recording.startedAt), 250);
+    return () => clearInterval(timer);
+  }, [recording]);
+  // Wyjście z rozmowy w trakcie nagrywania – nagranie przepada, mikrofon się wyłącza.
+  const recRef = useRef<Recording | null>(null);
+  recRef.current = recording;
+  useEffect(() => () => recRef.current?.cancel(), []);
+
+  const react = (m: Message, emoji: string | null) => {
+    setPickFor(null);
+    setMessages((all) => withReaction(all, m.id, emoji));
+    api.react(matchId, m.id, emoji).catch((e) => setError(toNexoError(e).message));
+  };
+
+  const startVoice = async () => {
+    setError(null);
+    try {
+      const rec = await startRecording(() => void sendVoiceRef.current());
+      setRecMs(0);
+      setRecording(rec);
+    } catch {
+      setError(t('Nie mamy dostępu do mikrofonu. Zezwól na niego w ustawieniach przeglądarki.'));
+    }
+  };
+  const sendVoice = async () => {
+    const rec = recording;
+    if (!rec) return;
+    setRecording(null);
+    const { blob, ms } = await rec.stop();
+    if (ms < 700) return; // przypadkowe dotknięcie
+    try {
+      await api.sendVoice(matchId, blob, ms);
+      if (!api.demo) setMessages(await api.listMessages(matchId));
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
+  const sendVoiceRef = useRef(sendVoice);
+  sendVoiceRef.current = sendVoice;
+  const cancelVoice = () => {
+    recording?.cancel();
+    setRecording(null);
+  };
+
+  const answerPq = async (i: number) => {
+    try {
+      setPq(await api.answerPairQuestion(matchId, i));
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
+  const openPq = () => {
+    setPqOpen(true);
+    api.getPairQuestion(matchId).then(setPq).catch(() => undefined);
+  };
+
+  const answerDate = async (answer: 'ok' | 'help' | 'cancel') => {
+    if (!spark?.date) return;
+    await api.answerDate(spark.date.id, answer).catch(() => undefined);
+    if (answer === 'help') setHelpOpen(true);
+    await loadSpark();
+  };
 
   const send = async () => {
     const body = text.trim();
@@ -158,7 +249,22 @@ export default function SparkScreen() {
     };
   }, [iProposed, loadSpark]);
 
+  const recordingBar = recording ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      <View style={{ flex: 1, height: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.glass }}>
+        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger }} />
+        <T style={{ fontFamily: font.semibold }}>{formatMs(recMs)}</T>
+        <T variant="small" style={{ flex: 1 }} numberOfLines={1}>{t('Nagrywanie…')}</T>
+        <Pressable onPress={cancelVoice} accessibilityRole="button" hitSlop={8}><T style={{ color: colors.textMuted, fontFamily: font.semibold }}>{t('Anuluj')}</T></Pressable>
+      </View>
+      <RoundButton icon="send" label={t('Wyślij nagranie')} variant="accent" size={MIN_TOUCH} onPress={() => void sendVoice()} />
+    </View>
+  ) : null;
+
   const input = active ? (
+    <View style={{ gap: space.sm }}>
+    <PairQuestionPill state={pq} onPress={openPq} />
+    {recordingBar ?? (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
       <TextInput
         value={text}
@@ -186,7 +292,10 @@ export default function SparkScreen() {
           setInputHeight((h) => (Math.abs(next - h) <= 4 ? h : next));
         }}
       />
-      {text.trim() ? <RoundButton icon="send" label={t('Wyślij')} variant="accent" size={MIN_TOUCH} onPress={send} /> : null}
+      {text.trim() ? <RoundButton icon="send" label={t('Wyślij')} variant="accent" size={MIN_TOUCH} onPress={send} />
+        : canRecordVoice() ? <RoundButton icon="mic" label={t('Nagraj wiadomość głosową')} size={MIN_TOUCH} onPress={() => void startVoice()} /> : null}
+    </View>
+    )}
     </View>
   ) : undefined;
 
@@ -210,6 +319,7 @@ export default function SparkScreen() {
             subtitle: spark.foundConfirmed ? t('Oboje potwierdziliście · dotknij, aby cofnąć') : iProposed ? t('Czekamy na potwierdzenie: {app}', { app: t(FOUND_APP_NAMES[spark.foundApp ?? 'inna']) }) : t('Przejdźcie razem na Instagram lub Messengera'),
             onPress: foundEachOther,
           },
+          { icon: 'calendar', title: t('Idę na randkę'), subtitle: spark.date ? t('Zmień miejsce i godzinę albo wyślij jeszcze raz') : t('Wyślij miejsce i godzinę komuś zaufanemu'), onPress: () => setDateOpen(true) },
           { icon: 'x', title: t('Zgłoś lub zablokuj'), subtitle: t('Natychmiast i bezpiecznie'), onPress: () => setMenu(true) },
         ] : undefined}
       >
@@ -237,6 +347,12 @@ export default function SparkScreen() {
             </GlassCard>
           ) : null}
 
+          {spark?.date ? (
+            <DateCard plan={spark.date} name={spark.name}
+              onShare={() => void shareText(dateShareText(spark.date!, spark.name))}
+              onCancel={() => void answerDate('cancel')} onOk={() => void answerDate('ok')} onHelp={() => void answerDate('help')} />
+          ) : null}
+
           {active && messages.length === 0 && spark ? (
             <View style={{ gap: space.sm, marginTop: space.md }}>
               <T variant="small" style={{ textAlign: 'center' }}>{t('Nie wiesz, jak zacząć? Dotknij, żeby wpisać:')}</T>
@@ -252,17 +368,44 @@ export default function SparkScreen() {
           {active ? messages.map((m) => {
             const mine = m.senderId === me?.id;
             const fresh = (freshIds.current[m.id] ??= !seen.current.has(m.id));
+            const myReaction = m.reactions?.find((r) => r.mine)?.emoji;
             return (
-              <Appear key={m.id} from={mine ? 'right' : 'left'} pop={fresh} index={0} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%' }} skip={!fresh}>
-              <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderWidth: mine ? 0 : 1, borderColor: colors.glassBorder }}>
-                <T style={{ color: mine ? colors.textOnAccent : colors.text, fontFamily: mine ? font.semibold : font.regular }}>{m.body}</T>
-              </View>
+              <Appear key={m.id} from={mine ? 'right' : 'left'} pop={fresh} index={0} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%', gap: 6 }} skip={!fresh}>
+              {/* Dotknięcie wiadomości = wybór reakcji (8.12.2026). */}
+              <Pressable onPress={() => setPickFor((cur) => (cur === m.id ? null : m.id))} onLongPress={() => setPickFor(m.id)} accessibilityHint={t('Dotknij, aby zareagować')}
+                style={{ alignSelf: mine ? 'flex-end' : 'flex-start', backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderWidth: mine ? 0 : 1, borderColor: colors.glassBorder }}>
+                {m.kind === 'voice'
+                  ? <VoiceMessage url={m.audioUrl} ms={m.audioMs ?? 0} mine={mine} />
+                  : <T style={{ color: mine ? colors.textOnAccent : colors.text, fontFamily: mine ? font.semibold : font.regular }}>{m.body}</T>}
+              </Pressable>
+              <ReactionPills list={m.reactions} mine={mine} onToggle={(e) => react(m, myReaction === e ? null : e)} />
+              {pickFor === m.id ? <ReactionPicker mine={mine} current={myReaction} onPick={(e) => react(m, e)} onClose={() => setPickFor(null)} /> : null}
+              {!mine && m.warn ? <ScamNotice kind={m.warn} onReport={() => { setReason('inne'); setDetails(t('Podejrzana wiadomość: prośba o pieniądze, dane do płatności albo link.')); setReporting(true); }} /> : null}
               </Appear>
             );
           }) : null}
 
+          {/* Cicha rozmowa (8.12.2026): 2 dni bez odpowiedzi – podpowiedź, jak wrócić do rozmowy. */}
+          {active && spark?.quiet === 'waiting' && messages.length > 0 && messages[messages.length - 1].senderId !== me?.id ? (
+            <GlassCard style={{ gap: space.sm, marginTop: space.sm }}>
+              <T style={{ fontFamily: font.semibold }}>{t('{name} czeka na Twoją odpowiedź. Może tak?', { name: spark.name })}</T>
+              {icebreakers(card, me?.city, `${matchId}-cisza`).slice(0, 2).map((line) => (
+                <Pressable key={line} accessibilityRole="button" accessibilityLabel={t('Wpisz: {text}', { text: line })} onPress={() => setText(line)}
+                  style={({ pressed }) => ({ borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: pressed ? colors.glassStrong : colors.glass, padding: space.md })}>
+                  <T>{line}</T>
+                </Pressable>
+              ))}
+            </GlassCard>
+          ) : null}
+
         </ScrollView>
       </Screen>
+
+      <PairQuestionSheet state={pq} name={spark?.name ?? ''} visible={pqOpen} onAnswer={(i) => void answerPq(i)}
+        onDiscuss={(line) => { setText(line); setPqOpen(false); }} onClose={() => setPqOpen(false)} />
+      <DateSheet visible={dateOpen} name={spark?.name ?? ''} plan={spark?.date}
+        onSave={async (place, at) => { const plan = await api.planDate(matchId, place, at); await loadSpark(); return plan; }} onClose={() => setDateOpen(false)} />
+      <HelpSheet visible={helpOpen} name={spark?.name ?? ''} onReport={() => { setHelpOpen(false); setReporting(true); }} onClose={() => setHelpOpen(false)} />
 
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setMenu(false)}>

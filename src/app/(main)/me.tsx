@@ -1,5 +1,9 @@
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Platform, View } from 'react-native';
+import { Button } from '../../components/Button';
+import { renderTypeGraphic, typeGraphicData } from '../../lib/typeGraphic';
+import { shareImage } from '../../lib/share';
 import { Eyebrow, IconRow, ProgressRow } from '../../components/bits';
 import { GlassCard } from '../../components/GlassCard';
 import { Portrait } from '../../components/Portrait';
@@ -16,7 +20,23 @@ import { VerifiedBadge } from '../../components/VerifiedBadge';
 export default function Me() {
   const router = useRouter();
   const { me } = useSession();
+  const [sharing, setSharing] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
   if (!me) return null;
+  // 8.12.2026: grafika „Mój typ według Nexo” do relacji (tylko w przeglądarce – rysuje ją canvas).
+  const shareType = async () => {
+    setSharing(true);
+    setShareNote(null);
+    try {
+      const png = await renderTypeGraphic(typeGraphicData(me), me.displayName ?? '');
+      const r = await shareImage(png, 'moj-typ-nexo.png', t('Mój typ według Nexo ✨'));
+      if (r === 'downloaded') setShareNote(t('Zapisano obrazek – dodaj go w relacji na Instagramie.'));
+      if (r === 'failed') setShareNote(t('Nie udało się przygotować obrazka. Spróbuj ponownie.'));
+    } catch {
+      setShareNote(t('Nie udało się przygotować obrazka. Spróbuj ponownie.'));
+    }
+    setSharing(false);
+  };
   const pct = Math.round(me.confidence * 100);
   // Twój typ = to, co zaznaczono w „Twój gust”.
   const typeText = describeSeeking(me);
@@ -39,6 +59,10 @@ export default function Me() {
         <ProgressRow value={pct / 100} label="" />
         {typeText ? <T style={{ fontSize: 16, lineHeight: 23 }}>{typeText}</T> : null}
         {!hasTaste ? <T variant="small">{t('Zaznacz w „Twój gust”, co Ci się podoba – Nexo opisze tu Twój typ dokładniej.')}</T> : null}
+        {Platform.OS === 'web' && me.answers?.length ? (
+          <Button title={t('Udostępnij „Mój typ” na Instagramie')} variant="secondary" loading={sharing} onPress={() => void shareType()} />
+        ) : null}
+        {shareNote ? <T variant="small">{shareNote}</T> : null}
       </GlassCard>
       <Eyebrow>{t('Twoje miejsce')}</Eyebrow>
       <View style={{ gap: space.xs }}>

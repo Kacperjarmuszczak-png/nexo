@@ -16,6 +16,9 @@ import { VerifiedBadge } from '../../components/VerifiedBadge';
 
 function stateLabel(s: Spark, count?: number): string {
   if (s.status !== 'active') return t('Rozmowa zamknięta');
+  // 8.12.2026: cicha rozmowa – 2 dni bez Twojej odpowiedzi
+  if (s.quiet === 'waiting') return t('{name} czeka na Twoją odpowiedź', { name: s.name });
+  if (s.quiet === 'silent') return t('Cisza od 2 dni – napisz pierwszą wiadomość');
   if (count === undefined) return t('Rozmowa');
   return count === 0 ? t('Napisz pierwszą wiadomość') : messagesLabel(count);
 }
@@ -47,6 +50,15 @@ export default function Sparks() {
       {sparks && sparks.length === 0 ? (
         <GlassCard><T variant="muted">{t('Pierwsze dopasowanie jeszcze przed Tobą. Zatwierdzaj osoby w Odkrywaj i Oczekujących – rozmowa zacznie się, gdy obie strony się zgodzą.')}</T></GlassCard>
       ) : null}
+      {/* „Wszystko OK?” po randce (8.12.2026) – na górze, dopóki nie padnie odpowiedź. */}
+      {(sparks ?? []).filter((s) => s.date?.ask).map((s) => (
+        <Pressable key={`ok-${s.matchId}`} accessibilityRole="button" onPress={() => router.push({ pathname: '/spark/[matchId]', params: { matchId: s.matchId } })}>
+          <GlassCard style={{ gap: 4, borderColor: colors.accent }}>
+            <T style={{ fontFamily: font.bold, fontSize: 17 }}>{t('Jak poszło spotkanie z {name}?', { name: s.name })}</T>
+            <T variant="small">{t('Dotknij i daj znać, że wszystko OK.')}</T>
+          </GlassCard>
+        </Pressable>
+      ))}
       {(sparks ?? []).map((s, i) => (
         <Appear key={s.matchId} index={i}>
         <Pressable
@@ -62,7 +74,7 @@ export default function Sparks() {
                   <T style={{ fontFamily: font.bold, fontSize: 19, flexShrink: 1 }} numberOfLines={1}>{s.name}</T>
                   {s.verified ? <VerifiedBadge small /> : null}
                 </View>
-                <T variant="small" style={{ color: counts[s.matchId] === 0 ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
+                <T variant="small" style={{ color: counts[s.matchId] === 0 || s.quiet ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
               </View>
               {/* 7.12.2026: procent zawsze przy osobie (zamiast dawnego ekranu „Podobieństwo”), licznik nieprzeczytanych obok. */}
               {s.score !== null ? (

@@ -80,7 +80,19 @@ export interface Spark {
   unread?: number;
   /** Druga osoba ma zweryfikowane zdjęcie (znaczek przy imieniu). */
   verified?: boolean;
+  /** Cicha rozmowa (2 dni bez wiadomości): 'waiting' – druga osoba czeka na Twoją odpowiedź, 'silent' – nikt jeszcze nie napisał. */
+  quiet?: 'waiting' | 'silent' | null;
+  /** „Idę na randkę” – Twój plan spotkania (widzisz go tylko Ty). */
+  date?: DatePlan | null;
 }
+
+/** Plan spotkania z „Idę na randkę”. ask = minęły 3 godziny od spotkania, czas zapytać „Wszystko OK?”. */
+export interface DatePlan { id: string; place: string; at: string; ask: boolean }
+
+/** Ostrzeżenie pod wiadomością: numer konta/karty, prośba o pieniądze, link (widzi tylko odbiorca). */
+export type ScamWarning = 'account' | 'money' | 'link';
+
+export interface Reaction { emoji: string; count: number; mine: boolean }
 
 export interface Message {
   id: string;
@@ -88,7 +100,16 @@ export interface Message {
   senderId: string;
   body: string;
   createdAt: string;
+  /** 'voice' – wiadomość głosowa (audioUrl, audioMs). */
+  kind?: 'text' | 'voice';
+  audioUrl?: string | null;
+  audioMs?: number;
+  warn?: ScamWarning | null;
+  reactions?: Reaction[];
 }
+
+/** Pytanie dnia dla pary: index w PAIR_QUESTIONS; odpowiedź drugiej osoby widać po własnej. */
+export interface PairQuestionState { day: string; index: number; mine: number | null; theirs: number | null; theyAnswered: boolean }
 
 export interface Consent {
   kind: 'terms' | 'privacy' | 'special_category' | 'age_declaration' | 'push';
@@ -302,6 +323,16 @@ export interface NexoApi {
   /** Rozmowa przeczytana do ostatniej wiadomości (zeruje licznik przy „Czaty”). */
   markRead(matchId: string): Promise<void>;
   subscribeMessages(matchId: string, cb: (m: Message) => void): () => void;
+  /** Reakcja na wiadomość (to samo emoji drugi raz albo null zdejmuje). */
+  react(matchId: string, messageId: string, emoji: string | null): Promise<void>;
+  /** Wiadomość głosowa (nagranie z przeglądarki). */
+  sendVoice(matchId: string, audio: Blob, ms: number): Promise<void>;
+  getPairQuestion(matchId: string): Promise<PairQuestionState>;
+  answerPairQuestion(matchId: string, answer: number): Promise<PairQuestionState>;
+  /** „Idę na randkę”: zapis miejsca i godziny (zastępuje poprzedni plan w tej rozmowie). */
+  planDate(matchId: string, place: string, at: string): Promise<DatePlan | null>;
+  /** Odpowiedź na „Wszystko OK?” (ok = true / potrzebuję pomocy = false) albo odwołanie planu. */
+  answerDate(id: string, answer: 'ok' | 'help' | 'cancel'): Promise<void>;
 
   report(userId: string, matchId: string | null, reason: ReportReason, details: string): Promise<void>;
   block(userId: string): Promise<void>;

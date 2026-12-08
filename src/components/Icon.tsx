@@ -4,7 +4,8 @@ import { colors } from '../theme/tokens';
 
 export type IconName =
   | 'card' | 'chat' | 'list' | 'person' | 'star' | 'shield' | 'settings' | 'sun' | 'heart' | 'x'
-  | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'chevron-left' | 'send' | 'more' | 'spark' | 'undo' | 'info' | 'camera' | 'trash';
+  | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'chevron-left' | 'send' | 'more' | 'spark' | 'undo' | 'info' | 'camera' | 'trash'
+  | 'mic' | 'play' | 'pause' | 'share' | 'calendar';
 
 /** Proste, cienkie ikony liniowe (SVG), spójne z konturowym logo. */
 export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.8, filled }: { name: IconName; size?: number; color?: string; strokeWidth?: number; filled?: boolean }) {
@@ -33,6 +34,11 @@ export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.8, 
       {name === 'info' && (<><Circle cx="12" cy="12" r="9" {...p} /><Line x1="12" y1="11" x2="12" y2="16.5" {...p} /><Circle cx="12" cy="7.6" r="1.1" fill={color} stroke="none" /></>)}
       {name === 'camera' && (<><Path d="M3.5 8.8a2.3 2.3 0 0 1 2.3-2.3h2.1l1.5-2.2h5.2l1.5 2.2h2.1a2.3 2.3 0 0 1 2.3 2.3v8.4a2.3 2.3 0 0 1-2.3 2.3H5.8a2.3 2.3 0 0 1-2.3-2.3z" {...p} /><Circle cx="12" cy="12.9" r="3.6" {...p} /><Circle cx="17.3" cy="9.4" r="0.9" fill={color} stroke="none" /></>)}
       {name === 'trash' && (<><Line x1="4.5" y1="7" x2="19.5" y2="7" {...p} /><Path d="M9.5 7V4.8h5V7" {...p} /><Path d="M6.5 7l.9 12.2a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5L17.5 7" {...p} /><Line x1="10.3" y1="10.8" x2="10.3" y2="16.8" {...p} /><Line x1="13.7" y1="10.8" x2="13.7" y2="16.8" {...p} /></>)}
+      {name === 'mic' && (<><Rect x="9" y="3" width="6" height="11" rx="3" {...p} /><Path d="M5.5 11a6.5 6.5 0 0 0 13 0" {...p} /><Line x1="12" y1="17.5" x2="12" y2="21" {...p} /></>)}
+      {name === 'play' && <Path d="M8 5.5v13l10.5-6.5z" {...p} fill={color} />}
+      {name === 'pause' && (<><Rect x="7" y="5.5" width="3.4" height="13" rx="1" fill={color} stroke="none" /><Rect x="13.6" y="5.5" width="3.4" height="13" rx="1" fill={color} stroke="none" /></>)}
+      {name === 'share' && (<><Path d="M12 15V3.5" {...p} /><Path d="M7.5 8L12 3.5 16.5 8" {...p} /><Path d="M6 11.5H5a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 5 20.5h14a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1" {...p} /></>)}
+      {name === 'calendar' && (<><Rect x="3.5" y="5" width="17" height="15.5" rx="2.5" {...p} /><Line x1="3.5" y1="10" x2="20.5" y2="10" {...p} /><Line x1="8" y1="3" x2="8" y2="7" {...p} /><Line x1="16" y1="3" x2="16" y2="7" {...p} /></>)}
       {name === 'spark' && <Path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18" {...p} />}
     </Svg>
     </View>

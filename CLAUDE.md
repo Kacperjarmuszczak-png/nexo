@@ -114,6 +114,26 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   potem „Napisz pierwszą wiadomość” (`openChat`) / „Odkrywaj dalej”. Animacje RN `Animated` (linia pulsu – szerokość, bez sterownika natywnego);
   przy „Ogranicz ruch” bez animacji. Propozycje A–L do wyboru były w artefakcie „Nexo – „¡Es un match!” z kółka (A–L)”.
   Na skoku pulsu telefon krótko wibruje (`expo-haptics`, „sukces”; w przeglądarce `navigator.vibrate`, Safari na iPhonie nie wibruje).
+- **Rozmowa i bezpieczeństwo (8.12.2026, punkty 2.1–2.3, 3.1–3.3 i 4.3 z listy propozycji właściciela):**
+  - **Pytanie dnia** (`shared/pairQuestions.ts`, 20 pytań po 4 odpowiedzi, `pairQuestionIndex(matchId, dzień w Polsce)` – każda para inna kolejność):
+    pigułka „💬 Pytanie dnia” nad polem wiadomości → okienko (`src/components/chat/PairQuestion.tsx`); odpowiedź drugiej osoby dopiero po własnej,
+    bez zmiany odpowiedzi (`GET/POST /api/pytanie-dnia`, tabela `pair_answers`), „Napisz o tym” wpisuje tekst do pola; push do drugiej osoby.
+  - **Cicha rozmowa:** po `QUIET_DAYS` (2) bez wiadomości `/api/iskry` zwraca `quiet` (`waiting` – druga osoba czeka na Ciebie, `silent` – nikt nie napisał);
+    Czaty: „{name} czeka na Twoją odpowiedź”, w rozmowie karta z 2 podpowiedziami (`icebreakers`). `sweep` wysyła jedno przypomnienie na ciszę
+    (`matches.nudged_at`, do `QUIET_MAX_DAYS` = 14).
+  - **Reakcje** (❤️ 😂 😮 😢 👍 🔥, jedna na osobę, `message_reactions`, `POST /api/reakcja`): dotknięcie wiadomości = pasek reakcji, pigułki pod dymkiem.
+    Lista wiadomości odświeża się co 15 s (reakcje drugiej osoby). **Głosówki** (tylko web, `src/lib/voice.ts` – MediaRecorder; WebM/Ogg/MP4, do 2 min i 2 MB):
+    🎤 zamiast „Wyślij” przy pustym polu, `POST /api/wiadomosci/glos?match=&ms=` → R2 `a/<para>/…`, `messages.kind = 'voice'`, `audio_key`, `audio_ms`;
+    odtwarzanie przez podpisany adres `/api/zgloszenie-zdjecie` (prefiks `a/`). Usunięcie konta usuwa nagrania, reakcje, pytania i plany pary.
+  - **Ostrzeżenie przed oszustwem** (`shared/scam.ts`, `scamWarning`: konto/karta/IBAN > pieniądze/BLIK/krypto/Bizum > link): wiadomość dochodzi, `messages.warn`,
+    pod nią u odbiorcy żółta ramka (`ScamNotice`) z „Coś tu nie gra? Zgłoś”. Nie zawiesza konta (od tego `detectAbuse`).
+  - **„Idę na randkę”** (wyspa w czacie → `DateSheet` w `src/components/chat/DatePlan.tsx`): miejsce, Dziś/Jutro/Pojutrze, godzina → `POST /api/randka`
+    (`date_plans`, widzi tylko autor) i od razu systemowe „Udostępnij” (`src/lib/share.ts`, bez niego – schowek). `DATE_CHECK_HOURS` (3) po spotkaniu
+    karta „Jak poszło spotkanie?” w rozmowie i na górze Czatów + jeden push; „Potrzebuję pomocy” (`/api/randka/odpowiedz`) → okienko z 112 i „Zgłoś”, powiadomienie panelu.
+  - **Zachęta do weryfikacji** w Odkrywaj (`VerifyNudge`): pigułka pod wyspą dla osób bez ✓ i bez selfie w kolejce, ✕ chowa na 3 dni.
+    Tekst „Zweryfikowanym profilom łatwiej zaufać” (nie obiecujemy więcej dopasowań – algorytm ich nie premiuje).
+  - **„Mój typ według Nexo”** (zakładka „Ty”, tylko web): `src/lib/typeGraphic.ts` rysuje PNG 1080 × 1920 (tło, procent, cechy z `describeType`, zainteresowania;
+    bez płci i tego, kogo ktoś szuka) → `shareImage` (udostępnienie pliku, inaczej pobranie). Demo i Szymon: `src/lib/api/local.ts` (stan na urządzeniu).
 - **Podpowiedzi pierwszej wiadomości (4.12.2026):** w pustej rozmowie 3 propozycje do dotknięcia (wpisują tekst do pola, nie wysyłają) –
   `src/lib/icebreakers.ts`: wspólne zainteresowanie (pytania do wybranych tagów albo ogólne z nazwą), to samo miasto, humor / rozmowa ≥ 75
   z quizu, opis, potem ogólne. Zestaw stały dla rozmowy (ziarno z `matchId`), teksty bez form zależnych od płci.

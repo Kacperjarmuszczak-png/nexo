@@ -23,6 +23,8 @@ const MESSAGES: Record<string, string> = {
   NEXO_FEEDBACK_EMPTY: 'Opisz, co się stało (co najmniej 10 znaków).',
   NEXO_FEEDBACK_MEDIA: 'Dołącz co najmniej jedno zdjęcie albo nagranie ekranu.',
   NEXO_INVALID_MEDIA: 'Nie udało się wysłać pliku – zdjęcie (JPEG/PNG, do 3 MB) albo nagranie (MP4/MOV/WebM, do 50 MB).',
+  NEXO_INVALID_VOICE: 'Nie udało się wysłać nagrania – najwyżej 2 minuty.',
+  NEXO_INVALID_DATE_PLAN: 'Podaj miejsce i godzinę spotkania (najwyżej 60 dni naprzód).',
   NEXO_TOO_MANY_FILES: 'Do zgłoszenia można dołączyć najwyżej 3 pliki.',
   NEXO_INVALID_EMAIL: 'Sprawdź adres e-mail.',
   NEXO_SIGNUP_LIMIT: 'Dużo zapisów naraz – spróbuj ponownie za kilka minut.',

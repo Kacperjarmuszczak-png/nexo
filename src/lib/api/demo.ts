@@ -26,6 +26,7 @@ import {
 import { reportSiteOffline } from '../siteStatus';
 import { NexoError } from './types';
 import { normalizeTesterNick } from '../../../shared/testerNick.ts';
+import { blobUrl, localExtras, withReaction } from './local';
 import type { VerificationStatus, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
 import { toNexoError } from './errors';
 import { t } from '../../i18n';
@@ -39,6 +40,8 @@ const SAMPLE_IDS = new Set(['t-m09']);
 const isSample = (id: string) => SAMPLE_IDS.has(id.replace(/^demo-/, ''));
 /** Stała iskra z profilem przykładowym. */
 const SAMPLE_MATCH = 'match-demo-t-m09';
+/** Pytanie dnia i „Idę na randkę” w demo (8.12.2026). */
+const extras = localExtras('nexo-demo-extra-v1');
 
 const PEOPLE: DemoPerson[] = TRAINING_PROFILES.filter((p) => SAMPLE_IDS.has(p.id)).map((p) => ({
   person: {
@@ -150,6 +153,12 @@ function demoUnread(matchId: string): number {
   const read = s.read.get(matchId);
   const n = all.slice(read ?? 0).filter((m) => m.senderId !== s.me.id).length;
   return n > 0 || read !== undefined || all.length ? n : 1;
+}
+
+/** Cicha rozmowa w demo – jak na serwerze: 2 dni od ostatniej wiadomości drugiej osoby. */
+function demoQuiet(matchId: string): 'waiting' | null {
+  const last = (s.messages.get(matchId) ?? []).at(-1);
+  return last && last.senderId !== s.me.id && Date.now() - Date.parse(last.createdAt) >= 2 * 864e5 ? 'waiting' : null;
 }
 
 /** Selfie w demo (tylko w pamięci – po przeładowaniu zostaje sam znaczek). */
@@ -513,7 +522,7 @@ const rawDemoApi: NexoApi = {
     await wait(100);
     const list = [...s.sparks.values()].filter((x) => x.status !== 'closed');
     // Profil przykładowy: procent liczony na bieżąco (7.12.2026 – procent przy każdej osobie w Czatach).
-    return Promise.all(list.map(async (x) => ({ ...x, score: x.score ?? (await this.getCard(x.otherId))?.score ?? null, unread: demoUnread(x.matchId) })));
+    return Promise.all(list.map(async (x) => ({ ...x, score: x.score ?? (await this.getCard(x.otherId))?.score ?? null, unread: demoUnread(x.matchId), quiet: demoQuiet(x.matchId), date: extras.date(x.matchId) })));
   },
   async markRead(matchId) {
     s.read.set(matchId, (s.messages.get(matchId) ?? []).length);
@@ -532,6 +541,32 @@ const rawDemoApi: NexoApi = {
     emit(matchId, { id: `${Date.now()}`, matchId, senderId: s.me.id, body, createdAt: now() });
     const n = (s.messages.get(matchId) ?? []).length;
     setTimeout(() => emit(matchId, { id: `${Date.now()}r`, matchId, senderId: sp.otherId, body: t(REPLIES[n % REPLIES.length]), createdAt: now() }), 1200);
+  },
+  async react(matchId, messageId, emoji) {
+    s.messages.set(matchId, withReaction(s.messages.get(matchId) ?? [], messageId, emoji));
+    persist();
+  },
+  async sendVoice(matchId, audio, ms) {
+    ensureActive();
+    const sp = s.sparks.get(matchId);
+    if (!sp) return fail('NEXO_NOT_MEMBER');
+    if (sp.status !== 'active') return fail('NEXO_CHAT_CLOSED');
+    emit(matchId, { id: `${Date.now()}`, matchId, senderId: s.me.id, body: '', kind: 'voice', audioUrl: await blobUrl(audio), audioMs: ms, createdAt: now() });
+    setTimeout(() => emit(matchId, { id: `${Date.now()}r`, matchId, senderId: sp.otherId, body: t('Masz fajny głos 😊'), createdAt: now() }), 1400);
+  },
+  async getPairQuestion(matchId) {
+    return extras.pair(matchId);
+  },
+  async answerPairQuestion(matchId, answer) {
+    await wait(150);
+    return extras.answerPair(matchId, answer);
+  },
+  async planDate(matchId, place, at) {
+    await wait(150);
+    return extras.planDate(matchId, place, at);
+  },
+  async answerDate(id) {
+    extras.answerDate(id);
   },
   subscribeMessages(matchId, cb) {
     const set = s.listeners.get(matchId) ?? new Set();
@@ -582,6 +617,7 @@ const rawDemoApi: NexoApi = {
   },
   async deleteAccount() {
     await wait();
+    extras.reset();
     s.me = freshMe();
     s.swipes = [];
     s.decisions.clear();

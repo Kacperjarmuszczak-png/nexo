@@ -17,11 +17,14 @@ import {
 } from '../matching';
 import type { Card, FoundApp, Me, Message, NexoApi, Spark } from './types';
 import { t } from '../../i18n';
+import { blobUrl, localExtras, withReaction } from './local';
 
 export const PREVIEW_ID = 'demo-t-m09';
 export const PREVIEW_MATCH = 'match-demo-t-m09';
 const STORAGE_KEY = 'nexo-podglad-v1';
 const PREVIEW_SENDER = PREVIEW_ID;
+/** Pytanie dnia i „Idę na randkę” z Szymonem – też tylko na urządzeniu. */
+const extras = localExtras('nexo-podglad-extra-v1');
 
 const profile = TRAINING_PROFILES.find((p) => p.id === 't-m09')!;
 const previewPerson: MatchPerson = {
@@ -116,6 +119,7 @@ function previewSpark(me: Me | null): Spark {
     foundRequestBy: state.foundByMe && meId ? meId : null,
     foundApp: state.foundApp,
     foundConfirmed: state.foundConfirmed,
+    date: extras.date(PREVIEW_MATCH),
   };
 }
 
@@ -179,6 +183,31 @@ export function withPreview(base: NexoApi): NexoApi {
       };
     },
 
+    async react(matchId, messageId, emoji) {
+      if (!isPreviewMatch(matchId)) return base.react(matchId, messageId, emoji);
+      state.messages = withReaction(state.messages, messageId, emoji);
+      save();
+    },
+    async sendVoice(matchId, audio, ms) {
+      if (!isPreviewMatch(matchId)) return base.sendVoice(matchId, audio, ms);
+      const meId = (await me())?.id ?? 'ja';
+      emit({ id: `p${Date.now()}`, matchId, senderId: meId, body: '', kind: 'voice', audioUrl: await blobUrl(audio), audioMs: ms, createdAt: new Date().toISOString() });
+      setTimeout(() => emit({ id: `p${Date.now()}r`, matchId, senderId: PREVIEW_SENDER, body: t('Masz fajny głos 😊'), createdAt: new Date().toISOString() }), 1400);
+    },
+    async getPairQuestion(matchId) {
+      return isPreviewMatch(matchId) ? extras.pair(matchId) : base.getPairQuestion(matchId);
+    },
+    async answerPairQuestion(matchId, answer) {
+      return isPreviewMatch(matchId) ? extras.answerPair(matchId, answer) : base.answerPairQuestion(matchId, answer);
+    },
+    async planDate(matchId, place, at) {
+      return isPreviewMatch(matchId) ? extras.planDate(matchId, place, at) : base.planDate(matchId, place, at);
+    },
+    async answerDate(id, answer) {
+      if (id.startsWith('d')) return extras.answerDate(id);
+      return base.answerDate(id, answer);
+    },
+
     async report(userId, matchId, reason, details) {
       if (!isPreview(userId)) return base.report(userId, matchId, reason, details);
       state.hidden = true;
@@ -217,10 +246,12 @@ export function withPreview(base: NexoApi): NexoApi {
     async signOut() {
       await base.signOut();
       reset();
+      extras.reset();
     },
     async deleteAccount() {
       await base.deleteAccount();
       reset();
+      extras.reset();
     },
   };
 }

@@ -10,7 +10,7 @@ import { secureStorage } from '../secureStorage';
 import { reportSiteOffline } from '../siteStatus';
 import { toNexoError } from './errors';
 import { getLang } from '../../i18n';
-import type { AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
+import type { DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -73,6 +73,7 @@ async function chatJpeg(uri: string): Promise<ArrayBuffer> {
   const img = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1280 } }], { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG });
   return (await fetch(img.uri)).arrayBuffer();
 }
+const withAudio = (m: Message): Message => (m.audioUrl ? { ...m, audioUrl: abs(m.audioUrl) } : m);
 const withChatPhoto = (m: TesterChatMessage): TesterChatMessage => ({ ...m, photos: (m.photos ?? []).map((u) => abs(u) ?? u) });
 
 async function adminKey(): Promise<string | null> {
@@ -189,7 +190,7 @@ export const remoteApi: NexoApi = {
     return (await get<Spark[]>('/api/iskry')).map(withHue);
   },
   async listMessages(matchId) {
-    return get<Message[]>(`/api/wiadomosci?match=${encodeURIComponent(matchId)}`);
+    return (await get<Message[]>(`/api/wiadomosci?match=${encodeURIComponent(matchId)}`)).map(withAudio);
   },
   async sendMessage(matchId, body) {
     await post('/api/wiadomosci', { matchId, body });
@@ -212,7 +213,7 @@ export const remoteApi: NexoApi = {
         } else {
           for (const m of await get<Message[]>(`${q}&po=${last}`)) {
             last = Math.max(last, Number(m.id));
-            cb(m);
+            cb(withAudio(m));
           }
         }
       } catch {
@@ -225,6 +226,25 @@ export const remoteApi: NexoApi = {
       stopped = true;
       if (timer) clearTimeout(timer);
     };
+  },
+
+  async react(matchId, messageId, emoji) {
+    await post('/api/reakcja', { matchId, messageId, emoji });
+  },
+  async sendVoice(matchId, audio, ms) {
+    await request('POST', `/api/wiadomosci/glos?match=${encodeURIComponent(matchId)}&ms=${Math.round(ms)}`, await audio.arrayBuffer(), { 'Content-Type': audio.type || 'audio/webm' });
+  },
+  async getPairQuestion(matchId) {
+    return get<PairQuestionState>(`/api/pytanie-dnia?match=${encodeURIComponent(matchId)}`);
+  },
+  async answerPairQuestion(matchId, answer) {
+    return post<PairQuestionState>('/api/pytanie-dnia', { matchId, answer });
+  },
+  async planDate(matchId, place, at) {
+    return post<DatePlan | null>('/api/randka', { matchId, place, at });
+  },
+  async answerDate(id, answer) {
+    await post('/api/randka/odpowiedz', answer === 'cancel' ? { id, cancel: true } : { id, ok: answer === 'ok' });
   },
 
   async report(userId, matchId, reason, details) {

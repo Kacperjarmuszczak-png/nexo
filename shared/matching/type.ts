@@ -5,6 +5,10 @@ import { indicesOf } from './vector.ts';
  * Krótki, ludzki opis „Twojego typu” (chipy w menu): z wyuczonego wektora celu
  * i tagów lubianych w treningu. Opisuje to, kogo szukasz – nikogo nie ocenia.
  */
+/** Wszystkie nazwy cech, które może zwrócić describeType (do tłumaczeń). */
+export const TYPE_TRAITS = ['Rozwaga', 'Spontaniczność', 'Ostrożne zaufanie', 'Szybkie zaufanie', 'Powaga', 'Dystans do siebie',
+  'Czas na ochłonięcie', 'Szybkie wyjaśnianie', 'Niezależność', 'Bliskość', 'Spokój', 'Pasja'] as const;
+
 export function describeType(model: Pick<PreferenceModel, 'target' | 'likedTags'>, max = 4): string[] {
   const avg = (dim: Parameters<typeof indicesOf>[0]) => {
     const idx = indicesOf(dim);

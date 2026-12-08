@@ -977,3 +977,119 @@ describe('wejście testera po wylogowaniu (4.12.2026)', () => {
     expect((await call('POST', '/api/tester/z-konta', {})).status).toBe(401);
   });
 });
+
+describe('rozmowa: ostrzeżenia, reakcje, głosówki, pytanie dnia, randka, cisza (8.12.2026)', () => {
+  async function pair() {
+    const a = await register('Gosia', 'kobieta', ['mezczyzna']);
+    const b = await register('Henryk', 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/oczekujace', { token: a.token });
+    await call('GET', '/api/oczekujace', { token: b.token });
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'approve' } });
+    const { matchId } = (await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } })).data;
+    expect(matchId).toBeTruthy();
+    return { a, b, matchId: matchId as string };
+  }
+
+  it('ostrzeżenie przed oszustwem widzi tylko odbiorca; wiadomość dochodzi', async () => {
+    const { a, b, matchId } = await pair();
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Pożyczysz mi 200 zł? Wyślij BLIK' } });
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Mój numer konta: PL61 1090 1014 0000 0712 1981 2874' } });
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Zobacz www.super-okazja.xyz/promo' } });
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Lubisz góry?' } });
+    const forA = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: a.token })).data;
+    expect(forA.map((m: { warn: string | null }) => m.warn)).toEqual(['money', 'account', 'link', null]);
+    const forB = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: b.token })).data;
+    expect(forB.every((m: { warn: string | null }) => m.warn === null)).toBe(true);
+    expect((await call('GET', '/api/ja', { token: b.token })).data.status).toBe('active');
+  });
+
+  it('reakcje: jedna na osobę, to samo emoji zdejmuje, obca rozmowa – 403', async () => {
+    const { a, b, matchId } = await pair();
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Hej!' } });
+    const [msg] = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: a.token })).data;
+    expect((await call('POST', '/api/reakcja', { token: a.token, body: { matchId, messageId: msg.id, emoji: '❤️' } })).status).toBe(200);
+    await call('POST', '/api/reakcja', { token: b.token, body: { matchId, messageId: msg.id, emoji: '❤️' } });
+    let m = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: a.token })).data[0];
+    expect(m.reactions).toEqual([{ emoji: '❤️', count: 2, mine: true }]);
+    await call('POST', '/api/reakcja', { token: a.token, body: { matchId, messageId: msg.id, emoji: '😂' } });
+    m = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: a.token })).data[0];
+    expect(m.reactions).toEqual([{ emoji: '❤️', count: 1, mine: false }, { emoji: '😂', count: 1, mine: true }]);
+    await call('POST', '/api/reakcja', { token: a.token, body: { matchId, messageId: msg.id, emoji: '😂' } });
+    expect((await call('GET', `/api/wiadomosci?match=${matchId}`, { token: a.token })).data[0].reactions).toEqual([{ emoji: '❤️', count: 1, mine: false }]);
+    expect((await call('POST', '/api/reakcja', { token: a.token, body: { matchId, messageId: msg.id, emoji: '💩' } })).data.blad).toBe('NEXO_INVALID_MESSAGE');
+    const ewa = await register('Ewa', 'kobieta', ['mezczyzna']);
+    expect((await call('POST', '/api/reakcja', { token: ewa.token, body: { matchId, messageId: msg.id, emoji: '❤️' } })).status).toBe(403);
+  });
+
+  it('wiadomość głosowa: nagranie w R2, podpisany adres, usuwane razem z kontem', async () => {
+    const { a, b, matchId } = await pair();
+    const webm = new Uint8Array(400); webm.set([0x1a, 0x45, 0xdf, 0xa3]);
+    expect((await call('POST', `/api/wiadomosci/glos?match=${matchId}&ms=4200`, { token: a.token, raw: new Uint8Array(400).buffer })).data.blad).toBe('NEXO_INVALID_VOICE');
+    expect((await call('POST', `/api/wiadomosci/glos?match=${matchId}&ms=999999`, { token: a.token, raw: webm.buffer })).data.blad).toBe('NEXO_INVALID_VOICE');
+    expect((await call('POST', `/api/wiadomosci/glos?match=${matchId}&ms=4200`, { token: a.token, raw: webm.buffer })).status).toBe(200);
+    const [m] = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: b.token })).data;
+    expect(m).toMatchObject({ kind: 'voice', audioMs: 4200, body: '' });
+    expect(m.audioUrl).toMatch(/^\/api\/zgloszenie-zdjecie\?k=a%2F/);
+    const res = await handle(new Request(`https://nexo.test${m.audioUrl}`), env, () => undefined, now);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('audio/webm');
+    const files = (env.ZDJECIA as ReturnType<typeof fakeR2>).files;
+    expect([...files.keys()].filter((k) => k.startsWith('a/'))).toHaveLength(1);
+    await call('POST', '/api/konto/usun', { token: b.token });
+    expect([...files.keys()].filter((k) => k.startsWith('a/'))).toHaveLength(0);
+  });
+
+  it('pytanie dnia: odpowiedź drugiej osoby dopiero po własnej, bez zmiany odpowiedzi, nowe pytanie następnego dnia', async () => {
+    const { a, b, matchId } = await pair();
+    const q0 = (await call('GET', `/api/pytanie-dnia?match=${matchId}`, { token: a.token })).data;
+    expect(q0).toMatchObject({ mine: null, theirs: null, theyAnswered: false });
+    expect((await call('POST', '/api/pytanie-dnia', { token: b.token, body: { matchId, answer: 2 } })).data).toMatchObject({ mine: 2, theirs: null, theyAnswered: false });
+    expect((await call('GET', `/api/pytanie-dnia?match=${matchId}`, { token: a.token })).data).toMatchObject({ mine: null, theirs: null, theyAnswered: true });
+    expect((await call('POST', '/api/pytanie-dnia', { token: a.token, body: { matchId, answer: 1 } })).data).toMatchObject({ mine: 1, theirs: 2 });
+    // druga odpowiedź tego samego dnia nic nie zmienia
+    expect((await call('POST', '/api/pytanie-dnia', { token: a.token, body: { matchId, answer: 2 } })).data).toMatchObject({ mine: 1, theirs: 2 });
+    expect((await call('POST', '/api/pytanie-dnia', { token: a.token, body: { matchId, answer: 9 } })).data.blad).toBe('NEXO_INVALID_MESSAGE');
+    now = new Date(now.getTime() + 864e5);
+    const q1 = (await call('GET', `/api/pytanie-dnia?match=${matchId}`, { token: a.token })).data;
+    expect(q1.day).not.toBe(q0.day);
+    expect(q1.index).not.toBe(q0.index);
+    expect(q1.mine).toBeNull();
+  });
+
+  it('„Idę na randkę”: plan widzi tylko autor, po 3 godzinach „Wszystko OK?”, „pomoc” zawiadamia panel', async () => {
+    const { a, b, matchId } = await pair();
+    const at = new Date(now.getTime() + 5 * 3600e3).toISOString();
+    expect((await call('POST', '/api/randka', { token: a.token, body: { matchId, place: '', at } })).data.blad).toBe('NEXO_INVALID_DATE_PLAN');
+    const plan = (await call('POST', '/api/randka', { token: a.token, body: { matchId, place: 'Kawiarnia na Rynku', at } })).data;
+    expect(plan).toMatchObject({ place: 'Kawiarnia na Rynku', at, ask: false });
+    const spark = async (t: string) => (await call('GET', '/api/iskry', { token: t })).data[0];
+    expect((await spark(b.token)).date).toBeNull();
+    now = new Date(now.getTime() + 8.5 * 3600e3);
+    expect((await spark(a.token)).date).toMatchObject({ id: plan.id, ask: true });
+    // powiadomienie „Wszystko OK?” wysyła się raz
+    expect((await env.DB!.prepare('SELECT pushed FROM date_plans WHERE id = ?').bind(Number(plan.id)).first<{ pushed: number }>())!.pushed).toBe(1);
+    expect((await call('POST', '/api/randka/odpowiedz', { token: b.token, body: { id: plan.id, ok: true } })).status).toBe(404);
+    expect((await call('POST', '/api/randka/odpowiedz', { token: a.token, body: { id: plan.id, ok: false } })).status).toBe(200);
+    expect((await spark(a.token)).date).toBeNull();
+    expect((await env.DB!.prepare('SELECT answer FROM date_plans WHERE id = ?').bind(Number(plan.id)).first<{ answer: string }>())!.answer).toBe('pomoc');
+  });
+
+  it('cicha rozmowa: po 2 dniach „czeka na odpowiedź” i jedno przypomnienie na ciszę', async () => {
+    const { a, b, matchId } = await pair();
+    const spark = async (t: string) => (await call('GET', '/api/iskry', { token: t })).data[0].quiet;
+    expect(await spark(a.token)).toBeNull();
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Hej, co porabiasz?' } });
+    now = new Date(now.getTime() + 2.1 * 864e5);
+    expect(await spark(a.token)).toBe('waiting');
+    expect(await spark(b.token)).toBeNull();
+    const nudged = async () => (await env.DB!.prepare('SELECT nudged_at FROM matches WHERE id = ?').bind(matchId).first<{ nudged_at: string | null }>())!.nudged_at;
+    const first = await nudged();
+    expect(first).toBeTruthy();
+    now = new Date(now.getTime() + 600e3);
+    await call('GET', '/api/iskry', { token: a.token });
+    expect(await nudged()).toBe(first);
+    await call('POST', '/api/wiadomosci', { token: a.token, body: { matchId, body: 'Już jestem!' } });
+    expect(await spark(a.token)).toBeNull();
+  });
+});

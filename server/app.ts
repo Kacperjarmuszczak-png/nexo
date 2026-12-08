@@ -24,6 +24,8 @@ import {
 import { ensureSchema, USER_TABLES } from './db';
 import { notify, validSubscription, vapidKeys } from './webpush';
 import { normalizeTesterNick } from '../shared/testerNick.ts';
+import { PAIR_QUESTIONS, pairQuestionIndex } from '../shared/pairQuestions.ts';
+import { scamWarning } from '../shared/scam.ts';
 import {
   ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
   checkPassword, hashPassword, newAccessCode, newTempPassword, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
@@ -248,6 +250,12 @@ export const PUSH_ES: Record<string, string> = {
   'Ktoś, kto ma podobnie, też Cię zatwierdził. Napisz pierwszą wiadomość.': 'Alguien parecido a ti también te ha aprobado. Escribe el primer mensaje.',
   'Nowa wiadomość.': 'Nuevo mensaje.',
   'Ktoś proponuje przejście na inną aplikację. Potwierdź w rozmowie.': 'Alguien propone pasar a otra aplicación. Confírmalo en la conversación.',
+  // 8.12.2026
+  'Nowa wiadomość głosowa.': 'Nuevo mensaje de voz.',
+  'Pytanie dnia czeka na Twoją odpowiedź.': 'La pregunta del día espera tu respuesta.',
+  'Ktoś czeka na Twoją odpowiedź. 💬': 'Alguien espera tu respuesta. 💬',
+  'Wasze dopasowanie czeka na pierwszą wiadomość. 💬': 'Vuestro match espera el primer mensaje. 💬',
+  'Jak poszło spotkanie? Daj znać, że wszystko OK.': '¿Qué tal el encuentro? Avísanos de que todo va bien.',
 };
 
 /** Tekst powiadomienia w języku osoby (brak tłumaczenia = polski). */
@@ -294,7 +302,44 @@ export async function sweep(ctx: Ctx, force = false): Promise<{ users: number; w
     await sendPush(ctx, notify, 'Nexo', 'Nexo znalazł nowe osoby, które mają podobnie.', { screen: 'pending' });
     await db.batch(notify.map((id) => db.prepare('UPDATE profile_private SET last_suggestion_push_at = ? WHERE user_id = ?').bind(ctx.now.toISOString(), id)));
   }
+  await nudgeQuiet(ctx);
+  await askAfterDates(ctx);
   return { users: pool.length, withNew: gotNew.length };
+}
+
+/**
+ * Przypomnienie o cichej rozmowie (8.12.2026): po QUIET_DAYS bez wiadomości raz na ciszę – osobie, na której odpowiedź
+ * ktoś czeka, a gdy nikt nie napisał, obu osobom. Dłuższej ciszy niż QUIET_MAX_DAYS nie ruszamy.
+ */
+async function nudgeQuiet(ctx: Ctx) {
+  const db = ctx.env.DB;
+  const now = ctx.now.getTime();
+  const { results } = await db.prepare(`SELECT m.id, m.user_a, m.user_b, m.created_at, m.nudged_at,
+      (SELECT sender_id FROM messages WHERE match_id = m.id AND hidden = 0 ORDER BY id DESC LIMIT 1) AS last_sender,
+      (SELECT created_at FROM messages WHERE match_id = m.id AND hidden = 0 ORDER BY id DESC LIMIT 1) AS last_at
+    FROM matches m WHERE m.status <> 'closed' AND m.found_confirmed_at IS NULL AND m.created_at > ?`)
+    .bind(new Date(now - QUIET_MAX_DAYS * 864e5).toISOString())
+    .all<{ id: string; user_a: string; user_b: string; created_at: string; nudged_at: string | null; last_sender: string | null; last_at: string | null }>();
+  for (const m of results) {
+    const since = m.last_at ?? m.created_at;
+    const age = now - Date.parse(since);
+    if (age < QUIET_DAYS * 864e5 || age > QUIET_MAX_DAYS * 864e5 || (m.nudged_at && m.nudged_at >= since)) continue;
+    if (await isBlockedBetween(db, m.user_a, m.user_b)) continue;
+    await db.prepare('UPDATE matches SET nudged_at = ? WHERE id = ?').bind(ctx.now.toISOString(), m.id).run();
+    if (m.last_sender) await sendPush(ctx, [m.last_sender === m.user_a ? m.user_b : m.user_a], 'Nexo', 'Ktoś czeka na Twoją odpowiedź. 💬', { screen: 'spark', matchId: m.id });
+    else await sendPush(ctx, [m.user_a, m.user_b], 'Nexo', 'Wasze dopasowanie czeka na pierwszą wiadomość. 💬', { screen: 'spark', matchId: m.id });
+  }
+}
+
+/** „Wszystko OK?” po randce: DATE_CHECK_HOURS po umówionej godzinie jedno powiadomienie (pytanie czeka też w aplikacji). */
+async function askAfterDates(ctx: Ctx) {
+  const db = ctx.env.DB;
+  const { results } = await db.prepare('SELECT id, user_id, match_id FROM date_plans WHERE answer IS NULL AND pushed = 0 AND at <= ?')
+    .bind(new Date(ctx.now.getTime() - DATE_CHECK_HOURS * 36e5).toISOString()).all<{ id: number; user_id: string; match_id: string }>();
+  for (const p of results) {
+    await db.prepare('UPDATE date_plans SET pushed = 1 WHERE id = ?').bind(p.id).run();
+    await sendPush(ctx, [p.user_id], 'Nexo', 'Jak poszło spotkanie? Daj znać, że wszystko OK.', { screen: 'spark', matchId: p.match_id });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -338,9 +383,19 @@ async function deleteUser(ctx: Ctx, uid: string, reason: 'self' | 'found_each_ot
   const v = await db.prepare('SELECT selfie_key FROM verifications WHERE user_id = ?').bind(uid).first<{ selfie_key: string | null }>();
   if (v?.selfie_key && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(v.selfie_key).catch(() => undefined);
   const { results: ms } = await db.prepare('SELECT id FROM matches WHERE user_a = ? OR user_b = ?').bind(uid, uid).all<{ id: string }>();
+  // 8.12.2026: nagrania głosowe z rozmów tej osoby (obie strony – rozmowa znika razem z kontem)
+  for (const m of ms) {
+    const { results: audio } = await db.prepare('SELECT audio_key FROM messages WHERE match_id = ? AND audio_key IS NOT NULL').bind(m.id).all<{ audio_key: string }>();
+    if (audio.length && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(audio.map((a) => a.audio_key)).catch(() => undefined);
+  }
   const stmts = [
     ...USER_TABLES.map(([t, c]) => db.prepare(`DELETE FROM ${t} WHERE ${c} = ?`).bind(uid)),
-    ...ms.map((m) => db.prepare('DELETE FROM messages WHERE match_id = ?').bind(m.id)),
+    ...ms.flatMap((m) => [
+      db.prepare('DELETE FROM message_reactions WHERE message_id IN (SELECT id FROM messages WHERE match_id = ?)').bind(m.id),
+      db.prepare('DELETE FROM pair_answers WHERE match_id = ?').bind(m.id),
+      db.prepare('DELETE FROM date_plans WHERE match_id = ?').bind(m.id),
+      db.prepare('DELETE FROM messages WHERE match_id = ?').bind(m.id),
+    ]),
     db.prepare('DELETE FROM matches WHERE user_a = ? OR user_b = ?').bind(uid, uid),
     db.prepare('UPDATE reports SET reporter_id = NULL WHERE reporter_id = ?').bind(uid),
     db.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?').bind(uid),
@@ -756,13 +811,13 @@ route('GET', '/api/iskry', async (ctx) => {
   const uid = await requireUser(ctx);
   const db = ctx.env.DB;
   const { results } = await db.prepare("SELECT * FROM matches WHERE (user_a = ? OR user_b = ?) AND status <> 'closed' ORDER BY created_at DESC").bind(uid, uid)
-    .all<{ id: string; user_a: string; user_b: string; status: string; found_request_by: string | null; found_app: string | null; found_confirmed_at: string | null; read_a: number | null; read_b: number | null }>();
+    .all<{ id: string; user_a: string; user_b: string; status: string; created_at: string; found_request_by: string | null; found_app: string | null; found_confirmed_at: string | null; read_a: number | null; read_b: number | null }>();
   const out = [];
   for (const m of results) {
     const other = m.user_a === uid ? m.user_b : m.user_a;
     const p = await db.prepare('SELECT display_name, photo_key, verified FROM profiles WHERE id = ?').bind(other).first<{ display_name: string | null; photo_key: string | null; verified: number | null }>();
     const score = await db.prepare('SELECT score FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, other).first<{ score: number }>();
-    out.push({ unread: await unreadIn(db, m, uid),
+    out.push({ unread: await unreadIn(db, m, uid), quiet: await quietOf(ctx, m, uid), date: await datePlanOf(ctx, uid, m.id),
       matchId: m.id, otherId: other, name: p?.display_name ?? '—', photoUrl: await photoUrl(ctx, other, p?.photo_key ?? null), verified: !!p?.verified,
       // Pary sprzed rezygnacji z zasad rozmowy (status rules_pending) też są już otwarte.
       status: 'active', score: score?.score ?? null, foundRequestBy: m.found_request_by,
@@ -771,6 +826,31 @@ route('GET', '/api/iskry', async (ctx) => {
   }
   return json(out);
 });
+
+/** Cicha rozmowa (8.12.2026): po tylu dniach bez wiadomości lista Czatów i rozmowa podpowiadają, a telefon raz przypomina. */
+export const QUIET_DAYS = 2;
+/** Dłuższej ciszy już nie przypominamy – para najwyraźniej skończyła rozmowę. */
+export const QUIET_MAX_DAYS = 14;
+/** „Idę na randkę”: tyle godzin po umówionej godzinie Nexo pyta „Wszystko OK?”. */
+export const DATE_CHECK_HOURS = 3;
+
+/** 'waiting' – druga osoba napisała ostatnia i czeka; 'silent' – nikt jeszcze nie napisał. Oba po QUIET_DAYS ciszy. */
+async function quietOf(ctx: Ctx, m: { id: string; created_at: string }, uid: string): Promise<'waiting' | 'silent' | null> {
+  const last = await ctx.env.DB.prepare('SELECT sender_id, created_at FROM messages WHERE match_id = ? AND hidden = 0 ORDER BY id DESC LIMIT 1').bind(m.id).first<{ sender_id: string; created_at: string }>();
+  const age = ctx.now.getTime() - Date.parse(last?.created_at ?? m.created_at);
+  if (age < QUIET_DAYS * 864e5) return null;
+  if (!last) return 'silent';
+  return last.sender_id !== uid ? 'waiting' : null;
+}
+
+/** Ostatni plan „Idę na randkę” bez odpowiedzi na „Wszystko OK?” (do 7 dni po spotkaniu). ask = już pora zapytać. */
+async function datePlanOf(ctx: Ctx, uid: string, matchId: string) {
+  const r = await ctx.env.DB.prepare('SELECT id, place, at FROM date_plans WHERE user_id = ? AND match_id = ? AND answer IS NULL ORDER BY id DESC LIMIT 1').bind(uid, matchId).first<{ id: number; place: string; at: string }>();
+  if (!r) return null;
+  const since = ctx.now.getTime() - Date.parse(r.at);
+  if (since > 7 * 864e5) return null;
+  return { id: String(r.id), place: r.place, at: r.at, ask: since >= DATE_CHECK_HOURS * 36e5 };
+}
 
 /**
  * Nieprzeczytane w rozmowie: wiadomości drugiej osoby po ostatnio przeczytanej. Nowa para, której jeszcze
@@ -799,9 +879,148 @@ route('GET', '/api/wiadomosci', async (ctx) => {
   const uid = await requireUser(ctx);
   const m = await matchOf(ctx, uid, ctx.url.searchParams.get('match'));
   const after = Number(ctx.url.searchParams.get('po') ?? 0) || 0;
-  const { results } = await ctx.env.DB.prepare('SELECT id, match_id, sender_id, body, created_at FROM messages WHERE match_id = ? AND id > ? AND hidden = 0 ORDER BY id LIMIT 500')
-    .bind(m.id, after).all<{ id: number; match_id: string; sender_id: string; body: string; created_at: string }>();
-  return json(results.map((r) => ({ id: String(r.id), matchId: r.match_id, senderId: r.sender_id, body: r.body, createdAt: r.created_at })));
+  const db = ctx.env.DB;
+  const { results } = await db.prepare('SELECT id, match_id, sender_id, body, kind, audio_key, audio_ms, warn, created_at FROM messages WHERE match_id = ? AND id > ? AND hidden = 0 ORDER BY id LIMIT 500')
+    .bind(m.id, after).all<{ id: number; match_id: string; sender_id: string; body: string; kind: string | null; audio_key: string | null; audio_ms: number | null; warn: string | null; created_at: string }>();
+  // Reakcje (8.12.2026): ile osób dało dane emoji i czy ja (rozmowa ma 2 osoby, więc najwyżej 2 na wiadomość).
+  const { results: rx } = await db.prepare('SELECT r.message_id, r.user_id, r.emoji FROM message_reactions r JOIN messages x ON x.id = r.message_id WHERE x.match_id = ? AND x.id > ? ORDER BY r.created_at')
+    .bind(m.id, after).all<{ message_id: number; user_id: string; emoji: string }>();
+  const reactions = new Map<number, { emoji: string; count: number; mine: boolean }[]>();
+  for (const r of rx) {
+    const list = reactions.get(r.message_id) ?? [];
+    const hit = list.find((x) => x.emoji === r.emoji);
+    if (hit) { hit.count += 1; hit.mine ||= r.user_id === uid; } else list.push({ emoji: r.emoji, count: 1, mine: r.user_id === uid });
+    reactions.set(r.message_id, list);
+  }
+  // Stała kolejność, jak na pasku reakcji w aplikacji.
+  for (const list of reactions.values()) list.sort((x, y) => REACTIONS.indexOf(x.emoji) - REACTIONS.indexOf(y.emoji));
+  const out = [];
+  for (const r of results) {
+    out.push({
+      id: String(r.id), matchId: r.match_id, senderId: r.sender_id, body: r.body, createdAt: r.created_at,
+      kind: r.kind === 'voice' ? 'voice' : 'text',
+      ...(r.audio_key ? { audioUrl: await feedbackPhotoUrl(ctx, r.audio_key), audioMs: r.audio_ms ?? 0 } : {}),
+      // Ostrzeżenie widzi tylko odbiorca.
+      warn: r.sender_id !== uid ? r.warn ?? null : null,
+      reactions: reactions.get(r.id) ?? [],
+    });
+  }
+  return json(out);
+});
+
+/** Reakcje na wiadomości (8.12.2026). Jedna na osobę – to samo emoji drugi raz albo null ją zdejmuje. */
+export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
+route('POST', '/api/reakcja', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ matchId?: string; messageId?: string; emoji?: string | null }>(ctx.request);
+  const m = await matchOf(ctx, uid, b.matchId);
+  const id = Number(b.messageId);
+  if (!(await db.prepare('SELECT 1 FROM messages WHERE id = ? AND match_id = ? AND hidden = 0').bind(id, m.id).first())) fail('NEXO_NOT_FOUND', 404);
+  const emoji = b.emoji == null ? null : String(b.emoji);
+  if (emoji !== null && !REACTIONS.includes(emoji)) fail('NEXO_INVALID_MESSAGE');
+  const cur = await db.prepare('SELECT emoji FROM message_reactions WHERE message_id = ? AND user_id = ?').bind(id, uid).first<{ emoji: string }>();
+  if (emoji === null || cur?.emoji === emoji) await db.prepare('DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?').bind(id, uid).run();
+  else await db.prepare('INSERT INTO message_reactions (message_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (message_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at')
+    .bind(id, uid, emoji, ctx.now.toISOString()).run();
+  return json({ ok: true });
+});
+
+/** Wiadomość głosowa (8.12.2026): nagranie z przeglądarki (WebM/Ogg/MP4), do 2 MB i 2 minut; plik w R2 `a/<para>/…`. */
+const VOICE_MAX_BYTES = 2 * 1024 * 1024;
+const VOICE_MAX_MS = 120_000;
+function audioKind(b: Uint8Array): string | null {
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'weba';
+  if (String.fromCharCode(b[0], b[1], b[2], b[3]) === 'OggS') return 'ogg';
+  if (String.fromCharCode(b[4], b[5], b[6], b[7]) === 'ftyp') return 'm4a';
+  return null;
+}
+route('POST', '/api/wiadomosci/glos', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  if (!ctx.env.ZDJECIA) fail('NEXO_PHOTOS_OFF', 503);
+  const m = await matchOf(ctx, uid, ctx.url.searchParams.get('match'));
+  if (m.status === 'closed') fail('NEXO_CHAT_CLOSED');
+  if (!(await db.prepare("SELECT 1 FROM profiles WHERE id = ? AND status = 'active'").bind(uid).first())) fail('NEXO_ACCOUNT_NOT_ACTIVE');
+  if (await isBlockedBetween(db, m.user_a, m.user_b)) fail('NEXO_BLOCKED');
+  const ms = Math.round(Number(ctx.url.searchParams.get('ms')));
+  const data = await ctx.request.arrayBuffer();
+  const ext = data.byteLength >= 100 ? audioKind(new Uint8Array(data, 0, 12)) : null;
+  if (!ext || data.byteLength > VOICE_MAX_BYTES || !(ms > 300 && ms <= VOICE_MAX_MS + 2000)) fail('NEXO_INVALID_VOICE');
+  const key = `a/${m.id}/${randomToken().slice(0, 16)}.${ext}`;
+  await ctx.env.ZDJECIA!.put(key, data, { httpMetadata: { contentType: MEDIA_TYPES[ext!] } });
+  await db.prepare("INSERT INTO messages (match_id, sender_id, body, hidden, kind, audio_key, audio_ms, created_at) VALUES (?, ?, '', 0, 'voice', ?, ?, ?)")
+    .bind(m.id, uid, key, Math.min(ms, VOICE_MAX_MS), ctx.now.toISOString()).run();
+  const other = m.user_a === uid ? m.user_b : m.user_a;
+  ctx.waitUntil(sendPush(ctx, [other], 'Nexo', 'Nowa wiadomość głosowa.', { screen: 'spark', matchId: m.id }));
+  return json({ ok: true });
+});
+
+/** Pytanie dnia (8.12.2026): odpowiedź drugiej osoby tylko dla kogoś, kto już odpowiedział. */
+async function pairQuestionFor(ctx: Ctx, m: { id: string }, uid: string) {
+  const day = warsawDate(ctx.now);
+  const index = pairQuestionIndex(m.id, day);
+  const { results } = await ctx.env.DB.prepare('SELECT user_id, answer FROM pair_answers WHERE match_id = ? AND day = ?').bind(m.id, day).all<{ user_id: string; answer: number }>();
+  const mine = results.find((r) => r.user_id === uid)?.answer ?? null;
+  const theirs = results.find((r) => r.user_id !== uid);
+  return { day, index, mine, theirs: mine !== null ? theirs?.answer ?? null : null, theyAnswered: !!theirs };
+}
+route('GET', '/api/pytanie-dnia', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const m = await matchOf(ctx, uid, ctx.url.searchParams.get('match'));
+  return json(await pairQuestionFor(ctx, m, uid));
+});
+route('POST', '/api/pytanie-dnia', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ matchId?: string; answer?: number }>(ctx.request);
+  const m = await matchOf(ctx, uid, b.matchId);
+  if (m.status === 'closed') fail('NEXO_CHAT_CLOSED');
+  const day = warsawDate(ctx.now);
+  const index = pairQuestionIndex(m.id, day);
+  const answer = Number(b.answer);
+  if (!Number.isInteger(answer) || answer < 0 || answer >= PAIR_QUESTIONS[index].options.length) fail('NEXO_INVALID_MESSAGE');
+  // Odpowiedzi się nie zmienia – inaczej można by podejrzeć i dopasować się do drugiej osoby.
+  const res = await db.prepare('INSERT INTO pair_answers (match_id, day, user_id, question, answer, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
+    .bind(m.id, day, uid, index, answer, ctx.now.toISOString()).run();
+  const out = await pairQuestionFor(ctx, m, uid);
+  if (res.meta?.changes && !out.theyAnswered) {
+    const other = m.user_a === uid ? m.user_b : m.user_a;
+    ctx.waitUntil(sendPush(ctx, [other], 'Nexo', 'Pytanie dnia czeka na Twoją odpowiedź.', { screen: 'spark', matchId: m.id }));
+  }
+  return json(out);
+});
+
+/**
+ * „Idę na randkę” (8.12.2026): miejsce i godzina spotkania (aplikacja daje to też do wysłania znajomej osobie),
+ * DATE_CHECK_HOURS później Nexo pyta „Wszystko OK?”. Plan widzi tylko osoba, która go zapisała.
+ */
+route('POST', '/api/randka', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ matchId?: string; place?: string; at?: string }>(ctx.request);
+  const m = await matchOf(ctx, uid, b.matchId);
+  const place = String(b.place ?? '').trim().slice(0, 200);
+  const at = Date.parse(String(b.at ?? ''));
+  if (!place || !Number.isFinite(at) || at < ctx.now.getTime() - 36e5 || at > ctx.now.getTime() + 60 * 864e5) fail('NEXO_INVALID_DATE_PLAN');
+  await db.batch([
+    db.prepare('DELETE FROM date_plans WHERE user_id = ? AND match_id = ? AND answer IS NULL').bind(uid, m.id),
+    db.prepare('INSERT INTO date_plans (user_id, match_id, place, at, created_at) VALUES (?, ?, ?, ?, ?)').bind(uid, m.id, place, new Date(at).toISOString(), ctx.now.toISOString()),
+  ]);
+  return json(await datePlanOf(ctx, uid, m.id));
+});
+route('POST', '/api/randka/odpowiedz', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ id?: string; ok?: boolean; cancel?: boolean }>(ctx.request);
+  const plan = await db.prepare('SELECT id, match_id FROM date_plans WHERE id = ? AND user_id = ? AND answer IS NULL').bind(Number(b.id), uid).first<{ id: number; match_id: string }>();
+  if (!plan) fail('NEXO_NOT_FOUND', 404);
+  const answer = b.cancel ? 'odwolana' : b.ok ? 'ok' : 'pomoc';
+  await db.prepare('UPDATE date_plans SET answer = ?, answered_at = ? WHERE id = ?').bind(answer, ctx.now.toISOString(), plan!.id).run();
+  if (answer === 'pomoc') {
+    ctx.waitUntil(notify(ctx, 'admin', { title: 'Po randce: prośba o pomoc', body: 'Ktoś po spotkaniu odpowiedział, że nie wszystko jest OK. Sprawdź zgłoszenia.', url: '/admin' }).catch(() => undefined));
+  }
+  return json({ ok: true });
 });
 
 route('POST', '/api/wiadomosci', async (ctx) => {
@@ -815,7 +1034,8 @@ route('POST', '/api/wiadomosci', async (ctx) => {
   if (!(await db.prepare("SELECT 1 FROM profiles WHERE id = ? AND status = 'active'").bind(uid).first())) fail('NEXO_ACCOUNT_NOT_ACTIVE');
   if (await isBlockedBetween(db, m.user_a, m.user_b)) fail('NEXO_BLOCKED');
   const abuse = detectAbuse(text, MODERATION_TERMS);
-  const res = await db.prepare('INSERT INTO messages (match_id, sender_id, body, hidden, created_at) VALUES (?, ?, ?, ?, ?)').bind(m.id, uid, text, abuse.flagged ? 1 : 0, ctx.now.toISOString()).run();
+  const res = await db.prepare('INSERT INTO messages (match_id, sender_id, body, hidden, warn, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(m.id, uid, text, abuse.flagged ? 1 : 0, scamWarning(text), ctx.now.toISOString()).run();
   if (abuse.flagged) {
     // Zero tolerancji: wiadomość jest ukryta, konto zawieszone do decyzji moderatora.
     await db.batch([
@@ -975,7 +1195,7 @@ route('POST', '/api/zgloszenie', async (ctx) => {
  * Rodzaj rozpoznajemy po pierwszych bajtach: JPEG / PNG (do 3 MB), MP4 / MOV / WebM (do 50 MB).
  */
 const FEEDBACK_PHOTOS = 3;
-const MEDIA_TYPES: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
+const MEDIA_TYPES: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', weba: 'audio/webm', ogg: 'audio/ogg', m4a: 'audio/mp4' };
 function mediaKind(b: Uint8Array): string | null {
   if (b[0] === 0xff && b[1] === 0xd8) return 'jpg';
   if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'png';
@@ -1010,8 +1230,8 @@ async function feedbackPhotoUrl(ctx: Ctx, key: string): Promise<string> {
 }
 route('GET', '/api/zgloszenie-zdjecie', async (ctx) => {
   const k = ctx.url.searchParams.get('k') ?? '', e = Number(ctx.url.searchParams.get('e')), s = ctx.url.searchParams.get('s') ?? '';
-  // f/ – pliki zgłoszeń, g/ – zdjęcia z czatu testerów (5.12.2026)
-  if (!ctx.env.ZDJECIA || !(k.startsWith('f/') || k.startsWith('g/')) || !(e * 1000 > ctx.now.getTime())) return new Response('', { status: 404 });
+  // f/ – pliki zgłoszeń, g/ – zdjęcia z czatu testerów (5.12.2026), a/ – wiadomości głosowe (8.12.2026)
+  if (!ctx.env.ZDJECIA || !(k.startsWith('f/') || k.startsWith('g/') || k.startsWith('a/')) || !(e * 1000 > ctx.now.getTime())) return new Response('', { status: 404 });
   if ((await hmac(ctx.env.CODE_PEPPER, `fz:${k}|${e}`)).slice(0, 32) !== s) return new Response('', { status: 403 });
   const type = MEDIA_TYPES[k.split('.').pop() ?? ''] ?? 'image/jpeg';
   // „Pobierz” w panelu (7.12.2026): &pobierz=1 – przeglądarka zapisuje plik zamiast go otwierać

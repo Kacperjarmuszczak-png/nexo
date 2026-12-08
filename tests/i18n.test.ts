@@ -10,6 +10,9 @@ import { ES } from '../src/i18n/es';
 import { LOOK_TRAITS, QUIZ, TAGS, TRAINING_PROFILES } from '../shared/matching/index.ts';
 import { GENDER_LABELS, HOW_IT_WORKS, LEGAL_SUMMARIES, REPORT_REASONS, SEEKING_LABELS, describeSeeking, messagesLabel } from '../src/content/copy';
 import { setLang, t } from '../src/i18n';
+import { PAIR_QUESTIONS } from '../shared/pairQuestions.ts';
+import { SCAM_TEXTS } from '../src/components/chat/ScamNotice';
+import { TYPE_TRAITS } from '../shared/matching/type.ts';
 
 /** Wszystkie pliki .ts/.tsx w src (bez samego słownika). */
 function sources(dir: string): string[] {
@@ -48,6 +51,9 @@ describe('język hiszpański', () => {
       ...HOW_IT_WORKS.flatMap((s) => [s.title, s.body]),
       ...REPORT_REASONS.map((r) => r.label),
       ...Object.values(LEGAL_SUMMARIES).flatMap((d) => [d.title, ...d.paragraphs]),
+      ...PAIR_QUESTIONS.flatMap((q) => [q.question, ...q.options]),
+      ...Object.values(SCAM_TEXTS),
+      ...TYPE_TRAITS,
     ];
     expect(keys.filter((k) => !(k in ES))).toEqual([]);
   });

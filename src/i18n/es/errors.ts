@@ -19,6 +19,8 @@ export const ERRORS: Record<string, string> = {
   'Wysłano już dużo zgłoszeń – spróbuj ponownie później.': 'Ya se han enviado muchos avisos: inténtalo de nuevo más tarde.',
   'Opisz, co się stało (co najmniej 10 znaków).': 'Describe lo que ha pasado (al menos 10 caracteres).',
   'Dołącz co najmniej jedno zdjęcie albo nagranie ekranu.': 'Adjunta al menos una captura o una grabación de pantalla.',
+  'Nie udało się wysłać nagrania – najwyżej 2 minuty.': 'No se ha podido enviar la grabación: 2 minutos como máximo.',
+  'Podaj miejsce i godzinę spotkania (najwyżej 60 dni naprzód).': 'Indica el lugar y la hora del encuentro (hasta 60 días por delante).',
   'Nie udało się wysłać pliku – zdjęcie (JPEG/PNG, do 3 MB) albo nagranie (MP4/MOV/WebM, do 50 MB).': 'No se ha podido enviar el archivo: foto (JPEG/PNG, hasta 3 MB) o vídeo (MP4/MOV/WebM, hasta 50 MB).',
   'Do zgłoszenia można dołączyć najwyżej 3 pliki.': 'Puedes adjuntar como máximo 3 archivos.',
   'Sprawdź adres e-mail.': 'Revisa la dirección de correo.',
