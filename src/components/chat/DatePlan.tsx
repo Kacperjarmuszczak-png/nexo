@@ -13,7 +13,7 @@ import { getLang, t } from '../../i18n';
 /** Po tylu godzinach od spotkania Nexo pyta „Wszystko OK?” (jak DATE_CHECK_HOURS na serwerze). */
 const CHECK_HOURS = 3;
 
-const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const hhmm = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 /** „dziś 19:30”, „jutro 19:30”, „pt 12.12, 19:30”. */
@@ -24,10 +24,23 @@ export function whenLabel(iso: string): string {
   return `${day}, ${hhmm(d)}`;
 }
 
-/** Tekst dla znajomej osoby: z kim, gdzie, kiedy i do kiedy czekać na wiadomość. */
+/**
+ * Tekst dla znajomej osoby (8.12.2026, poprawiony na prośbę właściciela): w punktach – z kim, gdzie, kiedy,
+ * godzina graniczna i co zrobić, gdy się nie odezwę (najpierw telefon, potem 112 z miejscem spotkania).
+ */
 export function dateShareText(plan: { place: string; at: string }, name: string): string {
   const until = hhmm(new Date(Date.parse(plan.at) + CHECK_HOURS * 3600e3));
-  return t('Idę na randkę z osobą poznaną w Nexo ({name}). Miejsce: {place}, {when}. Jeśli nie odezwę się do {until}, zadzwoń do mnie.', { name, place: plan.place, when: whenLabel(plan.at), until });
+  return [
+    t('📍 Idę na randkę – daję Ci znać na wszelki wypadek.'),
+    '',
+    t('👤 Z kim: {name} (z aplikacji Nexo)', { name }),
+    t('📌 Gdzie: {place}', { place: plan.place }),
+    t('🕒 Kiedy: {when}', { when: whenLabel(plan.at) }),
+    '',
+    t('⏰ Odezwę się najpóźniej do {until}.', { until }),
+    t('Jeśli do tej godziny nie napiszę – zadzwoń do mnie.'),
+    t('Jeśli nie odbieram i nie oddzwaniam, dzwoń pod 112 i podaj miejsce spotkania z tej wiadomości.'),
+  ].join('\n');
 }
 
 /** „Idę na randkę” (8.12.2026): miejsce i godzina, zapis w Nexo i od razu „Udostępnij” znajomej osobie. */
