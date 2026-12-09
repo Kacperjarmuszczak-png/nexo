@@ -2,6 +2,7 @@ import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-nat
 import { GlassFill } from './GlassCard';
 import { Icon } from './Icon';
 import { t } from '../i18n';
+import { NexoGlassControls } from '../../modules/nexo-glass';
 
 interface Props {
   onNo: () => void;
@@ -28,9 +29,29 @@ export const ACTION_BAR_HEIGHT = BUTTON + 8;
  * nazwy są w etykietach dostępności.
  */
 export function ActionBar({ onNo, onYes, onUndo, canUndo = false, noLabel, yesLabel }: Props) {
+  const noA11y = t('{label} – pomiń tę osobę', { label: noLabel ?? t('Nie') });
+  const yesA11y = t('{label} – jest dopasowanie', { label: yesLabel ?? t('Tak') });
+  if (NexoGlassControls) {
+    // iOS 26+ w buildzie natywnym (9.12.2026): prawdziwe Liquid Glass ze SwiftUI (GlassEffectContainer, .buttonStyle(.glass)),
+    // ten sam układ – neutralne szkło, białe ✕, różowe serce, mniejszy „Cofnij” pośrodku.
+    const items = [
+      { id: 'no', systemImage: 'xmark', label: noA11y, size: BUTTON, iconSize: 26, iconColor: '#FFFFFF' },
+      ...(onUndo ? [{ id: 'undo', systemImage: 'arrow.uturn.backward', label: t('Cofnij ostatnią decyzję'), size: SMALL, iconSize: 19, iconColor: '#FFFFFF', enabled: canUndo }] : []),
+      { id: 'yes', systemImage: 'heart.fill', label: yesA11y, size: BUTTON, iconSize: 28, iconColor: YES_PINK },
+    ];
+    const press = { no: onNo, yes: onYes, undo: () => onUndo?.() } as Record<string, () => void>;
+    return (
+      <NexoGlassControls
+        items={items}
+        spacing={26}
+        onItemPress={(e) => press[e.nativeEvent.id]?.()}
+        style={styles.native}
+      />
+    );
+  }
   return (
     <View style={styles.row}>
-      <GlassButton a11y={t('{label} – pomiń tę osobę', { label: noLabel ?? t('Nie') })} onPress={onNo}>
+      <GlassButton a11y={noA11y} onPress={onNo}>
         <Icon name="x" size={30} color="#FFFFFF" strokeWidth={4} />
       </GlassButton>
       {onUndo ? (
@@ -38,7 +59,7 @@ export function ActionBar({ onNo, onYes, onUndo, canUndo = false, noLabel, yesLa
           <Icon name="undo" size={22} color={canUndo ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.32)'} strokeWidth={2.8} />
         </GlassButton>
       ) : null}
-      <GlassButton a11y={t('{label} – jest dopasowanie', { label: yesLabel ?? t('Tak') })} onPress={onYes}>
+      <GlassButton a11y={yesA11y} onPress={onYes}>
         <Icon name="heart" size={32} color={YES_PINK} strokeWidth={1.2} filled />
       </GlassButton>
     </View>
@@ -78,6 +99,8 @@ const WEB_GLASS = web<ViewStyle>({
 });
 
 const styles = StyleSheet.create({
+  /** Natywny rząd: miejsce na koła z zapasem na obrys szkła, przyciski wyśrodkowane w SwiftUI. */
+  native: { width: '100%', height: ACTION_BAR_HEIGHT + 16 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 26, paddingVertical: 4, width: '100%' },
   circle: {
     alignItems: 'center', justifyContent: 'center',

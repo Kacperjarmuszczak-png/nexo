@@ -243,6 +243,12 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   a chowanie soczewki poza zakładkami jest zwykłym stylem (nie w stylu animowanym, który na webie spóźniał się o klatkę).
   Gradienty: `LinearGradient` z `src/components/Gradient.tsx` (nie wprost z `expo-linear-gradient`) – pionowe na webie w CSS,
   bo `expo-linear-gradient` przed pierwszym pomiarem rysował je poziomo (łuna tła przez klatkę pionowym pasem z lewej).
+- **Natywne Liquid Glass (9.12.2026):** lokalny moduł Expo `modules/nexo-glass` (SwiftUI, pod `NexoGlass`): `NexoGlassControls` – rząd okrągłych
+  przycisków w `GlassEffectContainer` z `.buttonStyle(.glass)` (`.glassProminent` opcjonalnie), tylko iOS 26+ (`#available`; deployment target
+  aplikacji to 16.4 z ExpoModulesCore, katalogu `ios/` nie ma – powstaje z `expo prebuild`). „Ogranicz przezroczystość” = kryjące grafitowe koła.
+  Używa go `ActionBar` (✕ / Cofnij / ♥) – na webie, Androidzie, starszym iOS i w Expo Go `NexoGlassControls` = null i zostaje wersja z JS.
+  Szkło tylko na nawigacji i pływających kontrolkach, nie na listach i kartach z danymi. Web: `LiquidGlass` (`src/components/LiquidGlass.web.tsx`,
+  filtr SVG w `backdrop-filter` tylko w Chromium; bez `mix-blend-mode` obok – w Chrome wyłącza `backdrop-filter`).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
 
