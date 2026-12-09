@@ -1,9 +1,10 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from './Gradient';
+import { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
 import { radius, space } from '../theme/tokens';
 import { usePalette } from '../theme/palette';
-import { LIQUID_FILTER_ID, LIQUID_GLASS } from '../lib/liquidGlass';
+import { LIQUID_GLASS, LIQUID_RIM, liquidFilter, radiusOf } from '../lib/liquidGlass';
 
 /**
  * Warstwy „płynnego szkła” w stylu iOS 26 do włożenia w dowolny kontener z overflow: hidden:
@@ -28,12 +29,13 @@ export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR
     <>
       {Platform.OS === 'web' && blur ? (
         // Na webie BlurView rozmywa najwyżej o 20 px – mocniejsze rozmycie (jak w pasku iOS 26) wprost w CSS.
-        <View style={[StyleSheet.absoluteFill, webBlur(blur, saturate, brightness)]} />
+        LIQUID_GLASS ? <LiquidLayer blur={blur} saturate={saturate} brightness={brightness} />
+          : <View style={[StyleSheet.absoluteFill, webBlur(blur, saturate, brightness)]} />
       ) : (
         <BlurView intensity={blur ? Math.min(100, blur * 5) : intensity} tint="dark" style={StyleSheet.absoluteFill} />
       )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
-      {LIQUID_GLASS ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, liquidEdge]} /> : null}
+      {LIQUID_RIM && Platform.OS === 'web' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, liquidEdge]} /> : null}
       {sheen ? <LinearGradient
         pointerEvents="none"
         colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.05)']}
@@ -44,17 +46,55 @@ export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR
   );
 }
 
-// „Liquid Glass” (Chromium): załamanie tła + słabe rozmycie (jak w kodzie właściciela: blur 2 px) i jasne krawędzie.
+// „Liquid Glass”: jasny połysk u góry, słabszy u dołu i rozszczepione kolory przy bokach (każda przeglądarka).
 const liquidEdge = {
   borderRadius: 'inherit',
-  boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.85), inset 0 -1px 2px rgba(255,255,255,0.25)',
+  boxShadow: [
+    'inset 0 1px 1px rgba(255,255,255,0.85)',
+    'inset 0 -1px 2px rgba(255,255,255,0.28)',
+    'inset 3px 0 4px -2px rgba(255,110,160,0.45)',
+    'inset -3px 0 4px -2px rgba(110,200,255,0.45)',
+    'inset 0 0 14px rgba(255,255,255,0.06)',
+  ].join(', '),
 } as unknown as ViewStyle;
 
+/**
+ * Chromium: ostre szkło z załamaniem przy krawędziach – własny filtr SVG dla rozmiaru i zaokrąglenia elementu.
+ * Przy zmianie rozmiaru (np. rozwijana wyspa) do uspokojenia zwykłe rozmycie, potem nowy filtr.
+ */
+function LiquidLayer({ blur, saturate, brightness }: { blur: number; saturate: number; brightness: number }) {
+  const ref = useRef<unknown>(null);
+  useEffect(() => {
+    const el = ref.current as unknown as HTMLElement | null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const plain = `blur(${blur}px) saturate(${saturate}%)${brightness !== 1 ? ` brightness(${brightness})` : ''}`;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let last = '';
+    const apply = (f: string) => {
+      if (f === last) return;
+      last = f;
+      el.style.setProperty('backdrop-filter', f);
+      el.style.setProperty('-webkit-backdrop-filter', f);
+    };
+    const update = (settled: boolean) => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      const id = settled ? liquidFilter(w, h, radiusOf(el, w, h)) : null;
+      apply(id ? `blur(${Math.min(blur, 10)}px) url(#${id}) saturate(150%) brightness(1.04)` : plain);
+    };
+    let first = true;
+    const ro = new ResizeObserver(() => {
+      if (first) { first = false; update(true); return; }
+      update(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => update(true), 180);
+    });
+    ro.observe(el);
+    return () => { ro.disconnect(); clearTimeout(timer); };
+  }, [blur, saturate, brightness]);
+  return <View ref={ref as never} style={StyleSheet.absoluteFill} />;
+}
+
 function webBlur(px: number, saturate: number, brightness: number) {
-  if (LIQUID_GLASS) {
-    const filter = `url(#${LIQUID_FILTER_ID}) blur(2px) saturate(150%)`;
-    return { backdropFilter: filter, WebkitBackdropFilter: filter } as unknown as ViewStyle;
-  }
   const filter = `blur(${px}px) saturate(${saturate}%)${brightness !== 1 ? ` brightness(${brightness})` : ''}`;
   return { backdropFilter: filter, WebkitBackdropFilter: filter } as unknown as ViewStyle;
 }
