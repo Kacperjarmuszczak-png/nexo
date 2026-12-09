@@ -245,14 +245,6 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   bo `expo-linear-gradient` przed pierwszym pomiarem rysował je poziomo (łuna tła przez klatkę pionowym pasem z lewej).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
-  **„Liquid Glass” (9.12.2026, z kodu i zrzutów właściciela – „Glass stays sharp. Refraction and color at every rim”):** na webie w Chromium
-  (Chrome, Edge, Samsung Internet) `GlassFill` → `LiquidLayer`: każdy kształt (szerokość × wysokość × zaokrąglenie rodzica) dostaje własny filtr SVG
-  (`liquidFilter` w `src/lib/liquidGlass.ts`): mapa przesunięć narysowana na kanwie z odległości od zaokrąglonego prostokąta – przy brzegu
-  (`bevel` do 26 px) tło załamuje się jak na wypukłej krawędzi, środek bez zmian; kanały R/G/B przesunięte o 1 / 1,035 / 1,07 (kolor na krawędzi).
-  `backdrop-filter: blur(≤10px) url(#nexo-lg-…) saturate(150%)` – lekkie rozmycie przed załamaniem, żeby treść pod wyspą była czytelna.
-  Przy zmianie rozmiaru (rozwijana wyspa) do uspokojenia (180 ms) zwykłe rozmycie, filtry w pamięci (najwyżej 80). Obwódki (`liquidEdge`: jasna góra,
-  różowy lewy i błękitny prawy brzeg) we wszystkich przeglądarkach. Safari/iPhone nie zna `url()` w `backdrop-filter` – tam zwykłe rozmycie z obwódkami.
-  Domyślnie włączone; `?szklo=zwykle` wyłącza na urządzeniu (localStorage `nexo-szklo`), `?szklo=plynne` włącza.
 
 ## Panel
 
