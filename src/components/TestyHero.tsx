@@ -58,8 +58,8 @@ export function TestyHero() {
       </View>
 
       <View style={{ gap: space.sm }}>
-        <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1, color: colors.text }}>{'Randki od tego,\nkim jesteś.'}</T>
-        <T style={{ fontSize: 16, lineHeight: 24, color: colors.textMuted }}>Zanim ktoś Ci się pokaże, Nexo poznaje Twój charakter. Przetestuj to przed premierą – dla osób 18–35, start 1 stycznia.</T>
+        <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1, color: colors.text }}>{'Ktoś, kto\nma podobnie.'}</T>
+        <T style={{ fontSize: 16, lineHeight: 24, color: colors.textMuted }}>Nexo poznaje Twój charakter i podsuwa osoby, które w związku działają podobnie jak Ty. Przetestuj to przed premierą – dla osób 18–35, start 1 stycznia.</T>
       </View>
 
       <View style={{ gap: space.lg }}>

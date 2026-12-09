@@ -276,7 +276,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   poza aplikacją – Expo kopiuje `public/` do `dist`, Cloudflare podaje ją pod `/o-nexo`). Przycisk na `/testy` otwiera ją pełnym przejściem.
   Przy zmianach w aplikacji (quiz, funkcje) poprawiać też jej tekst. Przyciski zawsze na środku (prośba właściciela 4.12.2026).
 - `/testy` – wejście (6.12.2026, wariant B z artefaktu „Nexo – nowe wejście na /testy (A–C)”, telefon z wariantu C): `TestyHero` –
-  wizualizacja jak na `/o-nexo` (telefon z kartą i 93%, dymki), „Randki od tego, kim jesteś.”, 3 kroki, daty 18–35 / 1.01 / 1.04, niżej formularz.
+  wizualizacja jak na `/o-nexo` (telefon z kartą i 93%, dymki), „Ktoś, kto ma podobnie.” (9.12.2026, wcześniej „Randki od tego, kim jesteś.”), 3 kroki, daty 18–35 / 1.01 / 1.04, niżej formularz.
   Formularz i przyciski zapisu oraz wejścia nickiem w stylu A (prośba właściciela 6.12.2026, `src/components/IosForm.tsx`): grupy pól jak w ustawieniach iPhone'a
   (`Group`, `InputRow`, nagłówki wersalikami), przełącznik segmentowy iPhone / Android / Przeglądarka, złote suwaki zamiast pól wyboru,
   złoty przycisk z gradientem (`GoldButton`) i linki tekstowe (`TextLink`).
