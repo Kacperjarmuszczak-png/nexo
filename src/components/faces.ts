@@ -5,6 +5,7 @@
 const REAL: Record<string, number[]> = {
   't-m09': [
     require('../../assets/people/szymon/01.jpg'), require('../../assets/people/szymon/02.jpg'),
+    require('../../assets/people/szymon/03.jpg'),
   ],
 };
 
