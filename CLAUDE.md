@@ -245,6 +245,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   bo `expo-linear-gradient` przed pierwszym pomiarem rysował je poziomo (łuna tła przez klatkę pionowym pasem z lewej).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
   mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
+  **„Liquid Glass” (9.12.2026, z kodu właściciela):** na webie w Chromium (Chrome, Edge, Samsung Internet) `GlassFill` zamiast mocnego rozmycia
+  załamuje tło filtrem SVG (`feTurbulence` + `feDisplacementMap` w `backdrop-filter: url(#nexo-liquid-glass) blur(2px) saturate(150%)`)
+  i ma jasne krawędzie (`inset` box-shadow) – `src/lib/liquidGlass.ts` (`LIQUID_GLASS`, filtr wstawiany raz do `body`). Safari/iPhone nie zna
+  `url()` w `backdrop-filter` – tam zwykłe szkło. Domyślnie włączone; `?szklo=zwykle` wyłącza na urządzeniu (localStorage `nexo-szklo`), `?szklo=plynne` włącza.
 
 ## Panel
 

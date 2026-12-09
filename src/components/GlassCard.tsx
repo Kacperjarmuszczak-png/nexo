@@ -3,6 +3,7 @@ import { LinearGradient } from './Gradient';
 import { Platform, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
 import { radius, space } from '../theme/tokens';
 import { usePalette } from '../theme/palette';
+import { LIQUID_FILTER_ID, LIQUID_GLASS } from '../lib/liquidGlass';
 
 /**
  * Warstwy „płynnego szkła” w stylu iOS 26 do włożenia w dowolny kontener z overflow: hidden:
@@ -32,6 +33,7 @@ export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR
         <BlurView intensity={blur ? Math.min(100, blur * 5) : intensity} tint="dark" style={StyleSheet.absoluteFill} />
       )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
+      {LIQUID_GLASS ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, liquidEdge]} /> : null}
       {sheen ? <LinearGradient
         pointerEvents="none"
         colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.05)']}
@@ -42,7 +44,17 @@ export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR
   );
 }
 
+// „Liquid Glass” (Chromium): załamanie tła + słabe rozmycie (jak w kodzie właściciela: blur 2 px) i jasne krawędzie.
+const liquidEdge = {
+  borderRadius: 'inherit',
+  boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.85), inset 0 -1px 2px rgba(255,255,255,0.25)',
+} as unknown as ViewStyle;
+
 function webBlur(px: number, saturate: number, brightness: number) {
+  if (LIQUID_GLASS) {
+    const filter = `url(#${LIQUID_FILTER_ID}) blur(2px) saturate(150%)`;
+    return { backdropFilter: filter, WebkitBackdropFilter: filter } as unknown as ViewStyle;
+  }
   const filter = `blur(${px}px) saturate(${saturate}%)${brightness !== 1 ? ` brightness(${brightness})` : ''}`;
   return { backdropFilter: filter, WebkitBackdropFilter: filter } as unknown as ViewStyle;
 }
