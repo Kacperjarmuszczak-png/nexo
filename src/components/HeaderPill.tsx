@@ -15,6 +15,7 @@ import { T } from './Text';
 import { TypeRing } from './TypeRing';
 import { ERASE_MS, VerifiedRing } from './VerifiedBadge';
 import { Wordmark } from './Wordmark';
+import { LAUNCH_TRAIN_H, LaunchTrain } from './LaunchTrain';
 import { usePalette } from '../theme/palette';
 import { describeSeeking, messagesLabel } from '../content/copy';
 import { BodyPortal } from './portal';
@@ -180,7 +181,9 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           disabled={!enabled}
           onPress={openMenu}
         >
-          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck || morphs ? '100%' : pillW, paddingHorizontal: head.pad, gap: head.gap }, large ? { minHeight: LARGE_ISLAND_H } : null]}>
+          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck || morphs ? '100%' : pillW, paddingHorizontal: head.pad, gap: head.gap }, large ? styles.pillLarge : null]}>
+            {/* Duża wyspa: u góry logo i nazwa, pod nimi tor ze stacjami (LaunchTrain). */}
+            <View style={large ? styles.largeTop : styles.contents}>
             <Animated.View style={morphs ? markGrow : null} onLayout={(e) => { markW.value = e.nativeEvent.layout.width; }}><Wordmark size={head.mark} beta /></Animated.View>
             <Animated.View style={[styles.right, morphs ? titleOut : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null]} numberOfLines={1}>{t(title)}</T>
@@ -189,6 +192,8 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
               {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
               {!enabled && onSettings ? <View style={{ width: large ? LARGE_GEAR : 34, height: large ? LARGE_GEAR : 34 }} /> : null}
             </Animated.View>
+            </View>
+            {large ? <LaunchTrain /> : null}
           </GlassCard>
         </Pressable>
         </Animated.View>
@@ -317,7 +322,9 @@ const PANEL_RADIUS = 30;
 
 /** Układ pigułki i nagłówka wyspy – z „wstecz” (czat, profil) ciaśniejszy, ale taki sam w obu, żeby wyspa rosła bez przeskoku. */
 /** Duża wyspa (/testy, /admin): wyższa pigułka, większe logo, napis i zębatka. */
-export const LARGE_ISLAND_H = 72;
+const LARGE_TOP_H = 64;
+const LARGE_PAD_BOTTOM = 14;
+export const LARGE_ISLAND_H = LARGE_TOP_H + LAUNCH_TRAIN_H + LARGE_PAD_BOTTOM;
 const LARGE_GEAR = 44;
 const LARGE_HEAD = { pad: space.xl, gap: space.lg, mark: 31 };
 
@@ -558,7 +565,11 @@ const styles = StyleSheet.create({
   right: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   section: { fontFamily: font.semibold, fontSize: 16, color: colors.text, opacity: 0.88 },
   sectionLarge: { fontSize: 20 },
-  settingsBtnLarge: { width: LARGE_GEAR, height: LARGE_GEAR, borderRadius: LARGE_GEAR / 2, marginTop: -LARGE_GEAR / 2 },
+  // Zębatka na wysokości górnego wiersza dużej wyspy (pod nim jest tor).
+  settingsBtnLarge: { width: LARGE_GEAR, height: LARGE_GEAR, borderRadius: LARGE_GEAR / 2, top: (LARGE_TOP_H - LARGE_GEAR) / 2, marginTop: 0 },
+  pillLarge: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: 0, minHeight: LARGE_ISLAND_H, paddingBottom: LARGE_PAD_BOTTOM, borderRadius: 32 },
+  largeTop: { height: LARGE_TOP_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  contents: { display: 'contents' } as object,
   // Bardzo lekkie, neutralne przyciemnienie – strona pod wyspą zostaje widoczna.
   // Bez przyciemniania – inaczej szkło otwartej wyspy wychodzi ciemniejsze niż zamknięta pigułka.
   // „fixed” istnieje tylko na webie – nad całą stroną, także nad dolnym paskiem.

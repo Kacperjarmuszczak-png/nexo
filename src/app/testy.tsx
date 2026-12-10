@@ -181,7 +181,7 @@ function TestersInner() {
                 key="grupa"
                 messages={chat.messages}
                 me="tester"
-                reserve={376}
+                reserve={444}
                 onDeleteOwn={(m) => {
                   const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość? Zniknie u wszystkich.');
                   if (ok) void api.testerDeleteMessage(m.id).then(loadChat).catch((e) => setError(toNexoError(e).message));
@@ -198,7 +198,7 @@ function TestersInner() {
                   key="prywatne"
                   messages={priv}
                   me="tester"
-                  reserve={376}
+                  reserve={444}
                   onDeleteOwn={(m) => {
                     const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość?');
                     if (ok) void api.testerPrivateDelete(m.id).then(loadPrivate).catch((e) => setError(toNexoError(e).message));
