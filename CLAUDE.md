@@ -48,7 +48,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   `/api/panel/prywatne/rozmowa?tester=`, `…/przeczytane`, `…/usun`. Powiadomienia push w obie strony. „Usuń z zapisu” usuwa też rozmowę i zdjęcia.
   Długi czat (6.12.2026): `TesterChatList` we własnym przewijanym okienku na wysokość ekranu (`reserve`), otwiera się na najnowszych
   wiadomościach, nowe przewijają w dół, gdy ktoś jest na dole; po przewinięciu w górę przycisk „↓ Najnowsze” / „↓ Nowe wiadomości”.
-  `/testy` po wejściu sama zjeżdża do czatu, w panelu dotknięcie „Czat” zjeżdża do rozmowy (web: `scrollIntoView`).
+  `/testy` po wejściu sama zjeżdża do czatu. W panelu od 10.12.2026 (prośba właściciela – ta sama animacja wyspy co na `/testy`) kafelek „Czat testerów” i rozmowa z listy „Prywatne rozmowy” (też „Napisz prywatnie”) otwierają się na cały ekran (`PanelChat` w `admin.tsx`: mała wyspa z ‹ i nazwą, zębatka – ustawienia panelu albo szczegóły osoby, `TesterChatList fill`, pole na dole, klawiatura jak na `/testy`); duża wyspa panelu płynnie zwija się w małą i z powrotem (`islandFrom`).
   Zdjęcia na czacie (5.12.2026, od 6.12.2026 z podglądem): 📷 obok pola (tester i panel) dodaje zdjęcia z galerii (kilka naraz, najwyżej 6 –
   `GROUP_PHOTOS`) do podglądu nad polem (miniatury z ✕, „+”); nic nie wysyła się samo – można dopisać tekst i „Wyślij” wysyła jedną wiadomość.
   Zdjęcia kodowane ponownie do JPEG (bez metadanych), do 3 MB; najpierw każdy plik `POST /api/tester/czat/zdjecie` / `/api/panel/grupa/zdjecie`
