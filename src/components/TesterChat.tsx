@@ -114,7 +114,8 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
     <View style={{ borderRadius: radius.md, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.16)', borderWidth: 1, borderColor: colors.glassBorder, ...(fill ? { flex: 1 } : null) }}>
     <ScrollView
       ref={ref}
-      style={fill ? { flex: 1 } : { maxHeight: Math.max(280, height - reserve) }}
+      // web: przewijanie listy nie przechodzi dalej na stronę (iPhone z klawiaturą przesuwał wtedy całą stronę)
+      style={[fill ? { flex: 1 } : { maxHeight: Math.max(280, height - reserve) }, Platform.OS === 'web' ? ({ overscrollBehavior: 'contain' } as object) : null]}
       contentContainerStyle={{ paddingHorizontal: space.sm, paddingVertical: space.md }}
       nestedScrollEnabled
       onScroll={onScroll}
