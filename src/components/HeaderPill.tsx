@@ -198,9 +198,10 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         </Pressable>
         </Animated.View>
         </View>
-        {/* Ikona ustawień poza pigułką (pigułka bez menu jest nieaktywnym przyciskiem – w środku nie dałoby się jej dotknąć). */}
+        {/* Ikona ustawień poza pigułką (pigułka bez menu jest nieaktywnym przyciskiem – w środku nie dałoby się jej dotknąć).
+            Odstęp od brzegu = margines pigułki (10.12.2026: z „wstecz” margines jest mniejszy i zębatka wchodziła na napis). */}
         {!enabled && onSettings ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder }, large ? styles.settingsBtnLarge : null]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder, right: head.pad }, large ? styles.settingsBtnLarge : null]}>
             <Icon name="settings" size={large ? 21 : 17} color={pal.text} />
           </Pressable>
         ) : null}
