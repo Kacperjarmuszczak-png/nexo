@@ -1,11 +1,11 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import type { TesterChatMessage } from '../lib/api';
 import { font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { usePalette } from '../theme/palette';
-import { Button } from './Button';
 import { Icon } from './Icon';
+import { LinearGradient } from './Gradient';
 import { T } from './Text';
 
 /**
@@ -24,8 +24,45 @@ export interface ChatModeration { onDelete: (m: TesterChatMessage) => void; onDe
  * bez przewijania całej strony z góry na dół. Nowe wiadomości przewijają w dół, jeśli ktoś jest na dole;
  * po przewinięciu w górę przycisk „↓ Najnowsze” (albo „↓ Nowe wiadomości”) wraca na dół jednym dotknięciem.
  */
-/** Szerokość zdjęć w wiadomości – dymek ze zdjęciem ma dokładnie tyle (+ ramka), tekst zawija się pod zdjęciem. */
+/** Szerokość zdjęć w wiadomości (zdjęcie stoi samo, tekst w dymku pod nim – jak w Messengerze). */
 const PHOTO_W = 220;
+const AVATAR = 28;
+/** Seria wiadomości jednej osoby: najwyżej 5 min odstępu; po 30 min przerwy – godzina na środku. */
+const RUN_MS = 5 * 60_000;
+const BREAK_MS = 30 * 60_000;
+const at = (m: TesterChatMessage) => new Date(m.createdAt).getTime() || 0;
+const sameRun = (a: TesterChatMessage, b: TesterChatMessage, me: 'tester' | 'admin') =>
+  (a.mine ?? a.from === me) === (b.mine ?? b.from === me) && a.from === b.from && (a.author ?? '') === (b.author ?? '') && at(b) - at(a) <= RUN_MS;
+const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+/** „14:05”, „wczoraj 9:30”, „3 gru 14:05” – godzina między seriami. */
+function stamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const today = new Date();
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(today) - day(d)) / 86400000);
+  if (diff === 0) return hm;
+  if (diff === 1) return `wczoraj ${hm}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${hm}`;
+}
+/** Sama emotka (1–3) – duża, bez dymka. */
+function bigEmoji(body: string): boolean {
+  const t = body.trim();
+  if (!t || t.length > 24 || !/^[\p{Extended_Pictographic}\u200d\ufe0f\u{1F3FB}-\u{1F3FF}\s]+$/u.test(t)) return false;
+  return (t.match(/\p{Extended_Pictographic}/gu)?.length ?? 0) <= 3;
+}
+
+/** Kółko z inicjałem przy ostatniej wiadomości serii (Nexo – różowe „n”). */
+function Avatar({ name, nexo }: { name: string; nexo: boolean }) {
+  const colors = usePalette();
+  return (
+    <View accessible={false} style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: nexo ? colors.accent : colors.glassStrong, borderWidth: nexo ? 0 : 1, borderColor: colors.glassBorder }}>
+      {nexo ? <LinearGradient colors={[colors.accent2, colors.accent]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
+      <T style={{ fontFamily: font.black, fontSize: 13, lineHeight: 16, color: nexo ? colors.textOnAccent : colors.text }}>{nexo ? 'n' : (name.trim()[0] ?? '?').toUpperCase()}</T>
+    </View>
+  );
+}
 
 export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 360 }: {
   messages: TesterChatMessage[]; me: 'tester' | 'admin'; moderate?: ChatModeration;
@@ -69,7 +106,7 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
     <ScrollView
       ref={ref}
       style={{ maxHeight: Math.max(280, height - reserve) }}
-      contentContainerStyle={{ padding: space.sm }}
+      contentContainerStyle={{ paddingHorizontal: space.sm, paddingVertical: space.md }}
       nestedScrollEnabled
       onScroll={onScroll}
       scrollEventThrottle={100}
@@ -77,36 +114,69 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
       onContentSizeChange={() => { if (atBottom.current) ref.current?.scrollToEnd({ animated: false }); }}
       accessibilityLabel="Wiadomości czatu testerów"
     >
-    <View style={{ gap: space.sm }}>
-      {messages.map((m) => {
+    <View>
+      {messages.map((m, i) => {
         const mine = m.mine ?? m.from === me;
         const nexo = m.from === 'admin';
         const isMuted = !!(moderate && m.testerId != null && moderate.muted.has(m.testerId));
+        const prev = messages[i - 1];
+        const next = messages[i + 1];
+        const timeBreak = !prev || at(m) - at(prev) > BREAK_MS;
+        const first = timeBreak || !sameRun(prev, m, me);
+        const last = !next || at(next) - at(m) > BREAK_MS || !sameRun(m, next, me);
+        // Messenger (10.12.2026): w serii jednej osoby rogi od strony autora są małe, pierwszy i ostatni dymek domykają serię.
+        const big = 20, small = 5;
+        const corners = mine
+          ? { borderTopLeftRadius: big, borderBottomLeftRadius: big, borderTopRightRadius: first ? big : small, borderBottomRightRadius: last ? big : small }
+          : { borderTopRightRadius: big, borderBottomRightRadius: big, borderTopLeftRadius: first ? big : small, borderBottomLeftRadius: last ? big : small };
+        const emoji = !m.photos?.length && bigEmoji(m.body);
+        const textColor = mine ? colors.textOnAccent : colors.text;
+        const name = m.author ?? (nexo ? 'Nexo' : 'Tester');
         return (
-          <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', gap: 2 }}>
-            {!mine ? <T variant="small" style={{ fontFamily: font.semibold, fontSize: 12, color: nexo ? colors.accent : colors.textMuted, marginLeft: space.sm }}>{`${m.author ?? (nexo ? 'Nexo' : 'Tester')}${isMuted ? ' · wyciszony' : ''}`}</T> : null}
-            <Pressable
-              disabled={!!moderate || !(onDeleteOwn && mine)}
-              onPress={() => setPicked(picked === m.id ? null : m.id)}
-              accessibilityLabel={!moderate && onDeleteOwn && mine ? 'Wiadomość – dotknij, żeby zobaczyć opcje' : undefined}
-              style={{ ...(m.photos?.length ? { width: PHOTO_W + 8 } : null), backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: m.photos?.length ? 4 : space.lg, paddingVertical: m.photos?.length ? 4 : space.md, borderWidth: mine ? 0 : 1, borderColor: nexo ? colors.accent : colors.glassBorder, gap: 4 }}
-            >
-              {m.photos?.length ? <ChatPhotos uris={m.photos} /> : null}
-              {m.body ? <T selectable style={{ color: mine ? colors.textOnAccent : colors.text, paddingHorizontal: m.photos?.length ? space.md : 0, paddingBottom: m.photos?.length ? space.xs : 0 }}>{m.body}</T> : null}
-            </Pressable>
-            {moderate ? (
-              <MessageActions
-                alignEnd={mine}
-                open={picked === m.id}
-                onToggle={() => setPicked(picked === m.id ? null : m.id)}
-                onDelete={() => { setPicked(null); moderate.onDelete(m); }}
-                onDetails={!nexo && m.testerId != null ? () => moderate.onDetails(m.testerId!) : undefined}
-              />
-            ) : null}
-            {!moderate && onDeleteOwn && mine && picked === m.id ? (
-              <MessageActions alignEnd open onToggle={() => setPicked(null)} own
-                onDelete={() => { setPicked(null); onDeleteOwn(m); }} />
-            ) : null}
+          <View key={m.id} style={{ marginTop: i === 0 ? 0 : timeBreak ? space.md : first ? space.md : 2 }}>
+            {timeBreak ? <T style={{ textAlign: 'center', fontFamily: font.semibold, fontSize: 11, lineHeight: 14, color: colors.textMuted, marginBottom: space.sm }}>{stamp(m.createdAt)}</T> : null}
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 6 }}>
+              {!mine ? (last ? <Avatar name={name} nexo={nexo} /> : <View style={{ width: AVATAR }} />) : null}
+              <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
+                {!mine && first ? <T style={{ fontFamily: font.semibold, fontSize: 11, lineHeight: 14, color: nexo ? colors.accent : colors.textMuted, marginLeft: space.md }}>{`${name}${isMuted ? ' · wyciszony' : ''}`}</T> : null}
+                <View style={{ flexDirection: mine ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
+                <Pressable
+                  disabled={!!moderate || !(onDeleteOwn && mine)}
+                  onPress={() => setPicked(picked === m.id ? null : m.id)}
+                  accessibilityLabel={!moderate && onDeleteOwn && mine ? 'Wiadomość – dotknij, żeby zobaczyć opcje' : undefined}
+                  style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2, flexShrink: 1 }}
+                >
+                  {m.photos?.length ? <ChatPhotos uris={m.photos} /> : null}
+                  {emoji ? <T selectable style={{ fontSize: 40, lineHeight: 48 }}>{m.body.trim()}</T> : m.body ? (
+                    <View style={[{ maxWidth: '100%', overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 9, backgroundColor: mine ? colors.accent : colors.glassStrong }, corners]}>
+                      {mine ? <LinearGradient colors={[colors.accent2, colors.accent]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
+                      <T selectable style={{ color: textColor, fontSize: 15, lineHeight: 21 }}>{m.body}</T>
+                    </View>
+                  ) : null}
+                </Pressable>
+                {/* panel: „⋯” obok dymka jak w Messengerze (10.12.2026, wcześniej pigułka „⋯ Opcje” pod każdą wiadomością) */}
+                {moderate ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Opcje wiadomości" onPress={() => setPicked(picked === m.id ? null : m.id)} hitSlop={8}
+                    style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: picked === m.id ? colors.glassStrong : 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: colors.glassBorder }}>
+                    <Icon name="more" size={14} color={colors.textMuted} />
+                  </Pressable>
+                ) : null}
+                </View>
+                {moderate && picked === m.id ? (
+                  <MessageActions
+                    alignEnd={mine}
+                    open
+                    onToggle={() => setPicked(picked === m.id ? null : m.id)}
+                    onDelete={() => { setPicked(null); moderate.onDelete(m); }}
+                    onDetails={!nexo && m.testerId != null ? () => moderate.onDetails(m.testerId!) : undefined}
+                  />
+                ) : null}
+                {!moderate && onDeleteOwn && mine && picked === m.id ? (
+                  <MessageActions alignEnd open onToggle={() => setPicked(null)} own
+                    onDelete={() => { setPicked(null); onDeleteOwn(m); }} />
+                ) : null}
+              </View>
+            </View>
           </View>
         );
       })}
@@ -145,7 +215,7 @@ function ChatPhotos({ uris }: { uris: string[] }) {
   if (single) {
     return (
       <Pressable onPress={() => openPhoto(single)} accessibilityRole="imagebutton" accessibilityLabel="Zdjęcie – otwórz w pełnym rozmiarze">
-        <Image source={{ uri: single }} style={{ width: PHOTO_W, aspectRatio: ratio, borderRadius: radius.md - 2, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Zdjęcie z czatu" />
+        <Image source={{ uri: single }} style={{ width: PHOTO_W, aspectRatio: ratio, borderRadius: 18, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Zdjęcie z czatu" />
       </Pressable>
     );
   }
@@ -153,7 +223,7 @@ function ChatPhotos({ uris }: { uris: string[] }) {
     <View style={{ width: PHOTO_W, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
       {uris.map((uri, i) => (
         <Pressable key={uri} onPress={() => openPhoto(uri)} accessibilityRole="imagebutton" accessibilityLabel={`Zdjęcie ${i + 1} z ${uris.length} – otwórz w pełnym rozmiarze`}>
-          <Image source={{ uri }} style={{ width: 108, height: 108, borderRadius: radius.md - 4, backgroundColor: colors.glass }} resizeMode="cover" />
+          <Image source={{ uri }} style={{ width: 108, height: 108, borderRadius: 14, backgroundColor: colors.glass }} resizeMode="cover" />
         </Pressable>
       ))}
     </View>
@@ -271,7 +341,7 @@ export function TesterChatInput({ onSend, photos: withPhotos = false, placeholde
             </Pressable>
           ) : null}
         </ScrollView>
-        <T variant="small" style={{ fontSize: 12 }}>{`${picked.length === 1 ? '1 zdjęcie' : `${picked.length} zdjęcia`} (najwyżej ${MAX_PHOTOS}) · dopisz tekst, jeśli chcesz, i dotknij „Wyślij”`}</T>
+        <T variant="small" style={{ fontSize: 12 }}>{`${picked.length === 1 ? '1 zdjęcie' : `${picked.length} zdjęcia`} (najwyżej ${MAX_PHOTOS}) · dopisz tekst, jeśli chcesz, i dotknij strzałki`}</T>
       </View>
     ) : null}
     <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
@@ -292,7 +362,12 @@ export function TesterChatInput({ onSend, photos: withPhotos = false, placeholde
         accessibilityLabel="Treść wiadomości"
         style={{ flex: 1, height: inputH, minHeight: ROW_H, maxHeight: 120, borderRadius: ROW_H / 2, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingTop: 15, paddingBottom: 13, fontFamily: font.regular, fontSize: 16, lineHeight: 22 }}
       />
-      <Button title="Wyślij" onPress={send} loading={busy} disabled={!ready} style={{ paddingHorizontal: space.lg, height: ROW_H, minHeight: ROW_H }} />
+      {/* Messenger (10.12.2026): okrągły przycisk ze strzałką zamiast „Wyślij” */}
+      <Pressable accessibilityRole="button" accessibilityLabel="Wyślij" accessibilityState={{ disabled: !ready || busy, busy }} onPress={send} disabled={!ready || busy}
+        style={{ width: ROW_H, height: ROW_H, borderRadius: ROW_H / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: ready ? colors.accent : colors.glass, borderWidth: ready ? 0 : 1, borderColor: colors.glassBorder, opacity: busy ? 0.6 : 1 }}>
+        {ready ? <LinearGradient colors={[colors.accent2, colors.accent]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
+        {busy ? <ActivityIndicator color={colors.textOnAccent} /> : <Icon name="send" size={22} color={ready ? colors.textOnAccent : colors.textMuted} strokeWidth={2} />}
+      </Pressable>
     </View>
     {error ? <T variant="small" style={{ color: colors.danger }}>{error}</T> : null}
     </View>

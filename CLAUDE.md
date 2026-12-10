@@ -48,7 +48,11 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (zwraca klucz R2 `g/t<id>/…` albo `g/n/…`), potem wiadomość `{ body, photos: [klucze] }` – tylko własne, nieużyte klucze.
   `group_messages.photo_keys` (JSON), dawne wiadomości – `photo_key`; API zwraca `photos` (podpisane adresy `/api/zgloszenie-zdjecie`).
   Usunięcie wiadomości / osoby z zapisu usuwa też pliki.
-  W panelu pod każdą wiadomością zawsze widoczna pigułka „⋯ Opcje” (6.12.2026, wariant C z propozycji A–C; wcześniej czerwone „🗑 Usuń”) – menu
+  **Wygląd jak w Messengerze (10.12.2026, prośba właściciela):** serie wiadomości jednej osoby (do 5 min, `RUN_MS`) zgrupowane – małe rogi od strony autora,
+  imię nad pierwszą, kółko z inicjałem przy ostatniej (Nexo – różowe „n”), po 30 min przerwy godzina na środku (`stamp`: „14:05”, „wczoraj 9:30”, „3 gru 14:05”),
+  własne dymki z gradientem `accent2` → `accent`, same emotki (1–3) duże bez dymka, zdjęcie bez ramki dymka (tekst w dymku pod nim),
+  zamiast „Wyślij” okrągły przycisk ze strzałką (`Icon send`).
+  W panelu obok każdej wiadomości zawsze widoczne małe kółko „⋯” (od 10.12.2026; 6.12.2026 pigułka „⋯ Opcje” pod wiadomością, wariant C z propozycji A–C; wcześniej czerwone „🗑 Usuń”) – menu
   „Usuń z czatu” (czerwone), przy testerach „Szczegóły osoby”, ✕ zamyka (`MessageActions` w `TesterChat.tsx`); wyciszanie w szczegółach pod zębatką.
   Tester usuwa własne wiadomości (5.12.2026): dotknięcie swojej wiadomości na `/testy` → menu „Usuń z czatu” / ✕ (znika u wszystkich, ze zdjęciem;
   `POST /api/tester/czat/usun`, cudzej nie usunie – 404).
