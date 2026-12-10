@@ -4,7 +4,7 @@ import { Linking, Platform, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
-import { ErrorText, Field, Footer, Screen } from '../components/ui';
+import { ErrorText, Field, Footer, Screen, headerSpace } from '../components/ui';
 import { api, toNexoError, type TesterChat, type TesterChatMessage, type TesterPlatform } from '../lib/api';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
 import { PushCard } from '../components/PushCard';
@@ -100,7 +100,7 @@ function TestersInner() {
     const timer = setTimeout(() => {
       const el = globalThis.document?.getElementById('testy-czat');
       if (!el) return;
-      el.style.scrollMarginTop = '84px';
+      el.style.scrollMarginTop = `${headerSpace(0, true)}px`; // pod dużą wyspą (10.12.2026)
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 300);
     return () => clearTimeout(timer);
@@ -151,7 +151,7 @@ function TestersInner() {
 
   if (chat) {
     return (
-      <Screen bigIsland header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} settingsLabel="Konto testera: powiadomienia, hasło i wylogowanie" footer={tab === 'prywatne'
+      <Screen bigIsland glassFooter header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} settingsLabel="Konto testera: powiadomienia, hasło i wylogowanie" footer={tab === 'prywatne'
         ? <TesterChatInput key="prywatne" photos placeholder="Wiadomość do Nexo…" onSend={async (body, photos) => { await api.testerPrivateSend(body, photos); await loadPrivate(); }} />
         : chat.muted
         ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na wspólnym czacie. Nadal możesz czytać, pisać prywatnie do Nexo i wysyłać zgłoszenia.</T>

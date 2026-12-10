@@ -7,7 +7,7 @@ import { PushCard } from '../components/PushCard';
 import { SettingsSheet } from '../components/SettingsSheet';
 import { downloadMedia, isVideoUrl, MediaThumb } from '../components/MediaThumb';
 import { T } from '../components/Text';
-import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow } from '../components/ui';
+import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow, headerSpace } from '../components/ui';
 import { api, toNexoError, type AdminProfile, type AdminToday, type LaunchChecklist, type VerificationItem, type FeedbackItem, type ModerationItem, type PrivateThread, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
 import { REPORT_REASONS } from '../content/copy';
 import { useOwnManifest } from '../lib/webManifest';
@@ -588,7 +588,7 @@ function GroupChat({ testers, onDetails }: { testers: TesterSignup[]; onDetails:
     if (Platform.OS !== 'web') return;
     const el = globalThis.document?.getElementById('panel-czat');
     if (!el) return;
-    el.style.scrollMarginTop = '96px';
+    el.style.scrollMarginTop = `${headerSpace(0, true)}px`; // pod dużą wyspą (10.12.2026)
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
   return (
@@ -651,7 +651,7 @@ function PrivateChats({ testers, openId, onOpen, onRead, onDetails }: {
     if (Platform.OS !== 'web') return;
     const el = globalThis.document?.getElementById('panel-prywatne');
     if (!el) return;
-    el.style.scrollMarginTop = '96px';
+    el.style.scrollMarginTop = `${headerSpace(0, true)}px`; // pod dużą wyspą (10.12.2026)
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [openId]);
 

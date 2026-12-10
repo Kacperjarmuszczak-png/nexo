@@ -1,8 +1,9 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { screenShown } from '../lib/startup';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type TextInputProps, type ViewStyle, type StyleProp } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
+import { GlassCard } from './GlassCard';
 import { GlowBackground } from './GlowBackground';
 import { ScreenMotion } from './ScreenMotion';
 import { HeaderPill, LARGE_ISLAND_H, type IslandAction, type IslandPerson } from './HeaderPill';
@@ -32,7 +33,7 @@ export function headerSpace(insetTop: number, large = false): number {
  * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
  * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
-export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false }: {
+export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false }: {
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
   /** Rozmowa: zdjęcie osoby w bańce wyspy i akcje rozmowy w otwartej wyspie. */
   person?: IslandPerson; actions?: IslandAction[];
@@ -49,6 +50,11 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   bleed?: boolean;
   /** Większa wyspa – /testy i panel /admin (10.12.2026). */
   bigIsland?: boolean;
+  /**
+   * Stopka jako szklany pasek nad treścią (10.12.2026, czat testerów – ze zrzutu właściciela): treść przewija się pod nim
+   * i rozmywa, zamiast urywać się twardą krawędzią nad polem wiadomości.
+   */
+  glassFooter?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const pal = usePalette();
@@ -56,6 +62,8 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   const contentTop = header ? headerSpace(insets.top, bigIsland) : insets.top + space.lg;
   const nearBottom = bottomOffset(insets.bottom);
   const bottom = tabBar ? tabBarSpace(insets.bottom) : 0;
+  const [footerH, setFooterH] = useState(0);
+  const floating = !!footer && glassFooter;
   useEffect(() => screenShown(), []);
   return (
     <View style={{ flex: 1, backgroundColor: pal.bgTop }}>
@@ -66,7 +74,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
       ) : scroll ? (
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={[styles.content, { paddingTop: contentTop, paddingBottom: space.xl + (footer ? 0 : bottom || nearBottom) }, style]}
+          contentContainerStyle={[styles.content, { paddingTop: contentTop, paddingBottom: space.xl + (floating ? footerH : footer ? 0 : bottom || nearBottom) }, style]}
           keyboardShouldPersistTaps="handled"
         >
           {children}
@@ -74,7 +82,13 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
       ) : (
         <View style={[styles.content, { flex: 1, paddingTop: contentTop, paddingBottom: space.md + (footer ? 0 : bottom || nearBottom) }, style]}>{children}</View>
       )}
-      {footer ? <View style={[styles.footer, { paddingBottom: (tabBar ? space.md + bottom : nearBottom) }]}>{footer}</View> : null}
+      {floating ? (
+        <GlassCard padded={false} onLayout={(e) => setFooterH(e.nativeEvent.layout.height)} style={[styles.footerGlass, { borderColor: pal.glassRim }]}>
+          {/* przyciemnienie: tekst przewijany pod paskiem nie miesza się z polem wiadomości */}
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(22,6,15,0.55)' }]} />
+          <View style={[styles.footer, { paddingTop: space.md, paddingBottom: nearBottom }]}>{footer}</View>
+        </GlassCard>
+      ) : footer ? <View style={[styles.footer, { paddingBottom: (tabBar ? space.md + bottom : nearBottom) }]}>{footer}</View> : null}
       </ScreenMotion>
       {header ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
@@ -176,6 +190,7 @@ export function Stepper({ label, value, min, max, onChange }: { label: string; v
 const styles = StyleSheet.create({
   header: { position: 'absolute', left: space.lg, right: space.lg, alignItems: 'center', zIndex: 10 },
   content: { paddingHorizontal: space.lg, gap: space.lg, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  footerGlass: { position: 'absolute', left: 0, right: 0, bottom: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderBottomWidth: 0 },
   footer: { paddingHorizontal: space.lg, paddingTop: space.sm, width: '100%', maxWidth: 520, alignSelf: 'center', gap: space.sm },
   input: {
     minHeight: MIN_TOUCH + 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass,

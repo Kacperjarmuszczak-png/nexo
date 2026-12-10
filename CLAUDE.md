@@ -216,6 +216,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   z 5 propozycji): znaczek linii „N”, „kierunek Testy/Premiera”, odliczanie co sekundę, gruba linia 1.12 → 1.01 Testy → 1.04 Premiera
   ze stacjami jak na mapie metra i świecącą kropką w dzisiejszym miejscu (daty jak w `LAUNCH_DATES`, północ w Polsce). Wysokość `LARGE_ISLAND_H` = 140; `headerSpace(…, true)`
   przesuwa treść niżej, czat testerów `reserve={444}`. Po premierze tor do zdjęcia. Reszta aplikacji (randki) bez zmian.
+  Czaty testerów (10.12.2026, ze zrzutów właściciela): wiadomości w zaokrąglonym, przyciemnionym okienku (`TesterChatList`), dymek ze zdjęciem
+  ma szerokość zdjęcia (`PHOTO_W` + ramka, tekst pod zdjęciem); na `/testy` pole wiadomości to szklany pasek nad treścią (`Screen glassFooter`,
+  przyciemniony – treść przewija się pod nim zamiast urywać się twardą krawędzią); przewijanie do czatu zostawia miejsce na dużą wyspę (`headerSpace(0, true)`).
 - **„beta” przy logo (6.12.2026):** na wyspie (zamkniętej i otwartej, w całej aplikacji, na `/testy` i w panelu) obok „nexo” mały dopisek „beta”
   (`Wordmark beta` w `HeaderPill`). Po premierze usunąć `beta` z obu miejsc w `HeaderPill.tsx`.
 - **Pasek zakładek poza zakładkami (6.12.2026, z nagrania właściciela; ekran „Podobieństwo” usunięto 7.12.2026):** na ekranie spoza paska soczewka i podświetlenie są schowane

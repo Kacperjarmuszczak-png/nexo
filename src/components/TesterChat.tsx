@@ -24,6 +24,9 @@ export interface ChatModeration { onDelete: (m: TesterChatMessage) => void; onDe
  * bez przewijania całej strony z góry na dół. Nowe wiadomości przewijają w dół, jeśli ktoś jest na dole;
  * po przewinięciu w górę przycisk „↓ Najnowsze” (albo „↓ Nowe wiadomości”) wraca na dół jednym dotknięciem.
  */
+/** Szerokość zdjęć w wiadomości – dymek ze zdjęciem ma dokładnie tyle (+ ramka), tekst zawija się pod zdjęciem. */
+const PHOTO_W = 220;
+
 export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 360 }: {
   messages: TesterChatMessage[]; me: 'tester' | 'admin'; moderate?: ChatModeration;
   /** Tester (5.12.2026): dotknięcie własnej wiadomości pokazuje „Usuń” – znika u wszystkich. */
@@ -60,10 +63,13 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
   };
   if (!messages.length) return <T variant="muted" style={{ textAlign: 'center' }}>Nikt jeszcze nie napisał. Zacznij rozmowę!</T>;
   return (
-    <View>
+    // Okienko czatu (10.12.2026, ze zrzutu właściciela): wiadomości w zaokrąglonym, lekko przyciemnionym polu –
+    // przewijana treść chowa się pod jego brzegiem, a nie urywa w połowie karty.
+    <View style={{ borderRadius: radius.md, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.16)', borderWidth: 1, borderColor: colors.glassBorder }}>
     <ScrollView
       ref={ref}
       style={{ maxHeight: Math.max(280, height - reserve) }}
+      contentContainerStyle={{ padding: space.sm }}
       nestedScrollEnabled
       onScroll={onScroll}
       scrollEventThrottle={100}
@@ -71,7 +77,7 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
       onContentSizeChange={() => { if (atBottom.current) ref.current?.scrollToEnd({ animated: false }); }}
       accessibilityLabel="Wiadomości czatu testerów"
     >
-    <View style={{ gap: space.sm, paddingRight: space.xs }}>
+    <View style={{ gap: space.sm }}>
       {messages.map((m) => {
         const mine = m.mine ?? m.from === me;
         const nexo = m.from === 'admin';
@@ -83,7 +89,7 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
               disabled={!!moderate || !(onDeleteOwn && mine)}
               onPress={() => setPicked(picked === m.id ? null : m.id)}
               accessibilityLabel={!moderate && onDeleteOwn && mine ? 'Wiadomość – dotknij, żeby zobaczyć opcje' : undefined}
-              style={{ backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: m.photos?.length ? 4 : space.lg, paddingVertical: m.photos?.length ? 4 : space.md, borderWidth: mine ? 0 : 1, borderColor: nexo ? colors.accent : colors.glassBorder, gap: 4 }}
+              style={{ ...(m.photos?.length ? { width: PHOTO_W + 8 } : null), backgroundColor: mine ? colors.accent : colors.glassStrong, borderRadius: radius.md, paddingHorizontal: m.photos?.length ? 4 : space.lg, paddingVertical: m.photos?.length ? 4 : space.md, borderWidth: mine ? 0 : 1, borderColor: nexo ? colors.accent : colors.glassBorder, gap: 4 }}
             >
               {m.photos?.length ? <ChatPhotos uris={m.photos} /> : null}
               {m.body ? <T selectable style={{ color: mine ? colors.textOnAccent : colors.text, paddingHorizontal: m.photos?.length ? space.md : 0, paddingBottom: m.photos?.length ? space.xs : 0 }}>{m.body}</T> : null}
@@ -139,12 +145,12 @@ function ChatPhotos({ uris }: { uris: string[] }) {
   if (single) {
     return (
       <Pressable onPress={() => openPhoto(single)} accessibilityRole="imagebutton" accessibilityLabel="Zdjęcie – otwórz w pełnym rozmiarze">
-        <Image source={{ uri: single }} style={{ width: 220, aspectRatio: ratio, borderRadius: radius.md - 2, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Zdjęcie z czatu" />
+        <Image source={{ uri: single }} style={{ width: PHOTO_W, aspectRatio: ratio, borderRadius: radius.md - 2, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Zdjęcie z czatu" />
       </Pressable>
     );
   }
   return (
-    <View style={{ width: 220, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+    <View style={{ width: PHOTO_W, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
       {uris.map((uri, i) => (
         <Pressable key={uri} onPress={() => openPhoto(uri)} accessibilityRole="imagebutton" accessibilityLabel={`Zdjęcie ${i + 1} z ${uris.length} – otwórz w pełnym rozmiarze`}>
           <Image source={{ uri }} style={{ width: 108, height: 108, borderRadius: radius.md - 4, backgroundColor: colors.glass }} resizeMode="cover" />
