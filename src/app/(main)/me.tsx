@@ -1,3 +1,4 @@
+import { TypeChangeCard } from '../../components/TypeChange';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -64,6 +65,7 @@ export default function Me() {
         ) : null}
         {shareNote ? <T variant="small">{shareNote}</T> : null}
       </GlassCard>
+      <TypeChangeCard me={me} />
       <Eyebrow>{t('Twoje miejsce')}</Eyebrow>
       <View style={{ gap: space.xs }}>
         <IconRow icon="person" title={t('Edytuj profil')} subtitle={t('Imię, zdjęcie, miasto, kogo szukasz')} onPress={() => router.push('/onboarding/profile')} />

@@ -165,6 +165,28 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   8. **Podsumowanie tygodnia:** `sweep` w niedzielę od 18:00 (Polska) raz na 6 dni (`profile_private.last_weekly_push_at`) – push „Twój tydzień w Nexo”
      (`weeklyText`: czekający w Oczekujących, nowe dopasowania, % poznania typu; po hiszpańsku też), bez osób na przerwie i bez pustych podsumowań.
      Push idzie tylko na tokeny aplikacji natywnej (Expo) – w wersji webowej randek push nie ma.
+- **Sześć „wyjątkowych” funkcji (10.12.2026, prośba właściciela „Zrób opcję 1,2,3,4,5,7” – 6. „Oczami przyjaciela” i 8. „Głos przed zdjęciem” nie):**
+  1. **Zakończ z szacunkiem** (zamiast ghostingu): wyspa w czacie / link w karcie ciszy → `GoodbyeSheet` (`src/components/chat/Goodbye.tsx`) – 3 gotowe pożegnania
+     (`shared/goodbye.ts`, `GOODBYES`, wysyłane przetłumaczone na język autora) albo własne do `GOODBYE_LEN` (300, wulgaryzmy → `NEXO_INVALID_MESSAGE`).
+     `POST /api/zakoncz-rozmowe` – wiadomość `kind = 'goodbye'` (dymek z przerywaną ramką „🤝 Pożegnanie”), `matches.ended_by/ended_at`, pisanie zablokowane u obojga
+     (`NEXO_CHAT_CLOSED`), push. `/api/iskry` zwraca `ended`, w Czatach „Zakończona z szacunkiem 🤝”; w rozmowie zamiast pola `EndedCard` z „Usuń z listy czatów”
+     (`POST /api/schowaj-rozmowe` – `matches.hidden_a/_b`, chowa tylko u siebie). Szymon: „Usuń z listy” zaczyna rozmowę od nowa.
+     Znaczek „🤝 Nie znika bez słowa” (`RespectBadge`, karta `respectful` – `respectfulOf`): pisał(a) w ≥ 2 rozmowach i nie zostawił(a) wiadomości bez odpowiedzi dłużej niż `GHOST_DAYS` (7).
+  2. **Pierwsza randka od Nexo:** pigułka „Pomysł na randkę” nad polem (od 6 wiadomości, bez planu randki) i akcja w wyspie → `DateIdeasSheet` (`src/components/chat/DateIdeas.tsx`):
+     3 pomysły z `shared/dateIdeas.ts` (wspólne zainteresowania, potem kształt z quizu, potem ogólne; zawsze miejsca publiczne). „Zaproponuj” wpisuje tekst do pola,
+     „Umówione” otwiera „Idę na randkę” z podpowiedzianym miejscem (`DateSheet initialPlace`).
+  3. **Wyspa na żywo:** `GET /api/na-zywo` (ktoś pisze – `TYPING_MS`, randka z `date_plans` do 24 godz. przed / pytanie po, liczba Oczekujących), `src/lib/liveIsland.ts`
+     odpytuje co 8 s przy widocznej stronie. Zamknięta pigułka na ekranach głównych (bez `person`, `onBack`, `large`) zamiast nazwy ekranu pokazuje pulsującą kropkę
+     i krótki tekst (`short`: „Szymon pisze…”, „Randka · 19:00”, „Jak poszło?”, „Nowe: +2”), otwarta – wiersz na górze z pełnym tekstem, który prowadzi do rozmowy / Oczekujących.
+     Kolejność: pisze > pytanie po randce > randka > nowe w Oczekujących (nowe = ponad liczbę widzianą na ekranie Oczekujących, `nexo-oczekujace-widziane`).
+  4. **Mapa podobieństwa** (`SimilarityMap`, w `CardInfo` i profilu osoby): sześciokąt 6 wymiarów (`shared/matching/shape.ts`, `SHAPE_LABELS`) – ona/on wypełniony różem,
+     Ty przerywaną linią; wartości zaokrąglone do ćwiartek (nie zdradzają dokładnych odpowiedzi z quizu). Karta ma `shape: { me, them }`.
+  5. **Druga szansa:** `GET /api/druga-szansa` – raz na `SECOND_CHANCE_DAYS` (30) jedna osoba z moim „nie” starszym niż 3 dni i dopasowaniem ≥ 80, która mnie nie odrzuciła,
+     aktywna, bez przerwy i blokady (`profile_private.second_chance_at/_id`; ta sama karta do odpowiedzi). `POST` z `approve` zdejmuje „nie” i robi zwykłe „tak” (`applyDecision`),
+     `reject` zostawia. Karta `SecondChanceCard` na górze Oczekujących („Podobnie podchodzicie do …” z dwóch najwyższych wymiarów). W demo bez osób do pokazania (jest tylko Szymon).
+  6. **Twój typ się zmienia:** `/api/ja` zapisuje pierwszy stan typu w miesiącu (`type_snapshots`, miesiąc w Polsce) i zwraca `typePrev` – ostatni z wcześniejszego miesiąca.
+     `typeShift` (`shared/matching/typeShift.ts`, zmiana wymiaru ≥ 0,12 → „Coraz częściej wybierasz osoby …”, nowe zainteresowania, wzrost znajomości typu) → karta `TypeChangeCard` na „Ty”.
+     Demo: zapisy w `nexo-demo-typ-miesiace`.
 - **Podpowiedzi pierwszej wiadomości (4.12.2026):** w pustej rozmowie 3 propozycje do dotknięcia (wpisują tekst do pola, nie wysyłają) –
   `src/lib/icebreakers.ts`: wspólne zainteresowanie (pytania do wybranych tagów albo ogólne z nazwą), to samo miasto, humor / rozmowa ≥ 75
   z quizu, opis, potem ogólne. Zestaw stały dla rozmowy (ziarno z `matchId`), teksty bez form zależnych od płci.

@@ -15,6 +15,7 @@ import {
   isVisibleAsCandidate,
   LAUNCH_GRACE_MS,
   QUIZ_VERSION,
+  shapeFromAnswers,
   validAnswers,
   type Gender,
   type LearningSignal,
@@ -22,6 +23,7 @@ import {
   type PreferenceModel,
 } from '../shared/matching/index.ts';
 import { ensureSchema, USER_TABLES } from './db';
+import { GHOST_DAYS, GOODBYE_LEN, GOODBYES } from '../shared/goodbye.ts';
 import { notify, validSubscription, vapidKeys } from './webpush';
 import { normalizeTesterNick } from '../shared/testerNick.ts';
 import { PAIR_QUESTIONS, pairQuestionIndex } from '../shared/pairQuestions.ts';
@@ -98,7 +100,7 @@ async function isBlockedBetween(db: D1Database, a: string, b: string): Promise<b
   return !!(await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)').bind(a, b, b, a).first());
 }
 async function matchOf(ctx: Ctx, uid: string, matchId: unknown) {
-  const m = await ctx.env.DB.prepare('SELECT * FROM matches WHERE id = ?').bind(String(matchId ?? '')).first<{ id: string; user_a: string; user_b: string; status: string; found_request_by: string | null; created_at: string }>();
+  const m = await ctx.env.DB.prepare('SELECT * FROM matches WHERE id = ?').bind(String(matchId ?? '')).first<{ id: string; user_a: string; user_b: string; status: string; found_request_by: string | null; created_at: string; ended_by: string | null; ended_at: string | null }>();
   if (!m || (m.user_a !== uid && m.user_b !== uid)) fail('NEXO_NOT_MEMBER', 403);
   return m!;
 }
@@ -260,6 +262,8 @@ export const PUSH_ES: Record<string, string> = {
   'Ktoś czeka na Twoją odpowiedź. 💬': 'Alguien espera tu respuesta. 💬',
   'Wasze dopasowanie czeka na pierwszą wiadomość. 💬': 'Vuestro match espera el primer mensaje. 💬',
   'Jak poszło spotkanie? Daj znać, że wszystko OK.': '¿Qué tal el encuentro? Avísanos de que todo va bien.',
+  // 10.12.2026
+  'Ktoś zakończył z Tobą rozmowę – z szacunkiem, kilkoma miłymi słowami.': 'Alguien ha cerrado la conversación contigo, con respeto y unas palabras amables.',
 };
 
 /** Tekst powiadomienia w języku osoby (brak tłumaczenia = polski). */
@@ -403,8 +407,15 @@ async function askAfterDates(ctx: Ctx) {
 
 interface SuggestionRow { candidate_id: string; score: number; breakdown: string; shared_tags: string; looks_matched?: string | null }
 
-async function cardsFor(ctx: Ctx, rows: SuggestionRow[]) {
+async function cardsFor(ctx: Ctx, rows: SuggestionRow[], uid?: string) {
   const cards = [];
+  // Mapa podobieństwa: kształt własny raz, kształt osoby przy każdej karcie (zaokrąglony).
+  const answersOf = async (id: string) => (await ctx.env.DB.prepare('SELECT answers FROM quiz_responses WHERE user_id = ?').bind(id).first<{ answers: string }>())?.answers;
+  const mine = uid ? shapeFromAnswers(parseJson(await answersOf(uid), null)) : null;
+  const shapePair = async (me: number[] | null, id: string) => {
+    const them = me ? shapeFromAnswers(parseJson(await answersOf(id), null)) : null;
+    return me && them ? { me, them } : undefined;
+  };
   for (const r of rows) {
     const p = await ctx.env.DB.prepare('SELECT p.id, p.display_name, p.bio, p.city, p.photo_key, p.verified, p.prompts, pp.birthdate FROM profiles p JOIN profile_private pp ON pp.user_id = p.id WHERE p.id = ?')
       .bind(r.candidate_id).first<{ id: string; display_name: string | null; bio: string | null; city: string | null; photo_key: string | null; verified: number | null; prompts: string | null; birthdate: string }>();
@@ -413,6 +424,8 @@ async function cardsFor(ctx: Ctx, rows: SuggestionRow[]) {
       id: p.id, name: p.display_name ?? '—', age: ageOn(p.birthdate, ctx.now), bio: p.bio, city: p.city,
       photoUrl: await photoUrl(ctx, p.id, p.photo_key), score: r.score, breakdown: JSON.parse(r.breakdown), sharedTags: JSON.parse(r.shared_tags), looksMatched: parseJson<string[]>(r.looks_matched, []),
       verified: !!p.verified, prompts: cleanPrompts(parseJson(p.prompts, [])),
+      shape: await shapePair(mine, p.id),
+      respectful: await respectfulOf(ctx.env.DB, p.id, ctx.now),
     });
   }
   return cards;
@@ -425,7 +438,7 @@ async function suggestionCards(ctx: Ctx, uid: string, kind: 'daily' | 'discover'
        AND NOT EXISTS (SELECT 1 FROM profiles x WHERE x.id = s.candidate_id AND x.on_break = 1)
      ORDER BY s.score DESC`,
   ).bind(uid, kind).all<SuggestionRow>();
-  return cardsFor(ctx, results);
+  return cardsFor(ctx, results, uid);
 }
 
 // ---------------------------------------------------------------------------
@@ -581,7 +594,18 @@ route('GET', '/api/ja', async (ctx) => {
   const s = await db.prepare('SELECT gender_enc, seeking_enc FROM sensitive_attributes WHERE user_id = ?').bind(uid).first<{ gender_enc: string; seeking_enc: string }>();
   const model = parseJson<PreferenceModel | null>(p!.model as string | null, null);
   const lk = await db.prepare('SELECT own, likes FROM looks WHERE user_id = ?').bind(uid).first<{ own: string; likes: string }>();
+  const confidence = combinedConfidence(model?.confidence ?? 0, cleanLooks(parseJson(lk?.own, {})), cleanLookPrefs(parseJson(lk?.likes, {})));
+  // „Twój typ się zmienia” (10.12.2026): pierwszy stan typu w każdym miesiącu (czas polski) zostaje zapisany,
+  // aplikacja porównuje obecny typ z ostatnim zapisem z wcześniejszego miesiąca.
+  const month = warsawDate(ctx.now).slice(0, 7);
+  if (model) {
+    await db.prepare('INSERT INTO type_snapshots (user_id, month, target, confidence, liked_tags, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, month) DO NOTHING')
+      .bind(uid, month, JSON.stringify(model.target), confidence, JSON.stringify(model.likedTags), ctx.now.toISOString()).run();
+  }
+  const prev = await db.prepare('SELECT month, target, confidence, liked_tags FROM type_snapshots WHERE user_id = ? AND month < ? ORDER BY month DESC LIMIT 1')
+    .bind(uid, month).first<{ month: string; target: string; confidence: number; liked_tags: string }>();
   return json({
+    typePrev: prev ? { month: prev.month, target: parseJson<number[]>(prev.target, []), likedTags: parseJson<string[]>(prev.liked_tags, []), confidence: prev.confidence } : null,
     // Przy odczycie też czyścimy – usunięte odpowiedzi (np. „farbowane” włosy, 30.11.2026) znikają ze starych zapisów.
     looks: cleanLooks(parseJson(lk?.own, {})), lookPrefs: cleanLookPrefs(parseJson(lk?.likes, {})),
     id: uid,
@@ -594,7 +618,7 @@ route('GET', '/api/ja', async (ctx) => {
     // Odpowiedzi na wcześniejszą wersję pytań – aplikacja prosi o quiz jeszcze raz (nowe pytania 4.12.2026).
     quizOutdated: p!.answers != null && Number(p!.quiz_version ?? 1) < QUIZ_VERSION,
     // Znajomość typu: decyzje + wypełniony gust (combinedConfidence).
-    target: model?.target ?? null, likedTags: model?.likedTags ?? [], confidence: combinedConfidence(model?.confidence ?? 0, cleanLooks(parseJson(lk?.own, {})), cleanLookPrefs(parseJson(lk?.likes, {}))), samples: model?.samples ?? 0,
+    target: model?.target ?? null, likedTags: model?.likedTags ?? [], confidence, samples: model?.samples ?? 0,
     trainingCount: Number(p!.training_count ?? 0),
     verified: !!p!.verified,
     prompts: cleanPrompts(parseJson(p!.prompts as string | null, [])),
@@ -892,7 +916,7 @@ route('GET', '/api/karta/:id', async (ctx, [id]) => {
   const target = decodeURIComponent(id);
   if (await isBlockedBetween(ctx.env.DB, uid, target)) return json(null);
   const { results } = await ctx.env.DB.prepare('SELECT candidate_id, score, breakdown, shared_tags, looks_matched FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, target).all<SuggestionRow>();
-  return json((await cardsFor(ctx, results))[0] ?? null);
+  return json((await cardsFor(ctx, results, uid))[0] ?? null);
 });
 
 // Cofnięcie ostatniej decyzji: tylko najnowszej i tylko gdy nie powstała z niej para (iskra).
@@ -916,10 +940,14 @@ route('POST', '/api/cofnij', async (ctx) => {
 
 route('POST', '/api/decyzja', async (ctx) => {
   const uid = await requireUser(ctx);
-  const db = ctx.env.DB;
   const b = await body<{ userId?: string; decision?: string }>(ctx.request);
-  const target = String(b.userId ?? '');
   const decision = b.decision === 'approve' ? 'approve' : b.decision === 'reject' ? 'reject' : fail('NEXO_INVALID_DECISION');
+  return json({ matchId: await applyDecision(ctx, uid, String(b.userId ?? ''), decision) });
+});
+
+/** „Tak” / „Nie” dla osoby z propozycji (Odkrywaj, Oczekujące, druga szansa). Obopólne „tak” = dopasowanie. */
+async function applyDecision(ctx: Ctx, uid: string, target: string, decision: 'approve' | 'reject'): Promise<string | null> {
+  const db = ctx.env.DB;
   if (!(await db.prepare("SELECT 1 FROM profiles WHERE id = ? AND status = 'active'").bind(uid).first())) fail('NEXO_ACCOUNT_NOT_ACTIVE');
   const sug = await db.prepare('SELECT id, kind FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, target).first<{ id: number; kind: string }>();
   if (!sug) fail('NEXO_NOT_SUGGESTED');
@@ -938,7 +966,76 @@ route('POST', '/api/decyzja', async (ctx) => {
     if (matchId === id) ctx.waitUntil(sendPush(ctx, [target], 'Nowe dopasowanie! ✨', 'Ktoś, kto ma podobnie, też Cię zatwierdził. Napisz pierwszą wiadomość.', { screen: 'spark', matchId }));
   }
   ctx.waitUntil(recomputeModel(ctx, uid).catch(() => undefined));
-  return json({ matchId });
+  return matchId;
+}
+
+// ---------------------------------------------------------------------------
+// Druga szansa (10.12.2026)
+// ---------------------------------------------------------------------------
+
+/** Raz na tyle dni Nexo pokazuje jedną osobę, która dostała „nie”, choć bardzo pasuje. */
+export const SECOND_CHANCE_DAYS = 30;
+/** „Nie” musi mieć co najmniej tyle dni – świeżych decyzji nie podważamy. */
+export const SECOND_CHANCE_AFTER_DAYS = 3;
+/** Tylko bardzo wysokie dopasowanie. */
+export const SECOND_CHANCE_MIN_SCORE = 80;
+
+/** Czy osoba z drugiej szansy nadal może ją dostać: moje „nie” stoi, ona mnie nie odrzuciła, aktywna, bez przerwy i blokady. */
+async function secondChanceOk(ctx: Ctx, uid: string, target: string): Promise<boolean> {
+  const db = ctx.env.DB;
+  const row = await db.prepare(
+    `SELECT 1 FROM decisions d JOIN profiles p ON p.id = d.target_id
+     WHERE d.actor_id = ? AND d.target_id = ? AND d.decision = 'reject' AND p.status = 'active' AND p.on_break = 0
+       AND NOT EXISTS (SELECT 1 FROM decisions x WHERE x.actor_id = d.target_id AND x.target_id = d.actor_id AND x.decision = 'reject')`,
+  ).bind(uid, target).first();
+  return !!row && !(await isBlockedBetween(db, uid, target));
+}
+
+route('GET', '/api/druga-szansa', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const me = await db.prepare('SELECT p.on_break, pp.second_chance_at, pp.second_chance_id FROM profiles p JOIN profile_private pp ON pp.user_id = p.id WHERE p.id = ?')
+    .bind(uid).first<{ on_break: number; second_chance_at: string | null; second_chance_id: string | null }>();
+  if (!me || me.on_break) return json(null);
+  const recent = me.second_chance_at && ctx.now.getTime() - Date.parse(me.second_chance_at) < SECOND_CHANCE_DAYS * 864e5;
+  let target: string | null = null;
+  if (recent) {
+    // W tym miesiącu już była: pokazujemy tę samą osobę, dopóki nie ma odpowiedzi.
+    if (me.second_chance_id && (await secondChanceOk(ctx, uid, me.second_chance_id))) target = me.second_chance_id;
+  } else {
+    const { results } = await db.prepare(
+      `SELECT d.target_id FROM decisions d JOIN suggestions s ON s.user_id = d.actor_id AND s.candidate_id = d.target_id
+       WHERE d.actor_id = ? AND d.decision = 'reject' AND d.created_at <= ? AND s.score >= ? ORDER BY s.score DESC LIMIT 20`,
+    ).bind(uid, new Date(ctx.now.getTime() - SECOND_CHANCE_AFTER_DAYS * 864e5).toISOString(), SECOND_CHANCE_MIN_SCORE).all<{ target_id: string }>();
+    for (const r of results) {
+      if (await secondChanceOk(ctx, uid, r.target_id)) {
+        target = r.target_id;
+        break;
+      }
+    }
+    if (target) await db.prepare('UPDATE profile_private SET second_chance_at = ?, second_chance_id = ? WHERE user_id = ?').bind(ctx.now.toISOString(), target, uid).run();
+  }
+  if (!target) return json(null);
+  const { results } = await db.prepare('SELECT candidate_id, score, breakdown, shared_tags, looks_matched FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, target).all<SuggestionRow>();
+  return json((await cardsFor(ctx, results, uid))[0] ?? null);
+});
+
+/** Odpowiedź na drugą szansę: „tak” zdejmuje dawne „nie” i działa jak zwykłe „tak”; „nie” zostawia decyzję i chowa kartę. */
+route('POST', '/api/druga-szansa', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ userId?: string; decision?: string }>(ctx.request);
+  const target = String(b.userId ?? '');
+  const decision = b.decision === 'approve' ? 'approve' : b.decision === 'reject' ? 'reject' : fail('NEXO_INVALID_DECISION');
+  const cur = await db.prepare('SELECT second_chance_id FROM profile_private WHERE user_id = ?').bind(uid).first<{ second_chance_id: string | null }>();
+  if (!target || cur?.second_chance_id !== target || !(await secondChanceOk(ctx, uid, target))) fail('NEXO_INVALID_ACTION');
+  await db.prepare('UPDATE profile_private SET second_chance_id = NULL WHERE user_id = ?').bind(uid).run();
+  if (decision === 'reject') return json({ matchId: null });
+  await db.batch([
+    db.prepare('DELETE FROM decisions WHERE actor_id = ? AND target_id = ?').bind(uid, target),
+    db.prepare("UPDATE suggestions SET status = 'pending' WHERE user_id = ? AND candidate_id = ?").bind(uid, target),
+  ]);
+  return json({ matchId: await applyDecision(ctx, uid, target, 'approve') });
 });
 
 // ---------------------------------------------------------------------------
@@ -948,14 +1045,16 @@ route('POST', '/api/decyzja', async (ctx) => {
 route('GET', '/api/iskry', async (ctx) => {
   const uid = await requireUser(ctx);
   const db = ctx.env.DB;
-  const { results } = await db.prepare("SELECT * FROM matches WHERE (user_a = ? OR user_b = ?) AND status <> 'closed' ORDER BY created_at DESC").bind(uid, uid)
-    .all<{ id: string; user_a: string; user_b: string; status: string; created_at: string; found_request_by: string | null; found_app: string | null; found_confirmed_at: string | null; read_a: number | null; read_b: number | null }>();
+  // Rozmowa schowana z listy po „Zakończ z szacunkiem” znika tylko u osoby, która ją schowała.
+  const { results } = await db.prepare("SELECT * FROM matches WHERE ((user_a = ? AND hidden_a = 0) OR (user_b = ? AND hidden_b = 0)) AND status <> 'closed' ORDER BY created_at DESC").bind(uid, uid)
+    .all<{ id: string; user_a: string; user_b: string; status: string; created_at: string; found_request_by: string | null; found_app: string | null; found_confirmed_at: string | null; read_a: number | null; read_b: number | null; ended_by: string | null; ended_at: string | null }>();
   const out = [];
   for (const m of results) {
     const other = m.user_a === uid ? m.user_b : m.user_a;
     const p = await db.prepare('SELECT display_name, photo_key, verified FROM profiles WHERE id = ?').bind(other).first<{ display_name: string | null; photo_key: string | null; verified: number | null }>();
     const score = await db.prepare('SELECT score FROM suggestions WHERE user_id = ? AND candidate_id = ?').bind(uid, other).first<{ score: number }>();
-    out.push({ unread: await unreadIn(db, m, uid), quiet: await quietOf(ctx, m, uid), date: await datePlanOf(ctx, uid, m.id),
+    out.push({ unread: await unreadIn(db, m, uid), quiet: m.ended_at ? null : await quietOf(ctx, m, uid), date: await datePlanOf(ctx, uid, m.id),
+      ended: m.ended_at ? { byMe: m.ended_by === uid, at: m.ended_at } : null,
       matchId: m.id, otherId: other, name: p?.display_name ?? '—', photoUrl: await photoUrl(ctx, other, p?.photo_key ?? null), verified: !!p?.verified,
       // Pary sprzed rezygnacji z zasad rozmowy (status rules_pending) też są już otwarte.
       status: 'active', score: score?.score ?? null, foundRequestBy: m.found_request_by,
@@ -1021,6 +1120,33 @@ route('POST', '/api/pisze', async (ctx) => {
   await ctx.env.DB.prepare(`UPDATE matches SET ${m.user_a === uid ? 'typing_a' : 'typing_b'} = ? WHERE id = ?`).bind(ctx.now.toISOString(), m.id).run();
   return json({ ok: true });
 });
+/**
+ * Wyspa na żywo (10.12.2026): co się teraz dzieje – ktoś pisze (w dowolnej rozmowie), najbliższa randka z „Idę na randkę”
+ * (do 24 godz. przed, potem pytanie „Jak poszło?”) i ile osób czeka w Oczekujących. Aplikacja odpytuje co kilka sekund.
+ */
+route('GET', '/api/na-zywo', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const since = new Date(ctx.now.getTime() - TYPING_MS).toISOString();
+  const typing = await db.prepare(
+    `SELECT m.id AS match_id, p.display_name FROM matches m JOIN profiles p ON p.id = CASE WHEN m.user_a = ? THEN m.user_b ELSE m.user_a END
+     WHERE (m.user_a = ? OR m.user_b = ?) AND m.status <> 'closed' AND m.ended_at IS NULL
+       AND CASE WHEN m.user_a = ? THEN m.typing_b ELSE m.typing_a END >= ? LIMIT 1`,
+  ).bind(uid, uid, uid, uid, since).first<{ match_id: string; display_name: string | null }>();
+  const plan = await db.prepare(
+    `SELECT d.match_id, d.place, d.at, p.display_name FROM date_plans d JOIN matches m ON m.id = d.match_id
+       JOIN profiles p ON p.id = CASE WHEN m.user_a = ? THEN m.user_b ELSE m.user_a END
+     WHERE d.user_id = ? AND d.answer IS NULL AND d.at <= ? AND d.at >= ? ORDER BY d.at LIMIT 1`,
+  ).bind(uid, uid, new Date(ctx.now.getTime() + 864e5).toISOString(), new Date(ctx.now.getTime() - 7 * 864e5).toISOString())
+    .first<{ match_id: string; place: string; at: string; display_name: string | null }>();
+  const pending = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE user_id = ? AND kind = 'daily' AND status = 'pending'").bind(uid).first<{ n: number }>())?.n ?? 0;
+  return json({
+    typing: typing ? { matchId: typing.match_id, name: typing.display_name ?? '—' } : null,
+    date: plan ? { matchId: plan.match_id, name: plan.display_name ?? '—', place: plan.place, at: plan.at, ask: ctx.now.getTime() - Date.parse(plan.at) >= DATE_CHECK_HOURS * 36e5 } : null,
+    pending,
+  });
+});
+
 /** Stan rozmowy: do której wiadomości druga osoba przeczytała (dla „Przeczytane”) i czy właśnie pisze. */
 route('GET', '/api/rozmowa-stan', async (ctx) => {
   const uid = await requireUser(ctx);
@@ -1055,7 +1181,7 @@ route('GET', '/api/wiadomosci', async (ctx) => {
   for (const r of results) {
     out.push({
       id: String(r.id), matchId: r.match_id, senderId: r.sender_id, body: r.body, createdAt: r.created_at,
-      kind: r.kind === 'voice' ? 'voice' : 'text',
+      kind: r.kind === 'voice' ? 'voice' : r.kind === 'goodbye' ? 'goodbye' : 'text',
       ...(r.audio_key ? { audioUrl: await feedbackPhotoUrl(ctx, r.audio_key), audioMs: r.audio_ms ?? 0 } : {}),
       // Ostrzeżenie widzi tylko odbiorca.
       warn: r.sender_id !== uid ? r.warn ?? null : null,
@@ -1097,7 +1223,7 @@ route('POST', '/api/wiadomosci/glos', async (ctx) => {
   const db = ctx.env.DB;
   if (!ctx.env.ZDJECIA) fail('NEXO_PHOTOS_OFF', 503);
   const m = await matchOf(ctx, uid, ctx.url.searchParams.get('match'));
-  if (m.status === 'closed') fail('NEXO_CHAT_CLOSED');
+  if (m.status === 'closed' || m.ended_at) fail('NEXO_CHAT_CLOSED');
   if (!(await db.prepare("SELECT 1 FROM profiles WHERE id = ? AND status = 'active'").bind(uid).first())) fail('NEXO_ACCOUNT_NOT_ACTIVE');
   if (await isBlockedBetween(db, m.user_a, m.user_b)) fail('NEXO_BLOCKED');
   const ms = Math.round(Number(ctx.url.searchParams.get('ms')));
@@ -1187,7 +1313,7 @@ route('POST', '/api/wiadomosci', async (ctx) => {
   const m = await matchOf(ctx, uid, b.matchId);
   const text = String(b.body ?? '').trim();
   if (text.length < 1 || text.length > 2000) fail('NEXO_INVALID_MESSAGE');
-  if (m.status === 'closed') fail('NEXO_CHAT_CLOSED');
+  if (m.status === 'closed' || m.ended_at) fail('NEXO_CHAT_CLOSED');
   if (!(await db.prepare("SELECT 1 FROM profiles WHERE id = ? AND status = 'active'").bind(uid).first())) fail('NEXO_ACCOUNT_NOT_ACTIVE');
   if (await isBlockedBetween(db, m.user_a, m.user_b)) fail('NEXO_BLOCKED');
   const abuse = detectAbuse(text, MODERATION_TERMS);
@@ -1207,6 +1333,50 @@ route('POST', '/api/wiadomosci', async (ctx) => {
   }
   return json({ ok: true });
 });
+
+// „Zakończ z szacunkiem” (10.12.2026): życzliwe pożegnanie (gotowe albo własne) i rozmowa zamknięta u obu osób.
+// Para widzi pożegnanie, ale nie może już pisać; każda strona może potem schować rozmowę z listy.
+route('POST', '/api/zakoncz-rozmowe', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ matchId?: string; preset?: number; text?: string }>(ctx.request);
+  const m = await matchOf(ctx, uid, b.matchId);
+  if (m.status === 'closed' || m.ended_at) fail('NEXO_CHAT_CLOSED');
+  const own = String(b.text ?? '').trim();
+  const text = own || GOODBYES[Number(b.preset)] || fail('NEXO_INVALID_MESSAGE');
+  if (text.length > GOODBYE_LEN || detectAbuse(text, MODERATION_TERMS).flagged) fail('NEXO_INVALID_MESSAGE');
+  const t = ctx.now.toISOString();
+  await db.batch([
+    db.prepare("INSERT INTO messages (match_id, sender_id, body, kind, hidden, created_at) VALUES (?, ?, ?, 'goodbye', 0, ?)").bind(m.id, uid, text, t),
+    db.prepare(`UPDATE matches SET ended_by = ?, ended_at = ?, ${m.user_a === uid ? 'typing_a' : 'typing_b'} = NULL WHERE id = ?`).bind(uid, t, m.id),
+  ]);
+  const other = m.user_a === uid ? m.user_b : m.user_a;
+  ctx.waitUntil(sendPush(ctx, [other], 'Nexo', 'Ktoś zakończył z Tobą rozmowę – z szacunkiem, kilkoma miłymi słowami.', { screen: 'spark', matchId: m.id }));
+  return json({ ok: true });
+});
+route('POST', '/api/schowaj-rozmowe', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const m = await matchOf(ctx, uid, (await body<{ matchId?: string }>(ctx.request)).matchId);
+  if (!m.ended_at) fail('NEXO_INVALID_ACTION');
+  await ctx.env.DB.prepare(`UPDATE matches SET ${m.user_a === uid ? 'hidden_a' : 'hidden_b'} = 1 WHERE id = ?`).bind(m.id).run();
+  return json({ ok: true });
+});
+
+/**
+ * „Nie znika bez słowa” (10.12.2026): co najmniej 2 rozmowy, w których ktoś pisał, i żadnej, w której druga osoba
+ * czeka dłużej niż GHOST_DAYS bez odpowiedzi ani zakończenia.
+ */
+async function respectfulOf(db: D1Database, id: string, now: Date): Promise<boolean> {
+  const talked = (await db.prepare('SELECT COUNT(DISTINCT match_id) AS n FROM messages WHERE sender_id = ? AND hidden = 0').bind(id).first<{ n: number }>())?.n ?? 0;
+  if (talked < 2) return false;
+  const since = new Date(now.getTime() - GHOST_DAYS * 864e5).toISOString();
+  const ghosted = await db.prepare(
+    `SELECT 1 FROM matches m WHERE (m.user_a = ? OR m.user_b = ?) AND m.status <> 'closed' AND m.ended_at IS NULL
+       AND (SELECT x.sender_id FROM messages x WHERE x.match_id = m.id AND x.hidden = 0 ORDER BY x.id DESC LIMIT 1) <> ?
+       AND (SELECT x.created_at FROM messages x WHERE x.match_id = m.id AND x.hidden = 0 ORDER BY x.id DESC LIMIT 1) < ? LIMIT 1`,
+  ).bind(id, id, id, since).first();
+  return !ghosted;
+}
 
 route('POST', '/api/zglos', async (ctx) => {
   const uid = await requireUser(ctx);

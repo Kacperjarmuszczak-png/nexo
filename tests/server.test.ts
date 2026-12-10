@@ -1206,3 +1206,144 @@ describe('nowości 10.12.2026: pytania w profilu, przerwa, moje dane, przeczytan
     expect(weeklyText('es', { pending: 2, matches: 1, pct: 30 })).toBe('2 personas te esperan en Pendientes · 1 match nuevo esta semana · Nexo conoce tu tipo al 30%.');
   });
 });
+
+describe('wyjątkowe 10.12.2026: zakończ z szacunkiem, mapa, na żywo, druga szansa, zmiany typu', () => {
+  async function pair(x = 'Iza', y = 'Jacek') {
+    const a = await register(x, 'kobieta', ['mezczyzna']);
+    const b = await register(y, 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/oczekujace', { token: a.token });
+    await call('GET', '/api/oczekujace', { token: b.token });
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'approve' } });
+    const { matchId } = (await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } })).data;
+    return { a, b, matchId: matchId as string };
+  }
+
+  test('zakończ z szacunkiem: pożegnanie, rozmowa zamknięta u obojga, schowanie tylko u siebie, obcy – 403', async () => {
+    const { a, b, matchId } = await pair();
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Hej!' } });
+    expect((await call('POST', '/api/schowaj-rozmowe', { token: a.token, body: { matchId } })).data.blad).toBe('NEXO_INVALID_ACTION');
+    expect((await call('POST', '/api/zakoncz-rozmowe', { token: a.token, body: { matchId, text: 'ty suko' } })).data.blad).toBe('NEXO_INVALID_MESSAGE');
+    expect((await call('POST', '/api/zakoncz-rozmowe', { token: a.token, body: { matchId } })).data.blad).toBe('NEXO_INVALID_MESSAGE');
+    const ewa = await register('Ewa', 'kobieta', ['mezczyzna']);
+    expect((await call('POST', '/api/zakoncz-rozmowe', { token: ewa.token, body: { matchId, preset: 0 } })).status).toBe(403);
+    expect((await call('POST', '/api/zakoncz-rozmowe', { token: a.token, body: { matchId, preset: 1 } })).status).toBe(200);
+    const msgs = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: b.token })).data as { kind: string; body: string }[];
+    expect(msgs.at(-1)).toMatchObject({ kind: 'goodbye' });
+    expect(msgs.at(-1)!.body).toContain('nie pasujemy');
+    expect((await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Jeszcze coś' } })).data.blad).toBe('NEXO_CHAT_CLOSED');
+    const forB = (await call('GET', '/api/iskry', { token: b.token })).data;
+    expect(forB[0].ended).toMatchObject({ byMe: false });
+    expect(forB[0].quiet).toBeNull();
+    expect((await call('GET', '/api/iskry', { token: a.token })).data[0].ended.byMe).toBe(true);
+    await call('POST', '/api/schowaj-rozmowe', { token: a.token, body: { matchId } });
+    expect((await call('GET', '/api/iskry', { token: a.token })).data).toEqual([]);
+    expect((await call('GET', '/api/iskry', { token: b.token })).data).toHaveLength(1);
+  });
+
+  test('„nie znika bez słowa” i mapa podobieństwa na karcie', async () => {
+    const { a, b, matchId } = await pair();
+    const c = await register('Kuba', 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/oczekujace', { token: a.token });
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: c.id, decision: 'approve' } });
+    await call('GET', '/api/oczekujace', { token: c.token });
+    const m2 = (await call('POST', '/api/decyzja', { token: c.token, body: { userId: a.id, decision: 'approve' } })).data.matchId;
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Hej' } });
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Co słychać?' } });
+    // b pisał tylko w jednej rozmowie – za mało, żeby dostać znaczek
+    let card = (await call('GET', `/api/karta/${b.id}`, { token: a.token })).data;
+    expect(card.respectful).toBe(false);
+    expect(card.shape.me).toHaveLength(6);
+    expect(card.shape.them.every((v: number) => v * 4 === Math.round(v * 4))).toBe(true);
+    // a odpisuje w dwóch rozmowach → znaczek; potem ignoruje wiadomość przez ponad 7 dni → bez znaczka
+    await call('POST', '/api/wiadomosci', { token: a.token, body: { matchId, body: 'Cześć!' } });
+    await call('POST', '/api/wiadomosci', { token: a.token, body: { matchId: m2, body: 'Hej, Kuba' } });
+    card = (await call('GET', `/api/karta/${a.id}`, { token: b.token })).data;
+    expect(card.respectful).toBe(true);
+    await call('POST', '/api/wiadomosci', { token: c.token, body: { matchId: m2, body: 'Odezwiesz się?' } });
+    now = new Date(now.getTime() + 8 * 864e5);
+    expect((await call('GET', `/api/karta/${a.id}`, { token: b.token })).data.respectful).toBe(false);
+  });
+
+  test('na żywo: pisze, randka, nowe w Oczekujących', async () => {
+    const { a, b, matchId } = await pair();
+    let live = (await call('GET', '/api/na-zywo', { token: a.token })).data;
+    expect(live).toMatchObject({ typing: null, date: null });
+    await call('POST', '/api/pisze', { token: b.token, body: { matchId } });
+    live = (await call('GET', '/api/na-zywo', { token: a.token })).data;
+    expect(live.typing).toEqual({ matchId, name: 'Jacek' });
+    const at = new Date(now.getTime() + 5 * 3600e3).toISOString();
+    expect((await call('POST', '/api/randka', { token: a.token, body: { matchId, place: 'Kawiarnia', at } })).status).toBe(200);
+    live = (await call('GET', '/api/na-zywo', { token: a.token })).data;
+    expect(live.date).toMatchObject({ matchId, name: 'Jacek', place: 'Kawiarnia', ask: false });
+    now = new Date(now.getTime() + 9 * 3600e3);
+    live = (await call('GET', '/api/na-zywo', { token: a.token })).data;
+    expect(live.typing).toBeNull();
+    expect(live.date.ask).toBe(true);
+    expect(typeof live.pending).toBe('number');
+    expect((await call('GET', '/api/na-zywo')).status).toBe(401);
+  });
+
+  test('druga szansa: raz na 30 dni, po 3 dniach, tylko wysokie dopasowanie; „tak” daje dopasowanie', async () => {
+    const a = await register('Lena', 'kobieta', ['mezczyzna']);
+    const b = await register('Marek', 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/oczekujace', { token: a.token });
+    await call('GET', '/api/oczekujace', { token: b.token });
+    await env.DB!.prepare('UPDATE suggestions SET score = 91 WHERE user_id = ? AND candidate_id = ?').bind(a.id, b.id).run();
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'reject' } });
+    await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } });
+    expect((await call('GET', '/api/druga-szansa', { token: a.token })).data).toBeNull(); // za świeże „nie”
+    now = new Date(now.getTime() + 4 * 864e5);
+    const card = (await call('GET', '/api/druga-szansa', { token: a.token })).data;
+    expect(card).toMatchObject({ id: b.id, score: 91 });
+    expect((await call('GET', '/api/druga-szansa', { token: a.token })).data.id).toBe(b.id); // ta sama do odpowiedzi
+    const ewa = await register('Ewa', 'kobieta', ['mezczyzna']);
+    expect((await call('POST', '/api/druga-szansa', { token: ewa.token, body: { userId: b.id, decision: 'approve' } })).data.blad).toBe('NEXO_INVALID_ACTION');
+    const r = await call('POST', '/api/druga-szansa', { token: a.token, body: { userId: b.id, decision: 'approve' } });
+    expect(r.data.matchId).toBeTruthy();
+    expect((await call('GET', '/api/druga-szansa', { token: a.token })).data).toBeNull();
+    // po 30 dniach – szuka od nowa (nikogo nie ma)
+    now = new Date(now.getTime() + 31 * 864e5);
+    expect((await call('GET', '/api/druga-szansa', { token: a.token })).data).toBeNull();
+  });
+
+  test('druga szansa: osoba, która mnie odrzuciła, jej nie dostaje; „zostaw nie” chowa', async () => {
+    const a = await register('Nina', 'kobieta', ['mezczyzna']);
+    const b = await register('Olek', 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/oczekujace', { token: a.token });
+    await call('GET', '/api/oczekujace', { token: b.token });
+    await env.DB!.prepare('UPDATE suggestions SET score = 95 WHERE user_id = ?').bind(a.id).run();
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'reject' } });
+    now = new Date(now.getTime() + 4 * 864e5);
+    expect((await call('GET', '/api/druga-szansa', { token: a.token })).data.id).toBe(b.id);
+    expect((await call('POST', '/api/druga-szansa', { token: a.token, body: { userId: b.id, decision: 'reject' } })).data.matchId).toBeNull();
+    expect((await call('GET', '/api/druga-szansa', { token: a.token })).data).toBeNull();
+  });
+
+  test('druga szansa: osoba, która mnie odrzuciła, jej nie dostaje', async () => {
+    const c = await register('Pola', 'kobieta', ['mezczyzna']);
+    const d = await register('Radek', 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/oczekujace', { token: c.token });
+    await call('GET', '/api/oczekujace', { token: d.token });
+    await env.DB!.prepare('UPDATE suggestions SET score = 95 WHERE user_id = ?').bind(c.id).run();
+    await call('POST', '/api/decyzja', { token: c.token, body: { userId: d.id, decision: 'reject' } });
+    expect((await call('POST', '/api/decyzja', { token: d.token, body: { userId: c.id, decision: 'reject' } })).status).toBe(200);
+    now = new Date(now.getTime() + 4 * 864e5);
+    expect((await call('GET', '/api/druga-szansa', { token: c.token })).data).toBeNull();
+  });
+
+  test('twój typ się zmienia: zapis co miesiąc, porównanie z poprzednim', async () => {
+    const a = await register('Sara', 'kobieta', ['mezczyzna']);
+    let me = (await call('GET', '/api/ja', { token: a.token })).data;
+    expect(me.typePrev).toBeNull();
+    now = new Date('2027-01-05T10:00:00Z');
+    me = (await call('GET', '/api/ja', { token: a.token })).data;
+    expect(me.typePrev).toMatchObject({ month: '2026-12' });
+    expect(me.typePrev.target).toHaveLength(10);
+    expect((await env.DB!.prepare('SELECT COUNT(*) AS n FROM type_snapshots WHERE user_id = ?').bind(a.id).first<{ n: number }>())!.n).toBe(2);
+  });
+});

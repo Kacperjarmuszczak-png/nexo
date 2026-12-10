@@ -13,6 +13,8 @@ import { api, peekPending, toNexoError, type Card } from '../../lib/api';
 import { celebrateMatch } from '../../lib/celebrate';
 import { colors, font, radius, space } from '../../theme/tokens';
 import { pick, t } from '../../i18n';
+import { markPendingSeen } from '../../lib/liveIsland';
+import { SecondChanceCard } from '../../components/SecondChance';
 
 /** 6. Oczekujące – propozycje, które Nexo znajduje na bieżąco w tle. */
 export default function Pending() {
@@ -20,10 +22,28 @@ export default function Pending() {
   const [cards, setCards] = useState<Card[] | null>(() => peekPending());
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [second, setSecond] = useState<Card | null>(null);
+  const answerSecond = async (c: Card, decision: 'approve' | 'reject') => {
+    setSecond(null);
+    try {
+      const { matchId } = await api.answerSecondChance(c.id, decision);
+      if (matchId) celebrateMatch({ matchId, name: c.name, photoUrl: c.photoUrl, hue: c.hue, seed: c.id });
+      setInfo(decision === 'approve' && !matchId ? t('Zatwierdzone. Dopasowanie pojawi się, gdy {name} też zatwierdzi.', { name: c.name }) : null);
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
-      api.getPending().then(setCards).catch((e) => setError(toNexoError(e).message));
+      api
+        .getPending()
+        .then((list) => {
+          setCards(list);
+          markPendingSeen(list.length); // wyspa na żywo: te osoby nie są już „nowe”
+        })
+        .catch((e) => setError(toNexoError(e).message));
+      api.secondChance().then(setSecond).catch(() => setSecond(null));
     }, []),
   );
 
@@ -56,6 +76,11 @@ export default function Pending() {
       <BreakBanner onBack={() => api.getPending().then(setCards).catch(() => undefined)} />
       {info ? <T style={{ color: colors.accent }} accessibilityLiveRegion="polite">{info}</T> : null}
       <ErrorText>{error}</ErrorText>
+      {second ? (
+        <Appear index={0}>
+          <SecondChanceCard card={second} onOpen={() => router.push({ pathname: '/similarity/[userId]', params: { userId: second.id } })} onAnswer={(d) => answerSecond(second, d)} />
+        </Appear>
+      ) : null}
       <Eyebrow>{t('Pasują do Twojego typu')}</Eyebrow>
       {(cards ?? []).map((c, i) => (
         <Removable key={c.id} leaving={leaving[c.id] ?? null} onGone={() => gone(c.id)}>

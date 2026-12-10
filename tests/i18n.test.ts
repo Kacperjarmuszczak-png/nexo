@@ -14,6 +14,9 @@ import { PAIR_QUESTIONS } from '../shared/pairQuestions.ts';
 import { SCAM_TEXTS } from '../src/components/chat/ScamNotice';
 import { TYPE_TRAITS } from '../shared/matching/type.ts';
 import { PROFILE_PROMPTS } from '../shared/profilePrompts';
+import { GOODBYES } from '../shared/goodbye';
+import { DATE_IDEA_TEXTS } from '../shared/dateIdeas';
+import { SHAPE_LABELS, TYPE_SHIFT_TEXTS } from '../shared/matching/index.ts';
 
 /** Wszystkie pliki .ts/.tsx w src (bez samego słownika). */
 function sources(dir: string): string[] {
@@ -56,6 +59,10 @@ describe('język hiszpański', () => {
       ...Object.values(SCAM_TEXTS),
       ...TYPE_TRAITS,
       ...PROFILE_PROMPTS,
+      ...GOODBYES,
+      ...DATE_IDEA_TEXTS,
+      ...Object.values(SHAPE_LABELS),
+      ...Object.values(TYPE_SHIFT_TEXTS).flatMap((x) => [x.up, x.down]),
     ];
     expect(keys.filter((k) => !(k in ES))).toEqual([]);
   });

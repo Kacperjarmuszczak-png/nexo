@@ -120,3 +120,25 @@ export function VerifiedRing({ size = 46, stroke = 4, drawDelay, erase = false, 
     </View>
   );
 }
+
+/**
+ * „🤝 Nie znika bez słowa” (10.12.2026): osoba odpowiada albo kończy rozmowy z szacunkiem (`respectful` z serwera –
+ * co najmniej 2 rozmowy i żadnej porzuconej na dłużej niż 7 dni). Ciepła, szklana pigułka – inna niż zielone ✓.
+ */
+export function RespectBadge({ small }: { small?: boolean }) {
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={t('Nie znika bez słowa – odpowiada albo kończy rozmowy z szacunkiem')}
+      style={{
+        flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5,
+        paddingHorizontal: small ? 8 : 10, paddingVertical: small ? 3 : 4,
+        borderRadius: 999, backgroundColor: 'rgba(255,179,138,0.16)', borderWidth: 1, borderColor: 'rgba(255,179,138,0.55)',
+      }}
+    >
+      <T style={{ fontSize: small ? 11 : 13, lineHeight: small ? 14 : 16 }}>🤝</T>
+      <T style={{ color: '#FFD3B8', fontFamily: font.bold, fontSize: small ? 11 : 13, lineHeight: small ? 14 : 16 }}>{t('Nie znika bez słowa')}</T>
+    </View>
+  );
+}

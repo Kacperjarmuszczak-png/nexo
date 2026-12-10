@@ -22,9 +22,15 @@ import { backOr, goTo } from '../../lib/nav';
 import { markChatRead } from '../../lib/unread';
 import { icebreakers } from '../../lib/icebreakers';
 import { VerifiedBadge } from '../../components/VerifiedBadge';
+import { EndedCard, GoodbyeBubble, GoodbyeSheet } from '../../components/chat/Goodbye';
+import { DateIdeaPill, DateIdeasSheet } from '../../components/chat/DateIdeas';
+import { dateIdeas } from '../../../shared/dateIdeas';
 import { Appear } from '../../components/Appear';
 import { colors, font, MIN_TOUCH, radius, space } from '../../theme/tokens';
 import { t } from '../../i18n';
+
+/** Pigułka „Pomysł na randkę” pokazuje się, gdy rozmowa już trwa (tyle wiadomości obu stron). */
+const IDEAS_AFTER = 6;
 
 function confirm(title: string, message: string, ok: string, onOk: () => void) {
   if (Platform.OS === 'web') {
@@ -62,6 +68,10 @@ export default function SparkScreen() {
   const [pqOpen, setPqOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [byeOpen, setByeOpen] = useState(false);
+  // „Pierwsza randka od Nexo” (10.12.2026): pomysły z kart obu osób; „Umówione” otwiera „Idę na randkę” z podpowiedzią miejsca.
+  const [ideasOpen, setIdeasOpen] = useState(false);
+  const [placeHint, setPlaceHint] = useState<string | undefined>(undefined);
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
   // Wiadomości widoczne przy otwarciu rozmowy stoją; nowe (wysłane albo przychodzące) wyskakują jak dymek (7.12.2026).
@@ -289,9 +299,27 @@ export default function SparkScreen() {
     </View>
   ) : null;
 
-  const input = active ? (
+  // „Zakończ z szacunkiem” (10.12.2026): po zakończeniu zamiast pola – informacja i „Usuń z listy czatów”.
+  const ended = spark?.ended ?? null;
+  const endChat = async (g: { preset?: number; text?: string }) => {
+    await api.endChat(matchId, g);
+    await loadSpark();
+    setMessages(await api.listMessages(matchId));
+  };
+  const hideChat = async () => {
+    try {
+      await api.hideChat(matchId);
+      goTo('/sparks', `/spark/${matchId}`);
+    } catch (e) {
+      setError(toNexoError(e).message);
+    }
+  };
+  const input = active && ended ? <EndedCard byMe={ended.byMe} name={spark?.name ?? ''} onHide={() => void hideChat()} /> : active ? (
     <View style={{ gap: space.sm }}>
-    <PairQuestionPill state={pq} onPress={openPq} />
+    <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: space.sm }}>
+      <PairQuestionPill state={pq} onPress={openPq} />
+      {messages.length >= IDEAS_AFTER && !spark?.date ? <DateIdeaPill onPress={() => setIdeasOpen(true)} /> : null}
+    </View>
     {recordingBar ?? (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
       <TextInput
@@ -347,7 +375,9 @@ export default function SparkScreen() {
             subtitle: spark.foundConfirmed ? t('Oboje potwierdziliście · dotknij, aby cofnąć') : iProposed ? t('Czekamy na potwierdzenie: {app}', { app: t(FOUND_APP_NAMES[spark.foundApp ?? 'inna']) }) : t('Przejdźcie razem na Instagram lub Messengera'),
             onPress: foundEachOther,
           },
+          ...(ended ? [] : [{ icon: 'spark' as const, title: t('Pomysł na randkę od Nexo'), subtitle: t('Z tego, co macie wspólnego'), onPress: () => setIdeasOpen(true) }]),
           { icon: 'calendar', title: t('Idę na randkę'), subtitle: spark.date ? t('Zmień miejsce i godzinę albo wyślij jeszcze raz') : t('Wyślij miejsce i godzinę komuś zaufanemu'), onPress: () => setDateOpen(true) },
+          ...(ended ? [] : [{ icon: 'sun' as const, title: t('Zakończ z szacunkiem'), subtitle: t('Życzliwe pożegnanie zamiast znikania'), onPress: () => setByeOpen(true) }]),
           { icon: 'x', title: t('Zgłoś lub zablokuj'), subtitle: t('Natychmiast i bezpiecznie'), onPress: () => setMenu(true) },
         ] : undefined}
       >
@@ -398,6 +428,7 @@ export default function SparkScreen() {
             const seenHere = mine && m.id === lastMineId && readUpTo(messages, i, chat?.readUpTo ?? null);
             const fresh = (freshIds.current[m.id] ??= !seen.current.has(m.id));
             const myReaction = m.reactions?.find((r) => r.mine)?.emoji;
+            if (m.kind === 'goodbye') return <GoodbyeBubble key={m.id} body={m.body} mine={mine} />;
             return (
               <Appear key={m.id} from={mine ? 'right' : 'left'} pop={fresh} index={0} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%', gap: 6 }} skip={!fresh}>
               {/* Dotknięcie wiadomości = wybór reakcji (8.12.2026). */}
@@ -424,7 +455,7 @@ export default function SparkScreen() {
           ) : null}
 
           {/* Cicha rozmowa (8.12.2026): 2 dni bez odpowiedzi – podpowiedź, jak wrócić do rozmowy. */}
-          {active && spark?.quiet === 'waiting' && messages.length > 0 && messages[messages.length - 1].senderId !== me?.id ? (
+          {active && !ended && spark?.quiet === 'waiting' && messages.length > 0 && messages[messages.length - 1].senderId !== me?.id ? (
             <GlassCard style={{ gap: space.sm, marginTop: space.sm }}>
               <T style={{ fontFamily: font.semibold }}>{t('{name} czeka na Twoją odpowiedź. Może tak?', { name: spark.name })}</T>
               {icebreakers(card, me?.city, `${matchId}-cisza`).slice(0, 2).map((line) => (
@@ -433,6 +464,10 @@ export default function SparkScreen() {
                   <T>{line}</T>
                 </Pressable>
               ))}
+              {/* 10.12.2026: albo życzliwe pożegnanie zamiast znikania. */}
+              <Pressable accessibilityRole="button" onPress={() => setByeOpen(true)} style={{ alignSelf: 'center', paddingVertical: space.xs }}>
+                <T variant="small" style={{ color: colors.accent, fontFamily: font.semibold }}>{t('Nie chcesz kontynuować? Zakończ z szacunkiem')}</T>
+              </Pressable>
             </GlassCard>
           ) : null}
 
@@ -441,10 +476,15 @@ export default function SparkScreen() {
 
       <PairQuestionSheet state={pq} name={spark?.name ?? ''} visible={pqOpen} onAnswer={(i) => void answerPq(i)}
         onDiscuss={(line) => { setText(line); setPqOpen(false); }} onClose={() => setPqOpen(false)} />
-      <DateSheet visible={dateOpen} name={spark?.name ?? ''} plan={spark?.date}
+      <DateIdeasSheet visible={ideasOpen} name={spark?.name ?? ''} ideas={dateIdeas(card?.sharedTags ?? [], matchId, card?.shape)}
+        onPropose={(line) => { setIdeasOpen(false); setText(line); }}
+        onPlan={(place) => { setIdeasOpen(false); setPlaceHint(place); setDateOpen(true); }}
+        onClose={() => setIdeasOpen(false)} />
+      <DateSheet visible={dateOpen} name={spark?.name ?? ''} plan={spark?.date} initialPlace={placeHint}
         onSave={async (place, at) => { const plan = await api.planDate(matchId, place, at); await loadSpark(); return plan; }} onClose={() => setDateOpen(false)} />
       <HelpSheet visible={helpOpen} name={spark?.name ?? ''} onReport={() => { setHelpOpen(false); setReporting(true); }} onClose={() => setHelpOpen(false)} />
 
+      <GoodbyeSheet visible={byeOpen} name={spark?.name ?? ''} onSend={endChat} onClose={() => setByeOpen(false)} />
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setMenu(false)}>
           <GlassCard style={{ gap: space.sm }}>

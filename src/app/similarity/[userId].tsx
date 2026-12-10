@@ -7,6 +7,7 @@ import { BLUR_FADE, BlurSheet } from '../../components/BlurSheet';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
 import { PromptCards } from '../../components/PromptCards';
+import { SimilarityMap } from '../../components/SimilarityMap';
 import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, ScoreBar, Screen } from '../../components/ui';
@@ -15,7 +16,7 @@ import { api, peekCard, peekSparkWith, toNexoError, type Card, type Spark } from
 import { backOr } from '../../lib/nav';
 import { colors, font, space } from '../../theme/tokens';
 import { t } from '../../i18n';
-import { VerifiedBadge } from '../../components/VerifiedBadge';
+import { RespectBadge, VerifiedBadge } from '../../components/VerifiedBadge';
 
 // Nazwy wymiarów od nowych pytań (4.12.2026): zaufanie, dystans do siebie, konflikty, bliskość (klucze w kodzie bez zmian).
 const LABELS = { tempo: 'Zaufanie', humor: 'Dystans do siebie', rozmowa: 'Konflikty', granice: 'Bliskość' } as const;
@@ -98,6 +99,7 @@ export default function Profile() {
             <T accessibilityRole="header" style={styles.name}>{card.name}</T>
             {card.verified ? <VerifiedBadge /> : null}
           </View>
+          {card.respectful ? <View style={{ marginTop: 6 }}><RespectBadge /></View> : null}
         </View>
         {card.bio ? (
           <GlassCard style={{ gap: space.xs }}>
@@ -106,6 +108,7 @@ export default function Profile() {
           </GlassCard>
         ) : null}
         <PromptCards prompts={card.prompts} />
+        <SimilarityMap shape={card.shape} name={card.name} />
         <GlassCard style={{ gap: space.md }}>
           <T variant="small">{t('Dlaczego pasujecie · {score}% dopasowania', { score: card.score })}</T>
           {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (

@@ -7,8 +7,11 @@ export type FoundApp = 'instagram' | 'messenger' | 'inna';
 
 export type OnboardingStep = 'age' | 'profile' | 'quiz' | 'how' | 'training' | 'done';
 
+export interface TypeSnapshot { month: string; target: number[]; likedTags: string[]; confidence: number }
 export interface Me {
   id: string;
+  /** „Twój typ się zmienia”: ostatni zapis typu z wcześniejszego miesiąca. */
+  typePrev?: TypeSnapshot | null;
   email?: string;
   displayName: string | null;
   bio: string | null;
@@ -45,6 +48,12 @@ export interface Me {
 }
 
 /** Stan rozmowy (10.12.2026): do której wiadomości druga osoba przeczytała i czy właśnie pisze. */
+/** Wyspa na żywo: ktoś pisze, najbliższa randka (ask = już po, pora zapytać „Jak poszło?”), ile osób w Oczekujących. */
+export interface LiveStatus {
+  typing: { matchId: string; name: string } | null;
+  date: { matchId: string; name: string; place: string; at: string; ask: boolean } | null;
+  pending: number;
+}
 export interface ChatState { readUpTo: string | null; typing: boolean }
 
 /** Błąd zauważony na telefonie (wysyłany do panelu). */
@@ -77,6 +86,10 @@ export interface Card {
   verified?: boolean;
   /** Pytania w profilu tej osoby. */
   prompts?: ProfilePrompt[];
+  /** Mapa podobieństwa: Ty i ta osoba na 6 wymiarach quizu (0–1, co 0,25; kolejność `SHAPE_DIMENSIONS`). */
+  shape?: { me: number[]; them: number[] };
+  /** „Nie znika bez słowa”: odpowiada albo kończy rozmowy z szacunkiem. */
+  respectful?: boolean;
 }
 
 export interface Spark {
@@ -102,6 +115,8 @@ export interface Spark {
   quiet?: 'waiting' | 'silent' | null;
   /** „Idę na randkę” – Twój plan spotkania (widzisz go tylko Ty). */
   date?: DatePlan | null;
+  /** „Zakończ z szacunkiem”: kto zakończył (ja czy druga osoba) i kiedy; potem nie da się pisać. */
+  ended?: { byMe: boolean; at: string } | null;
 }
 
 /** Plan spotkania z „Idę na randkę”. ask = minęły 3 godziny od spotkania, czas zapytać „Wszystko OK?”. */
@@ -119,7 +134,7 @@ export interface Message {
   body: string;
   createdAt: string;
   /** 'voice' – wiadomość głosowa (audioUrl, audioMs). */
-  kind?: 'text' | 'voice';
+  kind?: 'text' | 'voice' | 'goodbye';
   audioUrl?: string | null;
   audioMs?: number;
   warn?: ScamWarning | null;
@@ -347,6 +362,9 @@ export interface NexoApi {
   decide(userId: string, decision: 'approve' | 'reject'): Promise<{ matchId: string | null }>;
   /** Cofa ostatnią decyzję (tylko najnowszą i tylko bez iskry) – osoba wraca do propozycji. */
   undoDecision(userId: string): Promise<void>;
+  /** Druga szansa (10.12.2026): raz na 30 dni jedna osoba, która dostała „nie”, choć macie ≥ 80% dopasowania. */
+  secondChance(): Promise<Card | null>;
+  answerSecondChance(userId: string, decision: 'approve' | 'reject'): Promise<{ matchId: string | null }>;
 
   listSparks(): Promise<Spark[]>;
   listMessages(matchId: string): Promise<Message[]>;
@@ -358,6 +376,12 @@ export interface NexoApi {
   chatState(matchId: string): Promise<ChatState>;
   /** Zgłoszenie „piszę” (aplikacja wysyła najwyżej co kilka sekund). */
   setTyping(matchId: string): Promise<void>;
+  /** „Zakończ z szacunkiem”: gotowe pożegnanie (indeks w GOODBYES) albo własny tekst; rozmowa zamyka się u obu. */
+  endChat(matchId: string, goodbye: { preset?: number; text?: string }): Promise<void>;
+  /** Schowanie zakończonej rozmowy z listy Czatów (tylko u siebie). */
+  hideChat(matchId: string): Promise<void>;
+  /** Wyspa na żywo (odpytywana co kilka sekund). */
+  liveStatus(): Promise<LiveStatus>;
   /** Reakcja na wiadomość (to samo emoji drugi raz albo null zdejmuje). */
   react(matchId: string, messageId: string, emoji: string | null): Promise<void>;
   /** Wiadomość głosowa (nagranie z przeglądarki). */

@@ -3,6 +3,8 @@ import type { Card } from '../lib/api';
 import { colors, font, space } from '../theme/tokens';
 import { GlassCard } from './GlassCard';
 import { PromptCards } from './PromptCards';
+import { SimilarityMap } from './SimilarityMap';
+import { RespectBadge } from './VerifiedBadge';
 import { Icon } from './Icon';
 import { T } from './Text';
 import { Chip, ScoreBar } from './ui';
@@ -29,6 +31,7 @@ export function CardInfo({ card, bottomSpace, onClose }: { card: Card; bottomSpa
       <View style={{ gap: 2 }}>
         <T style={{ fontFamily: font.bold, fontSize: 13, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent }}>{eyebrow}</T>
         <T accessibilityRole="header" style={{ fontFamily: font.black, fontSize: 44, lineHeight: 58, marginVertical: -4, letterSpacing: -1.4, color: colors.text }}>{card.name}</T>
+        {card.respectful ? <View style={{ marginTop: 6 }}><RespectBadge /></View> : null}
       </View>
       {card.bio ? (
         <GlassCard style={{ gap: space.xs }}>
@@ -37,6 +40,7 @@ export function CardInfo({ card, bottomSpace, onClose }: { card: Card; bottomSpa
         </GlassCard>
       ) : null}
       <PromptCards prompts={card.prompts} />
+      <SimilarityMap shape={card.shape} name={card.name} />
       <GlassCard style={{ gap: space.md }}>
         <T variant="small">{t('Dlaczego pasujecie')}</T>
         {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (

@@ -10,7 +10,7 @@ import { secureStorage } from '../secureStorage';
 import { reportSiteOffline } from '../siteStatus';
 import { toNexoError } from './errors';
 import { getLang } from '../../i18n';
-import type { AdminFunnel, ChatState, ClientErrorGroup, DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
+import type { AdminFunnel, ChatState, LiveStatus, ClientErrorGroup, DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -145,6 +145,15 @@ export const remoteApi: NexoApi = {
   async setTyping(matchId) {
     await post('/api/pisze', { matchId }).catch(() => undefined);
   },
+  async endChat(matchId, goodbye) {
+    await post('/api/zakoncz-rozmowe', { matchId, ...goodbye });
+  },
+  async hideChat(matchId) {
+    await post('/api/schowaj-rozmowe', { matchId });
+  },
+  async liveStatus() {
+    return get<LiveStatus>('/api/na-zywo');
+  },
   async submitAgeAndConsents({ birthdate, specialCategory, ageDeclaration }) {
     await post('/api/wiek', { birthdate, specialCategory, ageDeclaration, version: LEGAL_VERSION });
   },
@@ -201,6 +210,12 @@ export const remoteApi: NexoApi = {
   },
   async decide(userId, decision) {
     return post<{ matchId: string | null }>('/api/decyzja', { userId, decision });
+  },
+  async secondChance() {
+    return get<Card | null>('/api/druga-szansa');
+  },
+  async answerSecondChance(userId, decision) {
+    return post<{ matchId: string | null }>('/api/druga-szansa', { userId, decision });
   },
   async undoDecision(userId) {
     await post('/api/cofnij', { userId });

@@ -8,3 +8,5 @@ export * from './moderation.ts';
 export * from './training.ts';
 export * from './type.ts';
 export * from './looks.ts';
+export * from './shape.ts';
+export * from './typeShift.ts';

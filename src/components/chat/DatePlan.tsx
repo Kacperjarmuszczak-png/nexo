@@ -44,8 +44,8 @@ export function dateShareText(plan: { place: string; at: string }, name: string)
 }
 
 /** „Idę na randkę” (8.12.2026): miejsce i godzina, zapis w Nexo i od razu „Udostępnij” znajomej osobie. */
-export function DateSheet({ visible, name, plan, onSave, onClose }: {
-  visible: boolean; name: string; plan?: DatePlan | null;
+export function DateSheet({ visible, name, plan, initialPlace, onSave, onClose }: {
+  visible: boolean; name: string; plan?: DatePlan | null; /** Podpowiedź miejsca z „Pierwszej randki od Nexo” (gdy nie ma planu). */ initialPlace?: string;
   onSave: (place: string, at: string) => Promise<DatePlan | null>; onClose: () => void;
 }) {
   const [place, setPlace] = useState('');
@@ -64,7 +64,7 @@ export function DateSheet({ visible, name, plan, onSave, onClose }: {
       setPlace(plan.place);
       setTime(hhmm(d));
       setDay(Math.max(0, Math.min(2, Math.round((dayStart(d).getTime() - dayStart(new Date()).getTime()) / 864e5))));
-    }
+    } else if (initialPlace) setPlace(initialPlace);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 

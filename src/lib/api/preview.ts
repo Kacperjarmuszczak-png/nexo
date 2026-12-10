@@ -11,13 +11,18 @@ import {
   ageFromBirthdate,
   neutralModel,
   rankCandidates,
+  shapeFromAnswers,
   toVector,
   type MatchPerson,
   type PreferenceModel,
 } from '../matching';
 import type { Card, FoundApp, Me, Message, NexoApi, Spark } from './types';
 import { t } from '../../i18n';
-import { blobUrl, localExtras, withReaction } from './local';
+import { blobUrl, liveDate, localExtras, withReaction } from './local';
+import { toNexoError } from './errors';
+import { GOODBYE_LEN, GOODBYES } from '../../../shared/goodbye';
+
+const fail = (code: string): never => { throw toNexoError(new Error(code)); };
 
 export const PREVIEW_ID = 'demo-t-m09';
 export const PREVIEW_MATCH = 'match-demo-t-m09';
@@ -41,7 +46,7 @@ const REPLIES = [
   'Lubię nasze tempo. Bez pośpiechu.',
 ];
 
-interface PreviewState { hidden: boolean; messages: Message[]; foundByMe: boolean; foundApp: FoundApp | null; foundConfirmed: boolean }
+interface PreviewState { hidden: boolean; messages: Message[]; foundByMe: boolean; foundApp: FoundApp | null; foundConfirmed: boolean; ended?: string | null }
 const fresh = (): PreviewState => ({ hidden: false, messages: [], foundByMe: false, foundApp: null, foundConfirmed: false });
 
 function storage(): Storage | null {
@@ -107,7 +112,10 @@ function previewCard(me: Me | null): Card {
     const [r] = rankCandidates(mePerson, model, previewPool, {});
     if (r) ({ score, breakdown, sharedTags, looksMatched } = r);
   }
-  return { id: PREVIEW_ID, name: profile.name, age: profile.age, bio: profile.bio, city: profile.city, photoUrl: null, hue, score, breakdown, sharedTags, looksMatched };
+  const mine = shapeFromAnswers(me?.answers);
+  const them = shapeFromAnswers(profile.answers);
+  return { id: PREVIEW_ID, name: profile.name, age: profile.age, bio: profile.bio, city: profile.city, photoUrl: null, hue, score, breakdown, sharedTags, looksMatched,
+    shape: mine && them ? { me: mine, them } : undefined };
 }
 
 function previewSpark(me: Me | null): Spark {
@@ -121,6 +129,7 @@ function previewSpark(me: Me | null): Spark {
     foundApp: state.foundApp,
     foundConfirmed: state.foundConfirmed,
     date: extras.date(PREVIEW_MATCH),
+    ended: state.ended ? { byMe: true, at: state.ended } : null,
   };
 }
 
@@ -171,6 +180,32 @@ export function withPreview(base: NexoApi): NexoApi {
       if (!isPreviewMatch(matchId)) return base.chatState(matchId);
       return { readUpTo: state.messages.at(-1)?.id ?? null, typing: Date.now() < typingUntil };
     },
+    // „Zakończ z szacunkiem” z profilem podglądowym: pożegnanie na urządzeniu; „Usuń z listy” zaczyna rozmowę od nowa (Szymon zostaje do wypróbowania).
+    async endChat(matchId, goodbye) {
+      if (!isPreviewMatch(matchId)) return base.endChat(matchId, goodbye);
+      if (state.ended) fail('NEXO_CHAT_CLOSED');
+      const text = goodbye.text?.trim() || GOODBYES[goodbye.preset ?? -1];
+      if (!text || text.length > GOODBYE_LEN) fail('NEXO_INVALID_MESSAGE');
+      state.ended = new Date().toISOString();
+      emit({ id: `p${Date.now()}`, matchId, senderId: (await me())?.id ?? 'ja', body: text, kind: 'goodbye', createdAt: state.ended });
+    },
+    async hideChat(matchId) {
+      if (!isPreviewMatch(matchId)) return base.hideChat(matchId);
+      state.messages = [];
+      state.ended = null;
+      save();
+    },
+    // Wyspa na żywo: Szymon „pisze” i randka z nim – z pamięci urządzenia, reszta z serwera.
+    async liveStatus() {
+      const live = await base.liveStatus();
+      if (state.hidden || state.ended) return live;
+      const plan = extras.date(PREVIEW_MATCH);
+      return {
+        ...live,
+        typing: live.typing ?? (Date.now() < typingUntil ? { matchId: PREVIEW_MATCH, name: profile.name } : null),
+        date: live.date ?? (plan && liveDate(plan) ? { matchId: PREVIEW_MATCH, name: profile.name, place: plan.place, at: plan.at, ask: plan.ask } : null),
+      };
+    },
     async setTyping(matchId) {
       if (!isPreviewMatch(matchId)) return base.setTyping(matchId);
     },
@@ -180,6 +215,7 @@ export function withPreview(base: NexoApi): NexoApi {
     },
     async sendMessage(matchId, body) {
       if (!isPreviewMatch(matchId)) return base.sendMessage(matchId, body);
+      if (state.ended) fail('NEXO_CHAT_CLOSED');
       const meId = (await me())?.id ?? 'ja';
       emit({ id: `p${Date.now()}`, matchId, senderId: meId, body, createdAt: new Date().toISOString() });
       const n = state.messages.length;

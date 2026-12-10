@@ -16,6 +16,7 @@ import {
   neutralModel,
   rankCandidates,
   seedFromString,
+  shapeFromAnswers,
   toVector,
   trainingProfileById,
   type Gender,
@@ -27,9 +28,10 @@ import { reportSiteOffline } from '../siteStatus';
 import { NexoError } from './types';
 import { normalizeTesterNick } from '../../../shared/testerNick.ts';
 import { cleanPrompts } from '../../../shared/profilePrompts';
-import { blobUrl, localExtras, withReaction } from './local';
-import type { ClientErrorGroup, ClientErrorInput, VerificationStatus, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
+import { blobUrl, liveDate, localExtras, withReaction } from './local';
+import type { TypeSnapshot, ClientErrorGroup, ClientErrorInput, VerificationStatus, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
 import { toNexoError } from './errors';
+import { GOODBYE_LEN, GOODBYES } from '../../../shared/goodbye';
 import { t } from '../../i18n';
 
 const DEMO_TERMS = ['kurw', 'chuj', 'jeban', 'pierdol', 'spierdalaj', 'cwel', 'zabije cie', 'zgwalc', 'zdechnij'];
@@ -226,7 +228,7 @@ function restore() {
     s.sparks = new Map([...s.sparks].filter(([id]) => id === SAMPLE_MATCH));
     s.messages = new Map([...s.messages].filter(([id]) => id === SAMPLE_MATCH));
     // Zapis sprzed rezygnacji z zasad rozmowy: rozmowa czekająca na zasady jest już otwarta.
-    s.sparks = new Map([...s.sparks].map(([id, sp]) => [id, { matchId: sp.matchId, otherId: sp.otherId, name: sp.name, photoUrl: sp.photoUrl, hue: sp.hue, score: sp.score, foundRequestBy: sp.foundRequestBy, foundApp: sp.foundApp ?? null, foundConfirmed: !!sp.foundConfirmed, status: sp.status === 'closed' ? 'closed' : 'active' }]));
+    s.sparks = new Map([...s.sparks].map(([id, sp]) => [id, { matchId: sp.matchId, otherId: sp.otherId, name: sp.name, photoUrl: sp.photoUrl, hue: sp.hue, score: sp.score, foundRequestBy: sp.foundRequestBy, foundApp: sp.foundApp ?? null, foundConfirmed: !!sp.foundConfirmed, ended: sp.ended ?? null, status: sp.status === 'closed' ? 'closed' : 'active' }]));
     // Zostawiamy tylko propozycje osób, które nadal istnieją w demo; profil przykładowy – tylko w Odkrywaj.
     // Stare (zdecydowane albo z Oczekujących) wpisy profilu przykładowego blokowałyby go – usuwamy je.
     s.suggestions = new Map([...s.suggestions].filter(([id, x]) => byId.has(id) && !(isSample(id) && (x.kind === 'daily' || x.status !== 'pending'))));
@@ -251,6 +253,34 @@ function ensureSampleSpark() {
 }
 ensureSampleSpark();
 
+const TYPES_KEY = 'nexo-demo-typ-miesiace';
+/** „Twój typ się zmienia” w demo: pierwszy stan typu w miesiącu na urządzeniu; zwraca zapis z wcześniejszego miesiąca. */
+function typeSnapshots(cur: TypeSnapshot): TypeSnapshot | null {
+  try {
+    const ls = (globalThis as { localStorage?: Storage }).localStorage;
+    const all: TypeSnapshot[] = JSON.parse(ls?.getItem(TYPES_KEY) ?? '[]');
+    if (!all.some((x) => x.month === cur.month)) ls?.setItem(TYPES_KEY, JSON.stringify([...all, cur].slice(-12)));
+    return all.filter((x) => x.month < cur.month).sort((a, b) => b.month.localeCompare(a.month))[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const SECOND_KEY = 'nexo-demo-druga-szansa';
+/** Odczyt (bez argumentu) albo zapis stanu drugiej szansy w demo. */
+function demoSecond(v?: { at: number | null; id: string | null }): { at: number | null; id: string | null } {
+  try {
+    const ls = (globalThis as { localStorage?: Storage }).localStorage;
+    if (v) {
+      ls?.setItem(SECOND_KEY, JSON.stringify(v));
+      return v;
+    }
+    return JSON.parse(ls?.getItem(SECOND_KEY) ?? 'null') ?? { at: null, id: null };
+  } catch {
+    return v ?? { at: null, id: null };
+  }
+}
+
 /** Ostatnia decyzja (do cofnięcia) – tylko w pamięci tej sesji. */
 let lastDecided: { id: string; kind: 'daily' | 'discover'; card: Card } | null = null;
 
@@ -258,6 +288,12 @@ const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
 const fail = (code: string) => { throw toNexoError(new Error(code)); };
 
+/** Mapa podobieństwa w demo: Twoje odpowiedzi i odpowiedzi osoby. */
+function demoShape(answers: number[]): Card['shape'] {
+  const me = shapeFromAnswers(s.me.answers);
+  const them = shapeFromAnswers(answers);
+  return me && them ? { me, them } : undefined;
+}
 function mePerson(): MatchPerson {
   const m = s.me;
   return {
@@ -298,7 +334,7 @@ function rank(kind: 'daily' | 'discover', limit: number, minScore = 0): Card[] {
   }
   const cards = ranked.map((r) => {
     const p = byId.get(r.id)!;
-    const card: Card = { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags, looksMatched: r.looksMatched };
+    const card: Card = { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags, looksMatched: r.looksMatched, shape: demoShape(p.person.answers) };
     s.suggestions.set(r.id, { kind, status: 'pending', card });
     return card;
   });
@@ -397,7 +433,9 @@ const rawDemoApi: NexoApi = {
     if (!s.signedIn) return null;
     if (!s.me.answers) return { ...s.me };
     const model = myModel();
-    return { ...s.me, target: model.target, likedTags: model.likedTags, confidence: combinedConfidence(model.confidence, s.me.looks, s.me.lookPrefs), samples: model.samples, trainingCount: s.swipes.length };
+    const confidence = combinedConfidence(model.confidence, s.me.looks, s.me.lookPrefs);
+    return { ...s.me, target: model.target, likedTags: model.likedTags, confidence, samples: model.samples, trainingCount: s.swipes.length,
+      typePrev: typeSnapshots({ month: new Date().toISOString().slice(0, 7), target: model.target, likedTags: model.likedTags, confidence }) };
   },
   async submitAgeAndConsents({ birthdate, specialCategory, ageDeclaration }) {
     await wait();
@@ -487,7 +525,7 @@ const rawDemoApi: NexoApi = {
     const p = byId.get(userId);
     if (!p || !isSample(userId)) return null;
     const [r] = rankCandidates({ ...mePerson(), seeking: [...GENDERS], minAge: 18, maxAge: 99 }, myModel(), [p], {});
-    return r ? { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags, looksMatched: r.looksMatched } : null;
+    return r ? { id: r.id, name: p.name, age: p.person.age, bio: p.bio, city: p.city, photoUrl: null, hue: p.hue, score: r.score, breakdown: r.breakdown, sharedTags: r.sharedTags, looksMatched: r.looksMatched, shape: demoShape(p.person.answers) } : null;
   },
   async decide(userId, decision) {
     await wait();
@@ -514,6 +552,29 @@ const rawDemoApi: NexoApi = {
     return { matchId: null };
   },
 
+  // Druga szansa w demo: bez czekania 3 dni, raz na 30 dni (stan w pamięci urządzenia).
+  async secondChance() {
+    const seen = demoSecond();
+    if (seen.at && Date.now() - seen.at < 30 * 864e5) {
+      const sug = seen.id ? s.suggestions.get(seen.id) : undefined;
+      return seen.id && s.decisions.get(seen.id) === 'reject' && sug ? sug.card : null;
+    }
+    const best = [...s.suggestions.entries()]
+      .filter(([id, x]) => s.decisions.get(id) === 'reject' && !isSample(id) && x.card.score >= 80)
+      .sort((a, b) => b[1].card.score - a[1].card.score)[0];
+    if (!best) return null;
+    demoSecond({ at: Date.now(), id: best[0] });
+    return best[1].card;
+  },
+  async answerSecondChance(userId, decision) {
+    if (demoSecond().id !== userId || s.decisions.get(userId) !== 'reject') fail('NEXO_INVALID_ACTION');
+    demoSecond({ ...demoSecond(), id: null });
+    if (decision === 'reject') return { matchId: null };
+    s.decisions.delete(userId);
+    const sug = s.suggestions.get(userId);
+    if (sug) sug.status = 'pending';
+    return this.decide(userId, 'approve');
+  },
   async undoDecision(userId) {
     await wait(100);
     if (!lastDecided || lastDecided.id !== userId) fail('NEXO_UNDO_NONE');
@@ -533,6 +594,17 @@ const rawDemoApi: NexoApi = {
     return { readUpTo: (s.messages.get(matchId) ?? []).at(-1)?.id ?? null, typing: Date.now() < (demoTyping.get(matchId) ?? 0) };
   },
   async setTyping() {},
+  async liveStatus() {
+    const open = [...s.sparks.values()].filter((x) => x.status === 'active' && !x.ended);
+    const typing = open.find((x) => Date.now() < (demoTyping.get(x.matchId) ?? 0));
+    const dated = open.find((x) => liveDate(extras.date(x.matchId)));
+    const plan = dated ? extras.date(dated.matchId)! : null;
+    return {
+      typing: typing ? { matchId: typing.matchId, name: typing.name } : null,
+      date: dated && plan ? { matchId: dated.matchId, name: dated.name, place: plan.place, at: plan.at, ask: plan.ask } : null,
+      pending: pendingOf('daily').length,
+    };
+  },
   async markRead(matchId) {
     s.read.set(matchId, (s.messages.get(matchId) ?? []).length);
     persist();
@@ -545,12 +617,29 @@ const rawDemoApi: NexoApi = {
     ensureActive();
     const sp = s.sparks.get(matchId);
     if (!sp) return fail('NEXO_NOT_MEMBER');
-    if (sp.status !== 'active') return fail('NEXO_CHAT_CLOSED');
+    if (sp.status !== 'active' || sp.ended) return fail('NEXO_CHAT_CLOSED');
     moderate(body);
     emit(matchId, { id: `${Date.now()}`, matchId, senderId: s.me.id, body, createdAt: now() });
     const n = (s.messages.get(matchId) ?? []).length;
     demoTyping.set(matchId, Date.now() + 3000);
     setTimeout(() => emit(matchId, { id: `${Date.now()}r`, matchId, senderId: sp.otherId, body: t(REPLIES[n % REPLIES.length]), createdAt: now() }), 3000);
+  },
+  async endChat(matchId, goodbye) {
+    await wait(100);
+    const sp = s.sparks.get(matchId);
+    if (!sp) return fail('NEXO_NOT_MEMBER');
+    if (sp.status !== 'active' || sp.ended) return fail('NEXO_CHAT_CLOSED');
+    const text = goodbye.text?.trim() || GOODBYES[goodbye.preset ?? -1];
+    if (!text || text.length > GOODBYE_LEN) return fail('NEXO_INVALID_MESSAGE');
+    moderate(text);
+    const at = now();
+    s.sparks.set(matchId, { ...sp, ended: { byMe: true, at } });
+    emit(matchId, { id: `${Date.now()}`, matchId, senderId: s.me.id, body: text, kind: 'goodbye', createdAt: at });
+  },
+  async hideChat(matchId) {
+    const sp = s.sparks.get(matchId);
+    if (sp?.ended) s.sparks.set(matchId, { ...sp, status: 'closed' });
+    persist();
   },
   async react(matchId, messageId, emoji) {
     s.messages.set(matchId, withReaction(s.messages.get(matchId) ?? [], messageId, emoji));

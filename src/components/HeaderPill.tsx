@@ -19,11 +19,13 @@ import { LAUNCH_TRAIN_H, LaunchTrain } from './LaunchTrain';
 import { usePalette } from '../theme/palette';
 import { describeSeeking, messagesLabel } from '../content/copy';
 import { BodyPortal } from './portal';
-import { goTo, setLeaveAnimation } from '../lib/nav';
+import { goTo, openChat, setLeaveAnimation } from '../lib/nav';
 import { reducedMotion } from '../lib/motion';
 import { registerIsland } from '../lib/celebrate';
 import { Chip } from './ui-chip';
 import { t } from '../i18n';
+import { liveItem, useLiveStatus, type LiveItem } from '../lib/liveIsland';
+import { withRepeat } from 'react-native-reanimated';
 
 export type Section = 'Odkrywaj' | 'Oczekujące' | 'Czaty' | 'Czat' | 'Ty' | 'Ustawienia';
 
@@ -71,6 +73,9 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const titleW = useRef(0);
   const enabled = menu && me?.onboardingStep === 'done' && me.status === 'active';
+  // Wyspa na żywo (10.12.2026): na ekranach głównych zamiast nazwy ekranu – co się teraz dzieje (pisze, randka, nowe w Oczekujących).
+  const here = usePathname();
+  const live = liveItem(useLiveStatus(enabled && !large && !person && !onBack), here);
   // Szeroka pigułka: prawie cała szerokość ekranu (24 px marginesu), jak otwarta wyspa.
   const { width: screenW } = useWindowDimensions();
   const groupW = Math.min(screenW - space.xl * 2, 440);
@@ -214,7 +219,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         <Animated.View style={showCheck ? pillAnim : morphs ? exitPill : sizeMorph ? [sizeBox, styles.morphBox] : null}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
-          accessibilityLabel={enabled ? t('Menu. Teraz: {title}', { title: t(title) }) : t(title)}
+          accessibilityLabel={enabled ? t('Menu. Teraz: {title}', { title: live ? live.label : t(title) }) : t(title)}
           disabled={!enabled}
           onPress={openMenu}
           style={sizeMorph ? { flex: 1 } : undefined}
@@ -224,10 +229,11 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
             <Animated.View style={[large ? styles.largeTop : styles.contents, sizeMorph ? [sizeContent, large ? null : styles.morphRow] : null]}>
             <Animated.View style={morphs ? markGrow : null} onLayout={(e) => { markW.value = e.nativeEvent.layout.width; }}><Wordmark size={head.mark} beta /></Animated.View>
             <Animated.View style={[styles.right, morphs ? titleOut : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
-              <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null]} numberOfLines={1}>{t(title)}</T>
+              {live ? <LiveDot /> : null}
+              <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null, live ? styles.sectionLive : null]} numberOfLines={1}>{live ? live.short : t(title)}</T>
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {/* Profil zweryfikowanej osoby z „wstecz” (7.12.2026): pigułka najwęższa – bez strzałki, żeby zmieścił się napis. */}
-              {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
+              {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) && !live ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
               {!enabled && onSettings ? <View style={{ width: large ? LARGE_GEAR : 34, height: large ? LARGE_GEAR : 34 }} /> : null}
             </Animated.View>
             </Animated.View>
@@ -269,6 +275,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         <MenuIsland
           rect={rect}
           title={title}
+          live={live}
           pct={pct}
           person={person}
           actions={actions}
@@ -375,7 +382,7 @@ function headLayout(back: boolean) {
   return back ? { pad: space.md, gap: space.sm, mark: 20 } : { pad: space.xl, gap: space.lg, mark: 24 };
 }
 
-function MenuIsland({ rect, title, pct, person, actions, count, back = false, onShown, onClosed }: { rect: Rect; title: string; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; onShown: () => void; onClosed: () => void }) {
+function MenuIsland({ rect, title, live, pct, person, actions, count, back = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; onShown: () => void; onClosed: () => void }) {
   const head = headLayout(back);
   // Bańka „wstecz” po lewej (7.12.2026): przy otwieraniu zlewa się z pigułką tak jak bańka po prawej.
   const backW = back ? BUBBLE + BUBBLE_GAP : 0;
@@ -529,7 +536,8 @@ function MenuIsland({ rect, title, pct, person, actions, count, back = false, on
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h - BORDER * 2, paddingHorizontal: head.pad }]}>
           <Animated.View style={markMove}><Wordmark size={head.mark} beta /></Animated.View>
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
-            <T style={[styles.section, { flexShrink: 0 }]} numberOfLines={1}>{t(title)}</T>
+            {live ? <LiveDot /> : null}
+            <T style={[styles.section, { flexShrink: 0 }, live ? styles.sectionLive : null]} numberOfLines={1}>{live ? live.short : t(title)}</T>
             {count !== undefined ? (
               // Małe kółko z pigułki znika – liczba pojawia się w dużym kole na górze wyspy.
               <Animated.View style={smallCountOut}>
@@ -562,6 +570,12 @@ function MenuIsland({ rect, title, pct, person, actions, count, back = false, on
                 </>
               ) : (
                 <>
+              {live ? (
+                <>
+                  <IconRow subtitleColor={ON_GLASS} icon={live.icon} title={live.label} subtitle={live.hint} onPress={() => close(live.href.startsWith('/spark/') ? () => openChat(live.href.slice(7)) : live.href)} />
+                  <View style={styles.divider} />
+                </>
+              ) : null}
               <IconRow subtitleColor={ON_GLASS} icon="card" title={t('Odkrywaj')} subtitle={t('Osoby, które mają podobnie')} active={title === 'Odkrywaj'} onPress={() => close('/discover')} />
               <IconRow subtitleColor={ON_GLASS} icon="list" title={t('Oczekujące')} subtitle={t('Do zatwierdzenia')} badge={pending || undefined} active={title === 'Oczekujące'} onPress={() => close('/pending')} />
               <View style={styles.divider} />
@@ -612,6 +626,7 @@ const styles = StyleSheet.create({
   },
   right: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   section: { fontFamily: font.semibold, fontSize: 16, color: colors.text, opacity: 0.88 },
+  sectionLive: { fontSize: 15, opacity: 1 },
   sectionLarge: { fontSize: 20 },
   // Zębatka na wysokości górnego wiersza dużej wyspy (pod nim jest tor).
   settingsBtnLarge: { width: LARGE_GEAR, height: LARGE_GEAR, borderRadius: LARGE_GEAR / 2, top: (LARGE_TOP_H - LARGE_GEAR) / 2, marginTop: 0 },
@@ -639,3 +654,13 @@ const styles = StyleSheet.create({
   bubbleGlass: { borderRadius: BUBBLE / 2, overflow: 'hidden', borderWidth: 1 },
   divider: { height: 1, backgroundColor: 'rgba(255,255,255,0.14)', marginVertical: space.xs, marginHorizontal: space.sm },
 });
+
+/** Pulsująca kropka „na żywo” przed tekstem w pigułce (przy „Ogranicz ruch” stoi). */
+function LiveDot() {
+  const v = useSharedValue(1);
+  useEffect(() => {
+    if (!reducedMotion()) v.value = withRepeat(withTiming(0.35, { duration: 900, easing: Easing.inOut(Easing.quad) }), -1, true);
+  }, [v]);
+  const style = useAnimatedStyle(() => ({ opacity: v.value }));
+  return <Animated.View style={[{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }, style]} />;
+}

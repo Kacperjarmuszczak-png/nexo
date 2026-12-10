@@ -96,6 +96,9 @@ SCHEMA.push('CREATE INDEX IF NOT EXISTS date_plans_user ON date_plans (user_id, 
 SCHEMA.push(`CREATE TABLE IF NOT EXISTS client_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, message TEXT NOT NULL,
   screen TEXT, device TEXT, version TEXT, user_id TEXT, tester_id INTEGER, created_at TEXT NOT NULL)`);
 SCHEMA.push('CREATE INDEX IF NOT EXISTS client_errors_time ON client_errors (created_at)');
+// 10.12.2026: „Twój typ się zmienia” – migawka modelu gustu raz w miesiącu (miesiąc w Polsce, np. 2026-12).
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS type_snapshots (user_id TEXT NOT NULL, month TEXT NOT NULL, target TEXT NOT NULL,
+  confidence REAL NOT NULL, liked_tags TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (user_id, month))`);
 
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
@@ -164,6 +167,13 @@ const COLUMNS = [
   'ALTER TABLE matches ADD COLUMN typing_a TEXT',
   'ALTER TABLE matches ADD COLUMN typing_b TEXT',
   'ALTER TABLE profile_private ADD COLUMN last_weekly_push_at TEXT',
+  // 10.12.2026: „Zakończ z szacunkiem” (kto i kiedy zakończył, kto schował rozmowę z listy), „Druga szansa” (kiedy ostatnio pokazana)
+  'ALTER TABLE matches ADD COLUMN ended_by TEXT',
+  'ALTER TABLE matches ADD COLUMN ended_at TEXT',
+  'ALTER TABLE matches ADD COLUMN hidden_a INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE matches ADD COLUMN hidden_b INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE profile_private ADD COLUMN second_chance_at TEXT',
+  'ALTER TABLE profile_private ADD COLUMN second_chance_id TEXT',
 ];
 
 let ready = false;
@@ -193,5 +203,5 @@ export const USER_TABLES: [string, string][] = [
   ['suggestions', 'user_id'], ['suggestions', 'candidate_id'], ['decisions', 'actor_id'], ['decisions', 'target_id'],
   ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
   ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'], ['looks', 'user_id'], ['verifications', 'user_id'],
-  ['message_reactions', 'user_id'], ['pair_answers', 'user_id'], ['date_plans', 'user_id'], ['client_errors', 'user_id'],
+  ['message_reactions', 'user_id'], ['pair_answers', 'user_id'], ['date_plans', 'user_id'], ['client_errors', 'user_id'], ['type_snapshots', 'user_id'],
 ];

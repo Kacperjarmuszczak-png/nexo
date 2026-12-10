@@ -16,6 +16,8 @@ import { VerifiedBadge } from '../../components/VerifiedBadge';
 
 function stateLabel(s: Spark, count?: number): string {
   if (s.status !== 'active') return t('Rozmowa zamknięta');
+  // 10.12.2026: „Zakończ z szacunkiem”
+  if (s.ended) return t('Zakończona z szacunkiem 🤝');
   // 8.12.2026: cicha rozmowa – 2 dni bez Twojej odpowiedzi
   if (s.quiet === 'waiting') return t('{name} czeka na Twoją odpowiedź', { name: s.name });
   if (s.quiet === 'silent') return t('Cisza od 2 dni – napisz pierwszą wiadomość');
@@ -74,7 +76,7 @@ export default function Sparks() {
                   <T style={{ fontFamily: font.bold, fontSize: 19, flexShrink: 1 }} numberOfLines={1}>{s.name}</T>
                   {s.verified ? <VerifiedBadge small /> : null}
                 </View>
-                <T variant="small" style={{ color: counts[s.matchId] === 0 || s.quiet ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
+                <T variant="small" style={{ color: !s.ended && (counts[s.matchId] === 0 || s.quiet) ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
               </View>
               {/* 7.12.2026: procent zawsze przy osobie (zamiast dawnego ekranu „Podobieństwo”), licznik nieprzeczytanych obok. */}
               {s.score !== null ? (
