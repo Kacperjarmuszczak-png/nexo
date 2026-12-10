@@ -212,9 +212,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   „Twój typ” w wyspie i na zakładce „Ty” = opis zdaniami (`describeSeeking` w `copy.ts`): kogo szukasz, wiek, wygląd i styl życia z gustu
   („Bez znaczenia” pomijane), bez cech z quizu (np. „Powoli”).
 - **Większa wyspa z pociągiem na /testy i w panelu (10.12.2026, prośba właściciela):** `Screen bigIsland` → `HeaderPill large` – u góry logo 31
-  i nazwa 20 px (wiersz `LARGE_TOP_H` 64, zębatka 44 px w tym wierszu), pod spodem `LaunchTrain` (`src/components/LaunchTrain.tsx`, styl kolejowy
-  z artefaktu „Nexo – licznik do testów i premiery”): „Następna stacja: …”, odliczanie co sekundę, tor 1.12 → 1.01 Testy → 1.04 Premiera
-  z pociągiem w dzisiejszym miejscu (daty jak w `LAUNCH_DATES`, północ w Polsce). Wysokość `LARGE_ISLAND_H` = 140; `headerSpace(…, true)`
+  i nazwa 20 px (wiersz `LARGE_TOP_H` 64, zębatka 44 px w tym wierszu), pod spodem `LaunchTrain` (`src/components/LaunchTrain.tsx`, styl 1 „Metro”
+  z 5 propozycji): znaczek linii „N”, „kierunek Testy/Premiera”, odliczanie co sekundę, gruba linia 1.12 → 1.01 Testy → 1.04 Premiera
+  ze stacjami jak na mapie metra i świecącą kropką w dzisiejszym miejscu (daty jak w `LAUNCH_DATES`, północ w Polsce). Wysokość `LARGE_ISLAND_H` = 140; `headerSpace(…, true)`
   przesuwa treść niżej, czat testerów `reserve={444}`. Po premierze tor do zdjęcia. Reszta aplikacji (randki) bez zmian.
 - **„beta” przy logo (6.12.2026):** na wyspie (zamkniętej i otwartej, w całej aplikacji, na `/testy` i w panelu) obok „nexo” mały dopisek „beta”
   (`Wordmark beta` w `HeaderPill`). Po premierze usunąć `beta` z obu miejsc w `HeaderPill.tsx`.
