@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import type { TesterChatMessage } from '../lib/api';
 import { font, MIN_TOUCH, radius, space } from '../theme/tokens';
-import { usePalette } from '../theme/palette';
+import { GOLD_PALETTE, usePalette } from '../theme/palette';
 import { Icon } from './Icon';
 import { LinearGradient } from './Gradient';
 import { T } from './Text';
@@ -27,6 +27,9 @@ export interface ChatModeration { onDelete: (m: TesterChatMessage) => void; onDe
 /** Szerokość zdjęć w wiadomości (zdjęcie stoi samo, tekst w dymku pod nim – jak w Messengerze). */
 const PHOTO_W = 220;
 const AVATAR = 28;
+/** Wiadomości od Nexo (10.12.2026, prośba właściciela): złota ramka, złote kółko „n” i złoty podpis – wszędzie, także na różowym /testy. */
+const GOLD = GOLD_PALETTE.accent;
+const GOLD_LIGHT = GOLD_PALETTE.accent2;
 /** Seria wiadomości jednej osoby: najwyżej 5 min odstępu; po 30 min przerwy – godzina na środku. */
 const RUN_MS = 5 * 60_000;
 const BREAK_MS = 30 * 60_000;
@@ -53,13 +56,14 @@ function bigEmoji(body: string): boolean {
   return (t.match(/\p{Extended_Pictographic}/gu)?.length ?? 0) <= 3;
 }
 
-/** Kółko z inicjałem przy ostatniej wiadomości serii (Nexo – różowe „n”). */
-function Avatar({ name, nexo }: { name: string; nexo: boolean }) {
+/** Kółko z inicjałem przy ostatniej wiadomości serii (Nexo – złote „n”). Też na liście czatów na /testy. */
+export function Avatar({ name, nexo, size = AVATAR, group = false }: { name: string; nexo: boolean; size?: number; group?: boolean }) {
   const colors = usePalette();
   return (
-    <View accessible={false} style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: nexo ? colors.accent : colors.glassStrong, borderWidth: nexo ? 0 : 1, borderColor: colors.glassBorder }}>
-      {nexo ? <LinearGradient colors={[colors.accent2, colors.accent]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
-      <T style={{ fontFamily: font.black, fontSize: 13, lineHeight: 16, color: nexo ? colors.textOnAccent : colors.text }}>{nexo ? 'n' : (name.trim()[0] ?? '?').toUpperCase()}</T>
+    <View accessible={false} style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: nexo ? GOLD : group ? colors.accent : colors.glassStrong, borderWidth: nexo || group ? 0 : 1, borderColor: colors.glassBorder }}>
+      {nexo || group ? <LinearGradient colors={nexo ? [GOLD_LIGHT, GOLD] : [colors.accent2, colors.accent]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
+      {group ? <Icon name="chat" size={size * 0.48} color={colors.textOnAccent} strokeWidth={2} />
+        : <T style={{ fontFamily: font.black, fontSize: size * 0.46, lineHeight: size * 0.58, color: nexo ? GOLD_PALETTE.textOnAccent : colors.text }}>{nexo ? 'n' : (name.trim()[0] ?? '?').toUpperCase()}</T>}
     </View>
   );
 }
@@ -138,7 +142,7 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 6 }}>
               {!mine ? (last ? <Avatar name={name} nexo={nexo} /> : <View style={{ width: AVATAR }} />) : null}
               <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
-                {!mine && first ? <T style={{ fontFamily: font.semibold, fontSize: 11, lineHeight: 14, color: nexo ? colors.accent : colors.textMuted, marginLeft: space.md }}>{`${name}${isMuted ? ' · wyciszony' : ''}`}</T> : null}
+                {!mine && first ? <T style={{ fontFamily: font.semibold, fontSize: 11, lineHeight: 14, color: nexo ? GOLD_LIGHT : colors.textMuted, marginLeft: space.md }}>{nexo ? 'Nexo · zespół' : `${name}${isMuted ? ' · wyciszony' : ''}`}</T> : null}
                 <View style={{ flexDirection: mine ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
                 <Pressable
                   disabled={!!moderate || !(onDeleteOwn && mine)}
@@ -146,9 +150,9 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
                   accessibilityLabel={!moderate && onDeleteOwn && mine ? 'Wiadomość – dotknij, żeby zobaczyć opcje' : undefined}
                   style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2, flexShrink: 1 }}
                 >
-                  {m.photos?.length ? <ChatPhotos uris={m.photos} /> : null}
+                  {m.photos?.length ? <ChatPhotos uris={m.photos} gold={nexo && !mine} /> : null}
                   {emoji ? <T selectable style={{ fontSize: 40, lineHeight: 48 }}>{m.body.trim()}</T> : m.body ? (
-                    <View style={[{ maxWidth: '100%', overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 9, backgroundColor: mine ? colors.accent : colors.glassStrong }, corners]}>
+                    <View style={[{ maxWidth: '100%', overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 9, backgroundColor: mine ? colors.accent : colors.glassStrong }, nexo && !mine ? { borderWidth: 1.5, borderColor: GOLD, backgroundColor: 'rgba(212,168,87,0.14)' } : null, corners]}>
                       {mine ? <LinearGradient colors={[colors.accent2, colors.accent]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
                       <T selectable style={{ color: textColor, fontSize: 15, lineHeight: 21 }}>{m.body}</T>
                     </View>
@@ -205,7 +209,7 @@ const openPhoto = (uri: string) => {
  * Zdjęcia w wiadomości: jedno – szerokość 220 i proporcje z pliku; kilka – kafelki 2 w rzędzie.
  * Dotknięcie otwiera zdjęcie w pełnym rozmiarze.
  */
-function ChatPhotos({ uris }: { uris: string[] }) {
+function ChatPhotos({ uris, gold = false }: { uris: string[]; gold?: boolean }) {
   const colors = usePalette();
   const [ratio, setRatio] = useState(3 / 4);
   const single = uris.length === 1 ? uris[0] : null;
@@ -215,7 +219,7 @@ function ChatPhotos({ uris }: { uris: string[] }) {
   if (single) {
     return (
       <Pressable onPress={() => openPhoto(single)} accessibilityRole="imagebutton" accessibilityLabel="Zdjęcie – otwórz w pełnym rozmiarze">
-        <Image source={{ uri: single }} style={{ width: PHOTO_W, aspectRatio: ratio, borderRadius: 18, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Zdjęcie z czatu" />
+        <Image source={{ uri: single }} style={{ width: PHOTO_W, aspectRatio: ratio, borderRadius: 18, backgroundColor: colors.glass, ...(gold ? { borderWidth: 1.5, borderColor: GOLD } : null) }} resizeMode="cover" accessibilityLabel="Zdjęcie z czatu" />
       </Pressable>
     );
   }
@@ -223,7 +227,7 @@ function ChatPhotos({ uris }: { uris: string[] }) {
     <View style={{ width: PHOTO_W, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
       {uris.map((uri, i) => (
         <Pressable key={uri} onPress={() => openPhoto(uri)} accessibilityRole="imagebutton" accessibilityLabel={`Zdjęcie ${i + 1} z ${uris.length} – otwórz w pełnym rozmiarze`}>
-          <Image source={{ uri }} style={{ width: 108, height: 108, borderRadius: 14, backgroundColor: colors.glass }} resizeMode="cover" />
+          <Image source={{ uri }} style={{ width: 108, height: 108, borderRadius: 14, backgroundColor: colors.glass, ...(gold ? { borderWidth: 1.5, borderColor: GOLD } : null) }} resizeMode="cover" />
         </Pressable>
       ))}
     </View>

@@ -1,12 +1,13 @@
 import { Link, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 import { Button } from '../components/Button';
 import { GlassCard } from '../components/GlassCard';
 import { T } from '../components/Text';
-import { ErrorText, Field, Footer, Screen, headerSpace } from '../components/ui';
+import { ErrorText, Field, Footer, Screen } from '../components/ui';
 import { api, toNexoError, type TesterChat, type TesterChatMessage, type TesterPlatform } from '../lib/api';
-import { TesterChatInput, TesterChatList } from '../components/TesterChat';
+import { Avatar, TesterChatInput, TesterChatList } from '../components/TesterChat';
+import { Icon } from '../components/Icon';
 import { PushCard } from '../components/PushCard';
 import { SettingsSheet } from '../components/SettingsSheet';
 import { TestyHero } from '../components/TestyHero';
@@ -15,7 +16,8 @@ import { DEVICE_FIELD, TESTER_PLATFORMS } from '../lib/feedback';
 import { normalizeTesterNick } from '../../shared/testerNick.ts';
 import { useOwnManifest } from '../lib/webManifest';
 import { useSession } from '../lib/session';
-import { space } from '../theme/tokens';
+import { font, space } from '../theme/tokens';
+import { GOLD_PALETTE } from '../theme/palette';
 import { TESTY_PALETTE as colors, PaletteProvider } from '../theme/palette';
 
 /** „Co będziesz testować?” – osobna strona poza aplikacją (public/o-nexo.html), więc pełne przejście, nie ekran routera. */
@@ -23,6 +25,51 @@ const openAbout = () => {
   if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.assign('/o-nexo');
   else void Linking.openURL('https://nexo-1sr.pages.dev/o-nexo');
 };
+
+/** Okienko otwartej rozmowy: wysokość ekranu bez dużej wyspy, nagłówka rozmowy i paska z polem wiadomości. */
+const CHAT_RESERVE = 380;
+const SEEN_KEY = 'nexo-czat-grupa-widziane';
+/** null = ten telefon jeszcze nie otwierał listy – dawne wiadomości nie liczą się wtedy jako nowe. */
+const readSeen = (): number | null => { try { const v = globalThis.localStorage?.getItem(SEEN_KEY); return v ? Number(v) || 0 : null; } catch { return null; } };
+const writeSeen = (id: number) => { try { globalThis.localStorage?.setItem(SEEN_KEY, String(id)); } catch { /* tryb prywatny */ } };
+const previewOf = (m: TesterChatMessage) => m.body.trim() || (m.photos?.length ? '📷 Zdjęcie' : '');
+/** „14:05” dziś, „wczoraj”, „3 gru” – jak na liście czatów w Messengerze. */
+function when(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(new Date()) - day(d)) / 86400000);
+  if (diff === 0) return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (diff === 1) return 'wczoraj';
+  return `${d.getDate()} ${['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'][d.getMonth()]}`;
+}
+
+/** Wiersz listy czatów (10.12.2026): kółko, nazwa, ostatnia wiadomość, godzina, licznik nowych – nowe pogrubione. */
+function ChatRow({ title, preview, time, unread, avatar, onPress, gold = false }: { title: string; preview: string; time?: string; unread: number; avatar: React.ReactNode; onPress: () => void; gold?: boolean }) {
+  const fresh = unread > 0;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title}${fresh ? `, nowe: ${unread}` : ''}. ${preview}`} onPress={onPress}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
+      {avatar}
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <T numberOfLines={1} style={{ flex: 1, fontFamily: font.bold, fontSize: 16, lineHeight: 21, color: gold ? GOLD_PALETTE.accent2 : colors.text }}>{title}</T>
+          <T style={{ fontFamily: fresh ? font.semibold : font.regular, fontSize: 12, lineHeight: 16, color: fresh ? colors.accent : colors.textMuted }}>{when(time)}</T>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <T numberOfLines={1} style={{ flex: 1, fontFamily: fresh ? font.semibold : font.regular, fontSize: 14, lineHeight: 19, color: fresh ? colors.text : colors.textMuted }}>{preview}</T>
+          {fresh ? (
+            <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>
+              <T style={{ fontFamily: font.bold, fontSize: 11, lineHeight: 14, color: colors.textOnAccent }}>{unread > 9 ? '9+' : String(unread)}</T>
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <Icon name="chevron-right" size={18} color={colors.textMuted} />
+    </Pressable>
+  );
+}
 
 /** Nabór testerów – publiczny formularz, bez zakładania konta. */
 export default function Testers() {
@@ -62,14 +109,16 @@ function TestersInner() {
       setChat((c) => (c === undefined ? null : c));
     }
   }, []);
-  // 7.12.2026: rozmowa prywatna z moderatorem obok wspólnego czatu (przełącznik nad okienkiem czatu)
-  const [tab, setTab] = useState<'grupa' | 'prywatne'>('grupa');
+  // 10.12.2026 (prośba właściciela, jak w Messengerze): najpierw lista rozmów – „Czat testerów” i „Nexo · prywatnie” –
+  // dotknięcie otwiera rozmowę na cały ekran, ‹ wraca do listy. Wcześniej przełącznik nad jednym okienkiem czatu (7.12.2026).
+  const [open, setOpen] = useState<'grupa' | 'prywatne' | null>(null);
   const [priv, setPriv] = useState<TesterChatMessage[]>([]);
+  const [groupSeen, setGroupSeen] = useState(() => readSeen());
   const autoPrivate = useRef(false);
-  const loadPrivate = useCallback(async () => {
+  const loadPrivate = useCallback(async (markRead = false) => {
     try {
       setPriv(await api.testerPrivate());
-      await api.testerPrivateRead();
+      if (markRead) await api.testerPrivateRead();
     } catch {
       // brak sieci – kolejne odświeżenie
     }
@@ -78,33 +127,31 @@ function TestersInner() {
   useEffect(() => {
     if (chat && !autoPrivate.current) {
       autoPrivate.current = true;
-      if ((chat.privateUnread ?? 0) > 0) setTab('prywatne');
+      if ((chat.privateUnread ?? 0) > 0) setOpen('prywatne');
     }
   }, [chat]);
   useEffect(() => {
-    if (tab !== 'prywatne' || !chat) return undefined;
-    void loadPrivate().then(loadChat);
-    const timer = setInterval(() => { if (!globalThis.document || globalThis.document.visibilityState === 'visible') void loadPrivate(); }, 5000);
+    if (!chat) return undefined;
+    const reading = open === 'prywatne';
+    void loadPrivate(reading).then(() => (reading ? loadChat() : undefined));
+    const timer = setInterval(() => { if (!globalThis.document || globalThis.document.visibilityState === 'visible') void loadPrivate(reading); }, reading ? 5000 : 15000);
     return () => clearInterval(timer);
-  }, [tab, !!chat, loadPrivate, loadChat]);
+  }, [open, !!chat, loadPrivate, loadChat]);
+  // Wspólny czat: przeczytane do ostatniej wiadomości zapamiętuje ten telefon (serwer nie liczy nieprzeczytanych na grupie).
+  const lastGroupId = chat?.messages.length ? chat.messages[chat.messages.length - 1].id : 0;
+  useEffect(() => {
+    if (!lastGroupId) return;
+    if (groupSeen === null || (open === 'grupa' && lastGroupId > groupSeen)) { setGroupSeen(lastGroupId); writeSeen(lastGroupId); }
+  }, [open, lastGroupId, groupSeen]);
+  // Otwarta rozmowa zaczyna się od góry ekranu (lista mogła być przewinięta).
+  useEffect(() => {
+    if (Platform.OS === 'web') globalThis.scrollTo?.(0, 0);
+  }, [open]);
   useEffect(() => {
     void loadChat();
     const timer = setInterval(() => { if (!globalThis.document || globalThis.document.visibilityState === 'visible') void loadChat(); }, 5000);
     return () => clearInterval(timer);
   }, [loadChat, done]);
-
-  // 6.12.2026: po wejściu strona sama zjeżdża do czatu (okienko czatu otwiera się na najnowszych wiadomościach)
-  const chatShown = !!chat;
-  useEffect(() => {
-    if (!chatShown || Platform.OS !== 'web') return undefined;
-    const timer = setTimeout(() => {
-      const el = globalThis.document?.getElementById('testy-czat');
-      if (!el) return;
-      el.style.scrollMarginTop = `${headerSpace(0, true)}px`; // pod dużą wyspą (10.12.2026)
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [chatShown]);
 
   const nick = normalizeTesterNick(name);
   // Zalogowany w aplikacji? Konto połączone z zapisem wchodzi do czatu bez hasła (4.12.2026 – po przypadkowym wylogowaniu).
@@ -150,64 +197,8 @@ function TestersInner() {
   if (chat === undefined) return <Screen bigIsland header="Testy" menu={false}>{null}</Screen>;
 
   if (chat) {
-    return (
-      <Screen bigIsland glassFooter header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} settingsLabel="Konto testera: powiadomienia, hasło i wylogowanie" footer={tab === 'prywatne'
-        ? <TesterChatInput key="prywatne" photos placeholder="Wiadomość do Nexo…" onSend={async (body, photos) => { await api.testerPrivateSend(body, photos); await loadPrivate(); }} />
-        : chat.muted
-        ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na wspólnym czacie. Nadal możesz czytać, pisać prywatnie do Nexo i wysyłać zgłoszenia.</T>
-        : <TesterChatInput key="grupa" photos onSend={async (body, photos) => { await api.testerSend(body, photos); await loadChat(); }} />}>
-        <T variant="title" accessibilityRole="header">{`Cześć, ${chat.name}.`}</T>
-        <T variant="muted">{chat.joined
-          ? 'Masz już konto w aplikacji. Testuj śmiało – a gdy coś nie działa, zgłoś to ze zrzutem albo nagraniem ekranu.'
-          : 'Jesteś na liście testerów. Kod dostępu do założenia konta dostaniesz 1 stycznia – wpiszesz go po „Otwórz aplikację”.'}</T>
-        {openApp}
-        {report}
-        <GlassCard nativeID="testy-czat" style={{ gap: space.md }}>
-          <Segmented
-            label="Rozmowa"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { id: 'grupa', label: 'Wspólny czat' },
-              { id: 'prywatne', label: tab !== 'prywatne' && (chat.privateUnread ?? 0) > 0 ? `Prywatnie · ${chat.privateUnread} nowe` : 'Prywatnie z Nexo' },
-            ]}
-          />
-          {tab === 'grupa' ? (
-            <>
-              <T variant="label">Czat testerów</T>
-              <T variant="small">Wspólna rozmowa wszystkich testerów i zespołu Nexo – każdy widzi każdą wiadomość. 📷 obok pola dodaje zdjęcia (np. zrzuty ekranu) – przed wysłaniem zobaczysz podgląd i możesz dopisać tekst. Dotknij swojej wiadomości, żeby ją usunąć.</T>
-              <ErrorText>{error}</ErrorText>
-              <TesterChatList
-                key="grupa"
-                messages={chat.messages}
-                me="tester"
-                reserve={444}
-                onDeleteOwn={(m) => {
-                  const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość? Zniknie u wszystkich.');
-                  if (ok) void api.testerDeleteMessage(m.id).then(loadChat).catch((e) => setError(toNexoError(e).message));
-                }}
-              />
-            </>
-          ) : (
-            <>
-              <T variant="label">Prywatnie z Nexo</T>
-              <T variant="small">Tę rozmowę widzisz tylko Ty i zespół Nexo – nikt z testerów jej nie zobaczy. Napisz, jeśli wolisz coś zgłosić albo zapytać na osobności.</T>
-              <ErrorText>{error}</ErrorText>
-              {priv.length ? (
-                <TesterChatList
-                  key="prywatne"
-                  messages={priv}
-                  me="tester"
-                  reserve={444}
-                  onDeleteOwn={(m) => {
-                    const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość?');
-                    if (ok) void api.testerPrivateDelete(m.id).then(loadPrivate).catch((e) => setError(toNexoError(e).message));
-                  }}
-                />
-              ) : <T variant="muted" style={{ textAlign: 'center', paddingVertical: space.lg }}>Jeszcze nic tu nie ma.</T>}
-            </>
-          )}
-        </GlassCard>
+    const settings = { onSettings: () => { setPwSaved(false); setAccount(true); }, settingsLabel: 'Konto testera: powiadomienia, hasło i wylogowanie' };
+    const accountSheet = (
         <SettingsSheet visible={account} onClose={() => setAccount(false)}>
               <T variant="label">{`Konto testera · ${chat.name}`}</T>
               {/* Powiadomienia też tutaj (5.12.2026, prośba właściciela) – ekran czatu bez dodatkowych kart. */}
@@ -223,6 +214,88 @@ function TestersInner() {
               <Button title="Wyloguj z czatu na tym urządzeniu" variant="ghost" onPress={async () => { setAccount(false); await api.testerLogout(); setChat(null); setDone(false); }} />
               <Button title="Zamknij" variant="ghost" onPress={() => { setAccount(false); setPwSaved(false); }} />
         </SettingsSheet>
+    );
+    if (open) {
+      const group = open === 'grupa';
+      const input = !group
+        ? <TesterChatInput key="prywatne" photos placeholder="Wiadomość do Nexo…" onSend={async (body, photos) => { await api.testerPrivateSend(body, photos); await loadPrivate(true); }} />
+        : chat.muted
+        ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na wspólnym czacie. Nadal możesz czytać, pisać prywatnie do Nexo i wysyłać zgłoszenia.</T>
+        : <TesterChatInput key="grupa" photos onSend={async (body, photos) => { await api.testerSend(body, photos); await loadChat(); }} />;
+      return (
+        <Screen bigIsland glassFooter header="Testy" menu={false} {...settings} footer={input}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Wróć do listy czatów" onPress={() => setOpen(null)} hitSlop={8}
+              style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass }}>
+              <Icon name="chevron-left" size={24} color={colors.text} strokeWidth={2.2} />
+            </Pressable>
+            <Avatar name="Nexo" nexo={!group} group={group} size={44} />
+            <View style={{ flex: 1 }}>
+              <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 23 }} numberOfLines={1}>{group ? 'Czat testerów' : 'Nexo · prywatnie'}</T>
+              <T variant="small" numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 16 }}>{group ? 'Wszyscy testerzy i zespół Nexo' : 'Tylko Ty i zespół Nexo'}</T>
+            </View>
+          </View>
+          <ErrorText>{error}</ErrorText>
+          {group ? (
+            <TesterChatList
+              key="grupa"
+              messages={chat.messages}
+              me="tester"
+              reserve={CHAT_RESERVE}
+              onDeleteOwn={(m) => {
+                const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość? Zniknie u wszystkich.');
+                if (ok) void api.testerDeleteMessage(m.id).then(loadChat).catch((e) => setError(toNexoError(e).message));
+              }}
+            />
+          ) : priv.length ? (
+            <TesterChatList
+              key="prywatne"
+              messages={priv}
+              me="tester"
+              reserve={CHAT_RESERVE}
+              onDeleteOwn={(m) => {
+                const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość?');
+                if (ok) void api.testerPrivateDelete(m.id).then(() => loadPrivate(true)).catch((e) => setError(toNexoError(e).message));
+              }}
+            />
+          ) : <T variant="muted" style={{ textAlign: 'center', paddingVertical: space.xl }}>Napisz do zespołu Nexo – tę rozmowę widzisz tylko Ty i my.</T>}
+          {accountSheet}
+        </Screen>
+      );
+    }
+    const lastGroup = chat.messages[chat.messages.length - 1];
+    const lastPriv = priv[priv.length - 1];
+    const groupUnread = chat.messages.filter((m) => m.id > (groupSeen ?? Infinity) && !m.mine).length;
+    return (
+      <Screen bigIsland header="Testy" menu={false} {...settings}>
+        <T variant="title" accessibilityRole="header">{`Cześć, ${chat.name}.`}</T>
+        <T variant="muted">{chat.joined
+          ? 'Masz już konto w aplikacji. Testuj śmiało – a gdy coś nie działa, zgłoś to ze zrzutem albo nagraniem ekranu.'
+          : 'Jesteś na liście testerów. Kod dostępu do założenia konta dostaniesz 1 stycznia – wpiszesz go po „Otwórz aplikację”.'}</T>
+        {openApp}
+        {report}
+        <GlassCard padded={false} style={{ paddingVertical: space.sm }}>
+          <T variant="label" style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xs }}>Czaty</T>
+          <ChatRow
+            title="Czat testerów"
+            preview={lastGroup ? `${lastGroup.mine ? 'Ty' : lastGroup.author ?? (lastGroup.from === 'admin' ? 'Nexo' : 'Tester')}: ${previewOf(lastGroup)}` : 'Nikt jeszcze nie napisał'}
+            time={lastGroup?.createdAt}
+            unread={groupUnread}
+            avatar={<Avatar name="Czat" nexo={false} group size={52} />}
+            onPress={() => setOpen('grupa')}
+          />
+          <View style={{ height: 1, marginLeft: space.lg + 52 + space.md, backgroundColor: colors.glassBorder }} />
+          <ChatRow
+            title="Nexo · prywatnie"
+            preview={lastPriv ? `${lastPriv.mine ? 'Ty' : 'Nexo'}: ${previewOf(lastPriv)}` : 'Tylko Ty i zespół Nexo – napisz, jeśli wolisz na osobności'}
+            time={lastPriv?.createdAt}
+            unread={chat.privateUnread ?? 0}
+            gold
+            avatar={<Avatar name="Nexo" nexo size={52} />}
+            onPress={() => setOpen('prywatne')}
+          />
+        </GlassCard>
+        {accountSheet}
       </Screen>
     );
   }
