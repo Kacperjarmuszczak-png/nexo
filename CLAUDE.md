@@ -38,7 +38,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`ChatRow`: kółko, nazwa, ostatnia wiadomość, godzina, licznik nowych) – „Czat testerów” (nowe liczy telefon: `nexo-czat-grupa-widziane`, przy pierwszym
   wejściu dawne nie są nowe) i „Nexo · prywatnie”; dotknięcie otwiera rozmowę na cały ekran (w rozmowie zwykła wyspa z ‹ i nazwą czatu – `Screen onBack`, bez dużej wyspy z pociągiem
   i bez osobnego nagłówka, bo nad klawiaturą Safari zostaje ok. 320 px; od nagrania właściciela 10.12.2026 bez przewijania strony – `Screen scroll={false}`, okienko `TesterChatList fill`
-  między nagłówkiem a polem, przy klawiaturze kurczy się z `webViewportFix`, pole bez niebieskiej obwódki przeglądarki; przy wejściu z nieprzeczytaną od razu otwiera prywatną).
+  między nagłówkiem a polem; przy klawiaturze (trzecie nagranie) cały ekran rozmowy w `position: fixed` dokładnie na `visualViewport` (`useKeyboardViewport`
+  w `src/lib/keyboardViewport.ts`), stopka bez marginesu na pasek domowy (`Screen keyboardOpen`), pole bez niebieskiej obwódki przeglądarki; przy wejściu z nieprzeczytaną od razu otwiera prywatną).
   Wiadomości od Nexo wszędzie ze złotą ramką, złotym kółkiem „n” i podpisem „Nexo · zespół” (`GOLD_PALETTE`, też na różowym /testy).
   Dawniej:
   `GET/POST /api/tester/prywatne`, `…/przeczytane`, `…/usun` (tylko własne); `GET /api/tester/czat` zwraca `privateCount`/`privateUnread`.

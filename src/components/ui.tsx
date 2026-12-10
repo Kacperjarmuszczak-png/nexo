@@ -33,7 +33,7 @@ export function headerSpace(insetTop: number, large = false): number {
  * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
  * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
-export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false }: {
+export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false, keyboardOpen = false }: {
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
   /** Rozmowa: zdjęcie osoby w bańce wyspy i akcje rozmowy w otwartej wyspie. */
   person?: IslandPerson; actions?: IslandAction[];
@@ -55,6 +55,8 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
    * i rozmywa, zamiast urywać się twardą krawędzią nad polem wiadomości.
    */
   glassFooter?: boolean;
+  /** Klawiatura otwarta (web, rozmowa na /testy): stopka bez dolnego marginesu na pasek domowy – stoi tuż nad klawiaturą. */
+  keyboardOpen?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const pal = usePalette();
@@ -88,7 +90,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(22,6,15,0.55)' }]} />
           <View style={[styles.footer, { paddingTop: space.md, paddingBottom: nearBottom }]}>{footer}</View>
         </GlassCard>
-      ) : footer ? <View style={[styles.footer, { paddingBottom: (tabBar ? space.md + bottom : nearBottom) }]}>{footer}</View> : null}
+      ) : footer ? <View style={[styles.footer, { paddingBottom: keyboardOpen ? space.sm : (tabBar ? space.md + bottom : nearBottom) }]}>{footer}</View> : null}
       </ScreenMotion>
       {header ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>

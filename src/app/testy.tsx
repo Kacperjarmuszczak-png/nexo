@@ -15,6 +15,7 @@ import { GoldButton, Group, GroupNote, GroupTitle, InputRow, Segmented, SwitchRo
 import { DEVICE_FIELD, TESTER_PLATFORMS } from '../lib/feedback';
 import { normalizeTesterNick } from '../../shared/testerNick.ts';
 import { useOwnManifest } from '../lib/webManifest';
+import { useKeyboardViewport } from '../lib/keyboardViewport';
 import { useSession } from '../lib/session';
 import { font, space } from '../theme/tokens';
 import { GOLD_PALETTE } from '../theme/palette';
@@ -112,6 +113,7 @@ function TestersInner() {
   const [open, setOpen] = useState<'grupa' | 'prywatne' | null>(null);
   const [priv, setPriv] = useState<TesterChatMessage[]>([]);
   const [groupSeen, setGroupSeen] = useState(() => readSeen());
+  const kb = useKeyboardViewport();
   const autoPrivate = useRef(false);
   const loadPrivate = useCallback(async (markRead = false) => {
     try {
@@ -220,10 +222,13 @@ function TestersInner() {
         : chat.muted
         ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na wspólnym czacie. Nadal możesz czytać, pisać prywatnie do Nexo i wysyłać zgłoszenia.</T>
         : <TesterChatInput key="grupa" photos onSend={async (body, photos) => { await api.testerSend(body, photos); await loadChat(); }} />;
+      const pinned = Platform.OS === 'web' && kb.open;
       return (
-        // 10.12.2026 (drugie nagranie właściciela – nad klawiaturą Safari zostaje ok. 320 px): w rozmowie zwykła wyspa z ‹ i nazwą czatu,
-        // bez dużej wyspy z pociągiem i bez osobnego nagłówka – jak w Messengerze. Pociąg zostaje na liście czatów.
-        <Screen scroll={false} header={group ? 'Czat testerów' : 'Nexo · prywatnie'} menu={false} onBack={() => setOpen(null)} {...settings} footer={input}>
+        <View style={pinned ? ({ position: 'fixed', left: 0, right: 0, top: kb.top, height: kb.height } as object) : { flex: 1 }}>
+        {/* 10.12.2026 (drugie nagranie właściciela – nad klawiaturą Safari zostaje ok. 320 px): w rozmowie zwykła wyspa z ‹ i nazwą czatu,
+            bez dużej wyspy z pociągiem i bez osobnego nagłówka – jak w Messengerze. Pociąg zostaje na liście czatów.
+            Trzecie nagranie: przy klawiaturze cały ekran rozmowy przyklejony do widocznej części (useKeyboardViewport). */}
+        <Screen scroll={false} keyboardOpen={pinned} header={group ? 'Czat testerów' : 'Nexo · prywatnie'} menu={false} onBack={() => setOpen(null)} {...settings} footer={input}>
           <ErrorText>{error}</ErrorText>
           {/* 10.12.2026 (z nagrania): stoją wyspa, nagłówek i pole wiadomości, przewijają się tylko wiadomości – też przy klawiaturze */}
           <View style={{ flex: 1, minHeight: 0 }}>
@@ -253,6 +258,7 @@ function TestersInner() {
           </View>
           {accountSheet}
         </Screen>
+        </View>
       );
     }
     const lastGroup = chat.messages[chat.messages.length - 1];
