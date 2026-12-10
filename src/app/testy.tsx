@@ -147,11 +147,11 @@ function TestersInner() {
 
   // Start (6.12.2026, z nagrania właściciela): dopóki nie wiadomo, czy telefon ma zapis, pusty ekran –
   // inaczej przez chwilę migał formularz zapisu, zanim pojawił się czat.
-  if (chat === undefined) return <Screen header="Testy" menu={false}>{null}</Screen>;
+  if (chat === undefined) return <Screen bigIsland header="Testy" menu={false}>{null}</Screen>;
 
   if (chat) {
     return (
-      <Screen header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} settingsLabel="Konto testera: powiadomienia, hasło i wylogowanie" footer={tab === 'prywatne'
+      <Screen bigIsland header="Testy" menu={false} onSettings={() => { setPwSaved(false); setAccount(true); }} settingsLabel="Konto testera: powiadomienia, hasło i wylogowanie" footer={tab === 'prywatne'
         ? <TesterChatInput key="prywatne" photos placeholder="Wiadomość do Nexo…" onSend={async (body, photos) => { await api.testerPrivateSend(body, photos); await loadPrivate(); }} />
         : chat.muted
         ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na wspólnym czacie. Nadal możesz czytać, pisać prywatnie do Nexo i wysyłać zgłoszenia.</T>
@@ -181,7 +181,7 @@ function TestersInner() {
                 key="grupa"
                 messages={chat.messages}
                 me="tester"
-                reserve={360}
+                reserve={376}
                 onDeleteOwn={(m) => {
                   const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość? Zniknie u wszystkich.');
                   if (ok) void api.testerDeleteMessage(m.id).then(loadChat).catch((e) => setError(toNexoError(e).message));
@@ -198,7 +198,7 @@ function TestersInner() {
                   key="prywatne"
                   messages={priv}
                   me="tester"
-                  reserve={360}
+                  reserve={376}
                   onDeleteOwn={(m) => {
                     const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość?');
                     if (ok) void api.testerPrivateDelete(m.id).then(loadPrivate).catch((e) => setError(toNexoError(e).message));
@@ -242,7 +242,7 @@ function TestersInner() {
 
   if (!chat && loginMode) {
     return (
-      <Screen
+      <Screen bigIsland
         header="Testy"
         menu={false}
         footer={<><GoldButton title="Wejdź" loading={busy} disabled={!name.trim() || password.length < 6} onPress={login} /><TextLink title="Nie mam zapisu – zapisz mnie" muted onPress={() => { setLoginMode(false); setError(null); }} /></>}
@@ -266,7 +266,7 @@ function TestersInner() {
 
   if (done) {
     return (
-      <Screen header="Testy" menu={false} footer={<Footer polish />}>
+      <Screen bigIsland header="Testy" menu={false} footer={<Footer polish />}>
         <T variant="title" accessibilityRole="header">Jesteś na liście.</T>
         <T variant="muted">Dzięki! Kod dostępu dostaniesz 1 stycznia na czacie testerów.</T>
         {openApp}
@@ -276,7 +276,7 @@ function TestersInner() {
   }
 
   return (
-    <Screen
+    <Screen bigIsland
       header="Testy"
       menu={false}
       // Nabór to osobna strona: bez menu i bez przycisku powrotu do aplikacji (zamknięte testy).

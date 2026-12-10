@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { GlowBackground } from './GlowBackground';
 import { ScreenMotion } from './ScreenMotion';
-import { HeaderPill, type IslandAction, type IslandPerson } from './HeaderPill';
+import { HeaderPill, LARGE_ISLAND_H, type IslandAction, type IslandPerson } from './HeaderPill';
 import { bottomOffset, tabBarSpace } from './TabBar';
 export { Chip } from './ui-chip';
 import { T } from './Text';
@@ -23,8 +23,8 @@ export function Footer({ polish = false }: { polish?: boolean } = {}) {
 const PILL_HEIGHT = MIN_TOUCH + 12;
 
 /** Ile miejsca od góry zajmuje unosząca się kapsułka (dla list przewijanych pod nią). */
-export function headerSpace(insetTop: number): number {
-  return insetTop + space.sm + PILL_HEIGHT + space.lg;
+export function headerSpace(insetTop: number, large = false): number {
+  return insetTop + space.sm + (large ? LARGE_ISLAND_H : PILL_HEIGHT) + space.lg;
 }
 
 /**
@@ -32,7 +32,7 @@ export function headerSpace(insetTop: number): number {
  * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
  * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
-export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack }: {
+export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false }: {
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
   /** Rozmowa: zdjęcie osoby w bańce wyspy i akcje rozmowy w otwartej wyspie. */
   person?: IslandPerson; actions?: IslandAction[];
@@ -47,11 +47,13 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   count?: number;
   /** Treść na cały ekran (np. zdjęcie karty) – bez marginesów; kapsułka i pasek leżą na niej. */
   bleed?: boolean;
+  /** Większa wyspa – /testy i panel /admin (10.12.2026). */
+  bigIsland?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const pal = usePalette();
   const headerTop = insets.top + space.sm;
-  const contentTop = header ? headerSpace(insets.top) : insets.top + space.lg;
+  const contentTop = header ? headerSpace(insets.top, bigIsland) : insets.top + space.lg;
   const nearBottom = bottomOffset(insets.bottom);
   const bottom = tabBar ? tabBarSpace(insets.bottom) : 0;
   useEffect(() => screenShown(), []);
@@ -76,7 +78,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
       </ScreenMotion>
       {header ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
-          <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} onBack={onBack} />
+          <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} onBack={onBack} large={bigIsland} />
         </View>
       ) : null}
     </View>

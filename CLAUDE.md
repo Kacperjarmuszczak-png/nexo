@@ -211,6 +211,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   „Twój gust”, zgody RODO z wycofaniem i „zero tolerancji” (`ConsentsSection`) w Ustawieniach; `/menu/boundaries` przekierowuje do Ustawień.
   „Twój typ” w wyspie i na zakładce „Ty” = opis zdaniami (`describeSeeking` w `copy.ts`): kogo szukasz, wiek, wygląd i styl życia z gustu
   („Bez znaczenia” pomijane), bez cech z quizu (np. „Powoli”).
+- **Większa wyspa na /testy i w panelu (10.12.2026, prośba właściciela):** `Screen bigIsland` → `HeaderPill large` – pigułka 72 px
+  (`LARGE_ISLAND_H`, zamiast 56), logo 31, nazwa 20 px, zębatka 44 px; `headerSpace(…, true)` przesuwa treść niżej, czat testerów `reserve={376}`.
+  Reszta aplikacji (randki) bez zmian.
 - **„beta” przy logo (6.12.2026):** na wyspie (zamkniętej i otwartej, w całej aplikacji, na `/testy` i w panelu) obok „nexo” mały dopisek „beta”
   (`Wordmark beta` w `HeaderPill`). Po premierze usunąć `beta` z obu miejsc w `HeaderPill.tsx`.
 - **Pasek zakładek poza zakładkami (6.12.2026, z nagrania właściciela; ekran „Podobieństwo” usunięto 7.12.2026):** na ekranie spoza paska soczewka i podświetlenie są schowane

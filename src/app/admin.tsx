@@ -110,7 +110,7 @@ function AdminInner() {
 
   if (allowed === false) {
     return (
-      <Screen header="Panel" menu={false} footer={<><Button title="Odblokuj" loading={unlocking} disabled={!password} onPress={unlock} /><Button title="Wróć" variant="ghost" onPress={back} /></>}>
+      <Screen bigIsland header="Panel" menu={false} footer={<><Button title="Odblokuj" loading={unlocking} disabled={!password} onPress={unlock} /><Button title="Wróć" variant="ghost" onPress={back} /></>}>
         <T variant="title" accessibilityRole="header">Panel moderatora.</T>
         <T variant="muted">Wpisz hasło panelu (ADMIN_KEY z ustawień Cloudflare). Zapamiętamy je tylko na tym urządzeniu.</T>
         <Field label="Hasło panelu" secureTextEntry autoCapitalize="none" autoCorrect={false} value={password} onChangeText={setPassword} onSubmitEditing={() => password && unlock()} />
@@ -125,7 +125,7 @@ function AdminInner() {
   const privateUnread = testers.reduce((n, t) => n + (t.privateUnread ?? 0), 0);
 
   return (
-    <Screen header="Panel" menu={false} onSettings={() => openSheet({ kind: 'menu' })} settingsLabel="Ustawienia panelu: zarządzanie testerami, profile, powiadomienia i blokada">
+    <Screen bigIsland header="Panel" menu={false} onSettings={() => openSheet({ kind: 'menu' })} settingsLabel="Ustawienia panelu: zarządzanie testerami, profile, powiadomienia i blokada">
       {/* Zębatka w wyspie (5.12.2026): zarządzanie testerami, profile na Nexo, powiadomienia na telefon i blokada panelu. */}
       <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)}>
         {view.kind === 'menu' ? (

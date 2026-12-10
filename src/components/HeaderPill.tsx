@@ -40,8 +40,10 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  * (sprężyście rośnie z miejsca pigułki, zawartość pojawia się chwilę później): przełączanie widoków,
  * postęp poznawania typu, granice i zgoda, ustawienia. Zamknięcie zwija panel z powrotem do pigułki.
  */
-export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia', onBack }: {
+export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia', onBack, large = false }: {
   title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number; verified?: boolean;
+  /** Większa wyspa (10.12.2026, prośba właściciela) – tylko /testy i panel /admin, ekrany bez menu. */
+  large?: boolean;
   /** Ekran bez menu (np. czat testerów, 5.12.2026): mała ikona ustawień obok tytułu. */
   onSettings?: () => void;
   settingsLabel?: string;
@@ -75,7 +77,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   // „Wstecz” (7.12.2026): okrągła bańka po lewej zabiera miejsce pigułce – w pigułce wtedy samo imię, bez logo.
   const pillW = (enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW) - (onBack ? BUBBLE + BUBBLE_GAP : 0);
   // Z „wstecz” pigułka jest węższa: mniejsze marginesy i logo, żeby zmieściło się imię (7.12.2026).
-  const head = headLayout(!!onBack);
+  const head = large ? LARGE_HEAD : headLayout(!!onBack);
   // Wejście na taki ekran (wybór właściciela 4.12.2026: styl B z efektem E): ✓ czeka schowane pod kółkiem %,
   // pigułka się zwęża, % odjeżdża w lewo i je odsłania, potem rysuje się zielony pierścień i ptaszek (VerifiedRing).
   const reveal = useSharedValue(0);
@@ -178,14 +180,14 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           disabled={!enabled}
           onPress={openMenu}
         >
-          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck || morphs ? '100%' : pillW, paddingHorizontal: head.pad, gap: head.gap }]}>
+          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck || morphs ? '100%' : pillW, paddingHorizontal: head.pad, gap: head.gap }, large ? { minHeight: LARGE_ISLAND_H } : null]}>
             <Animated.View style={morphs ? markGrow : null} onLayout={(e) => { markW.value = e.nativeEvent.layout.width; }}><Wordmark size={head.mark} beta /></Animated.View>
             <Animated.View style={[styles.right, morphs ? titleOut : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
-              <T style={[styles.section, { color: pal.text }]} numberOfLines={1}>{t(title)}</T>
+              <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null]} numberOfLines={1}>{t(title)}</T>
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {/* Profil zweryfikowanej osoby z „wstecz” (7.12.2026): pigułka najwęższa – bez strzałki, żeby zmieścił się napis. */}
               {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
-              {!enabled && onSettings ? <View style={{ width: 34, height: 34 }} /> : null}
+              {!enabled && onSettings ? <View style={{ width: large ? LARGE_GEAR : 34, height: large ? LARGE_GEAR : 34 }} /> : null}
             </Animated.View>
           </GlassCard>
         </Pressable>
@@ -193,8 +195,8 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         </View>
         {/* Ikona ustawień poza pigułką (pigułka bez menu jest nieaktywnym przyciskiem – w środku nie dałoby się jej dotknąć). */}
         {!enabled && onSettings ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder }]}>
-            <Icon name="settings" size={17} color={pal.text} />
+          <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder }, large ? styles.settingsBtnLarge : null]}>
+            <Icon name="settings" size={large ? 21 : 17} color={pal.text} />
           </Pressable>
         ) : null}
         {enabled ? (
@@ -314,6 +316,11 @@ const CLOSE = { damping: 24, stiffness: 230, mass: 0.9, overshootClamping: true 
 const PANEL_RADIUS = 30;
 
 /** Układ pigułki i nagłówka wyspy – z „wstecz” (czat, profil) ciaśniejszy, ale taki sam w obu, żeby wyspa rosła bez przeskoku. */
+/** Duża wyspa (/testy, /admin): wyższa pigułka, większe logo, napis i zębatka. */
+export const LARGE_ISLAND_H = 72;
+const LARGE_GEAR = 44;
+const LARGE_HEAD = { pad: space.xl, gap: space.lg, mark: 31 };
+
 function headLayout(back: boolean) {
   return back ? { pad: space.md, gap: space.sm, mark: 20 } : { pad: space.xl, gap: space.lg, mark: 24 };
 }
@@ -550,6 +557,8 @@ const styles = StyleSheet.create({
   },
   right: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   section: { fontFamily: font.semibold, fontSize: 16, color: colors.text, opacity: 0.88 },
+  sectionLarge: { fontSize: 20 },
+  settingsBtnLarge: { width: LARGE_GEAR, height: LARGE_GEAR, borderRadius: LARGE_GEAR / 2, marginTop: -LARGE_GEAR / 2 },
   // Bardzo lekkie, neutralne przyciemnienie – strona pod wyspą zostaje widoczna.
   // Bez przyciemniania – inaczej szkło otwartej wyspy wychodzi ciemniejsze niż zamknięta pigułka.
   // „fixed” istnieje tylko na webie – nad całą stroną, także nad dolnym paskiem.
