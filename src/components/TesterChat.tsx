@@ -68,12 +68,17 @@ export function Avatar({ name, nexo, size = AVATAR, group = false }: { name: str
   );
 }
 
-export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 360 }: {
+export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 360, fill = false }: {
   messages: TesterChatMessage[]; me: 'tester' | 'admin'; moderate?: ChatModeration;
   /** Tester (5.12.2026): dotknięcie własnej wiadomości pokazuje „Usuń” – znika u wszystkich. */
   onDeleteOwn?: (m: TesterChatMessage) => void;
   /** Ile wysokości ekranu zostaje na resztę (wyspa, nagłówek karty, pole wiadomości) – okienko czatu mieści się na ekranie. */
   reserve?: number;
+  /**
+   * Otwarta rozmowa na /testy (10.12.2026, z nagrania właściciela): okienko wypełnia miejsce między nagłówkiem a polem wiadomości
+   * (rodzic z flex: 1) – przy klawiaturze kurczy się razem ze stroną, zamiast przewijać całą stronę.
+   */
+  fill?: boolean;
 }) {
   const colors = usePalette();
   const { height } = useWindowDimensions();
@@ -106,16 +111,18 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
   return (
     // Okienko czatu (10.12.2026, ze zrzutu właściciela): wiadomości w zaokrąglonym, lekko przyciemnionym polu –
     // przewijana treść chowa się pod jego brzegiem, a nie urywa w połowie karty.
-    <View style={{ borderRadius: radius.md, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.16)', borderWidth: 1, borderColor: colors.glassBorder }}>
+    <View style={{ borderRadius: radius.md, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.16)', borderWidth: 1, borderColor: colors.glassBorder, ...(fill ? { flex: 1 } : null) }}>
     <ScrollView
       ref={ref}
-      style={{ maxHeight: Math.max(280, height - reserve) }}
+      style={fill ? { flex: 1 } : { maxHeight: Math.max(280, height - reserve) }}
       contentContainerStyle={{ paddingHorizontal: space.sm, paddingVertical: space.md }}
       nestedScrollEnabled
       onScroll={onScroll}
       scrollEventThrottle={100}
       // pierwsze wczytanie i nowe wiadomości: na dół, chyba że ktoś czyta starsze
       onContentSizeChange={() => { if (atBottom.current) ref.current?.scrollToEnd({ animated: false }); }}
+      // klawiatura zmniejsza okienko – ostatnie wiadomości zostają widoczne nad polem
+      onLayout={() => { if (atBottom.current) ref.current?.scrollToEnd({ animated: false }); }}
       accessibilityLabel="Wiadomości czatu testerów"
     >
     <View>
@@ -364,7 +371,7 @@ export function TesterChatInput({ onSend, photos: withPhotos = false, placeholde
         numberOfLines={1}
         onContentSizeChange={(e) => setInputH(Math.min(120, Math.max(ROW_H, Math.ceil(e.nativeEvent.contentSize.height))))}
         accessibilityLabel="Treść wiadomości"
-        style={{ flex: 1, height: inputH, minHeight: ROW_H, maxHeight: 120, borderRadius: ROW_H / 2, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingTop: 15, paddingBottom: 13, fontFamily: font.regular, fontSize: 16, lineHeight: 22 }}
+        style={{ flex: 1, height: inputH, minHeight: ROW_H, maxHeight: 120, borderRadius: ROW_H / 2, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingTop: 15, paddingBottom: 13, fontFamily: font.regular, fontSize: 16, lineHeight: 22, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as object : null) }}
       />
       {/* Messenger (10.12.2026): okrągły przycisk ze strzałką zamiast „Wyślij” */}
       <Pressable accessibilityRole="button" accessibilityLabel="Wyślij" accessibilityState={{ disabled: !ready || busy, busy }} onPress={send} disabled={!ready || busy}

@@ -36,7 +36,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`sender` = `admin`/`tester`, zdjęcia jak na czacie w `photo_keys`), przeczytane: `testers.private_read` / `private_admin_read`.
   Tester na `/testy` (10.12.2026, jak w Messengerze; wcześniej przełącznik „Wspólny czat” / „Prywatnie z Nexo”): lista „Czaty” z dwoma wierszami
   (`ChatRow`: kółko, nazwa, ostatnia wiadomość, godzina, licznik nowych) – „Czat testerów” (nowe liczy telefon: `nexo-czat-grupa-widziane`, przy pierwszym
-  wejściu dawne nie są nowe) i „Nexo · prywatnie”; dotknięcie otwiera rozmowę na cały ekran (‹ wraca, pole wiadomości w szklanym pasku, przy wejściu z nieprzeczytaną od razu otwiera prywatną).
+  wejściu dawne nie są nowe) i „Nexo · prywatnie”; dotknięcie otwiera rozmowę na cały ekran (‹ wraca; od nagrania właściciela 10.12.2026 bez przewijania strony – `Screen scroll={false}`, okienko `TesterChatList fill`
+  między nagłówkiem a polem, przy klawiaturze kurczy się z `webViewportFix`, pole bez niebieskiej obwódki przeglądarki; przy wejściu z nieprzeczytaną od razu otwiera prywatną).
   Wiadomości od Nexo wszędzie ze złotą ramką, złotym kółkiem „n” i podpisem „Nexo · zespół” (`GOLD_PALETTE`, też na różowym /testy).
   Dawniej:
   `GET/POST /api/tester/prywatne`, `…/przeczytane`, `…/usun` (tylko własne); `GET /api/tester/czat` zwraca `privateCount`/`privateUnread`.

@@ -26,8 +26,6 @@ const openAbout = () => {
   else void Linking.openURL('https://nexo-1sr.pages.dev/o-nexo');
 };
 
-/** Okienko otwartej rozmowy: wysokość ekranu bez dużej wyspy, nagłówka rozmowy i paska z polem wiadomości. */
-const CHAT_RESERVE = 380;
 const SEEN_KEY = 'nexo-czat-grupa-widziane';
 /** null = ten telefon jeszcze nie otwierał listy – dawne wiadomości nie liczą się wtedy jako nowe. */
 const readSeen = (): number | null => { try { const v = globalThis.localStorage?.getItem(SEEN_KEY); return v ? Number(v) || 0 : null; } catch { return null; } };
@@ -223,7 +221,7 @@ function TestersInner() {
         ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na wspólnym czacie. Nadal możesz czytać, pisać prywatnie do Nexo i wysyłać zgłoszenia.</T>
         : <TesterChatInput key="grupa" photos onSend={async (body, photos) => { await api.testerSend(body, photos); await loadChat(); }} />;
       return (
-        <Screen bigIsland glassFooter header="Testy" menu={false} {...settings} footer={input}>
+        <Screen bigIsland scroll={false} header="Testy" menu={false} {...settings} footer={input}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
             <Pressable accessibilityRole="button" accessibilityLabel="Wróć do listy czatów" onPress={() => setOpen(null)} hitSlop={8}
               style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass }}>
@@ -236,12 +234,14 @@ function TestersInner() {
             </View>
           </View>
           <ErrorText>{error}</ErrorText>
+          {/* 10.12.2026 (z nagrania): stoją wyspa, nagłówek i pole wiadomości, przewijają się tylko wiadomości – też przy klawiaturze */}
+          <View style={{ flex: 1, minHeight: 0 }}>
           {group ? (
             <TesterChatList
               key="grupa"
               messages={chat.messages}
               me="tester"
-              reserve={CHAT_RESERVE}
+              fill
               onDeleteOwn={(m) => {
                 const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość? Zniknie u wszystkich.');
                 if (ok) void api.testerDeleteMessage(m.id).then(loadChat).catch((e) => setError(toNexoError(e).message));
@@ -252,13 +252,14 @@ function TestersInner() {
               key="prywatne"
               messages={priv}
               me="tester"
-              reserve={CHAT_RESERVE}
+              fill
               onDeleteOwn={(m) => {
                 const ok = Platform.OS !== 'web' || globalThis.confirm?.('Usunąć tę wiadomość?');
                 if (ok) void api.testerPrivateDelete(m.id).then(() => loadPrivate(true)).catch((e) => setError(toNexoError(e).message));
               }}
             />
           ) : <T variant="muted" style={{ textAlign: 'center', paddingVertical: space.xl }}>Napisz do zespołu Nexo – tę rozmowę widzisz tylko Ty i my.</T>}
+          </View>
           {accountSheet}
         </Screen>
       );
