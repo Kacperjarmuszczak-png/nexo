@@ -33,7 +33,7 @@ export function headerSpace(insetTop: number, large = false): number {
  * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
  * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
-export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false, keyboardOpen = false }: {
+export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false, keyboardOpen = false, islandFrom }: {
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
   /** Rozmowa: zdjęcie osoby w bańce wyspy i akcje rozmowy w otwartej wyspie. */
   person?: IslandPerson; actions?: IslandAction[];
@@ -57,6 +57,8 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   glassFooter?: boolean;
   /** Klawiatura otwarta (web, rozmowa na /testy): stopka bez dolnego marginesu na pasek domowy – stoi tuż nad klawiaturą. */
   keyboardOpen?: boolean;
+  /** Wyspa przy wejściu przechodzi z innego rozmiaru (/testy: lista ↔ rozmowa, 10.12.2026). */
+  islandFrom?: 'large' | 'small';
 }) {
   const insets = useSafeAreaInsets();
   const pal = usePalette();
@@ -94,7 +96,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
       </ScreenMotion>
       {header ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
-          <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} onBack={onBack} large={bigIsland} />
+          <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} onBack={onBack} large={bigIsland} morphFrom={islandFrom} />
         </View>
       ) : null}
     </View>

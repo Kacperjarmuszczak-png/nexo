@@ -110,7 +110,13 @@ function TestersInner() {
   }, []);
   // 10.12.2026 (prośba właściciela, jak w Messengerze): najpierw lista rozmów – „Czat testerów” i „Nexo · prywatnie” –
   // dotknięcie otwiera rozmowę na cały ekran, ‹ wraca do listy. Wcześniej przełącznik nad jednym okienkiem czatu (7.12.2026).
-  const [open, setOpen] = useState<'grupa' | 'prywatne' | null>(null);
+  const [open, setOpenRaw] = useState<'grupa' | 'prywatne' | null>(null);
+  // Po dotknięciu (nie przy pierwszym wejściu) wyspa przechodzi płynnie: duża z pociągiem ↔ mała z ‹ (10.12.2026, z nagrania).
+  const [switched, setSwitched] = useState(false);
+  const setOpen = useCallback((v: 'grupa' | 'prywatne' | null) => {
+    setSwitched(true);
+    setOpenRaw(v);
+  }, []);
   const [priv, setPriv] = useState<TesterChatMessage[]>([]);
   const [groupSeen, setGroupSeen] = useState(() => readSeen());
   const kb = useKeyboardViewport();
@@ -127,7 +133,7 @@ function TestersInner() {
   useEffect(() => {
     if (chat && !autoPrivate.current) {
       autoPrivate.current = true;
-      if ((chat.privateUnread ?? 0) > 0) setOpen('prywatne');
+      if ((chat.privateUnread ?? 0) > 0) setOpenRaw('prywatne');
     }
   }, [chat]);
   useEffect(() => {
@@ -228,7 +234,7 @@ function TestersInner() {
         {/* 10.12.2026 (drugie nagranie właściciela – nad klawiaturą Safari zostaje ok. 320 px): w rozmowie zwykła wyspa z ‹ i nazwą czatu,
             bez dużej wyspy z pociągiem i bez osobnego nagłówka – jak w Messengerze. Pociąg zostaje na liście czatów.
             Trzecie nagranie: przy klawiaturze cały ekran rozmowy przyklejony do widocznej części (useKeyboardViewport). */}
-        <Screen scroll={false} keyboardOpen={pinned} header={group ? 'Czat testerów' : 'Nexo · prywatnie'} menu={false} onBack={() => setOpen(null)} {...settings} footer={input}>
+        <Screen scroll={false} keyboardOpen={pinned} header={group ? 'Czat testerów' : 'Nexo · prywatnie'} menu={false} onBack={() => setOpen(null)} islandFrom={switched ? 'large' : undefined} {...settings} footer={input}>
           <ErrorText>{error}</ErrorText>
           {/* 10.12.2026 (z nagrania): stoją wyspa, nagłówek i pole wiadomości, przewijają się tylko wiadomości – też przy klawiaturze */}
           <View style={{ flex: 1, minHeight: 0 }}>
@@ -265,7 +271,7 @@ function TestersInner() {
     const lastPriv = priv[priv.length - 1];
     const groupUnread = chat.messages.filter((m) => m.id > (groupSeen ?? Infinity) && !m.mine).length;
     return (
-      <Screen bigIsland header="Testy" menu={false} {...settings}>
+      <Screen bigIsland header="Testy" menu={false} islandFrom={switched ? 'small' : undefined} {...settings}>
         <T variant="title" accessibilityRole="header">{`Cześć, ${chat.name}.`}</T>
         <T variant="muted">{chat.joined
           ? 'Masz już konto w aplikacji. Testuj śmiało – a gdy coś nie działa, zgłoś to ze zrzutem albo nagraniem ekranu.'

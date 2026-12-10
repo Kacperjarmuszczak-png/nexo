@@ -41,8 +41,10 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  * (sprężyście rośnie z miejsca pigułki, zawartość pojawia się chwilę później): przełączanie widoków,
  * postęp poznawania typu, granice i zgoda, ustawienia. Zamknięcie zwija panel z powrotem do pigułki.
  */
-export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia', onBack, large = false }: {
+export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia', onBack, large = false, morphFrom }: {
   title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number; verified?: boolean;
+  /** Przemiana przy wejściu na ekran (10.12.2026, /testy): z dużej wyspy w małą z ‹ albo odwrotnie. */
+  morphFrom?: 'large' | 'small';
   /** Większa wyspa (10.12.2026, prośba właściciela) – tylko /testy i panel /admin, ekrany bez menu. */
   large?: boolean;
   /** Ekran bez menu (np. czat testerów, 5.12.2026): mała ikona ustawień obok tytułu. */
@@ -151,6 +153,34 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   const pillAnim = useAnimatedStyle(() => ({ width: pillW - (BUBBLE + BUBBLE_GAP) * reveal.value }));
   // Miejsce na ✓ rośnie tyle, ile pigułka traci – cała grupa ma stałą szerokość, a ✓ stoi w miejscu.
   const checkSlot = useAnimatedStyle(() => ({ width: BUBBLE * reveal.value, marginLeft: -BUBBLE_GAP * (1 - reveal.value) }));
+  // Czat testerów (10.12.2026, z nagrania właściciela – wyspa przeskakiwała): duża wyspa z pociągiem zwija się w małą
+  // z ‹ (bańka wysuwa się z lewego brzegu), a po powrocie mała rośnie w dużą (‹ wtapia się w pigułkę). k: 0 = mała, 1 = duża.
+  const sizeMorph = !!morphFrom && !enabled && (large ? morphFrom === 'small' : morphFrom === 'large' && !!onBack);
+  // Wartość startowa od razu przy pierwszym rysowaniu – bez klatki z gotową wyspą przed animacją.
+  const k = useSharedValue(sizeMorph && !reducedMotion() ? (large ? 0 : 1) : large ? 1 : 0);
+  useEffect(() => {
+    if (!sizeMorph) return;
+    if (reducedMotion()) {
+      k.value = large ? 1 : 0;
+      return;
+    }
+    k.value = withTiming(large ? 1 : 0, { duration: SIZE_MS, easing: Easing.inOut(Easing.cubic) });
+  }, [sizeMorph, large, k]);
+  const smallW = groupW - BUBBLE - BUBBLE_GAP;
+  const sizeSlot = useAnimatedStyle(() => ({
+    width: BUBBLE * (1 - k.value),
+    marginRight: -BUBBLE_GAP * k.value,
+    opacity: 1 - Math.min(1, k.value * 1.6),
+    transform: [{ scale: 1 - 0.35 * k.value }],
+  }));
+  const sizeBox = useAnimatedStyle(() => ({
+    width: smallW + (BUBBLE + BUBBLE_GAP) * k.value,
+    height: BUBBLE + (LARGE_ISLAND_H - BUBBLE) * k.value,
+  }));
+  // Treść (logo, nazwa, tor, zębatka) pojawia się w drugiej połowie przemiany – przez szkło nic się nie przesuwa.
+  const sizeContent = useAnimatedStyle(() => ({
+    opacity: large ? interpolate(k.value, [0.55, 1], [0, 1], Extrapolation.CLAMP) : interpolate(k.value, [0, 0.45], [1, 0], Extrapolation.CLAMP),
+  }));
   const pct = Math.round((me?.confidence ?? 0) * 100);
   // Animacja „¡Es un match!” startuje z tej pigułki i kółka obok niej.
   useEffect(() => registerIsland((cb) => {
@@ -165,25 +195,33 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
       {/* Wyspa rozrasta się z pigułki, a pierścień z bańki wlatuje do niej osobno. */}
       <View style={[styles.group, hidden ? { opacity: 0 } : null]}>
         {onBack ? (
-          <Animated.View style={[{ alignItems: 'center', justifyContent: 'center' }, morphs ? backSlot : null]}>
+          <Animated.View style={[{ alignItems: 'center', justifyContent: 'center' }, morphs ? backSlot : sizeMorph ? sizeSlot : null]}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('Wstecz')} onPress={onBack} hitSlop={6} style={({ pressed }) => [pressed ? styles.pressed : null, INLINE && rect ? { opacity: 0 } : null]}>
             <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
               <Icon name="chevron-left" size={26} color={pal.text} strokeWidth={2.2} />
             </GlassCard>
           </Pressable>
           </Animated.View>
+        ) : sizeMorph ? (
+          // Powrót do dużej wyspy: szklana bańka ‹ (już bez działania) wtapia się w rosnącą pigułkę.
+          <Animated.View pointerEvents="none" style={[{ alignItems: 'center', justifyContent: 'center' }, sizeSlot]}>
+            <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
+              <Icon name="chevron-left" size={26} color={pal.text} strokeWidth={2.2} />
+            </GlassCard>
+          </Animated.View>
         ) : null}
         <View ref={ref} collapsable={false} style={INLINE && rect ? { opacity: 0 } : null}>
-        <Animated.View style={showCheck ? pillAnim : morphs ? exitPill : null}>
+        <Animated.View style={showCheck ? pillAnim : morphs ? exitPill : sizeMorph ? [sizeBox, styles.morphBox] : null}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
           accessibilityLabel={enabled ? t('Menu. Teraz: {title}', { title: t(title) }) : t(title)}
           disabled={!enabled}
           onPress={openMenu}
+          style={sizeMorph ? { flex: 1 } : undefined}
         >
-          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck || morphs ? '100%' : pillW, paddingHorizontal: head.pad, gap: head.gap }, large ? styles.pillLarge : null]}>
+          <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.pill, { width: showCheck || morphs || sizeMorph ? '100%' : pillW, paddingHorizontal: head.pad, gap: head.gap }, large ? styles.pillLarge : null, sizeMorph ? styles.pillMorph : null]}>
             {/* Duża wyspa: u góry logo i nazwa, pod nimi tor ze stacjami (LaunchTrain). */}
-            <View style={large ? styles.largeTop : styles.contents}>
+            <Animated.View style={[large ? styles.largeTop : styles.contents, sizeMorph ? [sizeContent, large ? null : styles.morphRow] : null]}>
             <Animated.View style={morphs ? markGrow : null} onLayout={(e) => { markW.value = e.nativeEvent.layout.width; }}><Wordmark size={head.mark} beta /></Animated.View>
             <Animated.View style={[styles.right, morphs ? titleOut : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null]} numberOfLines={1}>{t(title)}</T>
@@ -192,8 +230,8 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
               {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
               {!enabled && onSettings ? <View style={{ width: large ? LARGE_GEAR : 34, height: large ? LARGE_GEAR : 34 }} /> : null}
             </Animated.View>
-            </View>
-            {large ? <LaunchTrain /> : null}
+            </Animated.View>
+            {large ? <Animated.View style={sizeMorph ? sizeContent : null}><LaunchTrain /></Animated.View> : null}
           </GlassCard>
         </Pressable>
         </Animated.View>
@@ -201,9 +239,11 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         {/* Ikona ustawień poza pigułką (pigułka bez menu jest nieaktywnym przyciskiem – w środku nie dałoby się jej dotknąć).
             Odstęp od brzegu = margines pigułki (10.12.2026: z „wstecz” margines jest mniejszy i zębatka wchodziła na napis). */}
         {!enabled && onSettings ? (
+          <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, sizeMorph ? sizeContent : null]}>
           <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder, right: head.pad }, large ? styles.settingsBtnLarge : null]}>
             <Icon name="settings" size={large ? 21 : 17} color={pal.text} />
           </Pressable>
+          </Animated.View>
         ) : null}
         {enabled ? (
           <Pressable style={[showCheck ? { zIndex: 2 } : null, bubbleGone ? { opacity: 0 } : null]} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
@@ -259,6 +299,8 @@ const REVEAL_DELAY = 150;
 const REVEAL_MS = 450;
 /** Schowanie ✓ przy wyjściu z ekranu – ta sama krzywa, trochę krócej (przejście czeka na koniec). */
 const HIDE_MS = 420;
+/** Duża wyspa ↔ mała z ‹ na /testy (10.12.2026). */
+const SIZE_MS = 440;
 /** Wyspa czatu zmienia się w wyspę listy przy wyjściu przyciskiem ‹ (7.12.2026). */
 const EXIT_MS = 380;
 /** Grubość ramki szkła. */
@@ -571,6 +613,11 @@ const styles = StyleSheet.create({
   pillLarge: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: 0, minHeight: LARGE_ISLAND_H, paddingBottom: LARGE_PAD_BOTTOM, borderRadius: 32 },
   largeTop: { height: LARGE_TOP_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   contents: { display: 'contents' } as object,
+  // W czasie przemiany pigułka ma wysokość z animacji (bez minimalnej) i stałe zaokrąglenie.
+  morphBox: { overflow: 'hidden', borderRadius: 32 },
+  pillMorph: { flex: 1, minHeight: 0, borderRadius: 32 },
+  // Mała pigułka w przemianie: logo i nazwa w jednym wierszu o wysokości bańki (u góry, nie na środku rosnącej pigułki).
+  morphRow: { display: 'flex', height: BUBBLE, flex: 1, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   // Bardzo lekkie, neutralne przyciemnienie – strona pod wyspą zostaje widoczna.
   // Bez przyciemniania – inaczej szkło otwartej wyspy wychodzi ciemniejsze niż zamknięta pigułka.
   // „fixed” istnieje tylko na webie – nad całą stroną, także nad dolnym paskiem.
