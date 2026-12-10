@@ -221,18 +221,9 @@ function TestersInner() {
         ? <T variant="small" style={{ textAlign: 'center' }}>Moderator wyłączył Ci pisanie na wspólnym czacie. Nadal możesz czytać, pisać prywatnie do Nexo i wysyłać zgłoszenia.</T>
         : <TesterChatInput key="grupa" photos onSend={async (body, photos) => { await api.testerSend(body, photos); await loadChat(); }} />;
       return (
-        <Screen bigIsland scroll={false} header="Testy" menu={false} {...settings} footer={input}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Wróć do listy czatów" onPress={() => setOpen(null)} hitSlop={8}
-              style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass }}>
-              <Icon name="chevron-left" size={24} color={colors.text} strokeWidth={2.2} />
-            </Pressable>
-            <Avatar name="Nexo" nexo={!group} group={group} size={44} />
-            <View style={{ flex: 1 }}>
-              <T accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 18, lineHeight: 23 }} numberOfLines={1}>{group ? 'Czat testerów' : 'Nexo · prywatnie'}</T>
-              <T variant="small" numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 16 }}>{group ? 'Wszyscy testerzy i zespół Nexo' : 'Tylko Ty i zespół Nexo'}</T>
-            </View>
-          </View>
+        // 10.12.2026 (drugie nagranie właściciela – nad klawiaturą Safari zostaje ok. 320 px): w rozmowie zwykła wyspa z ‹ i nazwą czatu,
+        // bez dużej wyspy z pociągiem i bez osobnego nagłówka – jak w Messengerze. Pociąg zostaje na liście czatów.
+        <Screen scroll={false} header={group ? 'Czat testerów' : 'Nexo · prywatnie'} menu={false} onBack={() => setOpen(null)} {...settings} footer={input}>
           <ErrorText>{error}</ErrorText>
           {/* 10.12.2026 (z nagrania): stoją wyspa, nagłówek i pole wiadomości, przewijają się tylko wiadomości – też przy klawiaturze */}
           <View style={{ flex: 1, minHeight: 0 }}>

@@ -36,7 +36,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`sender` = `admin`/`tester`, zdjęcia jak na czacie w `photo_keys`), przeczytane: `testers.private_read` / `private_admin_read`.
   Tester na `/testy` (10.12.2026, jak w Messengerze; wcześniej przełącznik „Wspólny czat” / „Prywatnie z Nexo”): lista „Czaty” z dwoma wierszami
   (`ChatRow`: kółko, nazwa, ostatnia wiadomość, godzina, licznik nowych) – „Czat testerów” (nowe liczy telefon: `nexo-czat-grupa-widziane`, przy pierwszym
-  wejściu dawne nie są nowe) i „Nexo · prywatnie”; dotknięcie otwiera rozmowę na cały ekran (‹ wraca; od nagrania właściciela 10.12.2026 bez przewijania strony – `Screen scroll={false}`, okienko `TesterChatList fill`
+  wejściu dawne nie są nowe) i „Nexo · prywatnie”; dotknięcie otwiera rozmowę na cały ekran (w rozmowie zwykła wyspa z ‹ i nazwą czatu – `Screen onBack`, bez dużej wyspy z pociągiem
+  i bez osobnego nagłówka, bo nad klawiaturą Safari zostaje ok. 320 px; od nagrania właściciela 10.12.2026 bez przewijania strony – `Screen scroll={false}`, okienko `TesterChatList fill`
   między nagłówkiem a polem, przy klawiaturze kurczy się z `webViewportFix`, pole bez niebieskiej obwódki przeglądarki; przy wejściu z nieprzeczytaną od razu otwiera prywatną).
   Wiadomości od Nexo wszędzie ze złotą ramką, złotym kółkiem „n” i podpisem „Nexo · zespół” (`GOLD_PALETTE`, też na różowym /testy).
   Dawniej:
@@ -224,7 +225,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   i nazwa 20 px (wiersz `LARGE_TOP_H` 64, zębatka 44 px w tym wierszu), pod spodem `LaunchTrain` (`src/components/LaunchTrain.tsx`, styl 1 „Metro”
   z 5 propozycji): znaczek linii „N”, „kierunek Testy/Premiera”, odliczanie co sekundę, gruba linia 1.12 → 1.01 Testy → 1.04 Premiera
   ze stacjami jak na mapie metra i świecącą kropką w dzisiejszym miejscu (daty jak w `LAUNCH_DATES`, północ w Polsce). Wysokość `LARGE_ISLAND_H` = 140; `headerSpace(…, true)`
-  przesuwa treść niżej, czat testerów `reserve={444}`. Po premierze tor do zdjęcia. Reszta aplikacji (randki) bez zmian.
+  przesuwa treść niżej. Na /testy duża wyspa tylko na liście czatów i formularzach – w otwartej rozmowie zwykła. Po premierze tor do zdjęcia. Reszta aplikacji (randki) bez zmian.
   Czaty testerów (10.12.2026, ze zrzutów właściciela): wiadomości w zaokrąglonym, przyciemnionym okienku (`TesterChatList`), dymek ze zdjęciem
   ma szerokość zdjęcia (`PHOTO_W` + ramka, tekst pod zdjęciem); na `/testy` pole wiadomości to szklany pasek nad treścią (`Screen glassFooter`,
   przyciemniony – treść przewija się pod nim zamiast urywać się twardą krawędzią); przewijanie do czatu zostawia miejsce na dużą wyspę (`headerSpace(0, true)`).
