@@ -197,7 +197,8 @@ export function withPreview(base: NexoApi): NexoApi {
     },
     // Wyspa na żywo: Szymon „pisze” i randka z nim – z pamięci urządzenia, reszta z serwera.
     async liveStatus() {
-      const live = await base.liveStatus();
+      // Bez serwera (błąd sieci, stara wersja API) randka i „pisze…” z Szymonem i tak mają się pokazać.
+      const live = await base.liveStatus().catch(() => ({ typing: null, date: null, pending: 0 }));
       if (state.hidden || state.ended) return live;
       const plan = extras.date(PREVIEW_MATCH);
       return {

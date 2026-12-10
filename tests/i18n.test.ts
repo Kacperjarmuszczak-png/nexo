@@ -15,6 +15,7 @@ import { SCAM_TEXTS } from '../src/components/chat/ScamNotice';
 import { TYPE_TRAITS } from '../shared/matching/type.ts';
 import { PROFILE_PROMPTS } from '../shared/profilePrompts';
 import { GOODBYES } from '../shared/goodbye';
+import { WEEKDAYS } from '../src/lib/liveIsland';
 import { DATE_IDEA_TEXTS } from '../shared/dateIdeas';
 import { SHAPE_LABELS, TYPE_SHIFT_TEXTS } from '../shared/matching/index.ts';
 
@@ -60,6 +61,7 @@ describe('język hiszpański', () => {
       ...TYPE_TRAITS,
       ...PROFILE_PROMPTS,
       ...GOODBYES,
+      ...WEEKDAYS,
       ...DATE_IDEA_TEXTS,
       ...Object.values(SHAPE_LABELS),
       ...Object.values(TYPE_SHIFT_TEXTS).flatMap((x) => [x.up, x.down]),

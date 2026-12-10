@@ -1122,7 +1122,7 @@ route('POST', '/api/pisze', async (ctx) => {
 });
 /**
  * Wyspa na żywo (10.12.2026): co się teraz dzieje – ktoś pisze (w dowolnej rozmowie), najbliższa randka z „Idę na randkę”
- * (do 24 godz. przed, potem pytanie „Jak poszło?”) i ile osób czeka w Oczekujących. Aplikacja odpytuje co kilka sekund.
+ * (do 7 dni przed, potem pytanie „Jak poszło?”) i ile osób czeka w Oczekujących. Aplikacja odpytuje co kilka sekund.
  */
 route('GET', '/api/na-zywo', async (ctx) => {
   const uid = await requireUser(ctx);
@@ -1137,7 +1137,7 @@ route('GET', '/api/na-zywo', async (ctx) => {
     `SELECT d.match_id, d.place, d.at, p.display_name FROM date_plans d JOIN matches m ON m.id = d.match_id
        JOIN profiles p ON p.id = CASE WHEN m.user_a = ? THEN m.user_b ELSE m.user_a END
      WHERE d.user_id = ? AND d.answer IS NULL AND d.at <= ? AND d.at >= ? ORDER BY d.at LIMIT 1`,
-  ).bind(uid, uid, new Date(ctx.now.getTime() + 864e5).toISOString(), new Date(ctx.now.getTime() - 7 * 864e5).toISOString())
+  ).bind(uid, uid, new Date(ctx.now.getTime() + 7 * 864e5).toISOString(), new Date(ctx.now.getTime() - 7 * 864e5).toISOString())
     .first<{ match_id: string; place: string; at: string; display_name: string | null }>();
   const pending = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE user_id = ? AND kind = 'daily' AND status = 'pending'").bind(uid).first<{ n: number }>())?.n ?? 0;
   return json({

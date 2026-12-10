@@ -85,7 +85,15 @@ export function useLiveStatus(active: boolean): LiveStatus | null {
 }
 
 const hhmm = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+/** Skróty dni tygodnia (getDay: 0 = niedziela) – randka dalej niż jutro. */
+export const WEEKDAYS = ['nd', 'pon', 'wt', 'śr', 'czw', 'pt', 'sob'] as const;
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/** Randka z tej rozmowy – wiersz w otwartej wyspie czatu (10.12.2026). */
+export function chatDateItem(s: LiveStatus | null, pathname: string, now = new Date()): LiveItem | null {
+  if (!s?.date || pathname !== `/spark/${s.date.matchId}`) return null;
+  return liveItem({ typing: null, date: s.date, pending: 0 }, pathname, now);
+}
 
 /** Najważniejsza rzecz do pokazania (albo nic). `pathname` – otwarta rozmowa nie pokazuje własnego „pisze…”. */
 export function liveItem(s: LiveStatus | null, pathname: string, now = new Date()): LiveItem | null {
@@ -105,8 +113,9 @@ export function liveItem(s: LiveStatus | null, pathname: string, now = new Date(
         ? t('Dziś randka {time}', { time: hhmm(at) })
         : dayKey(at) === dayKey(tomorrow)
           ? t('Jutro randka {time}', { time: hhmm(at) })
-          : t('Randka {time}', { time: hhmm(at) });
-    const short = at.getTime() <= now.getTime() ? label : t('Randka · {time}', { time: hhmm(at) });
+          : t('Randka {day} {time}', { day: t(WEEKDAYS[at.getDay()]), time: hhmm(at) });
+    const soon = dayKey(at) === dayKey(now) || dayKey(at) === dayKey(tomorrow);
+    const short = at.getTime() <= now.getTime() ? label : soon ? t('Randka · {time}', { time: hhmm(at) }) : t('Randka · {day} {time}', { day: t(WEEKDAYS[at.getDay()]), time: hhmm(at) });
     return { kind: 'date', label, short, hint: `${s.date.name} · ${s.date.place}`, icon: 'heart', href };
   }
   const fresh = s.pending - seenPending();

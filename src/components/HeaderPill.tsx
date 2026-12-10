@@ -24,7 +24,7 @@ import { reducedMotion } from '../lib/motion';
 import { registerIsland } from '../lib/celebrate';
 import { Chip } from './ui-chip';
 import { t } from '../i18n';
-import { liveItem, useLiveStatus, type LiveItem } from '../lib/liveIsland';
+import { chatDateItem, liveItem, useLiveStatus, type LiveItem } from '../lib/liveIsland';
 import { withRepeat } from 'react-native-reanimated';
 
 export type Section = 'Odkrywaj' | 'Oczekujące' | 'Czaty' | 'Czat' | 'Ty' | 'Ustawienia';
@@ -75,7 +75,10 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   const enabled = menu && me?.onboardingStep === 'done' && me.status === 'active';
   // Wyspa na żywo (10.12.2026): na ekranach głównych zamiast nazwy ekranu – co się teraz dzieje (pisze, randka, nowe w Oczekujących).
   const here = usePathname();
-  const live = liveItem(useLiveStatus(enabled && !large && !person && !onBack), here);
+  // W czacie (z ‹) też odpytujemy – otwarta wyspa pokazuje randkę umówioną z tą osobą.
+  const liveStatus = useLiveStatus(enabled && !large && (!onBack || !!person));
+  const live = !person && !onBack ? liveItem(liveStatus, here) : null;
+  const chatLive = person ? chatDateItem(liveStatus, here) : null;
   // Szeroka pigułka: prawie cała szerokość ekranu (24 px marginesu), jak otwarta wyspa.
   const { width: screenW } = useWindowDimensions();
   const groupW = Math.min(screenW - space.xl * 2, 440);
@@ -276,6 +279,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           rect={rect}
           title={title}
           live={live}
+          chatLive={chatLive}
           pct={pct}
           person={person}
           actions={actions}
@@ -382,7 +386,7 @@ function headLayout(back: boolean) {
   return back ? { pad: space.md, gap: space.sm, mark: 20 } : { pad: space.xl, gap: space.lg, mark: 24 };
 }
 
-function MenuIsland({ rect, title, live, pct, person, actions, count, back = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; onShown: () => void; onClosed: () => void }) {
+function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, back = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; onShown: () => void; onClosed: () => void }) {
   const head = headLayout(back);
   // Bańka „wstecz” po lewej (7.12.2026): przy otwieraniu zlewa się z pigułką tak jak bańka po prawej.
   const backW = back ? BUBBLE + BUBBLE_GAP : 0;
@@ -560,6 +564,12 @@ function MenuIsland({ rect, title, live, pct, person, actions, count, back = fal
                       <CountCircle n={count} size={104} />
                       <T variant="small" style={{ color: ON_GLASS }}>{count === 1 ? t('wymieniona wiadomość') : t('wymienionych wiadomości')}</T>
                     </View>
+                  ) : null}
+                  {chatLive ? (
+                    <>
+                      <IconRow subtitleColor={ON_GLASS} icon={chatLive.icon} title={chatLive.label} subtitle={chatLive.hint} onPress={() => close()} />
+                      <View style={styles.divider} />
+                    </>
                   ) : null}
                   {actions.map((a) => (
                     <IconRow key={a.title} subtitleColor={ON_GLASS} icon={a.icon} title={t(a.title)} subtitle={a.subtitle ? t(a.subtitle) : undefined} onPress={() => act(a)} />

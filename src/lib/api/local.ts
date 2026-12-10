@@ -83,9 +83,9 @@ export function localExtras(key: string) {
   };
 }
 
-/** Wyspa na żywo bez serwera: randka do 24 godz. przed (albo pytanie „Jak poszło?” po) – jak `/api/na-zywo`. */
+/** Wyspa na żywo bez serwera: randka do 7 dni przed (albo pytanie „Jak poszło?” po) – jak `/api/na-zywo`. */
 export function liveDate(plan: DatePlan | null): boolean {
-  return !!plan && Date.parse(plan.at) - Date.now() <= 864e5;
+  return !!plan && Date.parse(plan.at) - Date.now() <= 7 * 864e5;
 }
 
 /** Reakcja na wiadomość w liście (jedna na osobę; to samo emoji drugi raz albo null zdejmuje). */

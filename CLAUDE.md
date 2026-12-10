@@ -175,8 +175,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   2. **Pierwsza randka od Nexo:** pigułka „Pomysł na randkę” nad polem (od 6 wiadomości, bez planu randki) i akcja w wyspie → `DateIdeasSheet` (`src/components/chat/DateIdeas.tsx`):
      3 pomysły z `shared/dateIdeas.ts` (wspólne zainteresowania, potem kształt z quizu, potem ogólne; zawsze miejsca publiczne). „Zaproponuj” wpisuje tekst do pola,
      „Umówione” otwiera „Idę na randkę” z podpowiedzianym miejscem (`DateSheet initialPlace`).
-  3. **Wyspa na żywo:** `GET /api/na-zywo` (ktoś pisze – `TYPING_MS`, randka z `date_plans` do 24 godz. przed / pytanie po, liczba Oczekujących), `src/lib/liveIsland.ts`
-     odpytuje co 8 s przy widocznej stronie. Zamknięta pigułka na ekranach głównych (bez `person`, `onBack`, `large`) zamiast nazwy ekranu pokazuje pulsującą kropkę
+  3. **Wyspa na żywo:** `GET /api/na-zywo` (ktoś pisze – `TYPING_MS`, randka z `date_plans` do 7 dni przed / pytanie po, liczba Oczekujących), `src/lib/liveIsland.ts`
+     odpytuje co 8 s przy widocznej stronie (randka dalej niż jutro – z dniem tygodnia: „Randka · pt 19:00”). W czacie otwarta wyspa ma na górze randkę z tą osobą (`chatDateItem`);
+     Szymon (randka na urządzeniu) pokazuje się też, gdy `/api/na-zywo` nie odpowie. Zamknięta pigułka na ekranach głównych (bez `person`, `onBack`, `large`) zamiast nazwy ekranu pokazuje pulsującą kropkę
      i krótki tekst (`short`: „Szymon pisze…”, „Randka · 19:00”, „Jak poszło?”, „Nowe: +2”), otwarta – wiersz na górze z pełnym tekstem, który prowadzi do rozmowy / Oczekujących.
      Kolejność: pisze > pytanie po randce > randka > nowe w Oczekujących (nowe = ponad liczbę widzianą na ekranie Oczekujących, `nexo-oczekujace-widziane`).
   4. **Mapa podobieństwa** (`SimilarityMap`, w `CardInfo` i profilu osoby): sześciokąt 6 wymiarów (`shared/matching/shape.ts`, `SHAPE_LABELS`) – ona/on wypełniony różem,
