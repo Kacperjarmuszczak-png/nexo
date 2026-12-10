@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 /** Backend Cloudflare (server/app.ts) na prawdziwym SQLite – odpowiednik dawnego scenariusza SQL. */
-import { handle, pushText } from '../server/app';
+import { handle, pushText, weeklyText } from '../server/app';
 import { resetSchemaFlag } from '../server/db';
 import { normalizeCode } from '../server/lib';
 import { b64url, fromB64url } from '../server/webpush';
@@ -1091,5 +1091,118 @@ describe('rozmowa: ostrzeżenia, reakcje, głosówki, pytanie dnia, randka, cisz
     expect(await nudged()).toBe(first);
     await call('POST', '/api/wiadomosci', { token: a.token, body: { matchId, body: 'Już jestem!' } });
     expect(await spark(a.token)).toBeNull();
+  });
+});
+
+describe('nowości 10.12.2026: pytania w profilu, przerwa, moje dane, przeczytane, błędy, lejek', () => {
+  const panel = (method: string, path: string, b?: unknown) => call(method, `/api/panel/${path}`, { admin: 'haslo-panelu', ip: '127.0.0.9', body: b });
+  async function pair() {
+    const a = await register('Gosia', 'kobieta', ['mezczyzna']);
+    const b = await register('Henryk', 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/oczekujace', { token: a.token });
+    await call('GET', '/api/oczekujace', { token: b.token });
+    await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'approve' } });
+    const { matchId } = (await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } })).data;
+    return { a, b, matchId: matchId as string };
+  }
+
+  test('pytania w profilu: najwyżej 3, bez powtórek i pustych, wulgaryzmy odrzucone, widać na karcie', async () => {
+    const a = await register('Ola', 'kobieta', ['mezczyzna']);
+    const b = await register('Bartek', 'mezczyzna', ['kobieta']);
+    const r = await call('POST', '/api/pytania-profilu', { token: a.token, body: { prompts: [{ q: 0, a: ' Spacer i kawa ' }, { q: 0, a: 'drugi raz' }, { q: 3, a: '' }, { q: 99, a: 'x' }, { q: 5, a: 'Klucze' }, { q: 6, a: 'Kino' }, { q: 7, a: 'Za dużo' }] } });
+    expect(r.data.prompts).toEqual([{ q: 0, a: 'Spacer i kawa' }, { q: 5, a: 'Klucze' }, { q: 6, a: 'Kino' }]);
+    expect((await call('GET', '/api/ja', { token: a.token })).data.prompts).toHaveLength(3);
+    expect((await call('POST', '/api/pytania-profilu', { token: a.token, body: { prompts: [{ q: 1, a: 'ty suko' }] } })).data.blad).toBe('NEXO_INVALID_PROMPT');
+    await call('GET', '/api/odkrywaj', { token: b.token });
+    const card = (await call('GET', `/api/karta/${a.id}`, { token: b.token })).data;
+    expect(card.prompts[0]).toEqual({ q: 0, a: 'Spacer i kawa' });
+  });
+
+  test('przerwa: znika z Odkrywaj innych i sama nie dostaje propozycji; rozmowy działają', async () => {
+    const { a, b, matchId } = await pair();
+    const c = await register('Celina', 'kobieta', ['mezczyzna']);
+    expect((await call('POST', '/api/przerwa', { token: c.token, body: { on: true } })).status).toBe(200);
+    expect((await call('GET', '/api/ja', { token: c.token })).data.onBreak).toBe(true);
+    expect((await call('GET', '/api/odkrywaj', { token: c.token })).data).toEqual([]);
+    const forB = (await call('GET', '/api/odkrywaj', { token: b.token })).data as { id: string }[];
+    expect(forB.some((x) => x.id === c.id)).toBe(false);
+    await call('POST', '/api/przerwa', { token: a.token, body: { on: true } });
+    expect((await call('POST', '/api/wiadomosci', { token: a.token, body: { matchId, body: 'Hej, jestem na przerwie, ale piszę' } })).status).toBe(200);
+    expect((await panel('GET', 'lejek')).data.przerwa).toBe(2);
+    await call('POST', '/api/przerwa', { token: c.token, body: { on: false } });
+    expect((await call('GET', '/api/ja', { token: c.token })).data.onBreak).toBe(false);
+  });
+
+  test('moje dane: konto z płcią, tylko własne wiadomości, decyzje z imionami', async () => {
+    const { a, b, matchId } = await pair();
+    await call('POST', '/api/wiadomosci', { token: a.token, body: { matchId, body: 'Moja wiadomość' } });
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Cudza wiadomość' } });
+    const d = (await call('GET', '/api/moje-dane', { token: a.token })).data;
+    expect(d.konto.imie).toBe('Gosia');
+    expect(d.konto.plec).toBe('kobieta');
+    expect(d.konto.kogoSzukasz).toEqual(['mezczyzna']);
+    expect(d.rozmowy[0].z).toBe('Henryk');
+    expect(d.rozmowy[0].mojeWiadomosci.map((m: { tresc: string }) => m.tresc)).toEqual(['Moja wiadomość']);
+    expect(JSON.stringify(d)).not.toContain('Cudza wiadomość');
+    expect(d.decyzje[0]).toMatchObject({ osoba: 'Henryk', decyzja: 'tak' });
+    expect((await call('GET', '/api/moje-dane')).status).toBe(401);
+  });
+
+  test('przeczytane i „pisze…”: wskaźnik drugiej osoby, pisanie wygasa, obca rozmowa – 403', async () => {
+    const { a, b, matchId } = await pair();
+    await call('POST', '/api/wiadomosci', { token: a.token, body: { matchId, body: 'Hej!' } });
+    expect((await call('GET', `/api/rozmowa-stan?match=${matchId}`, { token: a.token })).data).toEqual({ readUpTo: null, typing: false });
+    const [msg] = (await call('GET', `/api/wiadomosci?match=${matchId}`, { token: b.token })).data;
+    await call('POST', '/api/przeczytane', { token: b.token, body: { matchId } });
+    expect((await call('GET', `/api/rozmowa-stan?match=${matchId}`, { token: a.token })).data.readUpTo).toBe(String(msg.id));
+    await call('POST', '/api/pisze', { token: b.token, body: { matchId } });
+    expect((await call('GET', `/api/rozmowa-stan?match=${matchId}`, { token: a.token })).data.typing).toBe(true);
+    expect((await call('GET', `/api/rozmowa-stan?match=${matchId}`, { token: b.token })).data.typing).toBe(false);
+    now = new Date(now.getTime() + 7000);
+    expect((await call('GET', `/api/rozmowa-stan?match=${matchId}`, { token: a.token })).data.typing).toBe(false);
+    // wysłanie wiadomości kończy „pisze…”
+    await call('POST', '/api/pisze', { token: b.token, body: { matchId } });
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Cześć' } });
+    expect((await call('GET', `/api/rozmowa-stan?match=${matchId}`, { token: a.token })).data.typing).toBe(false);
+    const ewa = await register('Ewa', 'kobieta', ['mezczyzna']);
+    expect((await call('GET', `/api/rozmowa-stan?match=${matchId}`, { token: ewa.token })).status).toBe(403);
+  });
+
+  test('błędy z telefonów: zapis bez logowania, grupy w panelu, czyszczenie, limit na IP', async () => {
+    const e = { kind: 'js', message: 'TypeError: x is undefined', screen: '/discover', device: 'iOS 18.1 · Safari', version: '1.0.0' };
+    await call('POST', '/api/blad', { body: e, ip: '5.5.5.5' });
+    await call('POST', '/api/blad', { body: e, ip: '5.5.5.6' });
+    await call('POST', '/api/blad', { body: { ...e, screen: '/sparks' }, ip: '5.5.5.5' });
+    let list = (await panel('GET', 'bledy')).data;
+    expect(list).toHaveLength(2);
+    expect(list.find((g: { screen: string }) => g.screen === '/discover').count).toBe(2);
+    expect((await call('GET', '/api/panel/bledy')).status).toBe(401);
+    await panel('POST', 'bledy/wyczysc', { message: e.message, screen: '/discover' });
+    list = (await panel('GET', 'bledy')).data;
+    expect(list.map((g: { screen: string }) => g.screen)).toEqual(['/sparks']);
+    await panel('POST', 'bledy/wyczysc', {});
+    expect((await panel('GET', 'bledy')).data).toEqual([]);
+    for (let i = 0; i < 31; i++) await call('POST', '/api/blad', { body: { ...e, message: `Błąd ${i}` }, ip: '6.6.6.6' });
+    expect((await panel('GET', 'bledy')).data).toHaveLength(30);
+  });
+
+  test('lejek: konta na każdym kroku', async () => {
+    await pair();
+    await call('POST', '/api/konto/nowe', { ip: '10.9.9.9' });
+    const f = (await panel('GET', 'lejek')).data;
+    const n = Object.fromEntries(f.steps.map((s: { key: string; n: number }) => [s.key, s.n]));
+    expect(n.konto).toBe(3);
+    expect(n.quiz).toBe(2);
+    expect(n.decyzja).toBe(2);
+    expect(n.dopasowanie).toBe(2);
+    expect(n.wiadomosc).toBe(0);
+  });
+
+  test('podsumowanie tygodnia: polska odmiana i hiszpański', () => {
+    expect(weeklyText('pl', { pending: 1, matches: 0, pct: 40 })).toBe('W Oczekujących czeka 1 osoba · Nexo zna Twój typ w 40%.');
+    expect(weeklyText('pl', { pending: 3, matches: 2, pct: 55 })).toBe('W Oczekujących czekają 3 osoby · 2 nowe dopasowania w tym tygodniu · Nexo zna Twój typ w 55%.');
+    expect(weeklyText('pl', { pending: 7, matches: 5, pct: 10 })).toContain('czeka 7 osób · 5 nowych dopasowań');
+    expect(weeklyText('es', { pending: 2, matches: 1, pct: 30 })).toBe('2 personas te esperan en Pendientes · 1 match nuevo esta semana · Nexo conoce tu tipo al 30%.');
   });
 });

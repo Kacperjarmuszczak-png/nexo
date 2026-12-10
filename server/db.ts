@@ -92,6 +92,11 @@ SCHEMA.push(`CREATE TABLE IF NOT EXISTS date_plans (id INTEGER PRIMARY KEY AUTOI
   place TEXT NOT NULL, at TEXT NOT NULL, created_at TEXT NOT NULL, pushed INTEGER NOT NULL DEFAULT 0, answer TEXT, answered_at TEXT)`);
 SCHEMA.push('CREATE INDEX IF NOT EXISTS date_plans_user ON date_plans (user_id, match_id)');
 
+// 10.12.2026: błędy z telefonów (aplikacja, /testy, panel) i serwera – trafiają do panelu, starsze niż 30 dni znikają
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS client_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, message TEXT NOT NULL,
+  screen TEXT, device TEXT, version TEXT, user_id TEXT, tester_id INTEGER, created_at TEXT NOT NULL)`);
+SCHEMA.push('CREATE INDEX IF NOT EXISTS client_errors_time ON client_errors (created_at)');
+
 /** Kolumny dopisane później do istniejących tabel (błąd = kolumna już jest). */
 const COLUMNS = [
   // 29.11.2026: hasło testera (PBKDF2 z solą i pieprzem)
@@ -152,6 +157,13 @@ const COLUMNS = [
   'ALTER TABLE messages ADD COLUMN audio_ms INTEGER',
   'ALTER TABLE messages ADD COLUMN warn TEXT',
   'ALTER TABLE matches ADD COLUMN nudged_at TEXT',
+  // 10.12.2026: pytania w profilu (JSON [{q, a}], do 3), tryb przerwy (znika z propozycji, rozmowy zostają),
+  // „pisze…” w rozmowie (kiedy ostatnio każda strona pisała), podsumowanie tygodnia (kiedy ostatnio wysłane)
+  'ALTER TABLE profiles ADD COLUMN prompts TEXT',
+  'ALTER TABLE profiles ADD COLUMN on_break INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE matches ADD COLUMN typing_a TEXT',
+  'ALTER TABLE matches ADD COLUMN typing_b TEXT',
+  'ALTER TABLE profile_private ADD COLUMN last_weekly_push_at TEXT',
 ];
 
 let ready = false;
@@ -181,5 +193,5 @@ export const USER_TABLES: [string, string][] = [
   ['suggestions', 'user_id'], ['suggestions', 'candidate_id'], ['decisions', 'actor_id'], ['decisions', 'target_id'],
   ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
   ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'], ['looks', 'user_id'], ['verifications', 'user_id'],
-  ['message_reactions', 'user_id'], ['pair_answers', 'user_id'], ['date_plans', 'user_id'],
+  ['message_reactions', 'user_id'], ['pair_answers', 'user_id'], ['date_plans', 'user_id'], ['client_errors', 'user_id'],
 ];

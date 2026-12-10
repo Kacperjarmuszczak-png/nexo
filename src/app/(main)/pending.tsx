@@ -6,6 +6,7 @@ import { Eyebrow, RoundButton } from '../../components/bits';
 import { GlassCard } from '../../components/GlassCard';
 import { Icon } from '../../components/Icon';
 import { Portrait } from '../../components/Portrait';
+import { BreakBanner } from '../../components/BreakBanner';
 import { T } from '../../components/Text';
 import { ErrorText, Row, Screen } from '../../components/ui';
 import { api, peekPending, toNexoError, type Card } from '../../lib/api';
@@ -52,6 +53,7 @@ export default function Pending() {
         <T style={{ fontFamily: font.bold, fontSize: 17, flex: 1 }}>{t('Do zatwierdzenia')}</T>
         <T variant="small" style={{ color: colors.textMuted, maxWidth: 130 }}>{n ? pick({ pl: `${n} ${n === 1 ? 'nowa' : n < 5 ? 'nowe' : 'nowych'} · znalazł Nexo`, es: `${n} ${n === 1 ? 'nueva' : 'nuevas'} · encontradas por Nexo` }) : t('Nic nowego')}</T>
       </GlassCard>
+      <BreakBanner onBack={() => api.getPending().then(setCards).catch(() => undefined)} />
       {info ? <T style={{ color: colors.accent }} accessibilityLiveRegion="polite">{info}</T> : null}
       <ErrorText>{error}</ErrorText>
       <Eyebrow>{t('Pasują do Twojego typu')}</Eyebrow>

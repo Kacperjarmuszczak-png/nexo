@@ -60,6 +60,7 @@ const MESSAGES: Record<string, string> = {
   NEXO_TESTER_NICK_UNKNOWN: 'Nie ma zapisu z takim nickiem. Wpisz nick z zapisu, np. WiktoriaN20.',
   NEXO_TESTER_NO_PASSWORD: 'Ten zapis nie ma jeszcze hasła. Moderator Nexo może je ustawić.',
   NEXO_TESTER_NO_LINK: 'Twoje konto w aplikacji nie jest połączone z zapisem do testów. Wejdź nickiem i hasłem.',
+  NEXO_INVALID_PROMPT: 'Ta odpowiedź zawiera słowa, których nie pokazujemy na profilu. Napisz ją inaczej.',
   NEXO_QUEUE_ITEM_NOT_OPEN: 'Ta sprawa została już rozpatrzona.',
 };
 

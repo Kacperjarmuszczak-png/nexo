@@ -81,6 +81,7 @@ function reset() {
 const listeners = new Set<(m: Message) => void>();
 const isPreview = (id: string) => id === PREVIEW_ID;
 const isPreviewMatch = (id: string) => id === PREVIEW_MATCH;
+let typingUntil = 0;
 
 /** Karta z procentem iskry liczonym tym samym algorytmem co na serwerze (Twoje odpowiedzi i gust). */
 function previewCard(me: Me | null): Card {
@@ -137,7 +138,8 @@ export function withPreview(base: NexoApi): NexoApi {
 
     async getDiscover() {
       const cards = await base.getDiscover();
-      if (state.hidden) return cards;
+      // Przerwa (10.12.2026): Odkrywaj pusty – bez profilu podglądowego.
+      if (state.hidden || (await me())?.onBreak) return cards;
       return [...cards.filter((c) => !isPreview(c.id)), previewCard(await me())];
     },
     async getCard(userId) {
@@ -164,6 +166,14 @@ export function withPreview(base: NexoApi): NexoApi {
     async listMessages(matchId) {
       return isPreviewMatch(matchId) ? state.messages : base.listMessages(matchId);
     },
+    // Profil podglądowy „czyta” od razu i „pisze” do odpowiedzi.
+    async chatState(matchId) {
+      if (!isPreviewMatch(matchId)) return base.chatState(matchId);
+      return { readUpTo: state.messages.at(-1)?.id ?? null, typing: Date.now() < typingUntil };
+    },
+    async setTyping(matchId) {
+      if (!isPreviewMatch(matchId)) return base.setTyping(matchId);
+    },
     // Rozmowa z profilem podglądowym jest tylko na urządzeniu – nie liczy się do nieprzeczytanych.
     async markRead(matchId) {
       if (!isPreviewMatch(matchId)) return base.markRead(matchId);
@@ -173,7 +183,9 @@ export function withPreview(base: NexoApi): NexoApi {
       const meId = (await me())?.id ?? 'ja';
       emit({ id: `p${Date.now()}`, matchId, senderId: meId, body, createdAt: new Date().toISOString() });
       const n = state.messages.length;
-      setTimeout(() => emit({ id: `p${Date.now()}r`, matchId, senderId: PREVIEW_SENDER, body: t(REPLIES[n % REPLIES.length]), createdAt: new Date().toISOString() }), 1200);
+      // „pisze…” do chwili odpowiedzi (10.12.2026)
+      typingUntil = Date.now() + 3000;
+      setTimeout(() => emit({ id: `p${Date.now()}r`, matchId, senderId: PREVIEW_SENDER, body: t(REPLIES[n % REPLIES.length]), createdAt: new Date().toISOString() }), 3000);
     },
     subscribeMessages(matchId, cb) {
       if (!isPreviewMatch(matchId)) return base.subscribeMessages(matchId, cb);

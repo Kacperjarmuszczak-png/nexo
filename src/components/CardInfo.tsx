@@ -2,6 +2,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import type { Card } from '../lib/api';
 import { colors, font, space } from '../theme/tokens';
 import { GlassCard } from './GlassCard';
+import { PromptCards } from './PromptCards';
 import { Icon } from './Icon';
 import { T } from './Text';
 import { Chip, ScoreBar } from './ui';
@@ -35,6 +36,7 @@ export function CardInfo({ card, bottomSpace, onClose }: { card: Card; bottomSpa
           <T style={{ fontSize: 16, lineHeight: 23 }}>{t(card.bio)}</T>
         </GlassCard>
       ) : null}
+      <PromptCards prompts={card.prompts} />
       <GlassCard style={{ gap: space.md }}>
         <T variant="small">{t('Dlaczego pasujecie')}</T>
         {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (

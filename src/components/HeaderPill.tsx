@@ -1,4 +1,4 @@
-import { useIsFocused, usePathname } from 'expo-router';
+import { router, useIsFocused, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
@@ -414,6 +414,9 @@ function MenuIsland({ rect, title, pct, person, actions, count, back = false, on
 
   // Akcja z wyspy: wyspa się zwija, a akcja rusza zaraz po zwinięciu.
   const act = (a: IslandAction) => close(a.onPress);
+  // „Zgłoś błąd” z każdego ekranu (10.12.2026): zgłoszenie dostaje ekran i godzinę, z których je otwarto.
+  const reportBug = () => close(() => router.push({ pathname: '/menu/feedback', params: { ekran: pathname, czas: String(Date.now()) } }));
+  const bugRow = <IconRow subtitleColor={ON_GLASS} icon="bug" title={t('Zgłoś błąd')} subtitle={t('Z tego ekranu – dołączymy, gdzie jesteś')} onPress={reportBug} />;
   const close = (after?: string | (() => void)) => {
     if (closing.value) return;
     closing.value = 1;
@@ -555,6 +558,7 @@ function MenuIsland({ rect, title, pct, person, actions, count, back = false, on
                   ))}
                   <View style={styles.divider} />
                   <IconRow subtitleColor={ON_GLASS} icon="chat" title={t('Wszystkie czaty')} subtitle={t('Wróć do listy rozmów')} onPress={() => close('/sparks')} />
+                  {bugRow}
                 </>
               ) : (
                 <>
@@ -569,6 +573,7 @@ function MenuIsland({ rect, title, pct, person, actions, count, back = false, on
               <View style={styles.divider} />
               <IconRow subtitleColor={ON_GLASS} icon="heart" title={t('Twój gust')} subtitle={t('Kogo szukasz, wygląd i styl życia')} active={title === 'Twój gust'} onPress={() => close('/menu/gust')} />
               <IconRow subtitleColor={ON_GLASS} icon="settings" title={t('Ustawienia')} subtitle={t('Konto, powiadomienia i zgody')} active={title === 'Ustawienia'} onPress={() => close('/menu/settings')} />
+              {bugRow}
                 </>
               )}
             </View>

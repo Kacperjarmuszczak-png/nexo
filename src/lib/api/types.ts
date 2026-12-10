@@ -1,4 +1,6 @@
 import type { DisplayDimension, Gender, ProfileStatus } from '../matching';
+import type { ProfilePrompt } from '../../../shared/profilePrompts';
+export type { ProfilePrompt } from '../../../shared/profilePrompts';
 
 /** „Znaleźliśmy się”: aplikacja, na którą para przechodzi. */
 export type FoundApp = 'instagram' | 'messenger' | 'inna';
@@ -36,7 +38,21 @@ export interface Me {
   lookPrefs?: Record<string, string[]>;
   /** Selfie zatwierdzone przez moderatora – znaczek „Zweryfikowane zdjęcie”. */
   verified?: boolean;
+  /** Pytania w profilu – do 3 krótkich odpowiedzi na karcie (10.12.2026). */
+  prompts?: ProfilePrompt[];
+  /** Tryb przerwy: nie ma Cię w propozycjach innych i nie dostajesz nowych; rozmowy zostają (10.12.2026). */
+  onBreak?: boolean;
 }
+
+/** Stan rozmowy (10.12.2026): do której wiadomości druga osoba przeczytała i czy właśnie pisze. */
+export interface ChatState { readUpTo: string | null; typing: boolean }
+
+/** Błąd zauważony na telefonie (wysyłany do panelu). */
+export interface ClientErrorInput { kind: 'js' | 'promise' | 'api' | 'render'; message: string; screen: string; device: string; version: string }
+/** Błędy w panelu – pogrupowane po treści i ekranie. */
+export interface ClientErrorGroup { kind: string; message: string; screen: string | null; count: number; people: number; first: string; last: string; device: string | null; version: string | null }
+/** Lejek w panelu: ile kont doszło do każdego kroku. */
+export interface AdminFunnel { steps: { key: string; label: string; n: number }[]; aktywni7: number; przerwa: number }
 
 /** Weryfikacja selfie: brak, czeka na moderatora, zatwierdzona, odrzucona. */
 export type VerificationStatus = 'none' | 'pending' | 'approved' | 'rejected';
@@ -59,6 +75,8 @@ export interface Card {
   looksMatched?: string[];
   /** Zdjęcie potwierdzone selfie. */
   verified?: boolean;
+  /** Pytania w profilu tej osoby. */
+  prompts?: ProfilePrompt[];
 }
 
 export interface Spark {
@@ -268,6 +286,11 @@ export interface AdminApi {
   /** Lista przed premierą i przełącznik karencji nowych kont. */
   launchChecklist(): Promise<LaunchChecklist>;
   setGrace(on: boolean): Promise<void>;
+  /** Błędy z telefonów (10.12.2026) i ich usuwanie (jedna grupa albo wszystkie). */
+  clientErrors(): Promise<ClientErrorGroup[]>;
+  clearClientErrors(group?: { message: string; screen: string | null }): Promise<void>;
+  /** Lejek: konto → quiz → decyzja → dopasowanie → wiadomość. */
+  funnel(): Promise<AdminFunnel>;
 }
 
 /** Błąd z kodem z bazy (NEXO_*) przetłumaczonym na polski komunikat. */
@@ -297,6 +320,14 @@ export interface NexoApi {
   submitAgeAndConsents(input: { birthdate: string; specialCategory: boolean; ageDeclaration: boolean }): Promise<void>;
   saveProfile(input: ProfileInput): Promise<void>;
   saveQuiz(answers: number[], tags: string[]): Promise<void>;
+  /** Pytania w profilu (do 3 odpowiedzi). */
+  saveProfilePrompts(prompts: ProfilePrompt[]): Promise<void>;
+  /** Tryb przerwy – znikasz z propozycji, rozmowy zostają. */
+  setBreak(on: boolean): Promise<void>;
+  /** „Pobierz moje dane” (RODO art. 15 i 20): wszystko o Tobie w jednym obiekcie (zapisywanym jako JSON). */
+  exportMyData(): Promise<unknown>;
+  /** Błąd zauważony w aplikacji – trafia do panelu (bez danych z formularzy). */
+  reportClientError(e: ClientErrorInput): Promise<void>;
   /** Gust: wygląd i styl życia (wszystko opcjonalne). */
   saveLooks(looks: Record<string, string>, lookPrefs: Record<string, string[]>): Promise<void>;
   markHowItWorksSeen(): Promise<void>;
@@ -323,6 +354,10 @@ export interface NexoApi {
   /** Rozmowa przeczytana do ostatniej wiadomości (zeruje licznik przy „Czaty”). */
   markRead(matchId: string): Promise<void>;
   subscribeMessages(matchId: string, cb: (m: Message) => void): () => void;
+  /** „Przeczytane” i „pisze…” (10.12.2026). */
+  chatState(matchId: string): Promise<ChatState>;
+  /** Zgłoszenie „piszę” (aplikacja wysyła najwyżej co kilka sekund). */
+  setTyping(matchId: string): Promise<void>;
   /** Reakcja na wiadomość (to samo emoji drugi raz albo null zdejmuje). */
   react(matchId: string, messageId: string, emoji: string | null): Promise<void>;
   /** Wiadomość głosowa (nagranie z przeglądarki). */

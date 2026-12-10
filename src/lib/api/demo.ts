@@ -26,8 +26,9 @@ import {
 import { reportSiteOffline } from '../siteStatus';
 import { NexoError } from './types';
 import { normalizeTesterNick } from '../../../shared/testerNick.ts';
+import { cleanPrompts } from '../../../shared/profilePrompts';
 import { blobUrl, localExtras, withReaction } from './local';
-import type { VerificationStatus, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
+import type { ClientErrorGroup, ClientErrorInput, VerificationStatus, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
 import { toNexoError } from './errors';
 import { t } from '../../i18n';
 
@@ -164,6 +165,9 @@ function demoQuiet(matchId: string): 'waiting' | null {
 /** Selfie w demo (tylko w pamięci – po przeładowaniu zostaje sam znaczek). */
 /** Karencja w demo – tylko przełącznik w panelu (demo nie ma innych prawdziwych kont). */
 let demoGrace = false;
+/** Błędy zgłoszone w demo (tylko w pamięci karty) i „pisze…” profilu przykładowego do chwili odpowiedzi. */
+const demoErrors: (ClientErrorInput & { at: string })[] = [];
+const demoTyping = new Map<string, number>();
 let demoVerification: { status: VerificationStatus; uri: string | null } = { status: 'none', uri: null };
 
 const s: State = {
@@ -464,6 +468,7 @@ const rawDemoApi: NexoApi = {
   async getDiscover() {
     await wait();
     ensureActive();
+    if (s.me.onBreak) return [];
     const existing = pendingOf('discover');
     return existing.length >= 3 ? existing : [...existing, ...rank('discover', 10 - existing.length)];
   },
@@ -472,7 +477,7 @@ const rawDemoApi: NexoApi = {
     ensureActive();
     // Na bieżąco: przy każdym otwarciu uzupełniamy Oczekujące do 5 osób.
     const missing = 5 - pendingOf('daily').length;
-    if (missing > 0) rank('daily', missing, 40);
+    if (missing > 0 && !s.me.onBreak) rank('daily', missing, 40);
     return pendingOf('daily');
   },
   async getCard(userId) {
@@ -524,6 +529,10 @@ const rawDemoApi: NexoApi = {
     // Profil przykładowy: procent liczony na bieżąco (7.12.2026 – procent przy każdej osobie w Czatach).
     return Promise.all(list.map(async (x) => ({ ...x, score: x.score ?? (await this.getCard(x.otherId))?.score ?? null, unread: demoUnread(x.matchId), quiet: demoQuiet(x.matchId), date: extras.date(x.matchId) })));
   },
+  async chatState(matchId) {
+    return { readUpTo: (s.messages.get(matchId) ?? []).at(-1)?.id ?? null, typing: Date.now() < (demoTyping.get(matchId) ?? 0) };
+  },
+  async setTyping() {},
   async markRead(matchId) {
     s.read.set(matchId, (s.messages.get(matchId) ?? []).length);
     persist();
@@ -540,7 +549,8 @@ const rawDemoApi: NexoApi = {
     moderate(body);
     emit(matchId, { id: `${Date.now()}`, matchId, senderId: s.me.id, body, createdAt: now() });
     const n = (s.messages.get(matchId) ?? []).length;
-    setTimeout(() => emit(matchId, { id: `${Date.now()}r`, matchId, senderId: sp.otherId, body: t(REPLIES[n % REPLIES.length]), createdAt: now() }), 1200);
+    demoTyping.set(matchId, Date.now() + 3000);
+    setTimeout(() => emit(matchId, { id: `${Date.now()}r`, matchId, senderId: sp.otherId, body: t(REPLIES[n % REPLIES.length]), createdAt: now() }), 3000);
   },
   async react(matchId, messageId, emoji) {
     s.messages.set(matchId, withReaction(s.messages.get(matchId) ?? [], messageId, emoji));
@@ -614,6 +624,36 @@ const rawDemoApi: NexoApi = {
   async setPushEnabled(token) {
     s.consents = s.consents.filter((c) => c.kind !== 'push');
     if (token) s.consents.push({ kind: 'push', version: 'szkic-2026-11', grantedAt: now() });
+  },
+  async saveProfilePrompts(prompts) {
+    await wait(100);
+    s.me = { ...s.me, prompts: cleanPrompts(prompts) };
+  },
+  async setBreak(on) {
+    await wait(100);
+    s.me = { ...s.me, onBreak: on };
+  },
+  async exportMyData() {
+    await wait(100);
+    // W demo wszystko jest na tym urządzeniu – plik ma ten sam układ co na prawdziwej stronie (bez części pól).
+    const mine = [...s.messages.entries()].map(([matchId, list]) => ({
+      z: s.sparks.get(matchId)?.name ?? null,
+      mojeWiadomosci: list.filter((m) => m.senderId === s.me.id).map((m) => ({ tresc: m.kind === 'voice' ? '(wiadomość głosowa)' : m.body, wyslano: m.createdAt })),
+    }));
+    return {
+      opis: 'Twoje dane w Nexo (wersja demo – wszystko z tego urządzenia).', pobrano: now(),
+      konto: { imie: s.me.displayName, opis: s.me.bio, miasto: s.me.city, dataUrodzenia: s.me.birthdate, plec: s.me.gender, kogoSzukasz: s.me.seeking,
+        szukanyWiek: { od: s.me.minAge, do: s.me.maxAge }, pytaniaWProfilu: s.me.prompts ?? [], przerwa: !!s.me.onBreak },
+      quiz: s.me.answers ? { odpowiedzi: s.me.answers, zainteresowania: s.me.tags } : null,
+      gust: { ja: s.me.looks ?? {}, podobaMiSie: s.me.lookPrefs ?? {} },
+      zgody: s.consents,
+      decyzje: [...s.decisions.entries()].map(([id, d]) => ({ osoba: byId.get(id)?.name ?? id, decyzja: d === 'approve' ? 'tak' : 'nie' })),
+      rozmowy: mine,
+    };
+  },
+  async reportClientError(e) {
+    demoErrors.unshift({ ...e, at: now() });
+    demoErrors.splice(50);
   },
   async deleteAccount() {
     await wait();
@@ -849,6 +889,40 @@ const rawDemoApi: NexoApi = {
     },
     async setGrace(on) {
       demoGrace = on;
+    },
+    async clientErrors() {
+      await wait(100);
+      const groups = new Map<string, ClientErrorGroup>();
+      // Przykład, żeby w demo było widać, jak wygląda lista.
+      const list = demoErrors.length ? demoErrors : [{ kind: 'js' as const, message: "TypeError: Cannot read properties of undefined (reading 'photoUrl')", screen: '/discover', device: 'iPhone · Safari 18', version: 'demo', at: ago(2) }];
+      for (const e of list) {
+        const k = `${e.message}|${e.screen}`;
+        const g = groups.get(k);
+        if (g) { g.count += 1; g.first = e.at; } else groups.set(k, { kind: e.kind, message: e.message, screen: e.screen, count: 1, people: 1, first: e.at, last: e.at, device: e.device, version: e.version });
+      }
+      return [...groups.values()];
+    },
+    async clearClientErrors(group) {
+      if (!group) demoErrors.splice(0);
+      else for (let i = demoErrors.length - 1; i >= 0; i--) if (demoErrors[i].message === group.message && demoErrors[i].screen === (group.screen ?? '')) demoErrors.splice(i, 1);
+    },
+    async funnel() {
+      await wait(100);
+      const on = s.signedIn ? 1 : 0;
+      const step = (ok: boolean) => (ok ? on : 0);
+      return {
+        steps: [
+          { key: 'konto', label: 'Założone konto', n: on },
+          { key: 'wiek', label: 'Wiek i zgody', n: step(!!s.me.birthdate) },
+          { key: 'profil', label: 'Profil (imię, płeć, kogo szuka)', n: step(!!s.me.gender) },
+          { key: 'quiz', label: 'Quiz', n: step(!!s.me.answers) },
+          { key: 'aktywne', label: 'Koniec rejestracji', n: step(s.me.onboardingStep === 'done') },
+          { key: 'decyzja', label: 'Pierwsza decyzja (tak/nie)', n: step(s.decisions.size > 0) },
+          { key: 'dopasowanie', label: 'Pierwsze dopasowanie', n: step(s.sparks.size > 0) },
+          { key: 'wiadomosc', label: 'Pierwsza wiadomość', n: step([...s.messages.values()].some((l) => l.some((m) => m.senderId === s.me.id))) },
+        ],
+        aktywni7: on, przerwa: s.me.onBreak ? 1 : 0,
+      };
     },
     async deleteTester(id) {
       s.testers = s.testers.filter((t) => t.id !== id);

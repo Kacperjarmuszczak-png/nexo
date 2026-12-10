@@ -8,7 +8,7 @@ import { T } from '../../components/Text';
 import { Chip, ErrorText, Field, Screen, headerSpace } from '../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FOUND_APP_LABELS, FOUND_APP_NAMES, REPORT_REASONS } from '../../content/copy';
-import { api, peekCard, peekMessages, peekSpark, type Card, toNexoError, type FoundApp, type Message, type PairQuestionState, type ReportReason, type Spark } from '../../lib/api';
+import { api, peekCard, peekMessages, peekSpark, type Card, type ChatState, toNexoError, type FoundApp, type Message, type PairQuestionState, type ReportReason, type Spark } from '../../lib/api';
 import { withReaction } from '../../lib/api/local';
 import { canRecordVoice, formatMs, startRecording, type Recording } from '../../lib/voice';
 import { shareText } from '../../lib/share';
@@ -99,6 +99,33 @@ export default function SparkScreen() {
       unsubscribe();
     };
   }, [matchId, loadSpark]);
+
+  // „Przeczytane” i „pisze…” (10.12.2026): stan rozmowy co 3 s (tylko przy widocznej karcie), pisanie zgłaszane najwyżej co 3 s.
+  const [chat, setChat] = useState<ChatState | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      api.chatState(matchId).then((c) => alive && setChat(c)).catch(() => undefined);
+    };
+    tick();
+    const timer = setInterval(tick, 3000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [matchId]);
+  // Po nowej wiadomości stan sprawdzamy od razu (po chwili) – „Przeczytane” i „pisze…” bez czekania na kolejne odpytanie.
+  useEffect(() => {
+    if (!messages.length) return undefined;
+    const id = setTimeout(() => api.chatState(matchId).then(setChat).catch(() => undefined), 700);
+    return () => clearTimeout(id);
+  }, [matchId, messages.length]);
+  const typedAt = useRef(0);
+  const onType = (v: string) => {
+    setText(v);
+    if (v.trim() && Date.now() - typedAt.current > 3000) {
+      typedAt.current = Date.now();
+      void api.setTyping(matchId);
+    }
+  };
 
   // Licznik nagrania głosówki.
   useEffect(() => {
@@ -233,6 +260,7 @@ export default function SparkScreen() {
   };
 
   const active = spark?.status === 'active';
+  const lastMineId = [...messages].reverse().find((m) => m.senderId === me?.id)?.id;
   // Gdy rozmowa trwa, nagłówek jest mniejszy – więcej miejsca na wiadomości.
   const talking = active && messages.length > 0;
   const partnerProposed = !!spark?.foundRequestBy && spark.foundRequestBy !== me?.id && !spark.foundConfirmed;
@@ -268,7 +296,7 @@ export default function SparkScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
       <TextInput
         value={text}
-        onChangeText={setText}
+        onChangeText={onType}
         placeholder={t('Napisz wiadomość')}
         placeholderTextColor={colors.textMuted}
         accessibilityLabel={t('Treść wiadomości')}
@@ -365,8 +393,9 @@ export default function SparkScreen() {
             </View>
           ) : null}
 
-          {active ? messages.map((m) => {
+          {active ? messages.map((m, i) => {
             const mine = m.senderId === me?.id;
+            const seenHere = mine && m.id === lastMineId && readUpTo(messages, i, chat?.readUpTo ?? null);
             const fresh = (freshIds.current[m.id] ??= !seen.current.has(m.id));
             const myReaction = m.reactions?.find((r) => r.mine)?.emoji;
             return (
@@ -380,10 +409,19 @@ export default function SparkScreen() {
               </Pressable>
               <ReactionPills list={m.reactions} mine={mine} onToggle={(e) => react(m, myReaction === e ? null : e)} />
               {pickFor === m.id ? <ReactionPicker mine={mine} current={myReaction} onPick={(e) => react(m, e)} onClose={() => setPickFor(null)} /> : null}
+              {seenHere ? <T variant="small" style={{ alignSelf: 'flex-end', fontSize: 12, color: colors.textMuted }} accessibilityLiveRegion="polite">{t('Przeczytane')}</T> : null}
               {!mine && m.warn ? <ScamNotice kind={m.warn} onReport={() => { setReason('inne'); setDetails(t('Podejrzana wiadomość: prośba o pieniądze, dane do płatności albo link.')); setReporting(true); }} /> : null}
               </Appear>
             );
           }) : null}
+
+          {active && chat?.typing ? (
+            <View accessibilityLiveRegion="polite" accessibilityLabel={t('{name} pisze…', { name: spark?.name ?? '' })}
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.glassStrong, borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, paddingHorizontal: space.lg, paddingVertical: space.sm }}>
+              <TypingDots />
+              <T variant="small" style={{ color: colors.textMuted }}>{t('{name} pisze…', { name: spark?.name ?? '' })}</T>
+            </View>
+          ) : null}
 
           {/* Cicha rozmowa (8.12.2026): 2 dni bez odpowiedzi – podpowiedź, jak wrócić do rozmowy. */}
           {active && spark?.quiet === 'waiting' && messages.length > 0 && messages[messages.length - 1].senderId !== me?.id ? (
@@ -445,5 +483,29 @@ export default function SparkScreen() {
         </View>
       </Modal>
     </KeyboardAvoidingView>
+  );
+}
+
+/** Czy druga osoba przeczytała wiadomość o indeksie `i`: wskaźnik z serwera to id wiadomości (liczba), w demo – id z listy. */
+function readUpTo(list: Message[], i: number, upTo: string | null): boolean {
+  if (!upTo) return false;
+  const at = list.findIndex((m) => m.id === upTo);
+  if (at >= 0) return i <= at;
+  const a = Number(list[i].id);
+  const b = Number(upTo);
+  return Number.isFinite(a) && Number.isFinite(b) && a <= b;
+}
+
+/** Trzy kropki „pisze…” – rozjaśniają się po kolei. */
+function TypingDots() {
+  const [k, setK] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setK((x) => (x + 1) % 3), 400);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <View style={{ flexDirection: 'row', gap: 3 }} accessibilityElementsHidden importantForAccessibility="no">
+      {[0, 1, 2].map((d) => <View key={d} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.text, opacity: d === k ? 1 : 0.35 }} />)}
+    </View>
   );
 }

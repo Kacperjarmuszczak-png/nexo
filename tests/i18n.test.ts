@@ -13,6 +13,7 @@ import { setLang, t } from '../src/i18n';
 import { PAIR_QUESTIONS } from '../shared/pairQuestions.ts';
 import { SCAM_TEXTS } from '../src/components/chat/ScamNotice';
 import { TYPE_TRAITS } from '../shared/matching/type.ts';
+import { PROFILE_PROMPTS } from '../shared/profilePrompts';
 
 /** Wszystkie pliki .ts/.tsx w src (bez samego słownika). */
 function sources(dir: string): string[] {
@@ -54,6 +55,7 @@ describe('język hiszpański', () => {
       ...PAIR_QUESTIONS.flatMap((q) => [q.question, ...q.options]),
       ...Object.values(SCAM_TEXTS),
       ...TYPE_TRAITS,
+      ...PROFILE_PROMPTS,
     ];
     expect(keys.filter((k) => !(k in ES))).toEqual([]);
   });

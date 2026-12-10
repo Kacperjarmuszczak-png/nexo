@@ -20,6 +20,7 @@ import { SessionProvider } from '../lib/session';
 import { installWebAutoUpdate } from '../lib/webAutoUpdate';
 import { installWebViewportFix } from '../lib/webViewportFix';
 import { rememberScreen } from '../lib/lastScreen';
+import { installErrorReporting, setErrorScreen } from '../lib/errorReport';
 import { colors } from '../theme/tokens';
 import { loadLang, useLang } from '../i18n';
 
@@ -84,10 +85,12 @@ export default function RootLayout() {
   useEffect(() => { void loadLang(); }, []);
   useEffect(() => installWebViewportFix(), []);
   useEffect(() => installWebAutoUpdate(), []);
+  useEffect(() => installErrorReporting(), []);
   // Po każdej zmianie ekranu na webie też wracamy na górę (gdyby strona została przesunięta).
   useEffect(() => {
     if (typeof window !== 'undefined' && window.scrollY) window.scrollTo(0, 0);
     rememberScreen(pathname);
+    setErrorScreen(pathname);
   }, [pathname]);
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_200ExtraLight, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, Nunito_800ExtraBold, RozhaOne_400Regular, Pacifico_400Regular,

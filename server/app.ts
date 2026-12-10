@@ -26,6 +26,7 @@ import { notify, validSubscription, vapidKeys } from './webpush';
 import { normalizeTesterNick } from '../shared/testerNick.ts';
 import { PAIR_QUESTIONS, pairQuestionIndex } from '../shared/pairQuestions.ts';
 import { scamWarning } from '../shared/scam.ts';
+import { cleanPrompts } from '../shared/profilePrompts.ts';
 import {
   ApiError, ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeCode, parseJson,
   checkPassword, hashPassword, newAccessCode, newTempPassword, normalizeAccessCode, randomToken, recordAttempt, tooMany, warsawDate, warsawDayStartIso,
@@ -124,11 +125,12 @@ async function photoUrl(ctx: Ctx, userId: string, key: string | null): Promise<s
 // Algorytm: pula, wykluczenia, model preferencji
 // ---------------------------------------------------------------------------
 
-interface PoolEntry { person: MatchPerson; model: PreferenceModel }
+/** onBreak – tryb przerwy (10.12.2026): osoba nie dostaje nowych propozycji i nikomu jej nie proponujemy. */
+interface PoolEntry { person: MatchPerson; model: PreferenceModel; onBreak?: boolean }
 
 async function loadPool(ctx: Ctx): Promise<PoolEntry[]> {
   const { results } = await ctx.env.DB.prepare(
-    `SELECT p.id, p.status, p.created_at, s.gender_enc, s.seeking_enc, pp.birthdate, pp.min_age, pp.max_age, q.answers, q.tags, pm.model,
+    `SELECT p.id, p.status, p.created_at, p.on_break, s.gender_enc, s.seeking_enc, pp.birthdate, pp.min_age, pp.max_age, q.answers, q.tags, pm.model,
        l.own AS looks, l.likes AS look_prefs
      FROM profiles p
      JOIN profile_private pp ON pp.user_id = p.id
@@ -138,7 +140,7 @@ async function loadPool(ctx: Ctx): Promise<PoolEntry[]> {
      LEFT JOIN looks l ON l.user_id = p.id
      WHERE p.status = 'active'
        AND EXISTS (SELECT 1 FROM consents c WHERE c.user_id = p.id AND c.kind = 'special_category' AND c.withdrawn_at IS NULL)`,
-  ).all<{ id: string; status: MatchPerson['status']; created_at: string; gender_enc: string; seeking_enc: string; birthdate: string; min_age: number; max_age: number; answers: string; tags: string; model: string; looks: string | null; look_prefs: string | null }>();
+  ).all<{ id: string; status: MatchPerson['status']; created_at: string; on_break: number | null; gender_enc: string; seeking_enc: string; birthdate: string; min_age: number; max_age: number; answers: string; tags: string; model: string; looks: string | null; look_prefs: string | null }>();
   const out: PoolEntry[] = [];
   for (const r of results) {
     const age = ageOn(r.birthdate, ctx.now);
@@ -150,6 +152,7 @@ async function loadPool(ctx: Ctx): Promise<PoolEntry[]> {
       person: { id: r.id, status: r.status, gender, seeking, age, createdAt: r.created_at, minAge: r.min_age, maxAge: r.max_age, answers: JSON.parse(r.answers), tags: JSON.parse(r.tags),
         looks: parseJson(r.looks, {}), lookPrefs: parseJson(r.look_prefs, {}) },
       model: JSON.parse(r.model),
+      onBreak: !!r.on_break,
     });
   }
   return out;
@@ -213,8 +216,9 @@ async function graceOn(ctx: Ctx): Promise<boolean> {
   return c.karencja;
 }
 async function candidatesFor(ctx: Ctx, pool: PoolEntry[]): Promise<PoolEntry[]> {
-  if (!(await graceOn(ctx))) return pool;
-  return pool.filter((p) => isVisibleAsCandidate(p.person, ctx.now, LAUNCH_GRACE_MS));
+  const awake = pool.filter((p) => !p.onBreak);
+  if (!(await graceOn(ctx))) return awake;
+  return awake.filter((p) => isVisibleAsCandidate(p.person, ctx.now, LAUNCH_GRACE_MS));
 }
 
 /**
@@ -291,7 +295,7 @@ export async function sweep(ctx: Ctx, force = false): Promise<{ users: number; w
   ]);
   const pool = await loadPool(ctx);
   const gotNew: string[] = [];
-  for (const me of pool) if ((await topUp(ctx, me, pool)) > 0) gotNew.push(me.person.id);
+  for (const me of pool) if (!me.onBreak && (await topUp(ctx, me, pool)) > 0) gotNew.push(me.person.id);
   const since = new Date(ctx.now.getTime() - PUSH_EVERY_HOURS * 36e5).toISOString();
   const notify: string[] = [];
   for (const id of gotNew) {
@@ -304,6 +308,8 @@ export async function sweep(ctx: Ctx, force = false): Promise<{ users: number; w
   }
   await nudgeQuiet(ctx);
   await askAfterDates(ctx);
+  await weeklySummary(ctx, pool);
+  await db.prepare('DELETE FROM client_errors WHERE created_at < ?').bind(new Date(ctx.now.getTime() - ERRORS_KEEP_DAYS * 864e5).toISOString()).run();
   return { users: pool.length, withNew: gotNew.length };
 }
 
@@ -331,6 +337,55 @@ async function nudgeQuiet(ctx: Ctx) {
   }
 }
 
+/**
+ * Podsumowanie tygodnia (10.12.2026): w niedzielę od 18:00 (czas polski) jedno powiadomienie na osobę, najwyżej raz na 6 dni –
+ * ile osób czeka w Oczekujących, ile nowych dopasowań w tym tygodniu i na ile procent Nexo zna już typ. Bez osób na przerwie
+ * i bez tych, którym nie ma czego pokazać (nic nie czeka, brak nowych dopasowań).
+ */
+export const WEEKLY_HOUR = 18;
+export function weeklyText(lang: string | null | undefined, x: { pending: number; matches: number; pct: number }): string {
+  const es = lang === 'es';
+  const parts: string[] = [];
+  if (x.pending > 0) parts.push(es ? `${x.pending} ${x.pending === 1 ? 'persona te espera' : 'personas te esperan'} en Pendientes` : `W Oczekujących ${plural(x.pending, 'czeka 1 osoba', `czekają ${x.pending} osoby`, `czeka ${x.pending} osób`)}`);
+  if (x.matches > 0) parts.push(es ? `${x.matches} ${x.matches === 1 ? 'match nuevo' : 'matches nuevos'} esta semana` : `${x.matches} ${plural(x.matches, 'nowe dopasowanie', 'nowe dopasowania', 'nowych dopasowań')} w tym tygodniu`);
+  parts.push(es ? `Nexo conoce tu tipo al ${x.pct}%` : `Nexo zna Twój typ w ${x.pct}%`);
+  return `${parts.join(' · ')}.`;
+}
+function plural(n: number, one: string, few: string, many: string): string {
+  if (n === 1) return one;
+  const d = n % 10, h = n % 100;
+  return d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many;
+}
+async function weeklySummary(ctx: Ctx, pool: PoolEntry[]) {
+  const db = ctx.env.DB;
+  const local = new Date(ctx.now.toLocaleString('en-US', { timeZone: 'Europe/Warsaw' }));
+  if (local.getDay() !== 0 || local.getHours() < WEEKLY_HOUR) return;
+  const since = new Date(ctx.now.getTime() - 6 * 864e5).toISOString();
+  const weekAgo = new Date(ctx.now.getTime() - 7 * 864e5).toISOString();
+  for (const me of pool) {
+    if (me.onBreak) continue;
+    const uid = me.person.id;
+    const r = await db.prepare('SELECT pp.last_weekly_push_at AS t, p.lang FROM profile_private pp JOIN profiles p ON p.id = pp.user_id WHERE pp.user_id = ?').bind(uid).first<{ t: string | null; lang: string | null }>();
+    if (r?.t && r.t > since) continue;
+    if (!(await db.prepare('SELECT 1 FROM push_tokens WHERE user_id = ? LIMIT 1').bind(uid).first())) continue;
+    const pending = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE user_id = ? AND kind = 'daily' AND status = 'pending'").bind(uid).first<{ n: number }>())?.n ?? 0;
+    const matches = (await db.prepare('SELECT COUNT(*) AS n FROM matches WHERE (user_a = ? OR user_b = ?) AND created_at >= ?').bind(uid, uid, weekAgo).first<{ n: number }>())?.n ?? 0;
+    await db.prepare('UPDATE profile_private SET last_weekly_push_at = ? WHERE user_id = ?').bind(ctx.now.toISOString(), uid).run();
+    if (!pending && !matches) continue;
+    const pct = Math.round(me.model.confidence * 100);
+    await sendPushRaw(ctx, uid, r?.lang === 'es' ? 'Tu semana en Nexo' : 'Twój tydzień w Nexo', weeklyText(r?.lang, { pending, matches, pct }), { screen: pending ? 'pending' : 'sparks' });
+  }
+}
+/** Powiadomienie z gotowym tekstem (już w języku osoby – bez tłumaczenia przez PUSH_ES). */
+async function sendPushRaw(ctx: Ctx, uid: string, title: string, text: string, data: Record<string, unknown>) {
+  const { results } = await ctx.env.DB.prepare('SELECT token FROM push_tokens WHERE user_id = ?').bind(uid).all<{ token: string }>();
+  const messages = results.filter((t) => t.token.startsWith('ExponentPushToken')).map((t) => ({ to: t.token, title, body: text, data, sound: 'default' }));
+  if (!messages.length) return;
+  await fetch('https://exp.host/--/api/v2/push/send', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(messages),
+  }).catch(() => undefined);
+}
+
 /** „Wszystko OK?” po randce: DATE_CHECK_HOURS po umówionej godzinie jedno powiadomienie (pytanie czeka też w aplikacji). */
 async function askAfterDates(ctx: Ctx) {
   const db = ctx.env.DB;
@@ -351,13 +406,13 @@ interface SuggestionRow { candidate_id: string; score: number; breakdown: string
 async function cardsFor(ctx: Ctx, rows: SuggestionRow[]) {
   const cards = [];
   for (const r of rows) {
-    const p = await ctx.env.DB.prepare('SELECT p.id, p.display_name, p.bio, p.city, p.photo_key, p.verified, pp.birthdate FROM profiles p JOIN profile_private pp ON pp.user_id = p.id WHERE p.id = ?')
-      .bind(r.candidate_id).first<{ id: string; display_name: string | null; bio: string | null; city: string | null; photo_key: string | null; verified: number | null; birthdate: string }>();
+    const p = await ctx.env.DB.prepare('SELECT p.id, p.display_name, p.bio, p.city, p.photo_key, p.verified, p.prompts, pp.birthdate FROM profiles p JOIN profile_private pp ON pp.user_id = p.id WHERE p.id = ?')
+      .bind(r.candidate_id).first<{ id: string; display_name: string | null; bio: string | null; city: string | null; photo_key: string | null; verified: number | null; prompts: string | null; birthdate: string }>();
     if (!p) continue;
     cards.push({
       id: p.id, name: p.display_name ?? '—', age: ageOn(p.birthdate, ctx.now), bio: p.bio, city: p.city,
       photoUrl: await photoUrl(ctx, p.id, p.photo_key), score: r.score, breakdown: JSON.parse(r.breakdown), sharedTags: JSON.parse(r.shared_tags), looksMatched: parseJson<string[]>(r.looks_matched, []),
-      verified: !!p.verified,
+      verified: !!p.verified, prompts: cleanPrompts(parseJson(p.prompts, [])),
     });
   }
   return cards;
@@ -367,6 +422,7 @@ async function suggestionCards(ctx: Ctx, uid: string, kind: 'daily' | 'discover'
     `SELECT s.candidate_id, s.score, s.breakdown, s.shared_tags, s.looks_matched FROM suggestions s
      WHERE s.user_id = ? AND s.kind = ? AND s.status = 'pending'
        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = s.user_id AND b.blocked_id = s.candidate_id) OR (b.blocker_id = s.candidate_id AND b.blocked_id = s.user_id))
+       AND NOT EXISTS (SELECT 1 FROM profiles x WHERE x.id = s.candidate_id AND x.on_break = 1)
      ORDER BY s.score DESC`,
   ).bind(uid, kind).all<SuggestionRow>();
   return cardsFor(ctx, results);
@@ -424,7 +480,7 @@ async function siteOffline(db: D1Database): Promise<boolean> {
  * a także zapisy do testów – nabór, czat testera i zgłoszenia problemów (prośba właściciela 29.11.2026).
  */
 const offlineAllowed = (method: string, path: string) =>
-  path.startsWith('/api/panel/') || path === '/api/status' ||
+  path.startsWith('/api/panel/') || path === '/api/status' || path === '/api/blad' ||
   path === '/api/testy' || path.startsWith('/api/tester/') || path.startsWith('/api/push/') || path === '/api/zgloszenie' || /^\/api\/zgloszenie\/[^/]+\/zdjecie$/.test(path) ||
   (method === 'GET' && (path === '/api/rejestracja' || path.startsWith('/api/zdjecie/') || path === '/api/zgloszenie-zdjecie'));
 route('GET', '/api/status', async (ctx) => json({ wylaczona: await siteOffline(ctx.env.DB) }));
@@ -541,6 +597,86 @@ route('GET', '/api/ja', async (ctx) => {
     target: model?.target ?? null, likedTags: model?.likedTags ?? [], confidence: combinedConfidence(model?.confidence ?? 0, cleanLooks(parseJson(lk?.own, {})), cleanLookPrefs(parseJson(lk?.likes, {}))), samples: model?.samples ?? 0,
     trainingCount: Number(p!.training_count ?? 0),
     verified: !!p!.verified,
+    prompts: cleanPrompts(parseJson(p!.prompts as string | null, [])),
+    onBreak: !!p!.on_break,
+  });
+});
+
+// Pytania w profilu (10.12.2026): do 3 krótkich odpowiedzi, widoczne na karcie osoby.
+route('POST', '/api/pytania-profilu', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const prompts = cleanPrompts((await body<{ prompts?: unknown }>(ctx.request)).prompts);
+  // Te same słowa co na czacie – obraźliwa odpowiedź nie trafia na kartę.
+  if (prompts.some((x) => detectAbuse(x.a, MODERATION_TERMS).flagged)) fail('NEXO_INVALID_PROMPT');
+  await ctx.env.DB.prepare('UPDATE profiles SET prompts = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(prompts), ctx.now.toISOString(), uid).run();
+  return json({ ok: true, prompts });
+});
+
+// Tryb przerwy (10.12.2026): osoba znika z propozycji innych i sama nie dostaje nowych; rozmowy zostają.
+route('POST', '/api/przerwa', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const on = !!(await body<{ on?: boolean }>(ctx.request)).on;
+  await ctx.env.DB.prepare('UPDATE profiles SET on_break = ? WHERE id = ?').bind(on ? 1 : 0, uid).run();
+  return json({ ok: true, onBreak: on });
+});
+
+/**
+ * „Pobierz moje dane” (10.12.2026, RODO art. 15 i 20): wszystko, co osoba podała i zrobiła w Nexo, w jednym pliku JSON.
+ * Z rozmów tylko własne wiadomości (cudze to dane drugiej osoby); inne osoby tylko z imieniem.
+ */
+route('GET', '/api/moje-dane', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const db = ctx.env.DB;
+  const all = async <T>(sql: string, ...args: unknown[]) => (await db.prepare(sql).bind(...args).all<T>()).results;
+  const p = await db.prepare('SELECT * FROM profiles WHERE id = ?').bind(uid).first<Record<string, string | number | null>>();
+  if (!p) fail('NEXO_AUTH_REQUIRED', 401);
+  const pp = await db.prepare('SELECT birthdate, min_age, max_age FROM profile_private WHERE user_id = ?').bind(uid).first<{ birthdate: string; min_age: number; max_age: number }>();
+  const sa = await db.prepare('SELECT gender_enc, seeking_enc FROM sensitive_attributes WHERE user_id = ?').bind(uid).first<{ gender_enc: string; seeking_enc: string }>();
+  const quiz = await db.prepare('SELECT answers, tags, version, updated_at FROM quiz_responses WHERE user_id = ?').bind(uid).first<{ answers: string; tags: string; version: number; updated_at: string }>();
+  const lk = await db.prepare('SELECT own, likes, updated_at FROM looks WHERE user_id = ?').bind(uid).first<{ own: string; likes: string; updated_at: string }>();
+  const nameOf = async (id: string) => (await db.prepare('SELECT display_name FROM profiles WHERE id = ?').bind(id).first<{ display_name: string | null }>())?.display_name ?? null;
+  const matches = await all<{ id: string; user_a: string; user_b: string; created_at: string; found_app: string | null; found_confirmed_at: string | null }>(
+    'SELECT id, user_a, user_b, created_at, found_app, found_confirmed_at FROM matches WHERE user_a = ? OR user_b = ? ORDER BY created_at', uid, uid);
+  const conversations = [];
+  for (const m of matches) {
+    const other = m.user_a === uid ? m.user_b : m.user_a;
+    conversations.push({
+      z: await nameOf(other), od: m.created_at, przejscie: m.found_app ? { aplikacja: m.found_app, potwierdzone: m.found_confirmed_at } : null,
+      mojeWiadomosci: (await all<{ body: string; kind: string | null; created_at: string; hidden: number }>(
+        'SELECT body, kind, created_at, hidden FROM messages WHERE match_id = ? AND sender_id = ? ORDER BY id', m.id, uid))
+        .map((x) => ({ tresc: x.kind === 'voice' ? '(wiadomość głosowa)' : x.body, wyslano: x.created_at, ukryta: !!x.hidden })),
+      mojePytaniaDnia: await all('SELECT day AS dzien, question AS pytanie, answer AS odpowiedz FROM pair_answers WHERE match_id = ? AND user_id = ?', m.id, uid),
+      mojePlanySpotkan: await all('SELECT place AS miejsce, at AS kiedy, answer AS odpowiedz FROM date_plans WHERE match_id = ? AND user_id = ?', m.id, uid),
+    });
+  }
+  const decisions = [];
+  for (const d of await all<{ target_id: string; decision: string; source: string; created_at: string }>('SELECT target_id, decision, source, created_at FROM decisions WHERE actor_id = ? ORDER BY created_at', uid)) {
+    decisions.push({ osoba: await nameOf(d.target_id), decyzja: d.decision === 'approve' ? 'tak' : 'nie', skad: d.source, kiedy: d.created_at });
+  }
+  const reports = [];
+  for (const r of await all<{ reported_id: string; reason: string; details: string | null; created_at: string }>('SELECT reported_id, reason, details, created_at FROM reports WHERE reporter_id = ?', uid)) {
+    reports.push({ osoba: await nameOf(r.reported_id), powod: r.reason, szczegoly: r.details, kiedy: r.created_at });
+  }
+  return json({
+    opis: 'Twoje dane w Nexo (RODO art. 15 i 20). Z rozmów tylko Twoje wiadomości – wiadomości drugiej osoby są jej danymi.',
+    pobrano: ctx.now.toISOString(),
+    konto: {
+      id: uid, imie: p!.display_name, opis: p!.bio, miasto: p!.city, jezyk: p!.lang, zalozone: p!.created_at, stan: p!.status,
+      zweryfikowaneZdjecie: !!p!.verified, przerwa: !!p!.on_break, zdjecie: await photoUrl(ctx, uid, p!.photo_key as string | null),
+      dataUrodzenia: pp?.birthdate ?? null, szukanyWiek: pp ? { od: pp.min_age, do: pp.max_age } : null,
+      plec: sa ? await decrypt(ctx.env.ATTR_KEY, sa.gender_enc) : null,
+      kogoSzukasz: sa ? (await decrypt(ctx.env.ATTR_KEY, sa.seeking_enc)).split(',') : [],
+      pytaniaWProfilu: cleanPrompts(parseJson(p!.prompts as string | null, [])),
+    },
+    quiz: quiz ? { odpowiedzi: parseJson(quiz.answers, []), zainteresowania: parseJson(quiz.tags, []), wersja: quiz.version, zapisano: quiz.updated_at } : null,
+    gust: lk ? { ja: parseJson(lk.own, {}), podobaMiSie: parseJson(lk.likes, {}), zapisano: lk.updated_at } : null,
+    zgody: await all('SELECT kind AS rodzaj, version AS wersja, granted_at AS udzielona, withdrawn_at AS wycofana FROM consents WHERE user_id = ? ORDER BY granted_at', uid),
+    treningNaProfilachPrzykladowych: (await all<{ profile_id: string; liked: number; created_at: string }>('SELECT profile_id, liked, created_at FROM training_swipes WHERE user_id = ?', uid))
+      .map((x) => ({ profil: x.profile_id, podobaSie: !!x.liked, kiedy: x.created_at })),
+    decyzje: decisions,
+    rozmowy: conversations,
+    mojeZgloszeniaOsob: reports,
+    zgloszeniaBledowIPomyslow: await all('SELECT kind AS rodzaj, message AS tresc, created_at AS kiedy FROM feedback WHERE user_id = ?', uid),
   });
 });
 
@@ -734,6 +870,8 @@ async function activeMe(ctx: Ctx, uid: string) {
 route('GET', '/api/odkrywaj', async (ctx) => {
   const uid = await requireUser(ctx);
   const { me, pool } = await activeMe(ctx, uid);
+  // Przerwa: Odkrywaj pusty (aplikacja pokazuje „Masz przerwę”).
+  if (me.onBreak) return json([]);
   const excluded = await excludedIds(ctx.env.DB, uid);
   const { results } = await ctx.env.DB.prepare("SELECT candidate_id FROM suggestions WHERE user_id = ? AND kind = 'daily' AND status = 'pending'").bind(uid).all<{ candidate_id: string }>();
   for (const r of results) excluded.add(r.candidate_id);
@@ -745,7 +883,7 @@ route('GET', '/api/oczekujace', async (ctx) => {
   const uid = await requireUser(ctx);
   await recomputeModel(ctx, uid);
   const { me, pool } = await activeMe(ctx, uid);
-  await topUp(ctx, me, pool);
+  if (!me.onBreak) await topUp(ctx, me, pool);
   return json(await suggestionCards(ctx, uid, 'daily'));
 });
 
@@ -873,6 +1011,25 @@ route('POST', '/api/przeczytane', async (ctx) => {
   const col = m.user_a === uid ? 'read_a' : 'read_b';
   await db.prepare(`UPDATE matches SET ${col} = (SELECT COALESCE(MAX(id), 0) FROM messages WHERE match_id = ?) WHERE id = ?`).bind(m.id, m.id).run();
   return json({ ok: true });
+});
+
+/** „pisze…” (10.12.2026): aplikacja zgłasza pisanie najwyżej co kilka sekund, druga strona widzi je przez TYPING_MS. */
+export const TYPING_MS = 6000;
+route('POST', '/api/pisze', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const m = await matchOf(ctx, uid, (await body<{ matchId?: string }>(ctx.request)).matchId);
+  await ctx.env.DB.prepare(`UPDATE matches SET ${m.user_a === uid ? 'typing_a' : 'typing_b'} = ? WHERE id = ?`).bind(ctx.now.toISOString(), m.id).run();
+  return json({ ok: true });
+});
+/** Stan rozmowy: do której wiadomości druga osoba przeczytała (dla „Przeczytane”) i czy właśnie pisze. */
+route('GET', '/api/rozmowa-stan', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const m = await matchOf(ctx, uid, ctx.url.searchParams.get('match'));
+  const r = await ctx.env.DB.prepare('SELECT read_a, read_b, typing_a, typing_b FROM matches WHERE id = ?').bind(m.id).first<{ read_a: number | null; read_b: number | null; typing_a: string | null; typing_b: string | null }>();
+  const mineA = m.user_a === uid;
+  const read = mineA ? r?.read_b : r?.read_a;
+  const typing = mineA ? r?.typing_b : r?.typing_a;
+  return json({ readUpTo: read ? String(read) : null, typing: !!typing && ctx.now.getTime() - Date.parse(typing) < TYPING_MS });
 });
 
 route('GET', '/api/wiadomosci', async (ctx) => {
@@ -1036,6 +1193,8 @@ route('POST', '/api/wiadomosci', async (ctx) => {
   const abuse = detectAbuse(text, MODERATION_TERMS);
   const res = await db.prepare('INSERT INTO messages (match_id, sender_id, body, hidden, warn, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(m.id, uid, text, abuse.flagged ? 1 : 0, scamWarning(text), ctx.now.toISOString()).run();
+  // Wysłana wiadomość kończy „pisze…”.
+  await db.prepare(`UPDATE matches SET ${m.user_a === uid ? 'typing_a' : 'typing_b'} = NULL WHERE id = ?`).bind(m.id).run();
   if (abuse.flagged) {
     // Zero tolerancji: wiadomość jest ukryta, konto zawieszone do decyzji moderatora.
     await db.batch([
@@ -1253,6 +1412,29 @@ route('GET', '/api/zgloszenie-zdjecie', async (ctx) => {
   const obj = await ctx.env.ZDJECIA.get(k);
   if (!obj) return new Response('', { status: 404 });
   return new Response(obj.body as BodyInit, { headers: { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600', ...save } });
+});
+
+/**
+ * Błędy z telefonów (10.12.2026): aplikacja, /testy i panel zgłaszają tu wyjątki JS i błędy serwera, które zobaczyły.
+ * Bez logowania (błąd może być przy wejściu), najwyżej ERRORS_PER_HOUR z jednego adresu; nic poza opisem błędu,
+ * ekranem, przeglądarką i wersją – bez treści wiadomości i danych z formularzy.
+ */
+const ERRORS_PER_HOUR = 30;
+export const ERRORS_KEEP_DAYS = 30;
+const ERROR_KINDS = ['js', 'promise', 'api', 'render'];
+route('POST', '/api/blad', async (ctx) => {
+  const db = ctx.env.DB;
+  const ip = clientIp(ctx.request);
+  if (await tooMany(db, ip, 'blad', ERRORS_PER_HOUR, 3600, ctx.now)) return json({ ok: false });
+  await recordAttempt(db, ip, 'blad', ctx.now);
+  const b = await body<{ kind?: string; message?: string; screen?: string; device?: string; version?: string }>(ctx.request);
+  const message = String(b.message ?? '').trim().slice(0, 600);
+  if (!message) return json({ ok: false });
+  const kind = ERROR_KINDS.includes(String(b.kind)) ? String(b.kind) : 'js';
+  await db.prepare('INSERT INTO client_errors (kind, message, screen, device, version, user_id, tester_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(kind, message, String(b.screen ?? '').slice(0, 120) || null, String(b.device ?? '').slice(0, 160) || null, String(b.version ?? '').slice(0, 40) || null,
+      await sessionUser(ctx), await testerFromToken(ctx), ctx.now.toISOString()).run();
+  return json({ ok: true });
 });
 
 route('POST', '/api/testy', async (ctx) => {
@@ -1918,6 +2100,49 @@ route('GET', '/api/panel/dzis', async (ctx) => {
   });
 });
 
+// Błędy z telefonów (10.12.2026): pogrupowane po treści i ekranie – ile razy, u ilu osób, kiedy ostatnio, na czym.
+route('GET', '/api/panel/bledy', async (ctx) => {
+  await requireAdmin(ctx);
+  const { results } = await ctx.env.DB.prepare(`SELECT kind, message, screen, COUNT(*) AS n,
+      COUNT(DISTINCT COALESCE(user_id, 't' || tester_id, device)) AS people, MAX(created_at) AS last, MIN(created_at) AS first,
+      (SELECT device FROM client_errors c2 WHERE c2.message = c.message AND COALESCE(c2.screen, '') = COALESCE(c.screen, '') ORDER BY id DESC LIMIT 1) AS device,
+      (SELECT version FROM client_errors c3 WHERE c3.message = c.message AND COALESCE(c3.screen, '') = COALESCE(c.screen, '') ORDER BY id DESC LIMIT 1) AS version
+    FROM client_errors c GROUP BY kind, message, screen ORDER BY last DESC LIMIT 100`)
+    .all<{ kind: string; message: string; screen: string | null; n: number; people: number; last: string; first: string; device: string | null; version: string | null }>();
+  return json(results.map((r) => ({ kind: r.kind, message: r.message, screen: r.screen, count: r.n, people: r.people, last: r.last, first: r.first, device: r.device, version: r.version })));
+});
+route('POST', '/api/panel/bledy/wyczysc', async (ctx) => {
+  await requireAdmin(ctx);
+  const b = await body<{ message?: string; screen?: string | null }>(ctx.request);
+  if (b.message) await ctx.env.DB.prepare("DELETE FROM client_errors WHERE message = ? AND COALESCE(screen, '') = ?").bind(String(b.message), String(b.screen ?? '')).run();
+  else await ctx.env.DB.prepare('DELETE FROM client_errors').run();
+  return json({ ok: true });
+});
+
+/**
+ * Lejek (10.12.2026): ile kont doszło do każdego kroku – od założenia przez quiz i pierwszą decyzję po pierwszą wiadomość.
+ * Wszystkie konta w bazie (usunięte wypadają); obok: aktywne w ostatnich 7 dniach.
+ */
+route('GET', '/api/panel/lejek', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  const count = async (sql: string, ...args: unknown[]) => (await db.prepare(sql).bind(...args).first<{ n: number }>())?.n ?? 0;
+  return json({
+    steps: [
+      { key: 'konto', label: 'Założone konto', n: await count('SELECT COUNT(*) AS n FROM profiles') },
+      { key: 'wiek', label: 'Wiek i zgody', n: await count('SELECT COUNT(*) AS n FROM profile_private pp JOIN profiles p ON p.id = pp.user_id') },
+      { key: 'profil', label: 'Profil (imię, płeć, kogo szuka)', n: await count('SELECT COUNT(*) AS n FROM sensitive_attributes s JOIN profiles p ON p.id = s.user_id') },
+      { key: 'quiz', label: 'Quiz', n: await count('SELECT COUNT(*) AS n FROM quiz_responses q JOIN profiles p ON p.id = q.user_id') },
+      { key: 'aktywne', label: 'Koniec rejestracji', n: await count("SELECT COUNT(*) AS n FROM profiles WHERE onboarding_step = 'done'") },
+      { key: 'decyzja', label: 'Pierwsza decyzja (tak/nie)', n: await count('SELECT COUNT(DISTINCT d.actor_id) AS n FROM decisions d JOIN profiles p ON p.id = d.actor_id') },
+      { key: 'dopasowanie', label: 'Pierwsze dopasowanie', n: await count('SELECT COUNT(*) AS n FROM profiles p WHERE EXISTS (SELECT 1 FROM matches m WHERE m.user_a = p.id OR m.user_b = p.id)') },
+      { key: 'wiadomosc', label: 'Pierwsza wiadomość', n: await count('SELECT COUNT(DISTINCT x.sender_id) AS n FROM messages x JOIN profiles p ON p.id = x.sender_id') },
+    ],
+    aktywni7: await count('SELECT COUNT(*) AS n FROM profiles WHERE last_seen >= ?', warsawDate(new Date(ctx.now.getTime() - 6 * 864e5))),
+    przerwa: await count('SELECT COUNT(*) AS n FROM profiles WHERE on_break = 1'),
+  });
+});
+
 // Lista przed premierą (4.12.2026): stan rzeczy do włączenia i do przejrzenia przed 1.04.2027.
 route('GET', '/api/panel/premiera', async (ctx) => {
   await requireAdmin(ctx);
@@ -1979,6 +2204,11 @@ export async function handle(request: Request, env: Env, waitUntil: (p: Promise<
   } catch (e) {
     if (e instanceof ApiError) return json({ blad: e.code }, e.status);
     console.error(e);
+    // Błąd serwera też trafia do panelu (10.12.2026) – z adresem, bez treści zapytania.
+    if (env.DB) {
+      const msg = `Serwer: ${e instanceof Error ? e.message : String(e)}`.slice(0, 600);
+      waitUntil(env.DB.prepare("INSERT INTO client_errors (kind, message, screen, created_at) VALUES ('server', ?, ?, ?)").bind(msg, `${request.method} ${url.pathname}`, now.toISOString()).run().catch(() => undefined));
+    }
     return json({ blad: 'NEXO_SERVER' }, 500);
   }
 }

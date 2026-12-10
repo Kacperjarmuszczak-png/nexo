@@ -5,7 +5,7 @@ import { colors } from '../theme/tokens';
 export type IconName =
   | 'card' | 'chat' | 'list' | 'person' | 'star' | 'shield' | 'settings' | 'sun' | 'heart' | 'x'
   | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'chevron-left' | 'send' | 'more' | 'spark' | 'undo' | 'info' | 'camera' | 'trash'
-  | 'mic' | 'play' | 'pause' | 'share' | 'calendar';
+  | 'mic' | 'play' | 'pause' | 'share' | 'calendar' | 'bug';
 
 /** Proste, cienkie ikony liniowe (SVG), spójne z konturowym logo. */
 export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.8, filled }: { name: IconName; size?: number; color?: string; strokeWidth?: number; filled?: boolean }) {
@@ -38,6 +38,7 @@ export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.8, 
       {name === 'play' && <Path d="M8 5.5v13l10.5-6.5z" {...p} fill={color} />}
       {name === 'pause' && (<><Rect x="7" y="5.5" width="3.4" height="13" rx="1" fill={color} stroke="none" /><Rect x="13.6" y="5.5" width="3.4" height="13" rx="1" fill={color} stroke="none" /></>)}
       {name === 'share' && (<><Path d="M12 15V3.5" {...p} /><Path d="M7.5 8L12 3.5 16.5 8" {...p} /><Path d="M6 11.5H5a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 5 20.5h14a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1" {...p} /></>)}
+      {name === 'bug' && (<><Rect x="7" y="7.5" width="10" height="12.5" rx="5" {...p} /><Path d="M9.5 7.6a2.5 2.5 0 0 1 5 0" {...p} /><Line x1="12" y1="11" x2="12" y2="20" {...p} /><Line x1="7" y1="13" x2="3.5" y2="12" {...p} /><Line x1="17" y1="13" x2="20.5" y2="12" {...p} /><Line x1="7.2" y1="17" x2="4" y2="19" {...p} /><Line x1="16.8" y1="17" x2="20" y2="19" {...p} /><Line x1="9.5" y1="5.5" x2="8" y2="3.5" {...p} /><Line x1="14.5" y1="5.5" x2="16" y2="3.5" {...p} /></>)}
       {name === 'calendar' && (<><Rect x="3.5" y="5" width="17" height="15.5" rx="2.5" {...p} /><Line x1="3.5" y1="10" x2="20.5" y2="10" {...p} /><Line x1="8" y1="3" x2="8" y2="7" {...p} /><Line x1="16" y1="3" x2="16" y2="7" {...p} /></>)}
       {name === 'spark' && <Path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18" {...p} />}
     </Svg>

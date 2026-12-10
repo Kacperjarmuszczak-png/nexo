@@ -6,6 +6,7 @@ import { LinearGradient } from '../../components/Gradient';
 import { BLUR_FADE, BlurSheet } from '../../components/BlurSheet';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
+import { PromptCards } from '../../components/PromptCards';
 import { Portrait } from '../../components/Portrait';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, ScoreBar, Screen } from '../../components/ui';
@@ -104,6 +105,7 @@ export default function Profile() {
             <T style={{ fontSize: 16, lineHeight: 23 }}>{t(card.bio)}</T>
           </GlassCard>
         ) : null}
+        <PromptCards prompts={card.prompts} />
         <GlassCard style={{ gap: space.md }}>
           <T variant="small">{t('Dlaczego pasujecie · {score}% dopasowania', { score: card.score })}</T>
           {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((k) => (

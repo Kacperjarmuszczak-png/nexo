@@ -12,6 +12,7 @@ import { api, toNexoError } from '../../lib/api';
 import { requestPushToken } from '../../lib/push';
 import { useSession } from '../../lib/session';
 import { openOwnApp } from '../../lib/webManifest';
+import { saveTextFile } from '../../lib/share';
 import { space } from '../../theme/tokens';
 import { LANGS, setLang, t, useLang, type Lang } from '../../i18n';
 import { Chip } from '../../components/ui-chip';
@@ -32,6 +33,9 @@ export default function Settings() {
   const [error, setError] = useState<string | null>(null);
 
   const [moderator, setModerator] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState(false);
+  const [breakBusy, setBreakBusy] = useState(false);
   const lang = useLang();
   // Zmiana języka: na webie przeładowanie strony (wszystkie teksty od nowa), w aplikacji – przerysowanie całości.
   const chooseLang = (l: Lang) => {
@@ -63,6 +67,36 @@ export default function Settings() {
       setPush(on);
     } catch (e) {
       setError(toNexoError(e).message);
+    }
+  };
+
+  // Przerwa (10.12.2026): znikasz z Odkrywaj i nikt nowy Cię nie dostaje, rozmowy działają dalej.
+  const toggleBreak = async (on: boolean) => {
+    setError(null);
+    setBreakBusy(true);
+    try {
+      await api.setBreak(on);
+      await refresh();
+    } catch (e) {
+      setError(toNexoError(e).message);
+    } finally {
+      setBreakBusy(false);
+    }
+  };
+
+  // Pobierz moje dane (RODO art. 15 i 20): wszystko, co Nexo wie o koncie, w jednym pliku JSON.
+  const exportData = async () => {
+    setError(null);
+    setExporting(true);
+    try {
+      const data = await api.exportMyData();
+      const r = await saveTextFile(JSON.stringify(data, null, 2), 'nexo-moje-dane.json');
+      if (r === 'failed') setError(t('Nie udało się zapisać pliku. Spróbuj jeszcze raz.'));
+      else if (r !== 'cancelled') setExported(true);
+    } catch (e) {
+      setError(toNexoError(e).message);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -103,6 +137,9 @@ export default function Settings() {
         </View>
       </GlassCard>
       <GlassCard>
+        <ToggleRow label={t('Przerwa')} description={t('Znikasz z Odkrywaj i nie dostajesz nowych propozycji. Rozmowy i dopasowania zostają – możesz dalej pisać.')} value={!!me?.onBreak} disabled={breakBusy} onChange={toggleBreak} />
+      </GlassCard>
+      <GlassCard>
         <ToggleRow label={t('Powiadomienia')} description={t('Nowe propozycje (najwyżej co kilka godzin) i nowe czaty. Bez reklam.')} value={push} onChange={togglePush} />
       </GlassCard>
       <GlassCard style={{ gap: space.sm }}>
@@ -116,6 +153,11 @@ export default function Settings() {
         {moderator ? <Button title={t('Panel moderatora')} variant="secondary" onPress={() => openOwnApp('/admin', router.push)} /> : null}
       </GlassCard>
       <ConsentsSection />
+      <GlassCard style={{ gap: space.sm }}>
+        <T variant="label">{t('Twoje dane')}</T>
+        <T variant="small">{t('Pobierz w jednym pliku wszystko, co Nexo o Tobie przechowuje: profil, odpowiedzi, gust, zgody, decyzje i Twoje wiadomości. Cudzych wiadomości w nim nie ma.')}</T>
+        <Button title={exported ? t('Pobrano ✓') : t('Pobierz moje dane')} variant="secondary" loading={exporting} onPress={exportData} />
+      </GlassCard>
       <ErrorText>{error}</ErrorText>
       <Button title={t('Wyloguj')} variant="secondary" onPress={async () => { await api.signOut(); await refresh(); router.replace('/'); }} />
       <Button title={t('Usuń konto na zawsze')} variant="danger" onPress={deleteAccount} />

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { View } from 'react-native';
@@ -25,6 +25,12 @@ export default function Feedback() {
 function FeedbackInner() {
   const router = useRouter();
   const { me } = useSession();
+  // Otwarte z wyspy („Zgłoś błąd”): ekran i godzina, z których przyszło zgłoszenie (dopisywane do opisu).
+  const params = useLocalSearchParams<{ ekran?: string; czas?: string }>();
+  const from = typeof params.ekran === 'string' && params.ekran.startsWith('/') && params.ekran !== '/menu/feedback' ? params.ekran : null;
+  const at = Number(params.czas) || 0;
+  const atLabel = at ? new Date(at).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) : '';
+  const fromNote = from ? `[ekran: ${from}${atLabel ? ` · ${atLabel}` : ''}]` : '';
   const [kind, setKind] = useState<FeedbackKind>('blad');
   const [message, setMessage] = useState('');
   const contact = '';
@@ -54,7 +60,7 @@ function FeedbackInner() {
     setError(null);
     setBusy(true);
     try {
-      await api.submitFeedback({ kind, message, contactEmail: contact, platform: PLATFORM, appVersion: APP_VERSION }, media);
+      await api.submitFeedback({ kind, message: fromNote ? `${message.trim()}\n\n${fromNote}` : message, contactEmail: contact, platform: PLATFORM, appVersion: APP_VERSION }, media);
       setSent(true);
     } catch (e) {
       setError(toNexoError(e).message);
@@ -107,6 +113,7 @@ function FeedbackInner() {
           ))}
           {media.length < 3 ? <Button title={t('+ Dodaj')} variant="secondary" onPress={addMedia} style={{ minHeight: 112, width: 112, paddingHorizontal: space.sm, borderRadius: 12 }} /> : null}
         </View>
+        {from ? <T variant="small">{t('Zgłoszenie z ekranu {screen}, otwarte o {time}.', { screen: from, time: atLabel })}</T> : null}
         <T variant="small">{t('Dołączymy też: {info}. Nic więcej.', { info: `${PLATFORM}${APP_VERSION ? `, ${t('wersja')} ${APP_VERSION}` : ''}` })}</T>
       </GlassCard>
       <ErrorText>{error}</ErrorText>

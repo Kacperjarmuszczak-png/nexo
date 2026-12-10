@@ -8,7 +8,7 @@ import { SettingsSheet } from '../components/SettingsSheet';
 import { downloadMedia, isVideoUrl, MediaThumb } from '../components/MediaThumb';
 import { T } from '../components/Text';
 import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow, headerSpace } from '../components/ui';
-import { api, toNexoError, type AdminProfile, type AdminToday, type LaunchChecklist, type VerificationItem, type FeedbackItem, type ModerationItem, type PrivateThread, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
+import { api, toNexoError, type AdminFunnel, type AdminProfile, type AdminToday, type ClientErrorGroup, type LaunchChecklist, type VerificationItem, type FeedbackItem, type ModerationItem, type PrivateThread, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
 import { REPORT_REASONS } from '../content/copy';
 import { useOwnManifest } from '../lib/webManifest';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
@@ -17,7 +17,7 @@ import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, timeAgo } fro
 import { font, radius, space } from '../theme/tokens';
 import { GOLD_PALETTE as colors, PaletteProvider } from '../theme/palette';
 
-type Tab = 'testerzy' | 'czat' | 'prywatne' | 'zgloszenia' | 'osoby' | 'zdjecia';
+type Tab = 'testerzy' | 'czat' | 'prywatne' | 'zgloszenia' | 'osoby' | 'zdjecia' | 'bledy';
 const REASON_LABEL = Object.fromEntries(REPORT_REASONS.map((r) => [r.id, r.label])) as Record<string, string>;
 const PLATFORM_LABEL = Object.fromEntries(TESTER_PLATFORMS.map((p) => [p.id, p.label])) as Record<string, string>;
 const ACCOUNT_LABEL: Record<string, string> = { onboarding: 'w trakcie rejestracji', active: 'aktywne', paused: 'wstrzymane', suspended: 'zawieszone', banned: 'zablokowane' };
@@ -56,6 +56,8 @@ function AdminInner() {
   const [verifications, setVerifications] = useState<VerificationItem[]>([]);
   const [today, setToday] = useState<AdminToday | null>(null);
   const [launch, setLaunch] = useState<LaunchChecklist | null>(null);
+  const [funnel, setFunnel] = useState<AdminFunnel | null>(null);
+  const [errors, setErrors] = useState<ClientErrorGroup[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -66,10 +68,12 @@ function AdminInner() {
       const ok = await api.admin.isModerator();
       setAllowed(ok);
       if (!ok) return;
-      const [t, f, c, m, v, d, l] = await Promise.all([
+      const [t, f, c, m, v, d, l, fu, er] = await Promise.all([
         api.admin.listTesters(), api.admin.listFeedback(), api.admin.testerCode(), api.admin.listModeration(),
-        api.admin.listVerifications(), api.admin.today(), api.admin.launchChecklist(),
+        api.admin.listVerifications(), api.admin.today(), api.admin.launchChecklist(), api.admin.funnel(), api.admin.clientErrors(),
       ]);
+      setFunnel(fu);
+      setErrors(er);
       setTesters(t);
       setFeedback(f);
       setCode(c);
@@ -127,6 +131,7 @@ function AdminInner() {
   const newReports = feedback.filter((f) => f.status === 'nowe').length;
   const openCases = moderation.filter((m) => m.status === 'open').length;
   const privateUnread = testers.reduce((n, t) => n + (t.privateUnread ?? 0), 0);
+  const errorCount = errors.reduce((n, e) => n + e.count, 0);
 
   const sheet = (
     <>
@@ -214,12 +219,18 @@ function AdminInner() {
         <Stat label="Weryfikacja zdjęć" value={verifications.length} highlight={verifications.length > 0} active={tab === 'zdjecia'} onPress={() => setTab('zdjecia')} />
         <Stat label={privateUnread ? 'Prywatne · nowe' : 'Prywatne rozmowy'} value={privateUnread} highlight={privateUnread > 0} active={tab === 'prywatne'} onPress={() => setTab('prywatne')} />
       </Row>
+      <Row style={{ gap: space.sm }}>
+        <Stat label="Błędy z telefonów" value={errorCount} highlight={errorCount > 0} active={tab === 'bledy'} onPress={() => setTab('bledy')} />
+        <View style={{ flex: 1 }} />
+      </Row>
       <ErrorText>{error}</ErrorText>
       {tab === 'testerzy' ? <TesterList items={testers} onOpen={(id) => openSheet({ kind: 'tester', id })} /> : null}
       {tab === 'prywatne' ? <PrivateChats testers={testers} onOpen={(id) => openChat({ kind: 'prywatne', id })} /> : null}
       {tab === 'zgloszenia' ? <FeedbackList items={feedback} run={run} /> : null}
       {tab === 'osoby' ? <ModerationList items={moderation} run={run} /> : null}
       {tab === 'zdjecia' ? <VerificationList items={verifications} run={run} /> : null}
+      {tab === 'bledy' ? <ClientErrors items={errors} run={run} /> : null}
+      {funnel ? <FunnelCard data={funnel} /> : null}
       {launch ? <LaunchCard data={launch} run={run} /> : null}
       <Settings run={run} />
       <Button title="Wróć" variant="ghost" onPress={back} />
@@ -883,6 +894,77 @@ function TodayCard({ data }: { data: AdminToday }) {
         </Row>
       ))}
     </GlassCard>
+  );
+}
+
+/* ---------------------------- Lejek ---------------------------- */
+
+/** Lejek (10.12.2026): ile kont doszło do każdego kroku – gdzie ludzie odpadają. Procent liczony od założonych kont. */
+function FunnelCard({ data }: { data: AdminFunnel }) {
+  const top = Math.max(1, data.steps[0]?.n ?? 0);
+  return (
+    <GlassCard style={{ gap: space.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="label">Lejek</T>
+        <Meta>{`aktywni 7 dni: ${data.aktywni7} · przerwa: ${data.przerwa}`}</Meta>
+      </Row>
+      {data.steps.map((st, i) => {
+        const pct = Math.round((st.n / top) * 100);
+        const prev = i > 0 ? data.steps[i - 1].n : st.n;
+        const lost = prev - st.n;
+        return (
+          <View key={st.key} style={{ gap: 3 }} accessible accessibilityLabel={`${st.label}: ${st.n}, ${pct}%`}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <T style={{ fontSize: 14 }}>{st.label}</T>
+              <Row style={{ gap: space.sm }}>
+                {i > 0 && lost > 0 ? <Meta>{`−${lost}`}</Meta> : null}
+                <T style={{ fontFamily: font.bold, fontSize: 15 }}>{`${st.n} · ${pct}%`}</T>
+              </Row>
+            </Row>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.glass, overflow: 'hidden' }}>
+              <View style={{ width: `${pct}%`, height: '100%', borderRadius: 3, backgroundColor: colors.accent }} />
+            </View>
+          </View>
+        );
+      })}
+    </GlassCard>
+  );
+}
+
+/* ---------------------------- Błędy z telefonów ---------------------------- */
+
+const ERROR_KIND: Record<string, string> = { js: 'Błąd JS', promise: 'Błąd w tle', api: 'API', render: 'Ekran', server: 'Serwer' };
+
+/** Błędy zgłoszone automatycznie przez aplikację (i serwer), zgrupowane po treści i ekranie; ostatnie 30 dni. */
+function ClientErrors({ items, run }: { items: ClientErrorGroup[]; run: Run }) {
+  const clearAll = () => {
+    const ok = Platform.OS !== 'web' || globalThis.confirm?.('Wyczyścić wszystkie błędy z listy?');
+    if (ok) run(() => api.admin.clearClientErrors());
+  };
+  return (
+    <>
+      <T variant="small">Aplikacja sama zgłasza błędy, które wyskoczyły u kogoś na telefonie – z ekranem, urządzeniem i wersją. Bez treści wiadomości ani danych z formularzy. Starsze niż 30 dni znikają same.</T>
+      {items.length === 0 ? <Empty>Żadnych błędów. 🎉</Empty> : (
+        <>
+          {items.map((e) => (
+            <GlassCard key={`${e.kind}|${e.message}|${e.screen}`} style={{ gap: space.xs }}>
+              <Row style={{ gap: space.xs, flexWrap: 'wrap' }}>
+                <Badge label={ERROR_KIND[e.kind] ?? e.kind} tone={e.kind === 'server' ? 'danger' : 'accent'} />
+                <Badge label={`${e.count}×`} />
+                {e.people > 1 ? <Badge label={`${e.people} osoby`} /> : null}
+              </Row>
+              <T selectable style={{ fontFamily: font.semibold, fontSize: 14 }}>{e.message}</T>
+              <Meta>{[e.screen ? `ekran ${e.screen}` : null, e.device, e.version ? `wersja ${e.version}` : null].filter(Boolean).join(' · ')}</Meta>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Meta>{e.count > 1 ? `pierwszy ${timeAgo(e.first)}, ostatni ${timeAgo(e.last)}` : timeAgo(e.last)}</Meta>
+                <Chip small selected={false} label="Usuń" onPress={() => run(() => api.admin.clearClientErrors({ message: e.message, screen: e.screen }))} />
+              </Row>
+            </GlassCard>
+          ))}
+          <Button title="Wyczyść wszystkie" variant="ghost" onPress={clearAll} />
+        </>
+      )}
+    </>
   );
 }
 

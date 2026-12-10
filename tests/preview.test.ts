@@ -44,8 +44,11 @@ describe('profil podglądowy na prawdziwej stronie', () => {
     const got: string[] = [];
     const stop = api.subscribeMessages(PREVIEW_MATCH, (m) => got.push(m.senderId));
     await api.sendMessage(PREVIEW_MATCH, 'Cześć!');
-    jest.advanceTimersByTime(1500);
+    // „pisze…” do chwili odpowiedzi (10.12.2026: odpowiedź po 3 s)
+    expect((await api.chatState(PREVIEW_MATCH)).typing).toBe(true);
+    jest.advanceTimersByTime(3100);
     expect(got).toEqual(['u1', PREVIEW_ID]);
+    expect((await api.chatState(PREVIEW_MATCH)).typing).toBe(false);
     expect((await api.listMessages(PREVIEW_MATCH)).length).toBe(2);
     stop();
     jest.useRealTimers();

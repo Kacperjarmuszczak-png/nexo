@@ -145,6 +145,26 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
     Tekst „Zweryfikowanym profilom łatwiej zaufać” (nie obiecujemy więcej dopasowań – algorytm ich nie premiuje).
   - **„Mój typ według Nexo”** (zakładka „Ty”, tylko web): `src/lib/typeGraphic.ts` rysuje PNG 1080 × 1920 (tło, procent, cechy z `describeType`, zainteresowania;
     bez płci i tego, kogo ktoś szuka) → `shareImage` (udostępnienie pliku, inaczej pobranie). Demo i Szymon: `src/lib/api/local.ts` (stan na urządzeniu).
+- **Osiem nowości (10.12.2026, prośba właściciela „Zrób 1–8”):**
+  1. **Błędy z telefonów:** `src/lib/errorReport.ts` (w `_layout.tsx`, więc też `/testy` i `/admin`) – `window.onerror` / `unhandledrejection`
+     (w aplikacji natywnej `ErrorUtils`) → `POST /api/blad` (bez logowania, 30 na godzinę z IP, ten sam błąd z ekranu raz na sesję, najwyżej 10;
+     pomijane błędy sieci i `NEXO_*`): komunikat, ekran, krótko urządzenie (`shortDevice`), wersja. Tabela `client_errors` (30 dni, sprząta `sweep`);
+     błędy 500 serwera zapisują się tam same (rodzaj `server`). Panel: kafelek „Błędy z telefonów” – grupy po treści i ekranie (`/api/panel/bledy`), „Usuń” / „Wyczyść wszystkie” (`…/bledy/wyczysc`).
+  2. **Lejek** w panelu (`FunnelCard`, `/api/panel/lejek`): konto → wiek i zgody → profil → quiz → koniec rejestracji → decyzja → dopasowanie → wiadomość, z % i ubytkiem; aktywni 7 dni i na przerwie.
+  3. **„Zgłoś błąd” z wyspy:** wiersz w otwartej wyspie (`bugRow` w `HeaderPill`, ikona `bug`) → `/menu/feedback?ekran=&czas=`; opis dostaje dopisek `[ekran: … · HH:MM]`.
+  4. **„Pobierz moje dane”** (Ustawienia → „Twoje dane”, RODO art. 15 i 20): `GET /api/moje-dane` – JSON z polskimi kluczami (konto z odszyfrowaną płcią,
+     quiz, gust, zgody, decyzje z imionami, z rozmów tylko własne wiadomości / odpowiedzi / plany, zgłoszenia); web – plik `nexo-moje-dane.json` (`saveTextFile`), aplikacja – „Udostępnij”.
+  5. **Pytania w profilu:** `shared/profilePrompts.ts` (12 pytań bez form zależnych od płci, do 3 odpowiedzi po 150 znaków, `cleanPrompts`), `profiles.prompts` (JSON),
+     `POST /api/pytania-profilu` (wulgaryzmy → `NEXO_INVALID_PROMPT`). Ty → „Pytania w profilu” (`/menu/pytania`); na karcie: `PromptCards` w `CardInfo` i w profilu osoby.
+     Szymon (prawdziwa osoba) nie ma zmyślonych odpowiedzi.
+  6. **„Przeczytane” i „pisze…”:** `POST /api/pisze` (najwyżej co 3 s przy pisaniu, `matches.typing_a/_b`, ważne `TYPING_MS` = 6 s, wysłanie wiadomości kończy),
+     `GET /api/rozmowa-stan` (`readUpTo` – wskaźnik przeczytania drugiej osoby, `typing`); rozmowa odpytuje co 3 s (i chwilę po nowej wiadomości):
+     „Przeczytane” pod moją ostatnią przeczytaną, dymek z kropkami „{imię} pisze…”. Demo i Szymon odpowiadają po 3 s, do tego czasu „pisze…”.
+  7. **Przerwa** (Ustawienia, `POST /api/przerwa`, `profiles.on_break`): bez Odkrywaj i nowych propozycji (`candidatesFor`, `suggestionCards`, `topUp`), nikt nowy jej nie dostaje;
+     rozmowy działają. W Odkrywaj i Oczekujących `BreakBanner` z „Wracam”.
+  8. **Podsumowanie tygodnia:** `sweep` w niedzielę od 18:00 (Polska) raz na 6 dni (`profile_private.last_weekly_push_at`) – push „Twój tydzień w Nexo”
+     (`weeklyText`: czekający w Oczekujących, nowe dopasowania, % poznania typu; po hiszpańsku też), bez osób na przerwie i bez pustych podsumowań.
+     Push idzie tylko na tokeny aplikacji natywnej (Expo) – w wersji webowej randek push nie ma.
 - **Podpowiedzi pierwszej wiadomości (4.12.2026):** w pustej rozmowie 3 propozycje do dotknięcia (wpisują tekst do pola, nie wysyłają) –
   `src/lib/icebreakers.ts`: wspólne zainteresowanie (pytania do wybranych tagów albo ogólne z nazwą), to samo miasto, humor / rozmowa ≥ 75
   z quizu, opis, potem ogólne. Zestaw stały dla rozmowy (ziarno z `matchId`), teksty bez form zależnych od płci.

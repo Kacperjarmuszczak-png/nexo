@@ -59,3 +59,28 @@ export async function shareImage(blob: Blob, name: string, text?: string): Promi
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   return 'downloaded';
 }
+
+/** Plik z danymi (np. „Pobierz moje dane”): na webie pobranie, w aplikacji systemowe „Udostępnij” z treścią. */
+export async function saveTextFile(text: string, name: string, type = 'application/json'): Promise<ShareResult> {
+  if (Platform.OS !== 'web') {
+    try {
+      const r = await Share.share({ message: text, title: name });
+      return r.action === Share.dismissedAction ? 'cancelled' : 'shared';
+    } catch {
+      return 'failed';
+    }
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return 'downloaded';
+  } catch {
+    return 'failed';
+  }
+}

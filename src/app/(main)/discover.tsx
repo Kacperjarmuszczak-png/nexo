@@ -16,6 +16,7 @@ import { tabBarSpace } from '../../components/TabBar';
 import { T } from '../../components/Text';
 import { ErrorText, Screen, headerSpace } from '../../components/ui';
 import { VerifyNudge } from '../../components/VerifyNudge';
+import { BreakBanner } from '../../components/BreakBanner';
 import { api, peekDiscover, toNexoError, type Card } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { celebrateMatch } from '../../lib/celebrate';
@@ -32,7 +33,7 @@ import { t } from '../../i18n';
  */
 export default function Discover() {
   const router = useRouter();
-  const { refresh } = useSession();
+  const { me, refresh } = useSession();
   // Po powrocie do Odkrywaj od razu ostatnie karty (bez kręcącego się kółka); świeże dochodzą w tle.
   const [cards, setCards] = useState<Card[] | null>(() => peekDiscover());
   // Start bez wskakiwania (7.12.2026, z nagrania właściciela): gdy kart jeszcze nie ma, ekran stoi na samym tle
@@ -269,9 +270,13 @@ export default function Discover() {
         })
       ) : (
         <View style={[styles.empty, { paddingTop: headerSpace(insets.top) + space.xxl, paddingBottom: barSpace + space.xl }]}>
-          <T variant="title" accessibilityRole="header" style={{ textAlign: 'center' }}>{t('Na razie nikogo nowego.')}</T>
-          <T variant="muted" style={{ textAlign: 'center' }}>{t('Nexo szuka na bieżąco – nowe osoby pojawią się tu same. Zajrzyj też do Oczekujących.')}</T>
-          <Button title={t('Sprawdź ponownie')} variant="secondary" onPress={load} loading={checking} />
+          {me?.onBreak ? <BreakBanner onBack={load} /> : (
+            <>
+              <T variant="title" accessibilityRole="header" style={{ textAlign: 'center' }}>{t('Na razie nikogo nowego.')}</T>
+              <T variant="muted" style={{ textAlign: 'center' }}>{t('Nexo szuka na bieżąco – nowe osoby pojawią się tu same. Zajrzyj też do Oczekujących.')}</T>
+              <Button title={t('Sprawdź ponownie')} variant="secondary" onPress={load} loading={checking} />
+            </>
+          )}
         </View>
       )}
 

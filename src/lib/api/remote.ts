@@ -10,7 +10,7 @@ import { secureStorage } from '../secureStorage';
 import { reportSiteOffline } from '../siteStatus';
 import { toNexoError } from './errors';
 import { getLang } from '../../i18n';
-import type { DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
+import type { AdminFunnel, ChatState, ClientErrorGroup, DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -124,6 +124,26 @@ export const remoteApi: NexoApi = {
     if (!(await getToken())) return null;
     const me = await get<Me>('/api/ja');
     return { ...me, photoUrl: abs(me.photoUrl) };
+  },
+  async saveProfilePrompts(prompts) {
+    await post('/api/pytania-profilu', { prompts });
+  },
+  async setBreak(on) {
+    await post('/api/przerwa', { on });
+  },
+  async exportMyData() {
+    return get<unknown>('/api/moje-dane');
+  },
+  async reportClientError(e) {
+    // Bez rzucania – zgłoszenie błędu nie może samo wywołać kolejnego.
+    const tt = await secureStorage.getItem(TESTER_KEY).catch(() => null);
+    await request('POST', '/api/blad', e, tt ? { 'X-Tester-Token': tt } : {}).catch(() => undefined);
+  },
+  async chatState(matchId) {
+    return get<ChatState>(`/api/rozmowa-stan?match=${encodeURIComponent(matchId)}`);
+  },
+  async setTyping(matchId) {
+    await post('/api/pisze', { matchId }).catch(() => undefined);
   },
   async submitAgeAndConsents({ birthdate, specialCategory, ageDeclaration }) {
     await post('/api/wiek', { birthdate, specialCategory, ageDeclaration, version: LEGAL_VERSION });
@@ -480,6 +500,15 @@ export const remoteApi: NexoApi = {
     },
     async setGrace(on) {
       await admin('POST', 'karencja', { on });
+    },
+    async clientErrors() {
+      return admin<ClientErrorGroup[]>('GET', 'bledy');
+    },
+    async clearClientErrors(group) {
+      await admin('POST', 'bledy/wyczysc', group ?? {});
+    },
+    async funnel() {
+      return admin<AdminFunnel>('GET', 'lejek');
     },
     async deleteTester(id) {
       await admin('POST', 'testerzy/usun', { id });

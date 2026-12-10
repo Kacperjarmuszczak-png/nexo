@@ -4,6 +4,7 @@ import { SCREENS } from './es/screens';
 import { SHARED } from './es/shared';
 import { COMPONENTS } from './es/components';
 import { FEATURES } from './es/features';
+import { NOVELTIES } from './es/novelties';
 
 /** Słownik hiszpański: polski tekst → hiszpański. Podzielony na części według miejsc w aplikacji. */
 export const ES: Record<string, string> = {
@@ -13,4 +14,5 @@ export const ES: Record<string, string> = {
   ...SHARED,
   ...SCREENS,
   ...FEATURES,
+  ...NOVELTIES,
 };

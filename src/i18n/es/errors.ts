@@ -58,5 +58,6 @@ export const ERRORS: Record<string, string> = {
   'Ten zapis nie ma jeszcze hasła. Moderator Nexo może je ustawić.': 'Esta inscripción aún no tiene contraseña. El moderador de Nexo puede ponerla.',
   'Twoje konto w aplikacji nie jest połączone z zapisem do testów. Wejdź nickiem i hasłem.': 'Tu cuenta de la app no está vinculada a la inscripción de pruebas. Entra con tu nick y contraseña.',
   'Ta sprawa została już rozpatrzona.': 'Este caso ya se ha resuelto.',
+  'Ta odpowiedź zawiera słowa, których nie pokazujemy na profilu. Napisz ją inaczej.': 'Esta respuesta contiene palabras que no mostramos en el perfil. Escríbela de otra forma.',
   'Coś poszło nie tak. Spróbuj ponownie za chwilę.': 'Algo ha salido mal. Vuelve a intentarlo en un momento.',
 };
