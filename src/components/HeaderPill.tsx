@@ -34,6 +34,11 @@ export type Section = 'Odkrywaj' | 'Oczekujące' | 'Czaty' | 'Czat' | 'Ty' | 'Us
 export interface IslandPerson { seed: string; photoUrl: string | null; hue: number; /** Zweryfikowane zdjęcie – zielony okrąg wokół (7.12.2026). */ verified?: boolean }
 /** Akcja w otwartej wyspie (np. opcje rozmowy). */
 export interface IslandAction { icon: IconName; title: string; subtitle?: string; onPress: () => void }
+/**
+ * Randka w czacie (11.12.2026, styl 4): bańka z dniem i godziną obok wyspy; dotknięcie otwiera wyspę,
+ * a na jej górze stoi karta randki (`card` dostaje `close` – przyciski najpierw zwijają wyspę).
+ */
+export interface IslandDate { top: string; bottom: string; label: string; ask?: boolean; card: (close: (after?: () => void) => void) => React.ReactNode }
 
 /** Pozycja pigułki (bez bańki) i szerokość napisu z nazwą widoku – punkt startowy animacji. */
 interface Rect { x: number; y: number; w: number; h: number; titleW: number }
@@ -43,8 +48,9 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  * (sprężyście rośnie z miejsca pigułki, zawartość pojawia się chwilę później): przełączanie widoków,
  * postęp poznawania typu, granice i zgoda, ustawienia. Zamknięcie zwija panel z powrotem do pigułki.
  */
-export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia', onBack, large = false, morphFrom }: {
+export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia', onBack, large = false, morphFrom, date }: {
   title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number; verified?: boolean;
+  date?: IslandDate;
   /** Przemiana przy wejściu na ekran (10.12.2026, /testy): z dużej wyspy w małą z ‹ albo odwrotnie. */
   morphFrom?: 'large' | 'small';
   /** Większa wyspa (10.12.2026, prośba właściciela) – tylko /testy i panel /admin, ekrany bez menu. */
@@ -85,10 +91,13 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   // Po rejestracji obok pigułki stoi osobna okrągła bańka z pierścieniem „ile Nexo zna Twój typ”.
   // Profil osoby ze zweryfikowanym zdjęciem: druga bańka z zielonym ✓ obok kółka z procentem (projekt V).
   const showCheck = enabled && !person && !!verified;
+  // Bańka z randką (tylko w czacie) zabiera pigułce miejsce jak bańka ‹.
+  const dateOn = enabled && !!person && !!date;
+  const dateW = dateOn ? BUBBLE + BUBBLE_GAP : 0;
   // „Wstecz” (7.12.2026): okrągła bańka po lewej zabiera miejsce pigułce – w pigułce wtedy samo imię, bez logo.
-  const pillW = (enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW) - (onBack ? BUBBLE + BUBBLE_GAP : 0);
+  const pillW = (enabled ? groupW - BUBBLE - BUBBLE_GAP : groupW) - (onBack ? BUBBLE + BUBBLE_GAP : 0) - dateW;
   // Z „wstecz” pigułka jest węższa: mniejsze marginesy i logo, żeby zmieściło się imię (7.12.2026).
-  const head = large ? LARGE_HEAD : headLayout(!!onBack);
+  const head = large ? LARGE_HEAD : headLayout(!!onBack, dateOn);
   // Wejście na taki ekran (wybór właściciela 4.12.2026: styl B z efektem E): ✓ czeka schowane pod kółkiem %,
   // pigułka się zwęża, % odjeżdża w lewo i je odsłania, potem rysuje się zielony pierścień i ptaszek (VerifiedRing).
   const reveal = useSharedValue(0);
@@ -149,7 +158,14 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
     opacity: 1 - Math.min(1, exit.value * 1.6),
     transform: [{ scale: 1 - 0.35 * exit.value }],
   }));
-  const exitPill = useAnimatedStyle(() => ({ width: pillW + (BUBBLE + BUBBLE_GAP) * exit.value }));
+  const exitPill = useAnimatedStyle(() => ({ width: pillW + (BUBBLE + BUBBLE_GAP + dateW) * exit.value }));
+  // Bańka z randką przy wyjściu wtapia się w pigułkę razem z ‹ (na liście czatów jej nie ma).
+  const dateSlot = useAnimatedStyle(() => ({
+    width: BUBBLE * (1 - exit.value),
+    marginLeft: -BUBBLE_GAP * exit.value,
+    opacity: 1 - Math.min(1, exit.value * 1.6),
+    transform: [{ scale: 1 - 0.35 * exit.value }],
+  }));
   const big = headLayout(false);
   const markGrow = useAnimatedStyle(() => {
     const sc = 1 + (big.mark / head.mark - 1) * exit.value;
@@ -236,7 +252,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
               <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null, live ? styles.sectionLive : null]} numberOfLines={1}>{live ? live.short : t(title)}</T>
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {/* Profil zweryfikowanej osoby z „wstecz” (7.12.2026): pigułka najwęższa – bez strzałki, żeby zmieścił się napis. */}
-              {enabled && count !== undefined ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) && !live ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
+              {enabled && count !== undefined && !dateOn ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) && !live && !dateOn ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
               {!enabled && onSettings ? <View style={{ width: large ? LARGE_GEAR : 34, height: large ? LARGE_GEAR : 34 }} /> : null}
             </Animated.View>
             </Animated.View>
@@ -252,6 +268,15 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} hitSlop={8} style={[styles.settingsBtn, { borderColor: pal.glassBorder, right: head.pad }, large ? styles.settingsBtnLarge : null]}>
             <Icon name="settings" size={large ? 21 : 17} color={pal.text} />
           </Pressable>
+          </Animated.View>
+        ) : null}
+        {dateOn && date ? (
+          <Animated.View style={morphs ? dateSlot : null}>
+            <Pressable accessibilityRole="button" accessibilityLabel={date.label} onPress={openMenu} style={({ pressed }) => [pressed ? styles.pressed : null, bubbleGone ? { opacity: 0 } : null]}>
+              <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.bubble, styles.dateBubble]}>
+                <DateFace date={date} />
+              </GlassCard>
+            </Pressable>
           </Animated.View>
         ) : null}
         {enabled ? (
@@ -285,6 +310,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           actions={actions}
           count={count}
           back={!!onBack}
+          date={dateOn ? date : undefined}
           onShown={() => setHidden(true)}
           // Przy zamykaniu: najpierw wraca pigułka, wyspa znika klatkę później – bez mrugnięcia.
           onClosed={() => {
@@ -382,12 +408,27 @@ export const LARGE_ISLAND_H = LARGE_TOP_H + LAUNCH_TRAIN_H + LARGE_PAD_BOTTOM;
 const LARGE_GEAR = 44;
 const LARGE_HEAD = { pad: space.xl, gap: space.lg, mark: 31 };
 
-function headLayout(back: boolean) {
+function headLayout(back: boolean, date = false) {
+  // Z bańką randki pigułka jest jeszcze węższa – mniejsze logo, żeby zmieściło się imię.
+  if (back && date) return { pad: space.md, gap: space.sm, mark: 16 };
   return back ? { pad: space.md, gap: space.sm, mark: 20 } : { pad: space.xl, gap: space.lg, mark: 24 };
 }
 
-function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, back = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; onShown: () => void; onClosed: () => void }) {
-  const head = headLayout(back);
+/** Środek bańki z randką: dzień nad godziną albo „?” po spotkaniu. */
+function DateFace({ date }: { date: IslandDate }) {
+  if (date.ask) return <T style={{ fontFamily: font.black, fontSize: 24, color: colors.text }} maxFontSizeMultiplier={1.1}>?</T>;
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <T style={{ fontFamily: font.bold, fontSize: 10, lineHeight: 12, letterSpacing: 0.4, color: colors.text }} maxFontSizeMultiplier={1.1} numberOfLines={1}>{date.top}</T>
+      <T style={{ fontFamily: font.black, fontSize: 14, lineHeight: 17, color: colors.text }} maxFontSizeMultiplier={1.1}>{date.bottom}</T>
+    </View>
+  );
+}
+
+function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, back = false, date, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; date?: IslandDate; onShown: () => void; onClosed: () => void }) {
+  const head = headLayout(back, !!date);
+  // Bańka z randką między pigułką a zdjęciem – wyspa zlewa się z obiema.
+  const dateW = date ? BUBBLE + BUBBLE_GAP : 0;
   // Bańka „wstecz” po lewej (7.12.2026): przy otwieraniu zlewa się z pigułką tak jak bańka po prawej.
   const backW = back ? BUBBLE + BUBBLE_GAP : 0;
   const pathname = usePathname();
@@ -439,7 +480,7 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
 
   // Dwie fazy: 1) pigułka zlewa się z bańką w jedną kapsułę (prawa krawędź dochodzi do bańki, szkło
   // bańki rozpływa się w tym samym czasie – bez nachodzenia warstw), 2) kapsuła rośnie w wyspę.
-  const groupW = rect.w + BUBBLE_GAP + BUBBLE;
+  const groupW = rect.w + dateW + BUBBLE_GAP + BUBBLE;
   // Ramka: znika na początku zlewania, wraca po jego końcu.
   const rimAt = (k: number) => {
     'worklet';
@@ -498,11 +539,16 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
       transform: [{ translateX: (BUBBLE_GAP + 10) * m }, { scaleX: 1 + 0.28 * m }, { scaleY: 1 - 0.08 * m }],
     };
   });
+  const dateGlass = useAnimatedStyle(() => ({
+    opacity: interpolate(p.value, [MERGE * 0.45, MERGE], [1, 0], Extrapolation.CLAMP),
+    borderColor: `rgba(255,255,255,${RIM_ALPHA * (closing.value ? 1 : interpolate(p.value, [0, MERGE * 0.25], [1, 0], Extrapolation.CLAMP))})`,
+    transform: [{ scaleY: 1 - 0.08 * interpolate(p.value, [0, MERGE], [0, 1], Extrapolation.CLAMP) }],
+  }));
   const backArrow = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, MERGE * 0.6], [1, 0], Extrapolation.CLAMP) }));
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${interpolate(p.value, [0, 1], [0, 180], Extrapolation.CLAMP)}deg` }] }));
   // Pierścień wylatuje z bańki (obok pigułki) i wlatuje w prawy róg nagłówka wyspy, lekko się zmniejszając;
   // szkło bańki rozpływa się po drodze.
-  const ringFrom = { x: rect.x + rect.w + BUBBLE_GAP + BUBBLE / 2, y: rect.y + rect.h / 2 };
+  const ringFrom = { x: rect.x + rect.w + dateW + BUBBLE_GAP + BUBBLE / 2, y: rect.y + rect.h / 2 };
   const ringTo = { x: targetX + targetW - space.lg - HEAD_RING / 2, y: rect.y + rect.h / 2 };
   const ringMove = useAnimatedStyle(() => {
     const k = Math.max((p.value - MERGE) / (1 - MERGE), 0);
@@ -559,13 +605,15 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
             <View onLayout={(e) => setBodyH(e.nativeEvent.layout.height + space.md)} style={{ gap: space.xs }}>
               {actions ? (
                 <>
+                  {/* Randka na samej górze wyspy (11.12.2026) – od razu pod ręką, nad licznikiem wiadomości. */}
+                  {date ? <View style={{ paddingTop: space.sm, paddingBottom: space.xs }}>{date.card((after) => close(after))}</View> : null}
                   {count !== undefined ? (
                     <View style={styles.countHero} accessibilityLabel={t('Wymieniliście {n}', { n: messagesLabel(count) })}>
                       <CountCircle n={count} size={104} />
                       <T variant="small" style={{ color: ON_GLASS }}>{count === 1 ? t('wymieniona wiadomość') : t('wymienionych wiadomości')}</T>
                     </View>
                   ) : null}
-                  {chatLive ? (
+                  {!date && chatLive ? (
                     <>
                       <IconRow subtitleColor={ON_GLASS} icon={chatLive.icon} title={chatLive.label} subtitle={chatLive.hint} onPress={() => close()} />
                       <View style={styles.divider} />
@@ -610,6 +658,15 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
         </Animated.View>
         {person ? <Avatar person={person} size={BUBBLE_RING} /> : <TypeRing pct={pct} size={BUBBLE_RING} />}
       </Animated.View>
+      {date ? (
+        // Bańka z randką wtapia się w rosnącą wyspę (jak ‹ i zdjęcie).
+        <View pointerEvents="none" style={[styles.ringFly, { left: rect.x + rect.w + BUBBLE_GAP, top: rect.y + rect.h / 2 - BUBBLE / 2 }]}>
+          <Animated.View style={[StyleSheet.absoluteFill, styles.bubbleGlass, dateGlass]}>
+            <GlassFill {...CLOSED_GLASS} />
+          </Animated.View>
+          <Animated.View style={backArrow}><DateFace date={date} /></Animated.View>
+        </View>
+      ) : null}
       {back ? (
         <View pointerEvents="none" style={[styles.ringFly, { left: rect.x - BUBBLE_GAP - BUBBLE, top: rect.y + rect.h / 2 - BUBBLE / 2 }]}>
           <Animated.View style={[StyleSheet.absoluteFill, styles.bubbleGlass, backGlass]}>
@@ -629,6 +686,7 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
   group: { flexDirection: 'row', gap: BUBBLE_GAP },
   checkBubble: { position: 'absolute', top: 0, right: 0 },
+  dateBubble: { borderColor: 'rgba(255,107,181,0.6)', backgroundColor: 'rgba(255,107,181,0.22)' },
   bubble: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, alignItems: 'center', justifyContent: 'center' },
   pill: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.lg, minHeight: MIN_TOUCH + 12,

@@ -7,17 +7,21 @@ import { PAIR_QUESTIONS } from '../../../shared/pairQuestions.ts';
 import type { PairQuestionState } from '../../lib/api';
 import { t } from '../../i18n';
 
-/** Pigułka nad polem wiadomości: „Pytanie dnia” z kropką, gdy jeszcze nie odpowiedziano (8.12.2026). */
+/**
+ * Pigułka „Pytanie dnia” z kropką, gdy jeszcze nie odpowiedziano (8.12.2026). Od 11.12.2026 pod wyspą czatu –
+ * krótki napis, szkło z rozmyciem (treść rozmowy przewija się pod nią); pełny stan w etykiecie dostępności.
+ */
 export function PairQuestionPill({ state, onPress }: { state: PairQuestionState | null; onPress: () => void }) {
   if (!state) return null;
   const both = state.mine !== null && state.theirs !== null;
   const label = state.mine === null ? t('Pytanie dnia – odpowiedz') : both ? t('Pytanie dnia – zobacz odpowiedzi') : t('Pytanie dnia – czekamy na drugą osobę');
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
-      style={({ pressed }) => ({ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: pressed ? colors.glassStrong : colors.glass, borderWidth: 1, borderColor: state.mine === null ? colors.accent : colors.glassBorder })}>
-      <T style={{ fontSize: 14 }}>💬</T>
-      <T style={{ fontSize: 13, lineHeight: 18, fontFamily: font.semibold }}>{label}</T>
-      {state.mine === null ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent }} /> : null}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => (pressed ? { transform: [{ scale: 0.96 }] } : null)}>
+      <GlassCard padded={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 14, borderRadius: radius.pill, ...(state.mine === null ? { borderColor: colors.accent } : null) }}>
+        <T style={{ fontSize: 14 }}>💬</T>
+        <T style={{ fontSize: 14, lineHeight: 18, fontFamily: font.semibold }}>{t('Pytanie dnia')}</T>
+        {state.mine === null ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent }} /> : null}
+      </GlassCard>
     </Pressable>
   );
 }

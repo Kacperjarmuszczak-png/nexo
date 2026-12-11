@@ -16,7 +16,7 @@ import { VoiceMessage } from '../../components/chat/VoiceMessage';
 import { ReactionPicker, ReactionPills } from '../../components/chat/Reactions';
 import { ScamNotice } from '../../components/chat/ScamNotice';
 import { PairQuestionPill, PairQuestionSheet } from '../../components/chat/PairQuestion';
-import { DateCard, DateSheet, HelpSheet, dateShareText } from '../../components/chat/DatePlan';
+import { DateIslandCard, DateSheet, HelpSheet, dateBadge, dateShareText } from '../../components/chat/DatePlan';
 import { useSession } from '../../lib/session';
 import { backOr, goTo } from '../../lib/nav';
 import { markChatRead } from '../../lib/unread';
@@ -73,6 +73,8 @@ export default function SparkScreen() {
   const [ideasOpen, setIdeasOpen] = useState(false);
   const [placeHint, setPlaceHint] = useState<string | undefined>(undefined);
   const insets = useSafeAreaInsets();
+  // Wysokość rzędu pod wyspą (Pytanie dnia, Pomysł na randkę) – o tyle niżej zaczyna się rozmowa.
+  const [underH, setUnderH] = useState(0);
   const scroll = useRef<ScrollViewInstance>(null);
   // Wiadomości widoczne przy otwarciu rozmowy stoją; nowe (wysłane albo przychodzące) wyskakują jak dymek (7.12.2026).
   const seen = useRef(new Set<string>((peekMessages(matchId) ?? []).map((m) => m.id)));
@@ -316,10 +318,6 @@ export default function SparkScreen() {
   };
   const input = active && ended ? <EndedCard byMe={ended.byMe} name={spark?.name ?? ''} onHide={() => void hideChat()} /> : active ? (
     <View style={{ gap: space.sm }}>
-    <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: space.sm }}>
-      <PairQuestionPill state={pq} onPress={openPq} />
-      {messages.length >= IDEAS_AFTER && !spark?.date ? <DateIdeaPill onPress={() => setIdeasOpen(true)} /> : null}
-    </View>
     {recordingBar ?? (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
       <TextInput
@@ -355,6 +353,28 @@ export default function SparkScreen() {
     </View>
   ) : undefined;
 
+  // Pod wyspą (11.12.2026, styl 4): Pytanie dnia i Pomysł na randkę – zawsze pod ręką, bez przewijania.
+  const showIdea = messages.length >= IDEAS_AFTER && !spark?.date;
+  const underIsland = active && !ended && (pq || showIdea) ? (
+    <View onLayout={(e) => setUnderH(e.nativeEvent.layout.height)} style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: space.sm }}>
+      <PairQuestionPill state={pq} onPress={openPq} />
+      {showIdea ? <DateIdeaPill onPress={() => setIdeasOpen(true)} /> : null}
+    </View>
+  ) : null;
+  // Randka w wyspie (11.12.2026, styl 4): bańka z dniem obok wyspy, w otwartej wyspie karta z „Zmień”, „Wyślij znajomej osobie”, „Odwołaj”.
+  const plan = spark?.date ?? null;
+  const islandDate = spark && plan ? {
+    ...dateBadge(plan, spark.name),
+    card: (close: (after?: () => void) => void) => (
+      <DateIslandCard plan={plan} name={spark.name}
+        onChange={() => close(() => setDateOpen(true))}
+        onShare={() => close(() => void shareText(dateShareText(plan, spark.name)))}
+        onCancel={() => close(() => void answerDate('cancel'))}
+        onOk={() => close(() => void answerDate('ok'))}
+        onHelp={() => close(() => void answerDate('help'))} />
+    ),
+  } : undefined;
+
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bgTop }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
@@ -363,6 +383,8 @@ export default function SparkScreen() {
         scroll={false}
         style={{ paddingTop: 0 }}
         footer={<><ErrorText>{error}</ErrorText>{input}</>}
+        islandDate={islandDate}
+        underIsland={underIsland}
         // Wyspa w czacie: imię w pigułce, zdjęcie w bańce, opcje rozmowy po otwarciu.
         person={spark ? { seed: spark.otherId, photoUrl: spark.photoUrl, hue: spark.hue, verified: !!spark.verified } : undefined}
         // Licznik wymienionych wiadomości (obie strony) w kółku w pigułce – gdy rozmowa trwa.
@@ -376,12 +398,13 @@ export default function SparkScreen() {
             onPress: foundEachOther,
           },
           ...(ended ? [] : [{ icon: 'spark' as const, title: t('Pomysł na randkę od Nexo'), subtitle: t('Z tego, co macie wspólnego'), onPress: () => setIdeasOpen(true) }]),
-          { icon: 'calendar', title: t('Idę na randkę'), subtitle: spark.date ? t('Zmień miejsce i godzinę albo wyślij jeszcze raz') : t('Wyślij miejsce i godzinę komuś zaufanemu'), onPress: () => setDateOpen(true) },
+          // Z umówioną randką „Zmień” jest w karcie randki na górze wyspy.
+          ...(spark.date ? [] : [{ icon: 'calendar' as const, title: t('Idę na randkę'), subtitle: t('Wyślij miejsce i godzinę komuś zaufanemu'), onPress: () => setDateOpen(true) }]),
           ...(ended ? [] : [{ icon: 'sun' as const, title: t('Zakończ z szacunkiem'), subtitle: t('Życzliwe pożegnanie zamiast znikania'), onPress: () => setByeOpen(true) }]),
           { icon: 'x', title: t('Zgłoś lub zablokuj'), subtitle: t('Natychmiast i bezpiecznie'), onPress: () => setMenu(true) },
         ] : undefined}
       >
-        <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md, paddingTop: headerSpace(insets.top) }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+        <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md, paddingTop: headerSpace(insets.top) + (underIsland ? underH + space.sm : 0) }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           <View style={{ alignItems: 'center', gap: space.sm }}>
             <T accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.bold, fontSize: talking ? 30 : 44, lineHeight: talking ? 36 : 56, letterSpacing: talking ? -0.6 : -1.2, color: colors.accent }}>{t('Jest na tak.')}</T>
             {spark?.verified ? <VerifiedBadge small /> : null}
@@ -403,12 +426,6 @@ export default function SparkScreen() {
               <T style={{ fontFamily: font.semibold, color: colors.success }}>{t('Oboje potwierdziliście: przechodzicie na {app}.', { app: appName(spark.foundApp) })}</T>
               <T variant="small">{t('Wymieńcie się kontaktami tutaj w czacie. Konta w Nexo zostają – możesz je usunąć w Ustawieniach.')}</T>
             </GlassCard>
-          ) : null}
-
-          {spark?.date ? (
-            <DateCard plan={spark.date} name={spark.name}
-              onShare={() => void shareText(dateShareText(spark.date!, spark.name))}
-              onCancel={() => void answerDate('cancel')} onOk={() => void answerDate('ok')} onHelp={() => void answerDate('help')} />
           ) : null}
 
           {active && messages.length === 0 && spark ? (

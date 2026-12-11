@@ -9,6 +9,8 @@ import type { DatePlan } from '../../lib/api';
 import { shareText } from '../../lib/share';
 import { formatTime, parseTime } from '../../lib/timeInput';
 import { getLang, t } from '../../i18n';
+import { WEEKDAYS } from '../../lib/liveIsland';
+import { Icon } from '../Icon';
 
 /** Po tylu godzinach od spotkania Nexo pyta „Wszystko OK?” (jak DATE_CHECK_HOURS na serwerze). */
 const CHECK_HOURS = 3;
@@ -118,33 +120,63 @@ export function DateSheet({ visible, name, plan, initialPlace, onSave, onClose }
   );
 }
 
-/** Karta w rozmowie: zaplanowane spotkanie albo – po nim – „Wszystko OK?”. */
-export function DateCard({ plan, name, onShare, onCancel, onOk, onHelp }: {
-  plan: DatePlan; name: string; onShare: () => void; onCancel: () => void; onOk: () => void; onHelp: () => void;
-}) {
-  if (plan.ask) {
-    return (
-      <GlassCard style={{ gap: space.sm, borderColor: colors.accent }}>
-        <T style={{ fontFamily: font.bold, fontSize: 18 }}>{t('Jak poszło spotkanie z {name}?', { name })}</T>
-        <T variant="small">{t('Daj znać, że wszystko OK. Jeśli coś było nie tak – jesteśmy tu.')}</T>
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
-          <Button title={t('Wszystko OK')} onPress={onOk} style={{ flex: 1 }} />
-          <Button title={t('Potrzebuję pomocy')} variant="danger" onPress={onHelp} style={{ flex: 1 }} />
-        </View>
-      </GlassCard>
-    );
-  }
+/**
+ * Bańka z dniem randki obok wyspy w czacie (11.12.2026, styl 4 z artefaktu „Nexo – randka w wyspie, pytanie dnia pod wyspą”):
+ * u góry dzień („DZIŚ”, „JUTRO”, „PT”), pod nim godzina; po spotkaniu – „?” (Nexo pyta, jak poszło).
+ */
+export function dateBadge(plan: DatePlan, name: string): { top: string; bottom: string; label: string; ask: boolean } {
+  if (plan.ask) return { top: '', bottom: '?', label: t('Jak poszło spotkanie z {name}?', { name }), ask: true };
+  const d = new Date(plan.at);
+  const diff = Math.round((dayStart(d).getTime() - dayStart(new Date()).getTime()) / 864e5);
+  const top = diff === 0 ? t('dziś') : diff === 1 ? t('jutro') : t(WEEKDAYS[d.getDay()]);
+  return { top: top.toUpperCase(), bottom: hhmm(d), label: t('Randka: {place}, {when}', { place: plan.place, when: whenLabel(plan.at) }), ask: false };
+}
+
+/** Mały przycisk w karcie randki w wyspie. */
+function IslandButton({ label, danger, onPress }: { label: string; danger?: boolean; onPress: () => void }) {
   return (
-    <GlassCard style={{ gap: space.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <T style={{ fontSize: 18 }}>📅</T>
-        <T style={{ flex: 1, fontFamily: font.semibold }}>{t('Randka: {place}, {when}', { place: plan.place, when: whenLabel(plan.at) })}</T>
+    <Pressable onPress={onPress} accessibilityRole="button" hitSlop={4}
+      style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center',
+        borderColor: danger ? 'rgba(255,120,120,0.5)' : colors.glassBorder, backgroundColor: pressed ? colors.glassStrong : colors.glass })}>
+      <T style={{ fontSize: 14, fontFamily: font.semibold, color: danger ? '#FFB4B4' : colors.text }}>{label}</T>
+    </Pressable>
+  );
+}
+
+/**
+ * Randka na górze otwartej wyspy w czacie (11.12.2026, zamiast karty na początku rozmowy – nie trzeba przewijać do góry):
+ * miejsce i godzina, „Zmień”, „Wyślij znajomej osobie”, „Odwołaj”; po spotkaniu „Jak poszło?”.
+ */
+export function DateIslandCard({ plan, name, onChange, onShare, onCancel, onOk, onHelp }: {
+  plan: DatePlan; name: string; onChange: () => void; onShare: () => void; onCancel: () => void; onOk: () => void; onHelp: () => void;
+}) {
+  const badge = dateBadge(plan, name);
+  return (
+    <View style={{ gap: space.md, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.accent, backgroundColor: 'rgba(255,107,181,0.14)' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+          {plan.ask ? <T style={{ fontFamily: font.black, fontSize: 22, color: colors.textOnAccent }}>?</T> : <Icon name="calendar" size={22} color={colors.textOnAccent} />}
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>{plan.ask ? badge.label : t('Randka: {place}, {when}', { place: plan.place, when: whenLabel(plan.at) })}</T>
+          <T variant="small">{plan.ask ? t('Daj znać, że wszystko OK. Jeśli coś było nie tak – jesteśmy tu.') : t('{name} tego nie widzi.', { name })}</T>
+        </View>
       </View>
-      <View style={{ flexDirection: 'row', gap: space.lg }}>
-        <Pressable onPress={onShare} accessibilityRole="button" hitSlop={8}><T style={{ color: colors.accent, fontFamily: font.semibold, fontSize: 14 }}>{t('Wyślij znajomej osobie')}</T></Pressable>
-        <Pressable onPress={onCancel} accessibilityRole="button" hitSlop={8}><T style={{ color: colors.textMuted, fontFamily: font.semibold, fontSize: 14 }}>{t('Odwołaj')}</T></Pressable>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {plan.ask ? (
+          <>
+            <IslandButton label={t('Wszystko OK')} onPress={onOk} />
+            <IslandButton label={t('Potrzebuję pomocy')} danger onPress={onHelp} />
+          </>
+        ) : (
+          <>
+            <IslandButton label={t('Zmień')} onPress={onChange} />
+            <IslandButton label={t('Wyślij znajomej osobie')} onPress={onShare} />
+            <IslandButton label={t('Odwołaj')} danger onPress={onCancel} />
+          </>
+        )}
       </View>
-    </GlassCard>
+    </View>
   );
 }
 

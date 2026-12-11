@@ -188,4 +188,7 @@ export const UNIQUE: Record<string, string> = {
   'Coraz częściej wybierasz osoby rozważne.': 'Cada vez eliges más a personas reflexivas.',
   'Coraz częściej wybierasz osoby z pasją.': 'Cada vez eliges más a personas apasionadas.',
   'Coraz częściej wybierasz osoby spokojne.': 'Cada vez eliges más a personas tranquilas.',
+  // Randka w wyspie (11.12.2026).
+  'Zmień': 'Cambiar',
+  '{name} tego nie widzi.': '{name} no lo ve.',
 };

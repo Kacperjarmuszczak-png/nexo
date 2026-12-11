@@ -6,13 +6,14 @@ import { colors, font, radius, space } from '../../theme/tokens';
 import type { DateIdea } from '../../../shared/dateIdeas';
 import { t } from '../../i18n';
 
-/** Pigułka nad polem wiadomości (obok „Pytanie dnia”), gdy rozmowa już trwa. */
+/** Pigułka obok „Pytanie dnia” (od 11.12.2026 pod wyspą czatu, szkło z rozmyciem), gdy rozmowa już trwa. */
 export function DateIdeaPill({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t('Pomysł na randkę od Nexo')}
-      style={({ pressed }) => ({ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: pressed ? colors.glassStrong : colors.glass, borderWidth: 1, borderColor: colors.glassBorder })}>
-      <T style={{ fontSize: 14 }}>💡</T>
-      <T style={{ fontSize: 13, lineHeight: 18, fontFamily: font.semibold }}>{t('Pomysł na randkę')}</T>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t('Pomysł na randkę od Nexo')} style={({ pressed }) => (pressed ? { transform: [{ scale: 0.96 }] } : null)}>
+      <GlassCard padded={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 14, borderRadius: radius.pill }}>
+        <T style={{ fontSize: 14 }}>💡</T>
+        <T style={{ fontSize: 14, lineHeight: 18, fontFamily: font.semibold }}>{t('Pomysł na randkę')}</T>
+      </GlassCard>
     </Pressable>
   );
 }

@@ -6,7 +6,7 @@ import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { GlassCard } from './GlassCard';
 import { GlowBackground } from './GlowBackground';
 import { ScreenMotion } from './ScreenMotion';
-import { HeaderPill, LARGE_ISLAND_H, type IslandAction, type IslandPerson } from './HeaderPill';
+import { HeaderPill, LARGE_ISLAND_H, type IslandAction, type IslandDate, type IslandPerson } from './HeaderPill';
 import { bottomOffset, tabBarSpace } from './TabBar';
 export { Chip } from './ui-chip';
 import { T } from './Text';
@@ -33,7 +33,7 @@ export function headerSpace(insetTop: number, large = false): number {
  * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
  * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
-export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false, keyboardOpen = false, islandFrom }: {
+export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false, keyboardOpen = false, islandFrom, islandDate, underIsland }: {
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
   /** Rozmowa: zdjęcie osoby w bańce wyspy i akcje rozmowy w otwartej wyspie. */
   person?: IslandPerson; actions?: IslandAction[];
@@ -59,6 +59,10 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   keyboardOpen?: boolean;
   /** Wyspa przy wejściu przechodzi z innego rozmiaru (/testy: lista ↔ rozmowa, 10.12.2026). */
   islandFrom?: 'large' | 'small';
+  /** Czat z umówioną randką (11.12.2026): bańka z dniem obok wyspy, karta randki na górze otwartej wyspy. */
+  islandDate?: IslandDate;
+  /** Rząd tuż pod wyspą (czat: Pytanie dnia, Pomysł na randkę) – stoi w miejscu, treść przewija się pod nim. */
+  underIsland?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const pal = usePalette();
@@ -93,10 +97,11 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
           <View style={[styles.footer, { paddingTop: space.md, paddingBottom: nearBottom }]}>{footer}</View>
         </GlassCard>
       ) : footer ? <View style={[styles.footer, { paddingBottom: keyboardOpen ? space.sm : (tabBar ? space.md + bottom : nearBottom) }]}>{footer}</View> : null}
+      {underIsland ? <View pointerEvents="box-none" style={[styles.header, { top: headerTop + PILL_HEIGHT + space.sm }]}>{underIsland}</View> : null}
       </ScreenMotion>
       {header ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
-          <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} onBack={onBack} large={bigIsland} morphFrom={islandFrom} />
+          <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} onBack={onBack} large={bigIsland} morphFrom={islandFrom} date={islandDate} />
         </View>
       ) : null}
     </View>
