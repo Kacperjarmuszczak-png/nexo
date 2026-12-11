@@ -598,8 +598,9 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
             {live ? <LiveDot /> : null}
             <T style={[styles.section, { flexShrink: 0 }, live ? styles.sectionLive : null]} numberOfLines={1}>{live ? live.short : t(title)}</T>
-            {count !== undefined ? (
+            {date ? null : count !== undefined ? (
               // Małe kółko z pigułki znika – liczba pojawia się w dużym kole na górze wyspy.
+              // Z bańką randki pigułka nie ma kółka ani strzałki – wyspa też nie (11.12.2026, z nagrania: kółko „14” mignęło przy imieniu).
               <Animated.View style={smallCountOut}>
                 <CountCircle n={count} size={34} />
               </Animated.View>
