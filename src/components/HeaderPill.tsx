@@ -280,7 +280,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         {dateOn && date ? (
           <Animated.View style={morphs ? dateSlot : null}>
             <Pressable accessibilityRole="button" accessibilityLabel={date.label} onPress={openDate} style={({ pressed }) => [pressed ? styles.pressed : null, bubbleGone ? { opacity: 0 } : null]}>
-              <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.bubble, styles.dateBubble]}>
+              <GlassCard padded={false} {...CLOSED_GLASS} style={styles.bubble}>
                 <DateFace date={date} />
               </GlassCard>
             </Pressable>
@@ -757,7 +757,6 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
   group: { flexDirection: 'row', gap: BUBBLE_GAP },
   checkBubble: { position: 'absolute', top: 0, right: 0 },
-  dateBubble: { borderColor: 'rgba(255,107,181,0.6)', backgroundColor: 'rgba(255,107,181,0.22)' },
   bubble: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, alignItems: 'center', justifyContent: 'center' },
   pill: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.lg, minHeight: MIN_TOUCH + 12,
