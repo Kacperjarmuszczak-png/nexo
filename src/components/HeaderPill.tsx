@@ -432,6 +432,13 @@ function IslandChip({ label }: { label: string }) {
 }
 
 const TILE_GAP = space.sm;
+/** Kafelki w wyspie menu (ekrany główne). `title` = nazwa ekranu w pigułce – podświetla bieżący. */
+const MENU_TILES: { icon: IconName; title: string; subtitle: string; href: string }[] = [
+  { icon: 'card', title: 'Odkrywaj', subtitle: 'Osoby, które mają podobnie', href: '/discover' },
+  { icon: 'list', title: 'Oczekujące', subtitle: 'Do zatwierdzenia', href: '/pending' },
+  { icon: 'heart', title: 'Twój gust', subtitle: 'Kogo szukasz, wygląd i styl życia', href: '/menu/gust' },
+  { icon: 'settings', title: 'Ustawienia', subtitle: 'Konto, powiadomienia i zgody', href: '/menu/settings' },
+];
 const DANGER_SOFT = '#FFB4B4';
 
 /** Środek bańki z randką: dzień nad godziną albo „?” po spotkaniu. */
@@ -475,6 +482,8 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
   const targetX = dateOnly ? rect.x : (W - targetW) / 2;
   // Kafelki akcji w rozmowie: trzy w rzędzie (szerokość wnętrza wyspy bez marginesów i odstępów).
   const tileW = Math.floor((targetW - BORDER * 2 - space.md * 2 - TILE_GAP * 2) / 3);
+  // Menu: cztery kafelki w rzędzie.
+  const tile4W = Math.floor((targetW - BORDER * 2 - space.md * 2 - TILE_GAP * 3) / 4);
   const maxH = H - rect.y - Math.max(insets.bottom, space.lg) - space.md;
   const targetH = Math.min(rect.h + (bodyH || 360), maxH);
 
@@ -492,7 +501,6 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
   const act = (a: IslandAction) => close(a.onPress);
   // „Zgłoś błąd” z każdego ekranu (10.12.2026): zgłoszenie dostaje ekran i godzinę, z których je otwarto.
   const reportBug = () => close(() => router.push({ pathname: '/menu/feedback', params: { ekran: pathname, czas: String(Date.now()) } }));
-  const bugRow = <IconRow subtitleColor={ON_GLASS} icon="bug" title={t('Zgłoś błąd')} subtitle={t('Z tego ekranu – dołączymy, gdzie jesteś')} onPress={reportBug} />;
   const close = (after?: string | (() => void)) => {
     if (closing.value) return;
     closing.value = 1;
@@ -676,18 +684,33 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
                   <View style={styles.divider} />
                 </>
               ) : null}
-              <IconRow subtitleColor={ON_GLASS} icon="card" title={t('Odkrywaj')} subtitle={t('Osoby, które mają podobnie')} active={title === 'Odkrywaj'} onPress={() => close('/discover')} />
-              <IconRow subtitleColor={ON_GLASS} icon="list" title={t('Oczekujące')} subtitle={t('Do zatwierdzenia')} badge={pending || undefined} active={title === 'Oczekujące'} onPress={() => close('/pending')} />
-              <View style={styles.divider} />
-              <View style={{ gap: space.sm, paddingHorizontal: space.sm, paddingVertical: space.xs }}>
+              {/* Krótsza wyspa menu (11.12.2026, jak styl 2 w czacie – ze zrzutu właściciela „po co taka długa?”):
+                  „Twój typ” w dwóch linijkach (dotknięcie – Twój gust), cztery kafelki w rzędzie, „Zgłoś błąd” jako mały link. */}
+              <Pressable accessibilityRole="button" accessibilityLabel={`${t('Twój typ · {pct}% poznany', { pct })}. ${typeText || ''}`} onPress={() => close('/menu/gust')}
+                style={({ pressed }) => [styles.typeCard, pressed ? styles.tilePressed : null]}>
                 <T variant="label" style={{ color: ON_GLASS }}>{t('Twój typ · {pct}% poznany', { pct })}</T>
-                {typeText ? <T style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>{typeText}</T> : null}
-                {!hasTaste ? <T variant="small" style={{ color: ON_GLASS }}>{t('Zaznacz w „Twój gust”, co Ci się podoba – Nexo opisze tu Twój typ dokładniej.')}</T> : null}
+                <T style={{ color: colors.text, fontSize: 14, lineHeight: 19 }} numberOfLines={2}>
+                  {hasTaste && typeText ? typeText : t('Zaznacz w „Twój gust”, co Ci się podoba – Nexo opisze tu Twój typ dokładniej.')}
+                </T>
+              </Pressable>
+              <View style={[styles.tiles, { marginTop: space.sm }]}>
+                {MENU_TILES.map((m) => (
+                  <Pressable key={m.href} accessibilityRole="button" accessibilityLabel={`${t(m.title)}. ${t(m.subtitle)}`} onPress={() => close(m.href)}
+                    style={({ pressed }) => [styles.tile, { width: tile4W }, title === m.title ? styles.tileActive : null, pressed ? styles.tilePressed : null]}>
+                    <IconCircle name={m.icon} size={40} />
+                    <T style={[styles.tileLabel, { fontSize: 11.5, letterSpacing: -0.2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(m.title)}</T>
+                    {m.href === '/pending' && pending ? (
+                      <View style={styles.tileBadge}><T style={{ color: colors.textOnAccent, fontFamily: font.bold, fontSize: 12 }}>{pending}</T></View>
+                    ) : null}
+                  </Pressable>
+                ))}
               </View>
-              <View style={styles.divider} />
-              <IconRow subtitleColor={ON_GLASS} icon="heart" title={t('Twój gust')} subtitle={t('Kogo szukasz, wygląd i styl życia')} active={title === 'Twój gust'} onPress={() => close('/menu/gust')} />
-              <IconRow subtitleColor={ON_GLASS} icon="settings" title={t('Ustawienia')} subtitle={t('Konto, powiadomienia i zgody')} active={title === 'Ustawienia'} onPress={() => close('/menu/settings')} />
-              {bugRow}
+              <View style={[styles.footRow, { justifyContent: 'center' }]}>
+                <Pressable accessibilityRole="button" accessibilityLabel={t('Zgłoś błąd')} onPress={reportBug} hitSlop={8} style={styles.footLink}>
+                  <Icon name="bug" size={15} color={ON_GLASS} />
+                  <T style={styles.footText}>{t('Zgłoś błąd')}</T>
+                </Pressable>
+              </View>
                 </>
               )}
             </View>
@@ -769,6 +792,9 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: space.md, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.12)' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: TILE_GAP },
   tile: { alignItems: 'center', gap: 6, paddingVertical: space.md, paddingHorizontal: 4, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  tileActive: { backgroundColor: 'rgba(255,255,255,0.18)', borderColor: 'rgba(255,255,255,0.3)' },
+  tileBadge: { position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  typeCard: { gap: 4, padding: space.md, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   tilePressed: { backgroundColor: 'rgba(255,255,255,0.16)', transform: [{ scale: 0.97 }] },
   tileLabel: { fontFamily: font.semibold, fontSize: 13, lineHeight: 16, textAlign: 'center', color: colors.text },
   footRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.md, paddingTop: space.md, paddingHorizontal: space.sm, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.14)' },

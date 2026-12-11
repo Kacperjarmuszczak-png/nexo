@@ -155,6 +155,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
     małe pigułki „14 wiadomości” i „63% dopasowania” (`IslandChip`, procent z `IslandPerson.score`), akcje jako kafelki 3 × 2 z ikoną i krótką nazwą
     (`IslandAction.short`, `danger` – czerwone „Zgłoś”; ostatni rząd wyśrodkowany), na dole dwa małe linki „Wszystkie czaty” i „Zgłoś błąd”. Wyspa ok. 375 px zamiast ~800.
     Z bańką randki w nagłówku wyspy nie ma kółka z licznikiem (migało przy otwieraniu).
+    **Krótsza wyspa menu (11.12.2026, „Ta wyspa też po co taka długa?”):** poza czatem otwarta wyspa ma u góry wiersz na żywo, „Twój typ · X% poznany” w dwóch linijkach
+    (dotknięcie – „Twój gust”), jeden rząd 4 kafelków (`MENU_TILES`: Odkrywaj, Oczekujące z licznikiem, Twój gust, Ustawienia; bieżący podświetlony) i mały link „Zgłoś błąd”.
   - **Zachęta do weryfikacji** w Odkrywaj (`VerifyNudge`): pigułka pod wyspą dla osób bez ✓ i bez selfie w kolejce, ✕ chowa na 3 dni.
     Tekst „Zweryfikowanym profilom łatwiej zaufać” (nie obiecujemy więcej dopasowań – algorytm ich nie premiuje).
   - **„Mój typ według Nexo”** (zakładka „Ty”, tylko web): `src/lib/typeGraphic.ts` rysuje PNG 1080 × 1920 (tło, procent, cechy z `describeType`, zainteresowania;
