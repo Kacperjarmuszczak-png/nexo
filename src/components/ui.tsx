@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { GlassCard } from './GlassCard';
 import { GlowBackground } from './GlowBackground';
+import { LinearGradient } from './Gradient';
 import { ScreenMotion } from './ScreenMotion';
 import { HeaderPill, LARGE_ISLAND_H, type IslandAction, type IslandDate, type IslandPerson } from './HeaderPill';
 import { bottomOffset, tabBarSpace } from './TabBar';
@@ -19,6 +20,11 @@ export const FOOTER_TEXT = '© 2026 Kacper Jarmuszczak, twórca aplikacji Nexo.'
 export function Footer({ polish = false }: { polish?: boolean } = {}) {
   return <T variant="small" style={{ textAlign: 'center', marginTop: space.sm, fontSize: 12 }}>{polish ? FOOTER_TEXT : t(FOOTER_TEXT)}</T>;
 }
+
+/** Kolor osłony pod wyspą – górna, śliwkowa część obrazu tła (`zachod-gwiazdy`). */
+const TOP_SCRIM = 'rgba(38,9,27,0.99)';
+/** Na ilu pikselach pod pigułkami osłona gaśnie. */
+const SCRIM_FADE = 36;
 
 /** Wysokość górnej kapsułki „Nexo · widok” (patrz HeaderPill). */
 const PILL_HEIGHT = MIN_TOUCH + 12;
@@ -71,6 +77,8 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   const nearBottom = bottomOffset(insets.bottom);
   const bottom = tabBar ? tabBarSpace(insets.bottom) : 0;
   const [footerH, setFooterH] = useState(0);
+  const [underH, setUnderH] = useState(0);
+  const underTop = headerTop + PILL_HEIGHT + space.sm;
   const floating = !!footer && glassFooter;
   useEffect(() => screenShown(), []);
   return (
@@ -97,7 +105,15 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
           <View style={[styles.footer, { paddingTop: space.md, paddingBottom: nearBottom }]}>{footer}</View>
         </GlassCard>
       ) : footer ? <View style={[styles.footer, { paddingBottom: keyboardOpen ? space.sm : (tabBar ? space.md + bottom : nearBottom) }]}>{footer}</View> : null}
-      {underIsland ? <View pointerEvents="box-none" style={[styles.header, { top: headerTop + PILL_HEIGHT + space.sm }]}>{underIsland}</View> : null}
+      {underIsland ? (
+        <>
+          {/* Osłona (11.12.2026, z nagrania właściciela): rozmowa chowa się pod wyspą i pigułkami w kolor tła,
+              zamiast prześwitywać między pigułkami i nad wyspą. Osobna warstwa – bez opacity na rodzicu szkła. */}
+          <LinearGradient pointerEvents="none" colors={[TOP_SCRIM, TOP_SCRIM, 'rgba(38,9,27,0)']} locations={[0, (underTop + underH) / (underTop + underH + SCRIM_FADE), 1]}
+            style={[styles.scrim, { height: underTop + underH + SCRIM_FADE }]} />
+          <View pointerEvents="box-none" onLayout={(e) => setUnderH(e.nativeEvent.layout.height)} style={[styles.header, { top: underTop }]}>{underIsland}</View>
+        </>
+      ) : null}
       </ScreenMotion>
       {header ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
@@ -197,6 +213,7 @@ export function Stepper({ label, value, min, max, onChange }: { label: string; v
 }
 
 const styles = StyleSheet.create({
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 9 },
   header: { position: 'absolute', left: space.lg, right: space.lg, alignItems: 'center', zIndex: 10 },
   content: { paddingHorizontal: space.lg, gap: space.lg, width: '100%', maxWidth: 520, alignSelf: 'center' },
   footerGlass: { position: 'absolute', left: 0, right: 0, bottom: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderBottomWidth: 0 },

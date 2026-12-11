@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { SheetModal } from '../../components/SheetModal';
 import { RoundButton } from '../../components/bits';
 import { Button } from '../../components/Button';
 import { GlassCard } from '../../components/GlassCard';
@@ -502,18 +503,18 @@ export default function SparkScreen() {
       <HelpSheet visible={helpOpen} name={spark?.name ?? ''} onReport={() => { setHelpOpen(false); setReporting(true); }} onClose={() => setHelpOpen(false)} />
 
       <GoodbyeSheet visible={byeOpen} name={spark?.name ?? ''} onSend={endChat} onClose={() => setByeOpen(false)} />
-      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setMenu(false)}>
+      <SheetModal visible={menu} onRequestClose={() => setMenu(false)} dim={0.8}>
+        <Pressable style={{ flex: 1, justifyContent: 'flex-end', padding: space.lg }} onPress={() => setMenu(false)}>
           <GlassCard style={{ gap: space.sm }}>
             <Button title={t('Zgłoś')} variant="danger" onPress={() => { setMenu(false); setReporting(true); }} />
             <Button title={t('Zablokuj')} variant="danger" onPress={() => spark && confirm(t('Zablokować?'), t('{name} nie będzie mogła/mógł do Ciebie pisać ani Cię zobaczyć.', { name: spark.name }), t('Zablokuj'), async () => { setMenu(false); await api.block(spark.otherId); goTo('/sparks', `/spark/${matchId}`); })} />
             <Button title={t('Zamknij')} variant="ghost" onPress={() => setMenu(false)} />
           </GlassCard>
         </Pressable>
-      </Modal>
+      </SheetModal>
 
-      <Modal visible={pickApp} transparent animationType="fade" onRequestClose={() => setPickApp(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end', padding: space.lg }} onPress={() => setPickApp(false)}>
+      <SheetModal visible={pickApp} onRequestClose={() => setPickApp(false)} dim={0.8}>
+        <Pressable style={{ flex: 1, justifyContent: 'flex-end', padding: space.lg }} onPress={() => setPickApp(false)}>
           <GlassCard style={{ gap: space.sm }}>
             <T variant="heading">{t('Znaleźliśmy się')}</T>
             <T variant="small">{t('Gdzie chcecie dalej rozmawiać? {name} musi to potwierdzić. Konta w Nexo zostają.', { name: spark?.name ?? '' })}</T>
@@ -523,10 +524,10 @@ export default function SparkScreen() {
             <Button title={t('Anuluj')} variant="ghost" onPress={() => setPickApp(false)} />
           </GlassCard>
         </Pressable>
-      </Modal>
+      </SheetModal>
 
-      <Modal visible={reporting} transparent animationType="slide" onRequestClose={() => setReporting(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end', padding: space.lg }}>
+      <SheetModal visible={reporting} onRequestClose={() => setReporting(false)} dim={0.85}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', padding: space.lg }}>
           <GlassCard style={{ gap: space.md }}>
             <T variant="heading">{t('Zgłoś: {name}', { name: spark?.name ?? '' })}</T>
             <T variant="small">{t('Zgłoszona osoba zostaje od razu zawieszona do czasu weryfikacji przez moderatora. Rozmowa zostanie zamknięta, a osoba zablokowana.')}</T>
@@ -538,7 +539,7 @@ export default function SparkScreen() {
             <Button title={t('Anuluj')} variant="ghost" onPress={() => setReporting(false)} />
           </GlassCard>
         </View>
-      </Modal>
+      </SheetModal>
     </KeyboardAvoidingView>
   );
 }

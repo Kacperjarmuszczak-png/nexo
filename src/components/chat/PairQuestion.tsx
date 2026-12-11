@@ -1,4 +1,5 @@
-import { Modal, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { SheetModal } from '../SheetModal';
 import { Button } from '../Button';
 import { GlassCard } from '../GlassCard';
 import { T } from '../Text';
@@ -33,8 +34,8 @@ export function PairQuestionSheet({ state, name, visible, onAnswer, onDiscuss, o
 }) {
   const q = state ? PAIR_QUESTIONS[state.index] : null;
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end', padding: space.lg }} onPress={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose} dim={0.75}>
+      <Pressable style={{ flex: 1, justifyContent: 'flex-end', padding: space.lg }} onPress={onClose}>
         <Pressable onPress={() => undefined}>
           <GlassCard style={{ gap: space.md }}>
             <T variant="label">{t('Pytanie dnia')}</T>
@@ -75,7 +76,7 @@ export function PairQuestionSheet({ state, name, visible, onAnswer, onDiscuss, o
           </GlassCard>
         </Pressable>
       </Pressable>
-    </Modal>
+    </SheetModal>
   );
 }
 

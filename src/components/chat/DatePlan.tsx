@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, TextInput, View } from 'react-native';
+import { Linking, Pressable, TextInput, View } from 'react-native';
+import { SheetModal } from '../SheetModal';
 import { Button } from '../Button';
 import { GlassCard } from '../GlassCard';
 import { T } from '../Text';
@@ -90,8 +91,8 @@ export function DateSheet({ visible, name, plan, initialPlace, onSave, onClose }
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end', padding: space.lg }} onPress={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose} dim={0.75}>
+      <Pressable style={{ flex: 1, justifyContent: 'flex-end', padding: space.lg }} onPress={onClose}>
         <Pressable onPress={() => undefined}>
           <GlassCard style={{ gap: space.md }}>
             <T variant="label">{t('Idę na randkę')}</T>
@@ -116,7 +117,7 @@ export function DateSheet({ visible, name, plan, initialPlace, onSave, onClose }
           </GlassCard>
         </Pressable>
       </Pressable>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -184,8 +185,8 @@ export function DateIslandCard({ plan, name, onChange, onShare, onCancel, onOk, 
 /** Po „Potrzebuję pomocy”: 112, zgłoszenie osoby, zablokowanie. */
 export function HelpSheet({ visible, name, onReport, onClose }: { visible: boolean; name: string; onReport: () => void; onClose: () => void }) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end', padding: space.lg }}>
+    <SheetModal visible={visible} onRequestClose={onClose} dim={0.85}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', padding: space.lg }}>
         <GlassCard style={{ gap: space.md }}>
           <T style={{ fontFamily: font.bold, fontSize: 22 }}>{t('Jesteśmy z Tobą')}</T>
           <T>{t('Jeśli grozi Ci niebezpieczeństwo, zadzwoń pod 112. Możesz też zgłosić osobę {name} – konto zostanie od razu wstrzymane, a moderator to sprawdzi.', { name })}</T>
@@ -194,6 +195,6 @@ export function HelpSheet({ visible, name, onReport, onClose }: { visible: boole
           <Button title={t('Zamknij')} variant="ghost" onPress={onClose} />
         </GlassCard>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

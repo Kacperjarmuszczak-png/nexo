@@ -148,6 +148,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
     `Screen islandDate` → `HeaderPill date` (`IslandDate`); z bańką pigułka bez kółka z licznikiem i z mniejszym logo. Karty randki na początku rozmowy już nie ma,
     akcja „Idę na randkę” w wyspie tylko bez planu. „Pytanie dnia” i „Pomysł na randkę” stoją tuż pod wyspą (`Screen underIsland`, szkło z rozmyciem, krótkie napisy),
     a nie nad polem wiadomości.
+    Bez przeskoków warstw (11.12.2026, z nagrania właściciela): pod wyspą i pigułkami osłona w kolorze tła (`TOP_SCRIM` w `ui.tsx`, gaśnie `SCRIM_FADE` px niżej) –
+    rozmowa chowa się pod nią, zamiast prześwitywać. Okienka rozmowy (Pytanie dnia, Pomysły, Idę na randkę, Pożegnanie, Zgłoś, Znaleźliśmy się, Pomoc) to `SheetModal`:
+    przyciemnienie gaśnie osobno, karta wjeżdża od dołu samym ruchem – bez `Modal animationType="fade"`, który na webie wyłączał rozmycie szkła na czas przenikania.
   - **Zachęta do weryfikacji** w Odkrywaj (`VerifyNudge`): pigułka pod wyspą dla osób bez ✓ i bez selfie w kolejce, ✕ chowa na 3 dni.
     Tekst „Zweryfikowanym profilom łatwiej zaufać” (nie obiecujemy więcej dopasowań – algorytm ich nie premiuje).
   - **„Mój typ według Nexo”** (zakładka „Ty”, tylko web): `src/lib/typeGraphic.ts` rysuje PNG 1080 × 1920 (tło, procent, cechy z `describeType`, zainteresowania;
