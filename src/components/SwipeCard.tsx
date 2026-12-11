@@ -14,6 +14,8 @@ export type SwipeDirection = 'left' | 'right';
 
 interface Props {
   photoUrl: string | null;
+  /** Kilka zdjęć profilu (11.12.2026) – przełączane jak galeria profilu przykładowego. */
+  photos?: string[];
   hue: number;
   /** Id osoby – ziarno rysowanego portretu, gdy brak zdjęcia. */
   seed?: string;
@@ -53,11 +55,14 @@ const STROKE = 4;
  * Karta z dużym zdjęciem. Lewy dolny róg – czerwone obramowanie („nie mój typ”),
  * prawy dolny – zielone („mój typ”). Decyzja przyciskami (bez przeciągania palcem – karta stoi w miejscu).
  */
-export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel, rightLabel, onSwipe, onPress, pressLabel, children, fullBleed, contentBottom, cornerBottom = 0, segmentsTop = space.lg, infoHidden, ignoreTap, verified }: Props) {
+export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel, rightLabel, onSwipe, onPress, pressLabel, children, fullBleed, photos, contentBottom, cornerBottom = 0, segmentsTop = space.lg, infoHidden, ignoreTap, verified }: Props) {
   // Galeria: dotknięcie lewej / prawej części karty przełącza zdjęcia, środek – jak dotąd (np. Podobieństwo).
+  // Profil przykładowy (bez zdjęcia z serwera) ma zdjęcia w aplikacji; prawdziwe konto – kilka zdjęć z serwera (`photos`).
   const gallery = photoUrl ? null : realPhotosFor(seed);
-  const count = gallery?.length ?? 1;
+  const own = photoUrl && photos && photos.length > 1 ? photos : null;
+  const count = own?.length ?? gallery?.length ?? 1;
   const [photo, setPhoto] = useState(0);
+  useEffect(() => setPhoto(0), [seed]);
   const [cardW, setCardW] = useState(0);
   const tap = (x: number) => {
     if (ignoreTap?.()) return;
@@ -93,7 +98,7 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
         accessibilityHint={count > 1 ? t('Zdjęcie {n} z {count}. Dotknij prawej strony – następne, lewej – poprzednie.', { n: photo + 1, count }) : undefined}
         accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}${pressLabel ? `. ${pressLabel}` : ''}`}
       >
-        <Portrait uri={photoUrl} hue={hue} seed={seed} style={StyleSheet.absoluteFill} large photoIndex={photo} />
+        <Portrait uri={own ? own[photo % own.length] : photoUrl} hue={hue} seed={seed} style={StyleSheet.absoluteFill} large photoIndex={photo} />
         {fullBleed ? (
           <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)']} style={styles.topShade} pointerEvents="none" />
         ) : null}

@@ -68,6 +68,7 @@ export default function Me() {
       <TypeChangeCard me={me} />
       <Eyebrow>{t('Twoje miejsce')}</Eyebrow>
       <View style={{ gap: space.xs }}>
+        <IconRow icon="camera" title={t('Twoje zdjęcia')} subtitle={t('Na karcie: {n} z {max}', { n: me.photos?.length ?? (me.photoUrl ? 1 : 0), max: 6 })} onPress={() => router.push('/menu/zdjecia')} />
         <IconRow icon="person" title={t('Edytuj profil')} subtitle={t('Imię, zdjęcie, miasto, kogo szukasz')} onPress={() => router.push('/onboarding/profile')} />
         <IconRow icon="heart" title={t('Twój gust')} subtitle={t('Kogo szukasz, wygląd i styl życia')} onPress={() => router.push('/menu/gust')} />
         <IconRow icon="chat" title={t('Pytania w profilu')} subtitle={me.prompts?.length ? t('Odpowiedzi na karcie: {n} z 3', { n: me.prompts.length }) : t('Do 3 krótkich odpowiedzi na Twojej karcie')} onPress={() => router.push('/menu/pytania')} />

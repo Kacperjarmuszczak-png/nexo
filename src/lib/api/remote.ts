@@ -151,6 +151,14 @@ export const remoteApi: NexoApi = {
   async hideChat(matchId) {
     await post('/api/schowaj-rozmowe', { matchId });
   },
+  async addPhoto(uri) {
+    // Jak przy głównym zdjęciu: ponowne kodowanie do JPEG usuwa metadane EXIF (m.in. lokalizację GPS).
+    const img = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1080 } }], { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG });
+    return (await post<{ photos: string[] }>('/api/zdjecia', await (await fetch(img.uri)).arrayBuffer())).photos;
+  },
+  async changePhoto(index, action) {
+    return (await post<{ photos: string[] }>('/api/zdjecia/zmien', { index, action })).photos;
+  },
   async liveStatus() {
     return get<LiveStatus>('/api/na-zywo');
   },

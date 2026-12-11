@@ -174,6 +174,8 @@ const COLUMNS = [
   'ALTER TABLE matches ADD COLUMN hidden_b INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE profile_private ADD COLUMN second_chance_at TEXT',
   'ALTER TABLE profile_private ADD COLUMN second_chance_id TEXT',
+  // 11.12.2026: dodatkowe zdjęcia profilu (JSON z kluczami R2, główne zostaje w photo_key)
+  'ALTER TABLE profiles ADD COLUMN photo_keys TEXT',
 ];
 
 let ready = false;

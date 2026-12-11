@@ -213,6 +213,7 @@ export default function Discover() {
       ignoreTap={ignoreTap}
       verified={c.verified}
       photoUrl={c.photoUrl}
+      photos={c.photos}
       hue={c.hue}
       seed={c.id}
       name={c.name}

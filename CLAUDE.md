@@ -188,6 +188,12 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   6. **Twój typ się zmienia:** `/api/ja` zapisuje pierwszy stan typu w miesiącu (`type_snapshots`, miesiąc w Polsce) i zwraca `typePrev` – ostatni z wcześniejszego miesiąca.
      `typeShift` (`shared/matching/typeShift.ts`, zmiana wymiaru ≥ 0,12 → „Coraz częściej wybierasz osoby …”, nowe zainteresowania, wzrost znajomości typu) → karta `TypeChangeCard` na „Ty”.
      Demo: zapisy w `nexo-demo-typ-miesiace`.
+- **Kilka zdjęć w profilu (11.12.2026, prośba właściciela):** do `PROFILE_PHOTOS` (6). Główne zostaje w `profiles.photo_key` (lista czatów, wyspa, weryfikacja selfie),
+  dodatkowe w `profiles.photo_keys` (JSON, R2 `p/<konto>/…`). `POST /api/zdjecia` (JPEG jak `/api/zdjecie`, na koniec; bez zdjęć – zostaje głównym; pełne – `NEXO_PROFILE_PHOTOS_FULL`),
+  `POST /api/zdjecia/zmien {index, action: 'remove' | 'main'}` (0 = główne; usunięte głównego – następne zostaje głównym). Zmiana głównego zdejmuje znaczek „Zweryfikowane”.
+  `/api/ja` i karty zwracają `photos` (podpisane adresy, tylko przy ≥ 2). Ty → „Twoje zdjęcia” (`/menu/zdjecia`: siatka 3 × 2, „Główne”, „+ Dodaj”, dotknięcie – „Ustaw jako główne” / „Usuń zdjęcie”).
+  Na karcie w Odkrywaj (`SwipeCard photos`) i w profilu osoby (też galeria Szymona) dotknięcie prawej / lewej strony zdjęcia przełącza, u góry paski `Segments`.
+  „Edytuj profil” nadal zmienia tylko główne. Usunięcie konta i „usuń wszystkie konta” usuwają też dodatkowe pliki. Demo: `me.photos` w pamięci urządzenia.
 - **Podpowiedzi pierwszej wiadomości (4.12.2026):** w pustej rozmowie 3 propozycje do dotknięcia (wpisują tekst do pola, nie wysyłają) –
   `src/lib/icebreakers.ts`: wspólne zainteresowanie (pytania do wybranych tagów albo ogólne z nazwą), to samo miasto, humor / rozmowa ≥ 75
   z quizu, opis, potem ogólne. Zestaw stały dla rozmowy (ziarno z `matchId`), teksty bez form zależnych od płci.

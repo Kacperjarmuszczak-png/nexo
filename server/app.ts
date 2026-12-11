@@ -123,6 +123,17 @@ async function photoUrl(ctx: Ctx, userId: string, key: string | null): Promise<s
   return `/api/zdjecie/${encodeURIComponent(userId)}?k=${encodeURIComponent(key)}&e=${exp}&s=${sig}`;
 }
 
+/** Zdjęcia profilu (11.12.2026): główne (`photo_key`, do niego odnosi się weryfikacja) i dodatkowe (`photo_keys`) – razem najwyżej tyle. */
+export const PROFILE_PHOTOS = 6;
+const allPhotoKeys = (p: { photo_key?: unknown; photo_keys?: unknown }) =>
+  [...(p.photo_key ? [String(p.photo_key)] : []), ...parseJson<string[]>((p.photo_keys as string | null) ?? null, [])];
+/** Podpisane adresy wszystkich zdjęć (pierwsze = główne); jedno albo żadne – bez listy. */
+async function photoUrls(ctx: Ctx, userId: string, p: { photo_key?: unknown; photo_keys?: unknown }): Promise<string[] | undefined> {
+  const keys = allPhotoKeys(p);
+  if (keys.length < 2) return undefined;
+  return (await Promise.all(keys.map((k) => photoUrl(ctx, userId, k)))).filter((u): u is string => !!u);
+}
+
 // ---------------------------------------------------------------------------
 // Algorytm: pula, wykluczenia, model preferencji
 // ---------------------------------------------------------------------------
@@ -417,12 +428,12 @@ async function cardsFor(ctx: Ctx, rows: SuggestionRow[], uid?: string) {
     return me && them ? { me, them } : undefined;
   };
   for (const r of rows) {
-    const p = await ctx.env.DB.prepare('SELECT p.id, p.display_name, p.bio, p.city, p.photo_key, p.verified, p.prompts, pp.birthdate FROM profiles p JOIN profile_private pp ON pp.user_id = p.id WHERE p.id = ?')
-      .bind(r.candidate_id).first<{ id: string; display_name: string | null; bio: string | null; city: string | null; photo_key: string | null; verified: number | null; prompts: string | null; birthdate: string }>();
+    const p = await ctx.env.DB.prepare('SELECT p.id, p.display_name, p.bio, p.city, p.photo_key, p.photo_keys, p.verified, p.prompts, pp.birthdate FROM profiles p JOIN profile_private pp ON pp.user_id = p.id WHERE p.id = ?')
+      .bind(r.candidate_id).first<{ id: string; display_name: string | null; bio: string | null; city: string | null; photo_key: string | null; photo_keys: string | null; verified: number | null; prompts: string | null; birthdate: string }>();
     if (!p) continue;
     cards.push({
       id: p.id, name: p.display_name ?? '—', age: ageOn(p.birthdate, ctx.now), bio: p.bio, city: p.city,
-      photoUrl: await photoUrl(ctx, p.id, p.photo_key), score: r.score, breakdown: JSON.parse(r.breakdown), sharedTags: JSON.parse(r.shared_tags), looksMatched: parseJson<string[]>(r.looks_matched, []),
+      photoUrl: await photoUrl(ctx, p.id, p.photo_key), photos: await photoUrls(ctx, p.id, p), score: r.score, breakdown: JSON.parse(r.breakdown), sharedTags: JSON.parse(r.shared_tags), looksMatched: parseJson<string[]>(r.looks_matched, []),
       verified: !!p.verified, prompts: cleanPrompts(parseJson(p.prompts, [])),
       shape: await shapePair(mine, p.id),
       respectful: await respectfulOf(ctx.env.DB, p.id, ctx.now),
@@ -447,8 +458,9 @@ async function suggestionCards(ctx: Ctx, uid: string, kind: 'daily' | 'discover'
 
 async function deleteUser(ctx: Ctx, uid: string, reason: 'self' | 'found_each_other') {
   const db = ctx.env.DB;
-  const p = await db.prepare('SELECT photo_key FROM profiles WHERE id = ?').bind(uid).first<{ photo_key: string | null }>();
-  if (p?.photo_key && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(p.photo_key).catch(() => undefined);
+  const p = await db.prepare('SELECT photo_key, photo_keys FROM profiles WHERE id = ?').bind(uid).first<{ photo_key: string | null; photo_keys: string | null }>();
+  const keys = p ? allPhotoKeys(p) : [];
+  if (keys.length && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(keys).catch(() => undefined);
   const v = await db.prepare('SELECT selfie_key FROM verifications WHERE user_id = ?').bind(uid).first<{ selfie_key: string | null }>();
   if (v?.selfie_key && ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(v.selfie_key).catch(() => undefined);
   const { results: ms } = await db.prepare('SELECT id FROM matches WHERE user_a = ? OR user_b = ?').bind(uid, uid).all<{ id: string }>();
@@ -609,7 +621,7 @@ route('GET', '/api/ja', async (ctx) => {
     // Przy odczycie też czyścimy – usunięte odpowiedzi (np. „farbowane” włosy, 30.11.2026) znikają ze starych zapisów.
     looks: cleanLooks(parseJson(lk?.own, {})), lookPrefs: cleanLookPrefs(parseJson(lk?.likes, {})),
     id: uid,
-    displayName: p!.display_name, bio: p!.bio, city: p!.city, photoUrl: await photoUrl(ctx, uid, p!.photo_key as string | null),
+    displayName: p!.display_name, bio: p!.bio, city: p!.city, photoUrl: await photoUrl(ctx, uid, p!.photo_key as string | null), photos: await photoUrls(ctx, uid, p!),
     status: p!.status, onboardingStep: p!.onboarding_step, birthdate: p!.birthdate ?? null,
     minAge: p!.min_age ?? 18, maxAge: Math.min(Number(p!.max_age ?? 35), 35),
     gender: s ? await decrypt(ctx.env.ATTR_KEY, s.gender_enc) : null,
@@ -686,7 +698,7 @@ route('GET', '/api/moje-dane', async (ctx) => {
     pobrano: ctx.now.toISOString(),
     konto: {
       id: uid, imie: p!.display_name, opis: p!.bio, miasto: p!.city, jezyk: p!.lang, zalozone: p!.created_at, stan: p!.status,
-      zweryfikowaneZdjecie: !!p!.verified, przerwa: !!p!.on_break, zdjecie: await photoUrl(ctx, uid, p!.photo_key as string | null),
+      zweryfikowaneZdjecie: !!p!.verified, przerwa: !!p!.on_break, zdjecie: await photoUrl(ctx, uid, p!.photo_key as string | null), zdjecia: (await photoUrls(ctx, uid, p!)) ?? [],
       dataUrodzenia: pp?.birthdate ?? null, szukanyWiek: pp ? { od: pp.min_age, do: pp.max_age } : null,
       plec: sa ? await decrypt(ctx.env.ATTR_KEY, sa.gender_enc) : null,
       kogoSzukasz: sa ? (await decrypt(ctx.env.ATTR_KEY, sa.seeking_enc)).split(',') : [],
@@ -770,6 +782,57 @@ route('POST', '/api/zdjecie', async (ctx) => {
   ]);
   if (old?.photo_key) await ctx.env.ZDJECIA!.delete(old.photo_key).catch(() => undefined);
   return json({ ok: true });
+});
+
+/** Zapis listy zdjęć; zmiana głównego zdejmuje znaczek „Zweryfikowane” (selfie potwierdzało poprzednie główne). */
+async function savePhotoKeys(ctx: Ctx, uid: string, keys: string[], mainChanged: boolean) {
+  const db = ctx.env.DB;
+  await db.batch([
+    db.prepare('UPDATE profiles SET photo_key = ?, photo_keys = ? WHERE id = ?').bind(keys[0] ?? null, JSON.stringify(keys.slice(1)), uid),
+    ...(mainChanged ? [
+      db.prepare('UPDATE profiles SET verified = 0 WHERE id = ?').bind(uid),
+      db.prepare("DELETE FROM verifications WHERE user_id = ? AND status <> 'pending'").bind(uid),
+    ] : []),
+  ]);
+}
+const photosOf = async (ctx: Ctx, uid: string) => {
+  const p = await ctx.env.DB.prepare('SELECT photo_key, photo_keys FROM profiles WHERE id = ?').bind(uid).first<{ photo_key: string | null; photo_keys: string | null }>();
+  return p ? allPhotoKeys(p) : [];
+};
+const photoList = async (ctx: Ctx, uid: string, keys: string[]) => (await Promise.all(keys.map((k) => photoUrl(ctx, uid, k)))).filter((u): u is string => !!u);
+
+// Dodatkowe zdjęcie profilu (11.12.2026): JPEG w treści jak /api/zdjecie, dopisywane na koniec (bez zdjęć – zostaje głównym).
+route('POST', '/api/zdjecia', async (ctx) => {
+  const uid = await requireUser(ctx);
+  if (!ctx.env.ZDJECIA) fail('NEXO_PHOTOS_OFF', 503);
+  const keys = await photosOf(ctx, uid);
+  if (keys.length >= PROFILE_PHOTOS) fail('NEXO_PROFILE_PHOTOS_FULL');
+  const data = await ctx.request.arrayBuffer();
+  const bytes = new Uint8Array(data);
+  if (data.byteLength < 100 || data.byteLength > 3 * 1024 * 1024 || bytes[0] !== 0xff || bytes[1] !== 0xd8) fail('NEXO_INVALID_PHOTO');
+  const key = `p/${uid}/${randomToken().slice(0, 12)}.jpg`;
+  await ctx.env.ZDJECIA!.put(key, data, { httpMetadata: { contentType: 'image/jpeg' } });
+  const next = [...keys, key];
+  await savePhotoKeys(ctx, uid, next, keys.length === 0);
+  return json({ photos: await photoList(ctx, uid, next) });
+});
+
+// Usunięcie zdjęcia (indeks w liście, 0 = główne – wtedy główne zostaje kolejne) albo ustawienie jako główne.
+route('POST', '/api/zdjecia/zmien', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const b = await body<{ index?: number; action?: string }>(ctx.request);
+  const keys = await photosOf(ctx, uid);
+  const i = Number(b.index);
+  if (!Number.isInteger(i) || i < 0 || i >= keys.length) fail('NEXO_INVALID_ACTION');
+  let next: string[];
+  if (b.action === 'remove') {
+    next = keys.filter((_, j) => j !== i);
+    if (ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(keys[i]).catch(() => undefined);
+  } else if (b.action === 'main') {
+    next = [keys[i], ...keys.filter((_, j) => j !== i)];
+  } else return fail('NEXO_INVALID_ACTION');
+  await savePhotoKeys(ctx, uid, next, next[0] !== keys[0]);
+  return json({ photos: await photoList(ctx, uid, next) });
 });
 
 // Weryfikacja selfie (4.12.2026): selfie (JPEG, do 3 MB) czeka na moderatora, który porównuje je ze zdjęciem profilu.
@@ -2040,8 +2103,10 @@ route('POST', '/api/panel/usun-wszystkie-konta', async (ctx) => {
   await requireAdmin(ctx);
   const db = ctx.env.DB;
   if ((await body<{ confirm?: string }>(ctx.request)).confirm !== WIPE_CONFIRM) fail('NEXO_CONFIRM_REQUIRED');
-  const { results } = await db.prepare('SELECT photo_key FROM profiles WHERE photo_key IS NOT NULL UNION ALL SELECT selfie_key FROM verifications WHERE selfie_key IS NOT NULL').all<{ photo_key: string }>();
-  if (ctx.env.ZDJECIA) for (let i = 0; i < results.length; i += 500) await ctx.env.ZDJECIA.delete(results.slice(i, i + 500).map((r) => r.photo_key)).catch(() => undefined);
+  const { results: rows } = await db.prepare('SELECT photo_key, photo_keys FROM profiles WHERE photo_key IS NOT NULL OR photo_keys IS NOT NULL').all<{ photo_key: string | null; photo_keys: string | null }>();
+  const { results: selfies } = await db.prepare('SELECT selfie_key FROM verifications WHERE selfie_key IS NOT NULL').all<{ selfie_key: string }>();
+  const results = [...rows.flatMap(allPhotoKeys), ...selfies.map((s) => s.selfie_key)];
+  if (ctx.env.ZDJECIA) for (let i = 0; i < results.length; i += 500) await ctx.env.ZDJECIA.delete(results.slice(i, i + 500)).catch(() => undefined);
   const count = (await db.prepare('SELECT COUNT(*) AS n FROM profiles').first<{ n: number }>())?.n ?? 0;
   await db.batch([
     ...['sessions', 'profile_private', 'sensitive_attributes', 'consents', 'quiz_responses', 'training_swipes', 'preference_models',

@@ -315,6 +315,15 @@ function myModel(): PreferenceModel {
   return learnPreferences(toVector(mePerson().answers), signals);
 }
 
+const demoPhotos = (): string[] => s.me.photos ?? (s.me.photoUrl ? [s.me.photoUrl] : []);
+function setDemoPhotos(list: string[]): string[] {
+  // Nowe główne zdjęcie zdejmuje znaczek „Zweryfikowane”, tak jak na serwerze.
+  const mainChanged = (list[0] ?? null) !== s.me.photoUrl;
+  s.me = { ...s.me, photoUrl: list[0] ?? null, photos: list.length > 1 ? list : undefined, verified: mainChanged ? false : s.me.verified };
+  persist();
+  return list;
+}
+
 function ensureActive() {
   if (s.me.status !== 'active') fail('NEXO_ACCOUNT_NOT_ACTIVE');
 }
@@ -453,9 +462,23 @@ const rawDemoApi: NexoApi = {
     s.me = {
       ...s.me, displayName: input.displayName, bio: input.bio, city: input.city || null, gender: input.gender, seeking: input.seeking,
       minAge: input.minAge, maxAge: input.maxAge, photoUrl: input.photoUri ?? s.me.photoUrl,
+      photos: input.photoUri && s.me.photos ? [input.photoUri, ...s.me.photos.slice(1)] : s.me.photos,
       onboardingStep: s.me.onboardingStep === 'profile' ? 'quiz' : s.me.onboardingStep,
     };
     if (s.me.status === 'paused' && s.consents.some((c) => c.kind === 'special_category')) s.me = { ...s.me, status: 'active' };
+  },
+  // Zdjęcia profilu w demo: adresy z galerii telefonu w pamięci urządzenia (najwyżej 6, pierwsze = główne).
+  async addPhoto(uri) {
+    await wait(100);
+    const list = demoPhotos();
+    if (list.length >= 6) fail('NEXO_PROFILE_PHOTOS_FULL');
+    return setDemoPhotos([...list, uri]);
+  },
+  async changePhoto(index, action) {
+    await wait(100);
+    const list = demoPhotos();
+    if (!(index >= 0 && index < list.length)) fail('NEXO_INVALID_ACTION');
+    return setDemoPhotos(action === 'remove' ? list.filter((_, j) => j !== index) : [list[index], ...list.filter((_, j) => j !== index)]);
   },
   async saveLooks(looks, lookPrefs) {
     await wait();

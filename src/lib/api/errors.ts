@@ -38,6 +38,7 @@ const MESSAGES: Record<string, string> = {
   NEXO_OFFLINE: 'Nexo jest chwilowo wyłączone przez programistę. Zajrzyj tu za jakiś czas.',
   NEXO_BACKEND_OFF: 'Serwer Nexo nie jest jeszcze skonfigurowany. Spróbuj później.',
   NEXO_INVALID_PHOTO: 'Nie udało się wysłać zdjęcia – wybierz inne (JPEG, do 3 MB).',
+  NEXO_PROFILE_PHOTOS_FULL: 'Masz już 6 zdjęć – usuń któreś, żeby dodać nowe.',
   NEXO_PHOTOS_OFF: 'Zdjęcia są chwilowo niedostępne.',
   NEXO_PHOTO_REQUIRED: 'Najpierw dodaj zdjęcie profilu – selfie porównujemy właśnie z nim.',
   NEXO_INVALID_NAME: 'Podaj imię (do 40 znaków).',

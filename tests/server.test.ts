@@ -1347,3 +1347,52 @@ describe('wyjątkowe 10.12.2026: zakończ z szacunkiem, mapa, na żywo, druga sz
     expect((await env.DB!.prepare('SELECT COUNT(*) AS n FROM type_snapshots WHERE user_id = ?').bind(a.id).first<{ n: number }>())!.n).toBe(2);
   });
 });
+
+describe('zdjęcia profilu (11.12.2026)', () => {
+  test('do 6 zdjęć, galeria na karcie, główne i usuwanie, zmiana głównego zdejmuje weryfikację, usunięcie konta czyści pliki', async () => {
+    const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
+    const files = (env.ZDJECIA as ReturnType<typeof fakeR2>).files;
+    const a = await register('Ola', 'kobieta', ['mezczyzna']);
+    const b = await register('Bartek', 'mezczyzna', ['kobieta']);
+    // pierwsze zdjęcie z /api/zdjecia zostaje głównym
+    let photos = (await call('POST', '/api/zdjecia', { token: a.token, raw: jpeg.buffer })).data.photos as string[];
+    expect(photos).toHaveLength(1);
+    expect((await call('GET', '/api/ja', { token: a.token })).data.photoUrl).toBe(photos[0]);
+    expect((await call('GET', '/api/ja', { token: a.token })).data.photos).toBeUndefined();
+    for (let i = 0; i < 5; i++) photos = (await call('POST', '/api/zdjecia', { token: a.token, raw: jpeg.buffer })).data.photos;
+    expect(photos).toHaveLength(6);
+    expect((await call('POST', '/api/zdjecia', { token: a.token, raw: jpeg.buffer })).data.blad).toBe('NEXO_PROFILE_PHOTOS_FULL');
+    expect((await call('POST', '/api/zdjecia', { token: a.token, raw: new Uint8Array(200).buffer })).data.blad).toBe('NEXO_PROFILE_PHOTOS_FULL');
+    expect([...files.keys()].filter((k) => k.startsWith(`p/${a.id}/`))).toHaveLength(6);
+    // każdy adres działa
+    for (const u of photos) expect((await handle(new Request(`https://nexo.test${u}`), env, () => undefined, now)).status).toBe(200);
+    // galeria na karcie u drugiej osoby
+    await call('GET', '/api/odkrywaj', { token: b.token });
+    const card = (await call('GET', `/api/karta/${a.id}`, { token: b.token })).data;
+    expect(card.photos).toHaveLength(6);
+    expect(card.photoUrl).toBe(card.photos[0]);
+    // zweryfikowane główne → ustawienie innego jako główne zdejmuje znaczek; usunięcie dodatkowego – nie
+    await call('POST', '/api/weryfikacja', { token: a.token, raw: jpeg.buffer });
+    await call('POST', '/api/panel/weryfikacje', { admin: 'haslo-panelu', ip: '127.0.0.9', body: { userId: a.id, approve: true } });
+    expect((await call('GET', '/api/ja', { token: a.token })).data.verified).toBe(true);
+    photos = (await call('POST', '/api/zdjecia/zmien', { token: a.token, body: { index: 5, action: 'remove' } })).data.photos;
+    expect(photos).toHaveLength(5);
+    expect((await call('GET', '/api/ja', { token: a.token })).data.verified).toBe(true);
+    const third = photos[2];
+    photos = (await call('POST', '/api/zdjecia/zmien', { token: a.token, body: { index: 2, action: 'main' } })).data.photos;
+    expect(photos[0]).toBe(third);
+    expect((await call('GET', '/api/ja', { token: a.token })).data.verified).toBe(false);
+    // usunięcie głównego – następne zostaje głównym
+    photos = (await call('POST', '/api/zdjecia/zmien', { token: a.token, body: { index: 0, action: 'remove' } })).data.photos;
+    expect(photos).toHaveLength(4);
+    expect((await call('GET', '/api/ja', { token: a.token })).data.photoUrl).toBe(photos[0]);
+    expect((await call('POST', '/api/zdjecia/zmien', { token: a.token, body: { index: 9, action: 'remove' } })).data.blad).toBe('NEXO_INVALID_ACTION');
+    expect((await call('POST', '/api/zdjecia/zmien', { token: a.token, body: { index: 0, action: 'xyz' } })).data.blad).toBe('NEXO_INVALID_ACTION');
+    // nowe główne przez /api/zdjecie (Edytuj profil) zostawia dodatkowe
+    await call('POST', '/api/zdjecie', { token: a.token, raw: jpeg.buffer });
+    expect((await call('GET', '/api/ja', { token: a.token })).data.photos).toHaveLength(4);
+    // usunięcie konta – żadnych plików tej osoby
+    await call('POST', '/api/konto/usun', { token: a.token });
+    expect([...files.keys()].filter((k) => k.startsWith(`p/${a.id}/`))).toHaveLength(0);
+  });
+});

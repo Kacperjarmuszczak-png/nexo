@@ -17,6 +17,8 @@ export interface Me {
   bio: string | null;
   city: string | null;
   photoUrl: string | null;
+  /** Wszystkie zdjęcia profilu (pierwsze = główne), gdy jest ich więcej niż jedno (11.12.2026). */
+  photos?: string[];
   status: ProfileStatus;
   onboardingStep: OnboardingStep;
   birthdate: string | null;
@@ -75,6 +77,8 @@ export interface Card {
   bio: string | null;
   city: string | null;
   photoUrl: string | null;
+  /** Galeria (pierwsze = główne), gdy zdjęć jest więcej niż jedno. */
+  photos?: string[];
   /** Do rysowania portretu zastępczego, gdy brak zdjęcia. */
   hue: number;
   score: number;
@@ -382,6 +386,9 @@ export interface NexoApi {
   hideChat(matchId: string): Promise<void>;
   /** Wyspa na żywo (odpytywana co kilka sekund). */
   liveStatus(): Promise<LiveStatus>;
+  /** Zdjęcia profilu (11.12.2026): dodaj na koniec (najwyżej 6), usuń albo ustaw jako główne. Zwraca całą listę. */
+  addPhoto(uri: string): Promise<string[]>;
+  changePhoto(index: number, action: 'remove' | 'main'): Promise<string[]>;
   /** Reakcja na wiadomość (to samo emoji drugi raz albo null zdejmuje). */
   react(matchId: string, messageId: string, emoji: string | null): Promise<void>;
   /** Wiadomość głosowa (nagranie z przeglądarki). */

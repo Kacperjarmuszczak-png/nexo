@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from '../../components/Gradient';
 import { BLUR_FADE, BlurSheet } from '../../components/BlurSheet';
@@ -9,8 +9,10 @@ import { GlassCard } from '../../components/GlassCard';
 import { PromptCards } from '../../components/PromptCards';
 import { SimilarityMap } from '../../components/SimilarityMap';
 import { Portrait } from '../../components/Portrait';
+import { Segments } from '../../components/Segments';
+import { realPhotosFor } from '../../components/faces';
 import { T } from '../../components/Text';
-import { Chip, ErrorText, ScoreBar, Screen } from '../../components/ui';
+import { Chip, ErrorText, ScoreBar, Screen, headerSpace } from '../../components/ui';
 import { bottomOffset } from '../../components/TabBar';
 import { api, peekCard, peekSparkWith, toNexoError, type Card, type Spark } from '../../lib/api';
 import { backOr } from '../../lib/nav';
@@ -31,7 +33,8 @@ export default function Profile() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
+  const [photo, setPhoto] = useState(0);
   // Karta zwykle jest już znana (Odkrywaj, czat) – ekran od razu ma zdjęcie i dane, bez „Ładowanie…”.
   const [card, setCard] = useState<Card | null | undefined>(() => peekCard(userId) ?? undefined);
   const [spark, setSpark] = useState<Spark | null>(() => peekSparkWith(userId));
@@ -86,13 +89,33 @@ export default function Profile() {
   }
 
   const eyebrow = [card.city, card.age, t('{score}% dopasowania', { score: card.score })].filter(Boolean).join(' · ');
+  // Galeria (11.12.2026): kilka zdjęć konta albo zdjęcia profilu przykładowego – dotknięcie prawej / lewej strony zdjęcia.
+  const own = card.photoUrl && card.photos && card.photos.length > 1 ? card.photos : null;
+  const count = own?.length ?? (card.photoUrl ? 1 : realPhotosFor(card.id)?.length ?? 1);
+  const flip = (x: number) => {
+    if (x > width * 0.5) setPhoto((i) => Math.min(count - 1, i + 1));
+    else setPhoto((i) => Math.max(0, i - 1));
+  };
   return (
     <Screen header="Profil" bleed verified={!!card.verified} onBack={() => backOr('/discover')}>
-      <Portrait uri={card.photoUrl} hue={card.hue} seed={card.id} style={StyleSheet.absoluteFill} large />
+      <Portrait uri={own ? own[photo % own.length] : card.photoUrl} hue={card.hue} seed={card.id} style={StyleSheet.absoluteFill} large photoIndex={photo} />
+      {count > 1 ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: space.lg, right: space.lg, top: headerSpace(insets.top) - space.sm }}>
+          <Segments count={count} index={photo} />
+        </View>
+      ) : null}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: blurTop - BLUR_FADE, bottom: 0 }}>
         <BlurSheet />
       </View>
-      <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ paddingTop: nameTop, paddingHorizontal: space.lg, paddingBottom: footerSpace, gap: space.md }}>
+      <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ paddingTop: count > 1 ? 0 : nameTop, paddingHorizontal: space.lg, paddingBottom: footerSpace, gap: space.md }}>
+        {count > 1 ? (
+          <Pressable
+            style={{ height: nameTop - space.md, marginHorizontal: -space.lg }}
+            onPress={(e) => flip(e.nativeEvent.pageX)}
+            accessibilityRole="button"
+            accessibilityLabel={t('Zdjęcie {n} z {count}. Dotknij prawej strony – następne, lewej – poprzednie.', { n: photo + 1, count })}
+          />
+        ) : null}
         <View style={{ gap: 2 }}>
           <T style={styles.eyebrow}>{eyebrow}</T>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
