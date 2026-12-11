@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
-import { IconRow } from './bits';
+import { IconCircle, IconRow } from './bits';
 import { GLASS_BLUR, GlassCard, GlassFill, LIGHT_TINT, RIM_ALPHA } from './GlassCard';
 import { Icon, type IconName } from './Icon';
 import { Portrait } from './Portrait';
@@ -31,9 +31,9 @@ export type Section = 'Odkrywaj' | 'Oczekujące' | 'Czaty' | 'Czat' | 'Ty' | 'Us
 
 /** Pozycja pigułki na ekranie – punkt startowy animacji „wyspy”. */
 /** Osoba, z którą rozmawiasz – w czacie jej zdjęcie zastępuje w bańce pierścień typu. */
-export interface IslandPerson { seed: string; photoUrl: string | null; hue: number; /** Zweryfikowane zdjęcie – zielony okrąg wokół (7.12.2026). */ verified?: boolean }
+export interface IslandPerson { seed: string; photoUrl: string | null; hue: number; /** Zweryfikowane zdjęcie – zielony okrąg wokół (7.12.2026). */ verified?: boolean; /** Procent dopasowania – pigułka w otwartej wyspie. */ score?: number | null }
 /** Akcja w otwartej wyspie (np. opcje rozmowy). */
-export interface IslandAction { icon: IconName; title: string; subtitle?: string; onPress: () => void }
+export interface IslandAction { icon: IconName; title: string; subtitle?: string; onPress: () => void; /** Krótka nazwa na kafelku (styl 2, 11.12.2026). */ short?: string; /** Czerwony napis (zgłoszenie). */ danger?: boolean }
 /**
  * Randka w czacie (11.12.2026, styl 4): bańka z dniem i godziną obok wyspy; dotknięcie otwiera wyspę,
  * a na jej górze stoi karta randki (`card` dostaje `close` – przyciski najpierw zwijają wyspę).
@@ -422,6 +422,18 @@ function headLayout(back: boolean, date = false) {
   return back ? { pad: space.md, gap: space.sm, mark: 20 } : { pad: space.xl, gap: space.lg, mark: 24 };
 }
 
+/** Mała pigułka w otwartej wyspie czatu (liczba wiadomości, procent). */
+function IslandChip({ label }: { label: string }) {
+  return (
+    <View style={styles.chip}>
+      <T style={{ fontFamily: font.bold, fontSize: 13, color: colors.accent }} numberOfLines={1}>{label}</T>
+    </View>
+  );
+}
+
+const TILE_GAP = space.sm;
+const DANGER_SOFT = '#FFB4B4';
+
 /** Środek bańki z randką: dzień nad godziną albo „?” po spotkaniu. */
 function DateFace({ date }: { date: IslandDate }) {
   if (date.ask) return <T style={{ fontFamily: font.black, fontSize: 24, color: colors.text }} maxFontSizeMultiplier={1.1}>?</T>;
@@ -461,6 +473,8 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
   // Sama karta randki zajmuje miejsce od pigułki do bańki ze zdjęciem (jak w projekcie).
   const targetW = dateOnly ? rect.w + (date ? BUBBLE + BUBBLE_GAP : 0) + BUBBLE_GAP + BUBBLE : Math.min(W - space.lg * 2, 480);
   const targetX = dateOnly ? rect.x : (W - targetW) / 2;
+  // Kafelki akcji w rozmowie: trzy w rzędzie (szerokość wnętrza wyspy bez marginesów i odstępów).
+  const tileW = Math.floor((targetW - BORDER * 2 - space.md * 2 - TILE_GAP * 2) / 3);
   const maxH = H - rect.y - Math.max(insets.bottom, space.lg) - space.md;
   const targetH = Math.min(rect.h + (bodyH || 360), maxH);
 
@@ -620,10 +634,12 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
                 <>
                   {/* Randka na samej górze wyspy (11.12.2026) – od razu pod ręką, nad licznikiem wiadomości. */}
                   {date ? <View style={{ paddingTop: space.sm, paddingBottom: space.xs }}>{date.card((after) => close(after))}</View> : null}
-                  {count !== undefined ? (
-                    <View style={styles.countHero} accessibilityLabel={t('Wymieniliście {n}', { n: messagesLabel(count) })}>
-                      <CountCircle n={count} size={104} />
-                      <T variant="small" style={{ color: ON_GLASS }}>{count === 1 ? t('wymieniona wiadomość') : t('wymienionych wiadomości')}</T>
+                  {/* Krótsza wyspa (11.12.2026, styl 2 z artefaktu „Nexo – krótsza wyspa w czacie (1–5)”): liczba wiadomości i procent
+                      w małych pigułkach zamiast dużego koła, akcje jako kafelki 3 × 2, na dole dwa małe linki. */}
+                  {count !== undefined || person?.score != null ? (
+                    <View style={styles.chips}>
+                      {count !== undefined ? <IslandChip label={messagesLabel(count)} /> : null}
+                      {person?.score != null ? <IslandChip label={t('{score}% dopasowania', { score: person.score })} /> : null}
                     </View>
                   ) : null}
                   {!date && chatLive ? (
@@ -632,12 +648,25 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
                       <View style={styles.divider} />
                     </>
                   ) : null}
-                  {actions.map((a) => (
-                    <IconRow key={a.title} subtitleColor={ON_GLASS} icon={a.icon} title={t(a.title)} subtitle={a.subtitle ? t(a.subtitle) : undefined} onPress={() => act(a)} />
-                  ))}
-                  <View style={styles.divider} />
-                  <IconRow subtitleColor={ON_GLASS} icon="chat" title={t('Wszystkie czaty')} subtitle={t('Wróć do listy rozmów')} onPress={() => close('/sparks')} />
-                  {bugRow}
+                  <View style={styles.tiles}>
+                    {actions.map((a) => (
+                      <Pressable key={a.title} accessibilityRole="button" accessibilityLabel={a.subtitle ? `${t(a.title)}. ${t(a.subtitle)}` : t(a.title)} onPress={() => act(a)}
+                        style={({ pressed }) => [styles.tile, { width: tileW }, pressed ? styles.tilePressed : null]}>
+                        <IconCircle name={a.icon} size={40} color={a.danger ? DANGER_SOFT : undefined} />
+                        <T style={[styles.tileLabel, a.danger ? { color: DANGER_SOFT } : null]} numberOfLines={2}>{t(a.short ?? a.title)}</T>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <View style={styles.footRow}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('Wszystkie czaty')} onPress={() => close('/sparks')} hitSlop={8} style={styles.footLink}>
+                      <Icon name="chat" size={15} color={ON_GLASS} />
+                      <T style={styles.footText}>{t('Wszystkie czaty')}</T>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('Zgłoś błąd')} onPress={reportBug} hitSlop={8} style={styles.footLink}>
+                      <Icon name="bug" size={15} color={ON_GLASS} />
+                      <T style={styles.footText}>{t('Zgłoś błąd')}</T>
+                    </Pressable>
+                  </View>
                 </>
               ) : (
                 <>
@@ -736,7 +765,15 @@ const styles = StyleSheet.create({
   titleFly: { position: 'absolute', top: 0, bottom: 0, flexShrink: 0 },
   pressed: { transform: [{ scale: 0.96 }] },
   countCircle: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: `rgba(255,255,255,${RIM_ALPHA})` },
-  countHero: { alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.xs, paddingTop: space.xs, paddingBottom: space.sm },
+  chip: { paddingHorizontal: space.md, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.12)' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: TILE_GAP },
+  tile: { alignItems: 'center', gap: 6, paddingVertical: space.md, paddingHorizontal: 4, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  tilePressed: { backgroundColor: 'rgba(255,255,255,0.16)', transform: [{ scale: 0.97 }] },
+  tileLabel: { fontFamily: font.semibold, fontSize: 13, lineHeight: 16, textAlign: 'center', color: colors.text },
+  footRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.md, paddingTop: space.md, paddingHorizontal: space.sm, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.14)' },
+  footLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  footText: { fontFamily: font.semibold, fontSize: 14, color: ON_GLASS },
   ringFly: { position: 'absolute', width: BUBBLE, height: BUBBLE, alignItems: 'center', justifyContent: 'center' },
   bubbleGlass: { borderRadius: BUBBLE / 2, overflow: 'hidden', borderWidth: 1 },
   divider: { height: 1, backgroundColor: 'rgba(255,255,255,0.14)', marginVertical: space.xs, marginHorizontal: space.sm },

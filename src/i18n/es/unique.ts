@@ -191,4 +191,6 @@ export const UNIQUE: Record<string, string> = {
   // Randka w wyspie (11.12.2026).
   'Zmień': 'Cambiar',
   '{name} tego nie widzi.': '{name} no lo ve.',
+  // Krótsza wyspa w czacie (11.12.2026).
+  'Zakończ': 'Terminar',
 };

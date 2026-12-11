@@ -151,6 +151,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
     Bez przeskoków warstw (11.12.2026, z nagrania właściciela): pod wyspą i pigułkami osłona w kolorze tła (`TOP_SCRIM` w `ui.tsx`, gaśnie `SCRIM_FADE` px niżej) –
     rozmowa chowa się pod nią, zamiast prześwitywać. Okienka rozmowy (Pytanie dnia, Pomysły, Idę na randkę, Pożegnanie, Zgłoś, Znaleźliśmy się, Pomoc) to `SheetModal`:
     przyciemnienie gaśnie osobno, karta wjeżdża od dołu samym ruchem – bez `Modal animationType="fade"`, który na webie wyłączał rozmycie szkła na czas przenikania.
+    **Krótsza wyspa w czacie (11.12.2026, styl 2 „Siatka kafelków” z artefaktu „Nexo – krótsza wyspa w czacie (1–5)”):** zamiast dużego koła z licznikiem
+    małe pigułki „14 wiadomości” i „63% dopasowania” (`IslandChip`, procent z `IslandPerson.score`), akcje jako kafelki 3 × 2 z ikoną i krótką nazwą
+    (`IslandAction.short`, `danger` – czerwone „Zgłoś”; ostatni rząd wyśrodkowany), na dole dwa małe linki „Wszystkie czaty” i „Zgłoś błąd”. Wyspa ok. 375 px zamiast ~800.
+    Z bańką randki w nagłówku wyspy nie ma kółka z licznikiem (migało przy otwieraniu).
   - **Zachęta do weryfikacji** w Odkrywaj (`VerifyNudge`): pigułka pod wyspą dla osób bez ✓ i bez selfie w kolejce, ✕ chowa na 3 dni.
     Tekst „Zweryfikowanym profilom łatwiej zaufać” (nie obiecujemy więcej dopasowań – algorytm ich nie premiuje).
   - **„Mój typ według Nexo”** (zakładka „Ty”, tylko web): `src/lib/typeGraphic.ts` rysuje PNG 1080 × 1920 (tło, procent, cechy z `describeType`, zainteresowania;

@@ -387,22 +387,23 @@ export default function SparkScreen() {
         islandDate={islandDate}
         underIsland={underIsland}
         // Wyspa w czacie: imię w pigułce, zdjęcie w bańce, opcje rozmowy po otwarciu.
-        person={spark ? { seed: spark.otherId, photoUrl: spark.photoUrl, hue: spark.hue, verified: !!spark.verified } : undefined}
+        person={spark ? { seed: spark.otherId, photoUrl: spark.photoUrl, hue: spark.hue, verified: !!spark.verified, score: spark.score } : undefined}
         // Licznik wymienionych wiadomości (obie strony) w kółku w pigułce – gdy rozmowa trwa.
         count={active ? messages.length : undefined}
         actions={spark ? [
-          { icon: 'person', title: t('Profil: {name}', { name: spark.name }), subtitle: spark.score != null ? t('Zdjęcie, opis i {score}% dopasowania', { score: spark.score }) : t('Zdjęcie, opis i dopasowanie'), onPress: () => router.push({ pathname: '/similarity/[userId]', params: { userId: spark.otherId } }) },
+          { icon: 'person', short: t('Profil'), title: t('Profil: {name}', { name: spark.name }), subtitle: spark.score != null ? t('Zdjęcie, opis i {score}% dopasowania', { score: spark.score }) : t('Zdjęcie, opis i dopasowanie'), onPress: () => router.push({ pathname: '/similarity/[userId]', params: { userId: spark.otherId } }) },
           {
             icon: 'heart',
             title: spark.foundConfirmed ? t('Przechodzicie na {app}', { app: appName(spark.foundApp) }) : iProposed ? t('Cofnij „Znaleźliśmy się”') : t('Znaleźliśmy się'),
             subtitle: spark.foundConfirmed ? t('Oboje potwierdziliście · dotknij, aby cofnąć') : iProposed ? t('Czekamy na potwierdzenie: {app}', { app: t(FOUND_APP_NAMES[spark.foundApp ?? 'inna']) }) : t('Przejdźcie razem na Instagram lub Messengera'),
             onPress: foundEachOther,
+            short: spark.foundConfirmed || iProposed ? undefined : t('Znaleźliśmy się'),
           },
-          ...(ended ? [] : [{ icon: 'spark' as const, title: t('Pomysł na randkę od Nexo'), subtitle: t('Z tego, co macie wspólnego'), onPress: () => setIdeasOpen(true) }]),
+          ...(ended ? [] : [{ icon: 'spark' as const, short: t('Pomysł na randkę'), title: t('Pomysł na randkę od Nexo'), subtitle: t('Z tego, co macie wspólnego'), onPress: () => setIdeasOpen(true) }]),
           // Z umówioną randką „Zmień” jest w karcie randki na górze wyspy.
           ...(spark.date ? [] : [{ icon: 'calendar' as const, title: t('Idę na randkę'), subtitle: t('Wyślij miejsce i godzinę komuś zaufanemu'), onPress: () => setDateOpen(true) }]),
-          ...(ended ? [] : [{ icon: 'sun' as const, title: t('Zakończ z szacunkiem'), subtitle: t('Życzliwe pożegnanie zamiast znikania'), onPress: () => setByeOpen(true) }]),
-          { icon: 'x', title: t('Zgłoś lub zablokuj'), subtitle: t('Natychmiast i bezpiecznie'), onPress: () => setMenu(true) },
+          ...(ended ? [] : [{ icon: 'sun' as const, short: t('Zakończ'), title: t('Zakończ z szacunkiem'), subtitle: t('Życzliwe pożegnanie zamiast znikania'), onPress: () => setByeOpen(true) }]),
+          { icon: 'x', short: t('Zgłoś'), danger: true, title: t('Zgłoś lub zablokuj'), subtitle: t('Natychmiast i bezpiecznie'), onPress: () => setMenu(true) },
         ] : undefined}
       >
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md, paddingTop: headerSpace(insets.top) + (underIsland ? underH + space.sm : 0) }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
