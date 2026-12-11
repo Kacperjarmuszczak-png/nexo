@@ -120,7 +120,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **„¡Es un match!” (3.12.2026, wariant I „Puls”, zastąpił O „Kropla z wyspy”):** po obopólnym „tak” w Odkrywaj i Oczekujących (`celebrateMatch` w `src/lib/celebrate.ts`)
   nad całą aplikacją (`MatchCelebrationHost` w `_layout.tsx`): ekran pod spodem się rozmywa (web: CSS `backdrop-filter` z transition – nie pod
   rodzicem z animowaną przezroczystością, bo Chrome wtedy nie rozmywa), wyspa u góry rozbłyska różową ramką i pokazuje „¡Es un match!” (pozycję podaje `HeaderPill`
-  przez `registerIsland`), kółko z procentem obok niej rozbłyska różowym pierścieniem z sercem w środku (zostaje i bije – od 11.12.2026), wypada z niego serce i łukiem spada do prawego brzegu,
+  przez `registerIsland`), kółko z procentem obok niej rozbłyska różowym pierścieniem, wypada z niego serce i łukiem spada do prawego brzegu,
   stamtąd przez ekran biegnie linia pulsu (EKG) – na jej skoku pośrodku dwa zdjęcia z bijącym sercem, napis „¡Es un match!” (czcionka Pacifico),
   potem „Napisz pierwszą wiadomość” (`openChat`) / „Odkrywaj dalej”. Animacje RN `Animated` (linia pulsu – szerokość, bez sterownika natywnego);
   przy „Ogranicz ruch” bez animacji. Propozycje A–L do wyboru były w artefakcie „Nexo – „¡Es un match!” z kółka (A–L)”.

@@ -193,11 +193,6 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
         <View pointerEvents="none" style={{ position: 'absolute', left: bub.x, top: bub.y, width: bub.s, height: bub.s }}>
           <GlassCard padded={false} style={[StyleSheet.absoluteFill, { borderRadius: bub.s / 2 }]}>
             <Animated.View style={[styles.bubRing, { opacity: v.chip, transform: [{ scale: v.chip.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]} />
-            {/* Serce w kółku (11.12.2026, prośba właściciela): zostaje w środku i bije, a jego kopia wypada łukiem w dół */}
-            <Animated.View style={[styles.bubHeart, { opacity: v.chip,
-              transform: [{ scale: Animated.multiply(v.chip.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }), v.beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] })) }] }]}>
-              <Svg width={bub.s * 0.46} height={bub.s * 0.46} viewBox="0 0 100 100"><Path d={HEART_PATH} fill={YES_PINK} /></Svg>
-            </Animated.View>
           </GlassCard>
           <Animated.View style={[StyleSheet.absoluteFill, styles.glow, { borderRadius: bub.s / 2,
             opacity: v.glow.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 0.35] }) }]} />
@@ -274,7 +269,6 @@ const styles = StyleSheet.create({
   pill: { borderRadius: radius.pill },
   pillCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   chip: { fontFamily: 'Pacifico_400Regular', fontSize: 19, lineHeight: 34, color: YES_PINK },
-  bubHeart: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   bubRing: { position: 'absolute', left: 5, top: 5, right: 5, bottom: 5, borderRadius: 999, borderWidth: 3, borderColor: YES_PINK },
   fallHeart: { position: 'absolute', width: 24, height: 24 },
   spark: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff',
