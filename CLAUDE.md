@@ -142,8 +142,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
     (`date_plans`, widzi tylko autor) i od razu systemowe „Udostępnij” (`src/lib/share.ts`, bez niego – schowek). `DATE_CHECK_HOURS` (3) po spotkaniu
     karta „Jak poszło spotkanie?” w rozmowie i na górze Czatów + jeden push; „Potrzebuję pomocy” (`/api/randka/odpowiedz`) → okienko z 112 i „Zgłoś”, powiadomienie panelu.
     **Randka w wyspie (11.12.2026, styl 4 z artefaktu „Nexo – randka w wyspie, pytanie dnia pod wyspą (A–E)”):** w czacie z umówioną randką obok wyspy
-    różowa bańka z dniem i godziną („PT / 18:30”, „DZIŚ”, po spotkaniu „?” – `dateBadge`); jej dotknięcie (albo wyspy) otwiera wyspę – bańka wtapia się w nią jak ‹ –
-    a na samej górze stoi karta randki (`DateIslandCard`: „Zmień”, „Wyślij znajomej osobie”, „Odwołaj”; po spotkaniu „Wszystko OK” / „Potrzebuję pomocy”).
+    różowa bańka z dniem i godziną („PT / 18:30”, „DZIŚ”, po spotkaniu „?” – `dateBadge`); jej dotknięcie otwiera samą kartę randki (`MenuIsland dateOnly`: wyspa rośnie
+    od pigułki w prawo, bańka wtapia się w nią, ‹ zostaje i zamyka; przyciski jeden pod drugim – `DateIslandCard`: „Zmień”, „Wyślij znajomej osobie”, „Odwołaj”;
+    po spotkaniu „Wszystko OK” / „Potrzebuję pomocy”). Dotknięcie pigułki otwiera zwykłą wyspę rozmowy – ta sama karta stoi tam na samej górze.
     `Screen islandDate` → `HeaderPill date` (`IslandDate`); z bańką pigułka bez kółka z licznikiem i z mniejszym logo. Karty randki na początku rozmowy już nie ma,
     akcja „Idę na randkę” w wyspie tylko bez planu. „Pytanie dnia” i „Pomysł na randkę” stoją tuż pod wyspą (`Screen underIsland`, szkło z rozmyciem, krótkie napisy),
     a nie nad polem wiadomości.

@@ -136,7 +136,7 @@ export function dateBadge(plan: DatePlan, name: string): { top: string; bottom: 
 function IslandButton({ label, danger, onPress }: { label: string; danger?: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" hitSlop={4}
-      style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center',
+      style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center', alignItems: 'center',
         borderColor: danger ? 'rgba(255,120,120,0.5)' : colors.glassBorder, backgroundColor: pressed ? colors.glassStrong : colors.glass })}>
       <T style={{ fontSize: 14, fontFamily: font.semibold, color: danger ? '#FFB4B4' : colors.text }}>{label}</T>
     </Pressable>
@@ -162,7 +162,8 @@ export function DateIslandCard({ plan, name, onChange, onShare, onCancel, onOk, 
           <T variant="small">{plan.ask ? t('Daj znać, że wszystko OK. Jeśli coś było nie tak – jesteśmy tu.') : t('{name} tego nie widzi.', { name })}</T>
         </View>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      {/* Przyciski jeden pod drugim, na całą szerokość (styl 4). */}
+      <View style={{ gap: space.sm }}>
         {plan.ask ? (
           <>
             <IslandButton label={t('Wszystko OK')} onPress={onOk} />

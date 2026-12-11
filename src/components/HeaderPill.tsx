@@ -211,7 +211,14 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
     if (!ref.current) cb(null);
     else ref.current.measureInWindow((x: number, y: number, w: number, h: number) => cb(w > 0 ? { x, y, w, h } : null));
   }), []);
+  // Bańka z randką (styl 4, 11.12.2026): otwiera samą kartę randki – wyspa rośnie od pigułki w prawo, ‹ zostaje na miejscu.
+  const [dateOnly, setDateOnly] = useState(false);
   const openMenu = () => {
+    setDateOnly(false);
+    ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setRect({ x, y, w, h, titleW: titleW.current }));
+  };
+  const openDate = () => {
+    setDateOnly(true);
     ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setRect({ x, y, w, h, titleW: titleW.current }));
   };
   return (
@@ -272,7 +279,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         ) : null}
         {dateOn && date ? (
           <Animated.View style={morphs ? dateSlot : null}>
-            <Pressable accessibilityRole="button" accessibilityLabel={date.label} onPress={openMenu} style={({ pressed }) => [pressed ? styles.pressed : null, bubbleGone ? { opacity: 0 } : null]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={date.label} onPress={openDate} style={({ pressed }) => [pressed ? styles.pressed : null, bubbleGone ? { opacity: 0 } : null]}>
               <GlassCard padded={false} {...CLOSED_GLASS} style={[styles.bubble, styles.dateBubble]}>
                 <DateFace date={date} />
               </GlassCard>
@@ -311,6 +318,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           count={count}
           back={!!onBack}
           date={dateOn ? date : undefined}
+          dateOnly={dateOn && dateOnly}
           onShown={() => setHidden(true)}
           // Przy zamykaniu: najpierw wraca pigułka, wyspa znika klatkę później – bez mrugnięcia.
           onClosed={() => {
@@ -425,12 +433,13 @@ function DateFace({ date }: { date: IslandDate }) {
   );
 }
 
-function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, back = false, date, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; date?: IslandDate; onShown: () => void; onClosed: () => void }) {
+function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, back = false, date, dateOnly = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; date?: IslandDate; dateOnly?: boolean; onShown: () => void; onClosed: () => void }) {
   const head = headLayout(back, !!date);
   // Bańka z randką między pigułką a zdjęciem – wyspa zlewa się z obiema.
   const dateW = date ? BUBBLE + BUBBLE_GAP : 0;
   // Bańka „wstecz” po lewej (7.12.2026): przy otwieraniu zlewa się z pigułką tak jak bańka po prawej.
-  const backW = back ? BUBBLE + BUBBLE_GAP : 0;
+  // Sama karta randki: ‹ stoi w miejscu (nie wtapia się), wyspa rośnie tylko w prawo.
+  const backW = back && !dateOnly ? BUBBLE + BUBBLE_GAP : 0;
   const pathname = usePathname();
   // Co zrobić po zwinięciu wyspy (przejście na inny ekran, akcja rozmowy). Dopiero gdy wyspa jest zamknięta,
   // inaczej nowy ekran pojawia się pod zwijającą się wyspą i przez chwilę widać dwie pigułki (mignięcie).
@@ -449,8 +458,9 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
   const p = useSharedValue(0);
   const closing = useSharedValue(0);
 
-  const targetW = Math.min(W - space.lg * 2, 480);
-  const targetX = (W - targetW) / 2;
+  // Sama karta randki zajmuje miejsce od pigułki do bańki ze zdjęciem (jak w projekcie).
+  const targetW = dateOnly ? rect.w + (date ? BUBBLE + BUBBLE_GAP : 0) + BUBBLE_GAP + BUBBLE : Math.min(W - space.lg * 2, 480);
+  const targetX = dateOnly ? rect.x : (W - targetW) / 2;
   const maxH = H - rect.y - Math.max(insets.bottom, space.lg) - space.md;
   const targetH = Math.min(rect.h + (bodyH || 360), maxH);
 
@@ -603,7 +613,9 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
         <Animated.View style={[{ position: 'absolute', top: rect.h - BORDER * 2, width: targetW - BORDER * 2, alignSelf: 'center', height: targetH - rect.h }, body]}>
           <ScrollView contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: space.md }} showsVerticalScrollIndicator={false}>
             <View onLayout={(e) => setBodyH(e.nativeEvent.layout.height + space.md)} style={{ gap: space.xs }}>
-              {actions ? (
+              {dateOnly && date ? (
+                <View style={{ paddingTop: space.xs }}>{date.card((after) => close(after))}</View>
+              ) : actions ? (
                 <>
                   {/* Randka na samej górze wyspy (11.12.2026) – od razu pod ręką, nad licznikiem wiadomości. */}
                   {date ? <View style={{ paddingTop: space.sm, paddingBottom: space.xs }}>{date.card((after) => close(after))}</View> : null}
@@ -667,7 +679,13 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
           <Animated.View style={backArrow}><DateFace date={date} /></Animated.View>
         </View>
       ) : null}
-      {back ? (
+      {back && dateOnly ? (
+        // Przy samej karcie randki ‹ zostaje (kopia nad przyciemnieniem – dotknięcie zamyka kartę).
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Zamknij')} onPress={() => close()} style={[styles.ringFly, styles.bubbleGlass, { left: rect.x - BUBBLE_GAP - BUBBLE, top: rect.y + rect.h / 2 - BUBBLE / 2, borderColor: `rgba(255,255,255,${RIM_ALPHA})` }]}>
+          <GlassFill {...CLOSED_GLASS} />
+          <Icon name="chevron-left" size={26} color={colors.text} strokeWidth={2.2} />
+        </Pressable>
+      ) : back ? (
         <View pointerEvents="none" style={[styles.ringFly, { left: rect.x - BUBBLE_GAP - BUBBLE, top: rect.y + rect.h / 2 - BUBBLE / 2 }]}>
           <Animated.View style={[StyleSheet.absoluteFill, styles.bubbleGlass, backGlass]}>
             <GlassFill {...CLOSED_GLASS} />
