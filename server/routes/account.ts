@@ -320,8 +320,21 @@ route('POST', '/api/zdjecie', async (ctx) => {
     ctx.env.DB.prepare("DELETE FROM verifications WHERE user_id = ? AND status <> 'pending'").bind(uid),
   ]);
   if (old?.photo_key) await ctx.env.ZDJECIA!.delete(old.photo_key).catch(() => undefined);
+  await queuePhotoReview(ctx, uid, key);
   return json({ ok: true });
 });
+
+/**
+ * Nowe zdjęcie profilu trafia do panelu („Nowe zdjęcia”, 12.12.2026) – moderator przegląda je po dodaniu
+ * (nagość, cudze zdjęcia, dzieci, dane kontaktowe na zdjęciu). Właściciel dostaje powiadomienie najwyżej raz na godzinę.
+ */
+export async function queuePhotoReview(ctx: Ctx, uid: string, key: string) {
+  const db = ctx.env.DB;
+  const hourAgo = new Date(ctx.now.getTime() - 3600e3).toISOString();
+  const recent = await db.prepare('SELECT 1 FROM photo_reviews WHERE created_at >= ? LIMIT 1').bind(hourAgo).first();
+  await db.prepare('INSERT INTO photo_reviews (photo_key, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(key, uid, ctx.now.toISOString()).run();
+  if (!recent) ctx.waitUntil(notify(ctx, 'admin', { title: 'Nowe zdjęcia', body: 'Nowe zdjęcie profilu czeka na przejrzenie w panelu.', url: '/admin' }).catch(() => undefined));
+}
 
 /** Zapis listy zdjęć; zmiana głównego zdejmuje znaczek „Zweryfikowane” (selfie potwierdzało poprzednie główne). */
 export async function savePhotoKeys(ctx: Ctx, uid: string, keys: string[], mainChanged: boolean) {
@@ -353,6 +366,7 @@ route('POST', '/api/zdjecia', async (ctx) => {
   await ctx.env.ZDJECIA!.put(key, data, { httpMetadata: { contentType: 'image/jpeg' } });
   const next = [...keys, key];
   await savePhotoKeys(ctx, uid, next, keys.length === 0);
+  await queuePhotoReview(ctx, uid, key);
   return json({ photos: await photoList(ctx, uid, next) });
 });
 
@@ -367,6 +381,7 @@ route('POST', '/api/zdjecia/zmien', async (ctx) => {
   if (b.action === 'remove') {
     next = keys.filter((_, j) => j !== i);
     if (ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(keys[i]).catch(() => undefined);
+    await ctx.env.DB.prepare('DELETE FROM photo_reviews WHERE photo_key = ?').bind(keys[i]).run();
   } else if (b.action === 'main') {
     next = [keys[i], ...keys.filter((_, j) => j !== i)];
   } else return fail('NEXO_INVALID_ACTION');

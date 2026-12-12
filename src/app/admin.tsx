@@ -8,7 +8,7 @@ import { SettingsSheet } from '../components/SettingsSheet';
 import { downloadMedia, isVideoUrl, MediaThumb } from '../components/MediaThumb';
 import { T } from '../components/Text';
 import { Chip, ErrorText, Field, Footer, Row, Screen, ToggleRow, headerSpace } from '../components/ui';
-import { api, toNexoError, type AdminFunnel, type AdminProfile, type AdminToday, type ClientErrorGroup, type LaunchChecklist, type VerificationItem, type FeedbackItem, type ModerationItem, type PrivateThread, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
+import { api, toNexoError, type AdminFunnel, type AdminProfile, type AdminToday, type ClientErrorGroup, type LaunchChecklist, type PhotoReviewItem, type PhotoReviewAction, type VerificationItem, type FeedbackItem, type ModerationItem, type PrivateThread, type TesterChatMessage, type TesterCodeInfo, type TesterSignup } from '../lib/api';
 import { REPORT_REASONS } from '../content/copy';
 import { useOwnManifest } from '../lib/webManifest';
 import { TesterChatInput, TesterChatList } from '../components/TesterChat';
@@ -17,7 +17,7 @@ import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUSES, TESTER_PLATFORMS, timeAgo } fro
 import { font, radius, space } from '../theme/tokens';
 import { GOLD_PALETTE as colors, PaletteProvider } from '../theme/palette';
 
-type Tab = 'testerzy' | 'czat' | 'prywatne' | 'zgloszenia' | 'osoby' | 'zdjecia' | 'bledy';
+type Tab = 'testerzy' | 'czat' | 'prywatne' | 'zgloszenia' | 'osoby' | 'zdjecia' | 'bledy' | 'nowe-zdjecia';
 const REASON_LABEL = Object.fromEntries(REPORT_REASONS.map((r) => [r.id, r.label])) as Record<string, string>;
 const PLATFORM_LABEL = Object.fromEntries(TESTER_PLATFORMS.map((p) => [p.id, p.label])) as Record<string, string>;
 const ACCOUNT_LABEL: Record<string, string> = { onboarding: 'w trakcie rejestracji', active: 'aktywne', paused: 'wstrzymane', suspended: 'zawieszone', banned: 'zablokowane' };
@@ -54,6 +54,7 @@ function AdminInner() {
   const [code, setCode] = useState<TesterCodeInfo | null>(null);
   const [moderation, setModeration] = useState<ModerationItem[]>([]);
   const [verifications, setVerifications] = useState<VerificationItem[]>([]);
+  const [newPhotos, setNewPhotos] = useState<PhotoReviewItem[]>([]);
   const [today, setToday] = useState<AdminToday | null>(null);
   const [launch, setLaunch] = useState<LaunchChecklist | null>(null);
   const [funnel, setFunnel] = useState<AdminFunnel | null>(null);
@@ -68,10 +69,12 @@ function AdminInner() {
       const ok = await api.admin.isModerator();
       setAllowed(ok);
       if (!ok) return;
-      const [t, f, c, m, v, d, l, fu, er] = await Promise.all([
+      const [t, f, c, m, v, d, l, fu, er, np] = await Promise.all([
         api.admin.listTesters(), api.admin.listFeedback(), api.admin.testerCode(), api.admin.listModeration(),
         api.admin.listVerifications(), api.admin.today(), api.admin.launchChecklist(), api.admin.funnel(), api.admin.clientErrors(),
+        api.admin.listNewPhotos(),
       ]);
+      setNewPhotos(np);
       setFunnel(fu);
       setErrors(er);
       setTesters(t);
@@ -221,7 +224,7 @@ function AdminInner() {
       </Row>
       <Row style={{ gap: space.sm }}>
         <Stat label="Błędy z telefonów" value={errorCount} highlight={errorCount > 0} active={tab === 'bledy'} onPress={() => setTab('bledy')} />
-        <View style={{ flex: 1 }} />
+        <Stat label="Nowe zdjęcia" value={newPhotos.length} highlight={newPhotos.length > 0} active={tab === 'nowe-zdjecia'} onPress={() => setTab('nowe-zdjecia')} />
       </Row>
       <ErrorText>{error}</ErrorText>
       {tab === 'testerzy' ? <TesterList items={testers} onOpen={(id) => openSheet({ kind: 'tester', id })} /> : null}
@@ -230,6 +233,7 @@ function AdminInner() {
       {tab === 'osoby' ? <ModerationList items={moderation} run={run} /> : null}
       {tab === 'zdjecia' ? <VerificationList items={verifications} run={run} /> : null}
       {tab === 'bledy' ? <ClientErrors items={errors} run={run} /> : null}
+      {tab === 'nowe-zdjecia' ? <NewPhotos items={newPhotos} run={run} /> : null}
       {funnel ? <FunnelCard data={funnel} /> : null}
       {launch ? <LaunchCard data={launch} run={run} /> : null}
       <Settings run={run} />
@@ -843,6 +847,7 @@ function ModerationList({ items, run }: { items: ModerationItem[]; run: Run }) {
           </Row>
           <T style={{ fontFamily: font.semibold }} selectable>{item.userName ?? 'Konto bez imienia'}</T>
           <Meta>{[ACCOUNT_LABEL[item.userStatus ?? ''] ?? item.userStatus, item.reporterName ? `zgłasza: ${item.reporterName}` : null, `#${item.id}`].filter(Boolean).join(' · ')}</Meta>
+          {item.reason === 'osoba_niepelnoletnia' && item.status === 'open' ? <T variant="small" style={{ color: colors.accent }}>Pilne: sprawdź zdjęcia i opis. Jeśli to osoba poniżej 18 lat – „Zablokuj konto” (Nexo jest tylko dla pełnoletnich).</T> : null}
           {item.details ? <T variant="muted" selectable>„{item.details}”</T> : null}
           {item.message ? (
             <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, padding: space.md, gap: 4 }}>
@@ -1008,6 +1013,46 @@ function VerificationList({ items, run }: { items: VerificationItem[]; run: Run 
   );
 }
 
+/* ---------------------------- Nowe zdjęcia (12.12.2026) ---------------------------- */
+
+/**
+ * Każde nowe zdjęcie profilu: zdjęcie, obok pozostałe tej osoby. „W porządku” zdejmuje z listy, „Usuń zdjęcie” usuwa je
+ * z profilu, „Usuń i zablokuj” dodatkowo blokuje konto.
+ */
+function NewPhotos({ items, run }: { items: PhotoReviewItem[]; run: Run }) {
+  const decide = (item: PhotoReviewItem, action: PhotoReviewAction) => {
+    const who = item.name ?? 'tej osoby';
+    const q = action === 'remove' ? `Usunąć to zdjęcie z profilu: ${who}?` : action === 'ban' ? `Usunąć zdjęcie i zablokować konto: ${who}?` : null;
+    const ok = !q || Platform.OS !== 'web' || globalThis.confirm?.(q);
+    if (ok) run(() => api.admin.resolveNewPhoto(item.key, action));
+  };
+  return (
+    <>
+      <T variant="small">Sprawdź nowe zdjęcia profilu: bez nagości, cudzych zdjęć (np. znanych osób), dzieci, przemocy i danych kontaktowych na zdjęciu. Zdjęcie widać w aplikacji od razu – usunięcie zdejmuje je z profilu.</T>
+      {items.length === 0 ? <Empty>Nic nie czeka na przejrzenie.</Empty> : items.map((item) => (
+        <GlassCard key={item.key} style={{ gap: space.sm }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T style={{ fontFamily: font.semibold }} selectable>{item.name ?? 'Konto bez imienia'}</T>
+            <Meta>{`${item.main ? 'główne · ' : ''}${timeAgo(item.createdAt)}`}</Meta>
+          </Row>
+          {item.url ? <Image source={{ uri: item.url }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.md, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Nowe zdjęcie" /> : null}
+          {item.others.length ? (
+            <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+              {item.others.map((u) => <Image key={u} source={{ uri: u }} style={{ width: 56, height: 75, borderRadius: radius.sm, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Inne zdjęcie tej osoby" />)}
+            </Row>
+          ) : null}
+          {item.status === 'banned' ? <Meta>Konto zablokowane.</Meta> : null}
+          <Button title="W porządku" onPress={() => decide(item, 'ok')} />
+          <Row style={{ gap: space.sm }}>
+            <Button title="Usuń zdjęcie" variant="secondary" style={{ flex: 1 }} onPress={() => decide(item, 'remove')} />
+            <Button title="Usuń i zablokuj" variant="ghost" style={{ flex: 1 }} onPress={() => decide(item, 'ban')} />
+          </Row>
+        </GlassCard>
+      ))}
+    </>
+  );
+}
+
 /* ---------------------------- Przed premierą ---------------------------- */
 
 /** Lista na premierę 1.04.2027: co jest już ustawione (✓), co zostało, i rzeczy do zrobienia poza panelem. */
@@ -1018,6 +1063,7 @@ function LaunchCard({ data, run }: { data: LaunchChecklist; run: Run }) {
     [data.karencja, 'Karencja nowych kont', 'Nowe konto pojawia się innym dopiero po godzinie (mniej fałszywych kont).'],
     [data.zgloszoneOsoby === 0, 'Zgłoszone osoby przejrzane', data.zgloszoneOsoby ? `Czeka: ${data.zgloszoneOsoby}.` : 'Nic nie czeka.'],
     [data.weryfikacje === 0, 'Selfie sprawdzone', data.weryfikacje ? `Czeka: ${data.weryfikacje}.` : 'Nic nie czeka.'],
+    [!data.noweZdjecia, 'Nowe zdjęcia przejrzane', data.noweZdjecia ? `Czeka: ${data.noweZdjecia}.` : 'Nic nie czeka.'],
     [data.noweBledy === 0, 'Błędy i pomysły przejrzane', data.noweBledy ? `Nowe: ${data.noweBledy}.` : 'Nic nowego.'],
   ];
   const manual = [

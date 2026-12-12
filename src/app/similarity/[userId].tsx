@@ -14,7 +14,8 @@ import { realPhotosFor } from '../../components/faces';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, ScoreBar, Screen, headerSpace } from '../../components/ui';
 import { bottomOffset } from '../../components/TabBar';
-import { api, peekCard, peekSparkWith, toNexoError, type Card, type Spark } from '../../lib/api';
+import { api, peekCard, peekSparkWith, toNexoError, type Card, type ReportReason, type Spark } from '../../lib/api';
+import { ReportSheet } from '../../components/ReportSheet';
 import { backOr } from '../../lib/nav';
 import { colors, font, space } from '../../theme/tokens';
 import { t } from '../../i18n';
@@ -40,6 +41,8 @@ export default function Profile() {
   const [spark, setSpark] = useState<Spark | null>(() => peekSparkWith(userId));
   const [error, setError] = useState<string | null>(null);
   const [approved, setApproved] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reportReason, setReportReason] = useState<ReportReason>('falszywy_profil');
 
   useEffect(() => {
     api.getCard(userId).then(setCard).catch(() => setCard((c) => c ?? null));
@@ -55,6 +58,17 @@ export default function Profile() {
     } catch (e) {
       setError(toNexoError(e).message);
     }
+  };
+
+  // Zgłoszenie bez rozmowy (12.12.2026): np. osoba wygląda na niepełnoletnią albo profil jest fałszywy.
+  const report = async (reason: ReportReason, details: string) => {
+    await api.report(userId, spark?.matchId ?? null, reason, details);
+    setReporting(false);
+    backOr('/discover');
+  };
+  const openReport = (reason: ReportReason) => {
+    setReportReason(reason);
+    setReporting(true);
   };
 
   const footer = spark ? (
@@ -150,10 +164,19 @@ export default function Profile() {
         ) : null}
         {approved ? <T style={{ color: colors.accent }}>{t('Zatwierdzone. Dopasowanie pojawi się, gdy {name} też zatwierdzi.', { name: card.name })}</T> : null}
         <T variant="small" style={styles.note}>{t('Dopasowanie liczymy w obie strony: jak bardzo pasujecie do tego, czego szuka każde z Was.')}</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.lg, marginTop: space.sm }}>
+          <Pressable onPress={() => openReport('osoba_niepelnoletnia')} accessibilityRole="button" hitSlop={8}>
+            <T variant="small" style={styles.link}>{t('Wygląda na niepełnoletnią osobę?')}</T>
+          </Pressable>
+          <Pressable onPress={() => openReport('falszywy_profil')} accessibilityRole="button" hitSlop={8}>
+            <T variant="small" style={styles.link}>{t('Zgłoś profil')}</T>
+          </Pressable>
+        </View>
       </ScrollView>
       {/* Przyciski na dole: treść chowa się pod ciemnym przejściem, zamiast prześwitywać pod „Wróć”. */}
       <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.82)', 'rgba(0,0,0,0.94)']} locations={[0, 0.45, 1]} style={[styles.footerShade, { height: footerSpace }]} />
       <View style={[styles.footer, { paddingBottom: bottomOffset(insets.bottom) }]}>{footer}</View>
+      <ReportSheet visible={reporting} name={card.name} inChat={!!spark} initialReason={reportReason} onSubmit={report} onClose={() => setReporting(false)} />
     </Screen>
   );
 }
@@ -162,6 +185,7 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: font.bold, fontSize: 13, letterSpacing: 2.4, textTransform: 'uppercase', color: colors.accent, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8 },
   name: { fontFamily: font.black, fontSize: 48, lineHeight: 62, marginVertical: -4, letterSpacing: -1.5, color: colors.text, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 },
   note: { color: 'rgba(255,255,255,0.78)' },
+  link: { color: 'rgba(255,255,255,0.7)', textDecorationLine: 'underline' },
   footerShade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm, maxWidth: 520, alignSelf: 'center', width: '100%' },
 });

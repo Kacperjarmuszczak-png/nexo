@@ -8,7 +8,8 @@ import { GlassCard } from '../../components/GlassCard';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, Field, Screen, headerSpace } from '../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FOUND_APP_LABELS, FOUND_APP_NAMES, REPORT_REASONS } from '../../content/copy';
+import { FOUND_APP_LABELS, FOUND_APP_NAMES } from '../../content/copy';
+import { ReportSheet } from '../../components/ReportSheet';
 import { api, peekCard, peekMessages, peekSpark, type Card, type ChatState, toNexoError, type FoundApp, type Message, type PairQuestionState, type ReportReason, type Spark } from '../../lib/api';
 import { withReaction } from '../../lib/api/local';
 import { canRecordVoice, formatMs, startRecording, type Recording } from '../../lib/voice';
@@ -223,15 +224,11 @@ export default function SparkScreen() {
     if (updated?.status === 'suspended') goTo('/discover', `/spark/${matchId}`);
   };
 
-  const submitReport = async () => {
+  const submitReport = async (why: ReportReason, text: string) => {
     if (!spark) return;
-    try {
-      await api.report(spark.otherId, matchId, reason, details);
-      setReporting(false);
-      goTo('/sparks', `/spark/${matchId}`);
-    } catch (e) {
-      setError(toNexoError(e).message);
-    }
+    await api.report(spark.otherId, matchId, why, text);
+    setReporting(false);
+    goTo('/sparks', `/spark/${matchId}`);
   };
 
   const appName = (a?: FoundApp | null) => t(FOUND_APP_LABELS[a ?? 'inna']);
@@ -527,20 +524,8 @@ export default function SparkScreen() {
         </Pressable>
       </SheetModal>
 
-      <SheetModal visible={reporting} onRequestClose={() => setReporting(false)} dim={0.85}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', padding: space.lg }}>
-          <GlassCard style={{ gap: space.md }}>
-            <T variant="heading">{t('Zgłoś: {name}', { name: spark?.name ?? '' })}</T>
-            <T variant="small">{t('Zgłoszona osoba zostaje od razu zawieszona do czasu weryfikacji przez moderatora. Rozmowa zostanie zamknięta, a osoba zablokowana.')}</T>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-              {REPORT_REASONS.map((r) => <Chip key={r.id} label={t(r.label)} selected={reason === r.id} onPress={() => setReason(r.id)} />)}
-            </View>
-            <Field label={t('Szczegóły (opcjonalnie)')} value={details} onChangeText={setDetails} multiline maxLength={1000} />
-            <Button title={t('Wyślij zgłoszenie')} variant="danger" onPress={submitReport} />
-            <Button title={t('Anuluj')} variant="ghost" onPress={() => setReporting(false)} />
-          </GlassCard>
-        </View>
-      </SheetModal>
+      <ReportSheet visible={reporting} name={spark?.name ?? ''} inChat initialReason={reason} initialDetails={details}
+        onSubmit={submitReport} onClose={() => setReporting(false)} />
     </KeyboardAvoidingView>
   );
 }

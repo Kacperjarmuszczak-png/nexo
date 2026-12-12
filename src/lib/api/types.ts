@@ -253,7 +253,11 @@ export interface TesterCodeInfo {
 export interface DayCounts { osoby: number; decyzje: number; dopasowania: number; wiadomosci: number; noweKonta: number }
 export interface AdminToday { dzis: DayCounts; wczoraj: DayCounts; wszystkieKonta: number }
 /** Lista przed premierą: stan ustawień i rzeczy do przejrzenia. */
-export interface LaunchChecklist { stronaWlaczona: boolean; rejestracjaOtwarta: boolean; karencja: boolean; zgloszoneOsoby: number; weryfikacje: number; noweBledy: number }
+export interface LaunchChecklist { stronaWlaczona: boolean; rejestracjaOtwarta: boolean; karencja: boolean; zgloszoneOsoby: number; weryfikacje: number; noweBledy: number; noweZdjecia?: number }
+
+/** Nowe zdjęcie profilu do przejrzenia w panelu (12.12.2026). `others` – pozostałe zdjęcia tej osoby. */
+export interface PhotoReviewItem { key: string; userId: string; name: string | null; createdAt: string; main: boolean; status: string | null; verified: boolean; url: string | null; others: string[] }
+export type PhotoReviewAction = 'ok' | 'remove' | 'ban';
 
 export interface AdminStats { konta: number; aktywne: number; iskry: number; wiadomosci: number; usuniete: number }
 
@@ -306,6 +310,9 @@ export interface AdminApi {
   /** Selfie czekające na weryfikację i decyzja (approve = znaczek, inaczej osoba może spróbować ponownie). */
   listVerifications(): Promise<VerificationItem[]>;
   resolveVerification(userId: string, approve: boolean): Promise<void>;
+  /** Nowe zdjęcia profilu (12.12.2026): „W porządku”, „Usuń zdjęcie”, „Usuń i zablokuj konto”. */
+  listNewPhotos(): Promise<PhotoReviewItem[]>;
+  resolveNewPhoto(key: string, action: PhotoReviewAction): Promise<void>;
   /** Licznik „Dziś” (i wczoraj dla porównania). */
   today(): Promise<AdminToday>;
   /** Lista przed premierą i przełącznik karencji nowych kont. */

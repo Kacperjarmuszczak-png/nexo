@@ -171,6 +171,8 @@ let demoGrace = false;
 const demoErrors: (ClientErrorInput & { at: string })[] = [];
 const demoTyping = new Map<string, number>();
 let demoVerification: { status: VerificationStatus; uri: string | null } = { status: 'none', uri: null };
+/** Demo: czy przykładowe „nowe zdjęcie” w panelu już przejrzano. */
+let demoPhotoReviewed = false;
 
 const s: State = {
   email: null, signedIn: false, me: freshMe(), swipes: [], decisions: new Map(), suggestions: new Map(), sparks: new Map(),
@@ -992,6 +994,16 @@ const rawDemoApi: NexoApi = {
         ? [{ userId: s.me.id, name: s.me.displayName, createdAt: now(), photoUrl: s.me.photoUrl, selfieUrl: demoVerification.uri }]
         : [];
     },
+    // demo: własne zdjęcie profilu jako przykład nowego zdjęcia (decyzja tylko chowa je z listy)
+    async listNewPhotos() {
+      await wait(100);
+      return s.me.photoUrl && !demoPhotoReviewed
+        ? [{ key: 'demo', userId: s.me.id, name: s.me.displayName, createdAt: now(), main: true, status: s.me.status, verified: !!s.me.verified, url: s.me.photoUrl, others: [] }]
+        : [];
+    },
+    async resolveNewPhoto() {
+      demoPhotoReviewed = true;
+    },
     async resolveVerification(userId, approve) {
       if (demoVerification.status !== 'pending' || userId !== s.me.id) fail('NEXO_NOT_FOUND');
       demoVerification = { status: approve ? 'approved' : 'rejected', uri: null };
@@ -1012,6 +1024,7 @@ const rawDemoApi: NexoApi = {
         stronaWlaczona: !readDemoOffline(), rejestracjaOtwarta: true, karencja: demoGrace,
         zgloszoneOsoby: s.moderation.filter((m) => m.status === 'open').length,
         weryfikacje: demoVerification.status === 'pending' ? 1 : 0,
+        noweZdjecia: s.me.photoUrl && !demoPhotoReviewed ? 1 : 0,
         noweBledy: s.feedback.filter((f) => f.status === 'nowe').length,
       };
     },

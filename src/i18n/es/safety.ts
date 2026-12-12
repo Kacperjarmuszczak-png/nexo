@@ -32,4 +32,9 @@ export const SAFETY: Record<string, string> = {
   'Masz już 10 kluczy dostępu – usuń któryś, żeby dodać nowy.': 'Ya tienes 10 llaves de acceso: elimina alguna para añadir otra.',
   'To urządzenie ma już klucz dostępu do tego konta.': 'Este dispositivo ya tiene una llave de acceso para esta cuenta.',
   'Ta przeglądarka nie obsługuje kluczy dostępu. Spróbuj w Safari albo Chrome.': 'Este navegador no admite llaves de acceso. Prueba con Safari o Chrome.',
+  // Zgłoszenie z profilu osoby
+  'Zgłoszona osoba zostaje od razu zawieszona do czasu weryfikacji przez moderatora i nie pokaże Ci się więcej.': 'La persona denunciada queda suspendida de inmediato hasta que la revise un moderador y no volverá a aparecerte.',
+  'Nexo jest tylko dla osób pełnoletnich. Moderator sprawdzi to konto w pierwszej kolejności.': 'Nexo es solo para personas mayores de edad. Un moderador revisará esta cuenta con prioridad.',
+  'Wygląda na niepełnoletnią osobę?': '¿Parece menor de edad?',
+  'Zgłoś profil': 'Denunciar perfil',
 };

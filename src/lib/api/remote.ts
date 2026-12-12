@@ -12,7 +12,7 @@ import { disablePush } from '../webPush';
 import { createPasskey, getPasskey, type PasskeyCreateOptions } from '../passkey';
 import { toNexoError } from './errors';
 import { getLang } from '../../i18n';
-import type { AdminFunnel, ChatState, LiveStatus, ClientErrorGroup, DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult, PasskeyInfo } from './types';
+import type { AdminFunnel, ChatState, LiveStatus, ClientErrorGroup, DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult, PasskeyInfo, PhotoReviewItem } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -539,6 +539,12 @@ export const remoteApi: NexoApi = {
     },
     async resolveVerification(userId, approve) {
       await admin('POST', 'weryfikacje', { userId, approve });
+    },
+    async listNewPhotos() {
+      return (await admin<PhotoReviewItem[]>('GET', 'zdjecia-nowe')).map((p) => ({ ...p, url: abs(p.url), others: p.others.map((o) => abs(o) ?? o) }));
+    },
+    async resolveNewPhoto(key, action) {
+      await admin('POST', 'zdjecia-nowe', { key, action });
     },
     async today() {
       return admin<AdminToday>('GET', 'dzis');

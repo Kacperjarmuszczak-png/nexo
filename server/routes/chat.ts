@@ -371,7 +371,11 @@ route('POST', '/api/zglos', async (ctx) => {
     db.prepare('INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(uid, target, t),
     db.prepare("UPDATE matches SET status = 'closed' WHERE user_a = ? AND user_b = ?").bind(a, bb),
   ]);
-  ctx.waitUntil(notify(ctx, 'admin', { title: 'Zgłoszona osoba', body: 'Ktoś zgłosił osobę w aplikacji – konto wstrzymane do decyzji.', url: '/admin' }).catch(() => undefined));
+  // 12.12.2026: zgłoszenie z profilu (bez rozmowy) też działa; „osoba niepełnoletnia” – osobne powiadomienie i góra listy w panelu
+  const minor = b.reason === 'osoba_niepelnoletnia';
+  ctx.waitUntil(notify(ctx, 'admin', minor
+    ? { title: 'Pilne: osoba niepełnoletnia?', body: 'Ktoś zgłosił konto, które może należeć do osoby poniżej 18 lat – konto wstrzymane, sprawdź je najpierw.', url: '/admin' }
+    : { title: 'Zgłoszona osoba', body: 'Ktoś zgłosił osobę w aplikacji – konto wstrzymane do decyzji.', url: '/admin' }).catch(() => undefined));
   return json({ ok: true });
 });
 

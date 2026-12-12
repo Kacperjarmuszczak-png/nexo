@@ -805,6 +805,60 @@ describe('klucze dostępu (passkey, 12.12.2026)', () => {
   });
 });
 
+describe('nowe zdjęcia w panelu (12.12.2026)', () => {
+  it('każde nowe zdjęcie profilu czeka w panelu; „Usuń zdjęcie” zdejmuje je z profilu, „Usuń i zablokuj” blokuje konto', async () => {
+    const a = await register('Gosia', 'kobieta', ['mezczyzna']);
+    const jpeg = new Uint8Array(200); jpeg[0] = 0xff; jpeg[1] = 0xd8;
+    await call('POST', '/api/zdjecie', { token: a.token, raw: jpeg.buffer });
+    await call('POST', '/api/zdjecia', { token: a.token, raw: jpeg.buffer });
+    await call('POST', '/api/zdjecia', { token: a.token, raw: jpeg.buffer });
+    expect((await call('GET', '/api/panel/zdjecia-nowe', { admin: 'zle' })).status).toBe(401);
+    let list = (await call('GET', '/api/panel/zdjecia-nowe', { admin: 'haslo-panelu' })).data;
+    expect(list).toHaveLength(3);
+    expect(list[0]).toMatchObject({ name: 'Gosia', main: true });
+    expect(list[0].others).toHaveLength(2);
+    expect((await call('GET', '/api/panel/premiera', { admin: 'haslo-panelu' })).data.noweZdjecia).toBe(3);
+    // osoba sama usuwa zdjęcie – znika z listy
+    await call('POST', '/api/zdjecia/zmien', { token: a.token, body: { index: 2, action: 'remove' } });
+    list = (await call('GET', '/api/panel/zdjecia-nowe', { admin: 'haslo-panelu' })).data;
+    expect(list).toHaveLength(2);
+    // „W porządku”
+    await call('POST', '/api/panel/zdjecia-nowe', { admin: 'haslo-panelu', body: { key: list[1].key, action: 'ok' } });
+    // „Usuń zdjęcie” – główne: następne zostaje głównym
+    const main = list[0].key;
+    await call('POST', '/api/panel/zdjecia-nowe', { admin: 'haslo-panelu', body: { key: main, action: 'remove' } });
+    expect((env.ZDJECIA as ReturnType<typeof fakeR2>).files.has(main)).toBe(false);
+    const me = (await call('GET', '/api/ja', { token: a.token })).data;
+    expect(me.photoUrl).toContain(encodeURIComponent(list[1].key));
+    expect((await call('GET', '/api/panel/zdjecia-nowe', { admin: 'haslo-panelu' })).data).toEqual([]);
+    // kolejne zdjęcie, „Usuń i zablokuj”
+    await call('POST', '/api/zdjecia', { token: a.token, raw: jpeg.buffer });
+    const [next] = (await call('GET', '/api/panel/zdjecia-nowe', { admin: 'haslo-panelu' })).data;
+    expect((await call('POST', '/api/panel/zdjecia-nowe', { admin: 'haslo-panelu', body: { key: next.key, action: 'zle' } })).data.blad).toBe('NEXO_INVALID_DECISION');
+    await call('POST', '/api/panel/zdjecia-nowe', { admin: 'haslo-panelu', body: { key: next.key, action: 'ban' } });
+    expect((await env.DB!.prepare('SELECT status FROM profiles WHERE id = ?').bind(a.id).first<{ status: string }>())!.status).toBe('banned');
+  });
+});
+
+describe('zgłoszenie z profilu – osoba niepełnoletnia (12.12.2026)', () => {
+  it('bez rozmowy można zgłosić zaproponowaną osobę; konto od razu wstrzymane, zgłoszenie na górze panelu', async () => {
+    const a = await register('Gosia', 'kobieta', ['mezczyzna']);
+    const b = await register('Henryk', 'mezczyzna', ['kobieta']);
+    const c = await register('Ignacy', 'mezczyzna', ['kobieta']);
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/odkrywaj', { token: a.token });
+    await call('GET', '/api/oczekujace', { token: a.token });
+    // ktoś obcy (bez propozycji) – nie
+    const stranger = await register('Jan', 'mezczyzna', ['mezczyzna']);
+    expect((await call('POST', '/api/zglos', { token: stranger.token, body: { userId: a.id, reason: 'osoba_niepelnoletnia' } })).data.blad).toBe('NEXO_INVALID_REPORT');
+    expect((await call('POST', '/api/zglos', { token: a.token, body: { userId: c.id, reason: 'falszywy_profil' } })).status).toBe(200);
+    expect((await call('POST', '/api/zglos', { token: a.token, body: { userId: b.id, reason: 'osoba_niepelnoletnia', details: 'Na zdjęciu wygląda na 15 lat' } })).status).toBe(200);
+    expect((await env.DB!.prepare('SELECT status FROM profiles WHERE id = ?').bind(b.id).first<{ status: string }>())!.status).toBe('suspended');
+    const list = (await call('GET', '/api/panel/moderacja', { admin: 'haslo-panelu' })).data;
+    expect(list.map((x: { reason: string }) => x.reason)).toEqual(['osoba_niepelnoletnia', 'falszywy_profil']);
+  });
+});
+
 describe('hasło testera', () => {
   it('zapis wymaga hasła; imieniem i hasłem wchodzi się do czatu na innym urządzeniu', async () => {
     expect((await call('POST', '/api/testy', { body: { name: 'MartaK24', password: '123', device: 'iPhone', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_PASSWORD_SHORT');

@@ -4,6 +4,7 @@ import { graceOn } from '../matching';
 import { type Ctx } from '../types';
 import { notify } from '../webpush';
 import { feedbackPhotoUrl } from './feedback';
+import { savePhotoKeys } from './account';
 import { dropGroupPhotos, dropPrivatePhotos, groupMessageInput, groupMessages, photoNote, privateMessages, saveGroupPhoto, sendPrivate } from './testers';
 
 // ---------------------------------------------------------------------------
@@ -32,7 +33,7 @@ route('GET', '/api/panel/moderacja', async (ctx) => {
     `SELECT q.*, p.display_name AS user_name, p.status AS user_status, r.reason, r.details, rp.display_name AS reporter_name, m.body AS message
      FROM moderation_queue q LEFT JOIN profiles p ON p.id = q.user_id LEFT JOIN reports r ON r.id = q.report_id
      LEFT JOIN profiles rp ON rp.id = r.reporter_id LEFT JOIN messages m ON m.id = q.message_id
-     ORDER BY (q.status = 'open') DESC, q.created_at DESC LIMIT 300`,
+     ORDER BY (q.status = 'open') DESC, (q.status = 'open' AND r.reason = 'osoba_niepelnoletnia') DESC, q.created_at DESC LIMIT 300`,
   ).all<Record<string, string | number | null>>();
   return json(results.map((r) => ({
     id: r.id, source: r.source, status: r.status, createdAt: r.created_at, reviewedAt: r.reviewed_at, notes: r.notes,
@@ -181,6 +182,7 @@ route('POST', '/api/panel/usun-wszystkie-konta', async (ctx) => {
       'suggestions', 'decisions', 'messages', 'matches', 'blocks', 'reports', 'moderation_queue', 'push_tokens', 'looks', 'verifications', 'profiles']
       .map((tbl) => db.prepare(`DELETE FROM ${tbl}`)),
     db.prepare("DELETE FROM web_push WHERE kind = 'user'"),
+    db.prepare('DELETE FROM photo_reviews'), db.prepare('DELETE FROM passkeys'),
     db.prepare('UPDATE feedback SET user_id = NULL'),
   ]);
   return json({ deleted: count });
@@ -416,6 +418,57 @@ route('GET', '/api/panel/lejek', async (ctx) => {
 });
 
 // Lista przed premierą (4.12.2026): stan rzeczy do włączenia i do przejrzenia przed 1.04.2027.
+// ---------------------------------------------------------------------------
+// Nowe zdjęcia (12.12.2026): każde nowe zdjęcie profilu do przejrzenia. „W porządku” zdejmuje je z listy,
+// „Usuń zdjęcie” usuwa je z profilu (główne – następne zostaje głównym, znaczek „Zweryfikowane” znika),
+// „Usuń i zablokuj konto” dodatkowo blokuje konto (jak „Zablokuj konto” w Zgłoszonych osobach).
+// ---------------------------------------------------------------------------
+route('GET', '/api/panel/zdjecia-nowe', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  const { results } = await db.prepare(
+    `SELECT r.photo_key, r.user_id, r.created_at, p.display_name, p.photo_key AS main, p.photo_keys, p.status, p.verified FROM photo_reviews r
+     LEFT JOIN profiles p ON p.id = r.user_id ORDER BY r.created_at LIMIT 200`,
+  ).all<{ photo_key: string; user_id: string; created_at: string; display_name: string | null; main: string | null; photo_keys: string | null; status: string | null; verified: number | null }>();
+  const out = [];
+  for (const r of results) {
+    const keys = allPhotoKeys({ photo_key: r.main, photo_keys: r.photo_keys });
+    // osoba sama usunęła zdjęcie albo konto – nie ma czego przeglądać
+    if (!keys.includes(r.photo_key)) {
+      await db.prepare('DELETE FROM photo_reviews WHERE photo_key = ?').bind(r.photo_key).run();
+      continue;
+    }
+    out.push({
+      key: r.photo_key, userId: r.user_id, name: r.display_name, createdAt: r.created_at, main: keys[0] === r.photo_key,
+      status: r.status, verified: !!r.verified, url: await photoUrl(ctx, r.user_id, r.photo_key),
+      // reszta zdjęć tej osoby – łatwiej rozpoznać cudze zdjęcie
+      others: (await Promise.all(keys.filter((k) => k !== r.photo_key).map((k) => photoUrl(ctx, r.user_id, k)))).filter(Boolean),
+    });
+  }
+  return json(out);
+});
+route('POST', '/api/panel/zdjecia-nowe', async (ctx) => {
+  await requireAdmin(ctx);
+  const db = ctx.env.DB;
+  const b = await body<{ key?: string; action?: string }>(ctx.request);
+  const key = String(b.key ?? '');
+  if (!['ok', 'remove', 'ban'].includes(String(b.action))) fail('NEXO_INVALID_DECISION');
+  const row = await db.prepare('SELECT user_id FROM photo_reviews WHERE photo_key = ?').bind(key).first<{ user_id: string }>();
+  if (!row) fail('NEXO_NOT_FOUND', 404);
+  await db.prepare('DELETE FROM photo_reviews WHERE photo_key = ?').bind(key).run();
+  if (b.action === 'ok') return json({ ok: true });
+  const uid = row!.user_id;
+  const p = await db.prepare('SELECT photo_key, photo_keys FROM profiles WHERE id = ?').bind(uid).first<{ photo_key: string | null; photo_keys: string | null }>();
+  if (p) {
+    const keys = allPhotoKeys(p);
+    const next = keys.filter((k) => k !== key);
+    await savePhotoKeys(ctx, uid, next, next[0] !== keys[0]);
+  }
+  if (ctx.env.ZDJECIA) await ctx.env.ZDJECIA.delete(key).catch(() => undefined);
+  if (b.action === 'ban') await db.prepare("UPDATE profiles SET status = 'banned' WHERE id = ?").bind(uid).run();
+  return json({ ok: true });
+});
+
 route('GET', '/api/panel/premiera', async (ctx) => {
   await requireAdmin(ctx);
   const db = ctx.env.DB;
@@ -426,6 +479,7 @@ route('GET', '/api/panel/premiera', async (ctx) => {
     karencja: await graceOn(ctx),
     zgloszoneOsoby: await count("SELECT COUNT(*) AS n FROM moderation_queue WHERE status = 'open'"),
     weryfikacje: await count("SELECT COUNT(*) AS n FROM verifications WHERE status = 'pending'"),
+    noweZdjecia: await count('SELECT COUNT(*) AS n FROM photo_reviews'),
     noweBledy: await count("SELECT COUNT(*) AS n FROM feedback WHERE status = 'nowe'"),
   });
 });

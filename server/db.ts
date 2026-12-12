@@ -85,6 +85,9 @@ SCHEMA.push(`CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, user_id T
 SCHEMA.push('CREATE INDEX IF NOT EXISTS passkeys_user ON passkeys (user_id)');
 SCHEMA.push('CREATE TABLE IF NOT EXISTS passkey_challenges (challenge TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT, created_at TEXT NOT NULL)');
 
+// 12.12.2026: nowe zdjęcia profilu do przejrzenia w panelu (po decyzji wiersz znika; zdjęcie usunięte przez osobę też)
+SCHEMA.push('CREATE TABLE IF NOT EXISTS photo_reviews (photo_key TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL)');
+
 // 7.12.2026: prywatne rozmowy moderatora z pojedynczym testerem (obok wspólnego czatu; dawne czaty 1:1 usunięto 3.12.2026)
 SCHEMA.push(`CREATE TABLE IF NOT EXISTS private_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, tester_id INTEGER NOT NULL, sender TEXT NOT NULL,
   body TEXT NOT NULL, photo_keys TEXT, created_at TEXT NOT NULL)`);
@@ -214,5 +217,5 @@ export const USER_TABLES: [string, string][] = [
   ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
   ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'], ['looks', 'user_id'], ['verifications', 'user_id'],
   ['message_reactions', 'user_id'], ['pair_answers', 'user_id'], ['date_plans', 'user_id'], ['client_errors', 'user_id'], ['type_snapshots', 'user_id'],
-  ['web_push', 'user_id'], ['passkeys', 'user_id'], ['passkey_challenges', 'user_id'],
+  ['web_push', 'user_id'], ['passkeys', 'user_id'], ['passkey_challenges', 'user_id'], ['photo_reviews', 'user_id'],
 ];
