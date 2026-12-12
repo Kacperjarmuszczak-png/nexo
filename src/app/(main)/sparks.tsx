@@ -85,7 +85,7 @@ export default function Sparks() {
                   <T style={{ fontFamily: font.bold, fontSize: 17, flexShrink: 1 }} numberOfLines={1}>{s.name}</T>
                   {s.verified ? <VerifiedBadge small /> : null}
                 </View>
-                <T variant="small" style={{ color: !s.ended && (counts[s.matchId] === 0 || s.quiet) ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
+                <T variant="small" numberOfLines={2} style={{ color: !s.ended && (counts[s.matchId] === 0 || s.quiet) ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
               </View>
               {/* 7.12.2026: procent zawsze przy osobie (zamiast dawnego ekranu „Podobieństwo”), licznik nieprzeczytanych obok. */}
               {s.score !== null ? (

@@ -126,6 +126,9 @@ test('nowe konto → dopasowanie → pierwsza wiadomość', async () => {
   // Odkrywaj: karta Bartka, „Tak” → animacja dopasowania → rozmowa
   await page.getByText('Bartek').first().waitFor({ timeout: 20_000 });
   await snap(page, 'odkrywaj');
+  // Odkrywaj zaraz po pokazaniu karty jeszcze się układa (zdjęcie, kolejna karta) – dotknięcie w pierwszej chwili
+  // bywa gubione (tak samo przed 12.12.2026; ze zrzutami test czekał przy `snap`), więc chwila spokoju jak u człowieka.
+  await page.waitForTimeout(1000);
   await button(page, /jest dopasowanie/).click();
   await button(page, 'Napisz pierwszą wiadomość').click({ timeout: 15_000 });
   await page.getByRole('textbox', { name: 'Treść wiadomości' }).fill('Cześć Bartek! Też lubisz góry?');
