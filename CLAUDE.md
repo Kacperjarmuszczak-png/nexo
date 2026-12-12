@@ -16,7 +16,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 
 ## Backend (Cloudflare)
 
-- `server/app.ts` – wszystkie adresy `/api/...`; `server/db.ts` – tabele D1 (tworzą się same przy pierwszym zapytaniu,
+- Serwer (od 12.12.2026 podzielony): `server/app.ts` – tylko wejście (`handle`, wyłączona strona, błędy); `server/core.ts` – sesja, ustawienia,
+  zdjęcia, lista adresów (`route`); `server/matching.ts` – pula, propozycje, `sweep`, powiadomienia (`sendPush`), karty; `server/routes/*.ts` – adresy
+  według tematu (`account`, `discover`, `chat`, `feedback`, `testers`, `push`, `panel`, `passkeys`); nowy plik w `routes/` dopisać jako `import` w `app.ts`.
+  `server/db.ts` – tabele D1 (tworzą się same przy pierwszym zapytaniu,
   nowe kolumny dopisywać przez `ALTER TABLE` w `ensureSchema`, jak w `functions/_lib.js` strony foto).
 - Sekrety w Cloudflare (Settings → Variables and Secrets): `CODE_PEPPER` (skróty kodów kont i sesji), `ATTR_KEY`
   (szyfrowanie płci i tego, kogo ktoś szuka – RODO art. 9), `ADMIN_KEY` (hasło panelu). Zmiana `CODE_PEPPER`
@@ -63,7 +66,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   „Usuń z czatu” (czerwone), przy testerach „Szczegóły osoby”, ✕ zamyka (`MessageActions` w `TesterChat.tsx`); wyciszanie w szczegółach pod zębatką.
   Tester usuwa własne wiadomości (5.12.2026): dotknięcie swojej wiadomości na `/testy` → menu „Usuń z czatu” / ✕ (znika u wszystkich, ze zdjęciem;
   `POST /api/tester/czat/usun`, cudzej nie usunie – 404).
-- **Powiadomienia na telefon przez przeglądarkę (5.12.2026, Web Push):** karta „Powiadomienia na telefon” (`PushCard`) na `/testy` w okienku „Konto testera” pod ikoną ustawień w wyspie (od 5.12.2026, `bare`)
+- **Powiadomienia na telefon przez przeglądarkę (5.12.2026, Web Push; od 12.12.2026 też konta randkowe – patrz „Przed testami i premierą”):** karta „Powiadomienia na telefon” (`PushCard`) na `/testy` w okienku „Konto testera” pod ikoną ustawień w wyspie (od 5.12.2026, `bare`)
   (tester dostaje wiadomości moderatora z czatu) i w panelu `/admin` (też pod ikoną ustawień w wyspie, razem z „Zablokuj panel”; wspólne okienko `SettingsSheet`) (właściciel: wiadomości testerów, nowe zapisy, zgłoszenia błędów/pomysłów,
   zgłoszone osoby, selfie do weryfikacji). `server/webpush.ts`: treść szyfrowana (aes128gcm, RFC 8291), podpis VAPID – klucze tworzą się same
   (ustawienie `vapid`, bez sekretu w Cloudflare; zmiana = wszyscy włączają od nowa). Tabela `web_push` (klucz `endpoint` + `kind`), wygasłe (404/410) znikają,
@@ -112,7 +115,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **„Znaleźliśmy się” (30.11.2026):** jedna osoba proponuje przejście na Instagram / Messengera / inną aplikację (`matches.found_app`),
   druga potwierdza (`found_confirmed_at`). Konta zostają, kontaktami para wymienia się w czacie. Wcześniej funkcja usuwała oba konta.
 - **Profil podglądowy (30.11.2026):** „Szymon” (t-m09, zdjęcia za zgodą w `assets/people/szymon`, lista w `src/components/faces.ts`)
-  jest też na prawdziwej stronie – `src/lib/api/preview.ts` (`withPreview`) dokłada go do Odkrywaj (po decyzji wraca) i jako stałą rozmowę
+  jest też na prawdziwej stronie (od 12.12.2026 do wyłączenia w panelu) – `src/lib/api/preview.ts` (`withPreview`) dokłada go do Odkrywaj (po decyzji wraca) i jako stałą rozmowę
   w Czatach. „Tak” dla niego (też w demo) daje dopasowanie z animacją „¡Es un match!” i prowadzi do tej rozmowy (3.12.2026). Nie ma go w bazie: decyzje i wiadomości z nim zostają w pamięci urządzenia; „Zablokuj”/zgłoszenie ukrywa go na tym urządzeniu.
 - **„Dopasowanie” (4.12.2026, zastąpiło „Química” z 3.12.2026, a wcześniej „iskra”):** obopólne „tak” i procent to „dopasowanie”
   („43% dopasowania”, „Tak – jest dopasowanie”, „między Wami już jest dopasowanie”, powiadomienie „Nowe dopasowanie! ✨”).
@@ -180,7 +183,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
      rozmowy działają. W Odkrywaj i Oczekujących `BreakBanner` z „Wracam”.
   8. **Podsumowanie tygodnia:** `sweep` w niedzielę od 18:00 (Polska) raz na 6 dni (`profile_private.last_weekly_push_at`) – push „Twój tydzień w Nexo”
      (`weeklyText`: czekający w Oczekujących, nowe dopasowania, % poznania typu; po hiszpańsku też), bez osób na przerwie i bez pustych podsumowań.
-     Push idzie tylko na tokeny aplikacji natywnej (Expo) – w wersji webowej randek push nie ma.
+     Push idzie na tokeny aplikacji natywnej (Expo) i od 12.12.2026 też przez Web Push w wersji webowej.
 - **Sześć „wyjątkowych” funkcji (10.12.2026, prośba właściciela „Zrób opcję 1,2,3,4,5,7” – 6. „Oczami przyjaciela” i 8. „Głos przed zdjęciem” nie):**
   1. **Zakończ z szacunkiem** (zamiast ghostingu): wyspa w czacie / link w karcie ciszy → `GoodbyeSheet` (`src/components/chat/Goodbye.tsx`) – 3 gotowe pożegnania
      (`shared/goodbye.ts`, `GOODBYES`, wysyłane przetłumaczone na język autora) albo własne do `GOODBYE_LEN` (300, wulgaryzmy → `NEXO_INVALID_MESSAGE`).
@@ -250,6 +253,29 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Start bez migania (6.12.2026, z nagrań właściciela):** `/` przy wczytywaniu sesji i przekierowaniu zalogowanego pokazuje samo tło (nie „Zaczynamy / Mam już konto”),
   `/testy` – dopóki nie wiadomo, czy telefon ma zapis (`chat === undefined`), pusty ekran zamiast formularza. Stopka na `/testy` i w panelu po polsku (`Footer polish`).
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.
+- **Przed testami i premierą (12.12.2026, prośba właściciela „Zrób 1,2,3,4,5,8,9” z listy propozycji):**
+  1. **Powiadomienia randek w wersji webowej:** `sendPush` / `sendPushRaw` wysyłają te same teksty (`PUSH_ES`) też przez Web Push (`notifyUsers` w `server/webpush.ts`,
+     `web_push.kind = 'user'`, kolumna `user_id`), adres w aplikacji z danych powiadomienia (`pushUrl`: `/spark/<para>`, `/pending`, `/sparks`).
+     Ustawienia → `WebPushCard` (w demo i w aplikacji natywnej dawny przełącznik), `POST /api/powiadomienia/web` (`{ subscription }`, `{ test: true }`), włączenie = zgoda `push`.
+     Wycofanie zgody, wylogowanie (`disablePush('user')` w `signOut`) i usunięcie konta wyłączają. `sw.js` po dotknięciu przenosi otwarte okno aplikacji do rozmowy.
+  2. **Klucze dostępu (passkey):** Face ID / odcisk palca zamiast kodu. `server/passkey.ts` (WebAuthn bez bibliotek: klucz SPKI z `getPublicKey`, ES256/RS256/Ed25519,
+     wyzwania jednorazowe 5 min, sprawdzenie pochodzenia i rpId = host), `server/routes/passkeys.ts` (`/api/klucze-dostepu`, `…/opcje`, `…/dodaj`, `…/usun`, `…/wyzwanie`, `…/wejdz`;
+     tabele `passkeys`, `passkey_challenges`; najwyżej `PASSKEYS_MAX` = 10). Klient `src/lib/passkey.ts`; Ustawienia → `PasskeyCard`, logowanie → „Wejdź kluczem dostępu”.
+     „Nowy kod konta” usuwa też klucze (ktoś, kto poznał kod, mógł dodać własny). `/api/ja` zwraca `passkeys` i `createdAt` → w Odkrywaj pigułka „Zabezpiecz konto Face ID”
+     (`RecoveryNudge`: dzień po założeniu, bez klucza, ✕ na tydzień; zamiast `VerifyNudge`, nigdy dwie naraz). Tylko web, poza demo.
+  3. **Test w przeglądarce:** `npm run e2e` (buduje `dist` bez demo, potem `jest -c jest.e2e.config.js`; `npm run e2e:bez-budowania` bez budowania).
+     `tests/e2e/localServer.ts` – prawdziwy `server/app.ts` na SQLite z Node (`tests/cloudflare.ts`, te same atrapy co `server.test.ts`) + pliki z `dist`.
+     `tests/e2e/main.e2e.ts` (Playwright, 393 × 852): rejestracja w UI → druga osoba przez API → „Tak” → „¡Es un match!” → wiadomości w obie strony → Ustawienia →
+     zgłoszenie z profilu → „Zabezpiecz konto”; drugi test – panel („Nowe zdjęcia”, przełącznik Szymona). `E2E_SHOTS=<katalog>` zapisuje zrzuty.
+     Przy zmianie napisów na tych ekranach poprawić test.
+  4. **Nowe zdjęcia w panelu:** każde nowe zdjęcie profilu (`/api/zdjecie`, `/api/zdjecia`) trafia do `photo_reviews` (`queuePhotoReview`, powiadomienie panelu najwyżej raz na godzinę);
+     kafelek „Nowe zdjęcia” (`NewPhotos` w `admin.tsx`, `/api/panel/zdjecia-nowe`): „W porządku” / „Usuń zdjęcie” (z profilu, główne – następne zostaje głównym) / „Usuń i zablokuj”.
+     Zdjęcie widać od razu (moderacja po dodaniu, nie przed). Zdjęcie usunięte przez osobę samo znika z listy.
+  5. **Zgłoszenie z profilu osoby:** `ReportSheet` (wspólny z rozmową) – w profilu osoby linki „Wygląda na niepełnoletnią osobę?” i „Zgłoś profil” (bez rozmowy; serwer już
+     pozwalał zgłosić osobę z propozycji). „Osoba niepełnoletnia”: powiadomienie „Pilne…”, w „Zgłoszonych osobach” na górze z podpowiedzią.
+  8. Podział serwera – patrz „Backend”.
+  9. **Profil przykładowy z przełącznikiem:** karta „Przed premierą” → „Profil przykładowy” (`POST /api/panel/przyklad`, ustawienie `przyklad` = `wylaczony`);
+     `/api/status` zwraca `przyklad`, `withPreview` chowa Szymona (`setPreviewDisabled`, pamiętane w `nexo-przyklad-wylaczony`). Na premierę wyłączyć.
 - **Przed startem:** włączyć karencję nowych kont – od 4.12.2026 przełącznik w panelu (karta „Przed premierą”, ustawienie `karencja` = `wlaczona`,
   serwer odfiltrowuje konta młodsze niż `LAUNCH_GRACE_MS` w `candidatesFor`); na czas testów wyłączona, nowe konta proponowane od razu.
   Stała `NEW_ACCOUNT_GRACE_MS` w `shared/matching/compatibility.ts` zostaje 0 (demo, testy).
