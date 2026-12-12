@@ -11,7 +11,9 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "export:web": "expo export --platform web",
-    "build:cloudflare": "EXPO_PUBLIC_DEMO_MODE=0 expo export --platform web --output-dir dist && python3 scripts/prepare-pages.py dist / cloudflare"
+    "build:cloudflare": "EXPO_PUBLIC_DEMO_MODE=0 expo export --platform web --output-dir dist && python3 scripts/prepare-pages.py dist / cloudflare",
+    "e2e": "EXPO_PUBLIC_DEMO_MODE=0 expo export --platform web --output-dir dist && jest -c jest.e2e.config.js",
+    "e2e:bez-budowania": "jest -c jest.e2e.config.js"
   },
   "dependencies": {
     "@dicebear/core": "9.4.2",

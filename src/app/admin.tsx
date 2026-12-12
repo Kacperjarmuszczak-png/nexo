@@ -1064,7 +1064,7 @@ function LaunchCard({ data, run }: { data: LaunchChecklist; run: Run }) {
     [data.zgloszoneOsoby === 0, 'Zgłoszone osoby przejrzane', data.zgloszoneOsoby ? `Czeka: ${data.zgloszoneOsoby}.` : 'Nic nie czeka.'],
     [data.weryfikacje === 0, 'Selfie sprawdzone', data.weryfikacje ? `Czeka: ${data.weryfikacje}.` : 'Nic nie czeka.'],
     [!data.noweZdjecia, 'Nowe zdjęcia przejrzane', data.noweZdjecia ? `Czeka: ${data.noweZdjecia}.` : 'Nic nie czeka.'],
-    [data.przyklad === false, 'Profil przykładowy wyłączony', 'Szymon (prawdziwa osoba, za zgodą) pokazuje się w Odkrywaj i Czatach – na premierę przełącznik niżej.'],
+    [data.przyklad === false, 'Profil przykładowy wyłączony', data.przyklad === false ? 'Szymona nie ma w aplikacji.' : 'Szymon (prawdziwa osoba, za zgodą) pokazuje się w Odkrywaj i Czatach – na premierę przełącznik niżej.'],
     [data.noweBledy === 0, 'Błędy i pomysły przejrzane', data.noweBledy ? `Nowe: ${data.noweBledy}.` : 'Nic nowego.'],
   ];
   const manual = [
