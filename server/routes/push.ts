@@ -1,0 +1,39 @@
+import { route } from '../core';
+import { body, fail, json } from '../lib';
+import { type Ctx } from '../types';
+import { notify, validSubscription, vapidKeys } from '../webpush';
+import { requireAdmin } from './panel';
+import { requireTester } from './testers';
+
+// ---------------------------------------------------------------------------
+// Powiadomienia na telefon przez przeglądarkę (Web Push, 5.12.2026): testerzy dostają wiadomości moderatora
+// z czatu, właściciel (panel) – wiadomości testerów, nowe zapisy, zgłoszenia błędów, zgłoszone osoby i selfie.
+// subscription: obiekt PushSubscription z przeglądarki (toJSON), null = wyłącz na tym urządzeniu.
+// ---------------------------------------------------------------------------
+
+route('GET', '/api/push/klucz', async (ctx) => json({ key: (await vapidKeys(ctx.env.DB)).publicKey }));
+export async function savePush(ctx: Ctx, kind: 'tester' | 'admin', testerId: number | null) {
+  const b = await body<{ subscription?: Parameters<typeof validSubscription>[0]; endpoint?: string; test?: boolean }>(ctx.request);
+  const db = ctx.env.DB;
+  // próbne powiadomienie (jak na stronie fotograficznej): na urządzenia tego testera albo właściciela, z odpowiedzią usługi push
+  if (b.test) {
+    const results = await notify(ctx, kind, { title: 'Nexo · próbne powiadomienie', body: 'Tak będą wyglądać powiadomienia na tym telefonie. ✨', url: kind === 'admin' ? '/admin' : '/testy' },
+      kind === 'tester' ? { onlyTester: testerId! } : {});
+    return json({ sent: results.filter((r) => r.status >= 200 && r.status < 300).length, results });
+  }
+  if (b.subscription === null || b.subscription === undefined) {
+    if (typeof b.endpoint === 'string') await db.prepare('DELETE FROM web_push WHERE endpoint = ? AND kind = ?').bind(b.endpoint, kind).run();
+    return json({ ok: true, on: false });
+  }
+  const sub = validSubscription(b.subscription);
+  if (!sub) fail('NEXO_PUSH_INVALID');
+  await db.prepare(`INSERT INTO web_push (endpoint, kind, tester_id, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT (endpoint, kind) DO UPDATE SET tester_id = excluded.tester_id, p256dh = excluded.p256dh, auth = excluded.auth`)
+    .bind(sub!.endpoint, kind, testerId, sub!.p256dh, sub!.auth, ctx.now.toISOString()).run();
+  return json({ ok: true, on: true });
+}
+route('POST', '/api/tester/push', async (ctx) => savePush(ctx, 'tester', (await requireTester(ctx)).id));
+route('POST', '/api/panel/push', async (ctx) => {
+  await requireAdmin(ctx);
+  return savePush(ctx, 'admin', null);
+});
