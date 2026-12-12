@@ -8,9 +8,10 @@ import { api, toNexoError, type PasskeyInfo } from '../lib/api';
 import { PasskeyCancelled, passkeySupported } from '../lib/passkey';
 import { useSession } from '../lib/session';
 import { colors, space } from '../theme/tokens';
-import { t } from '../i18n';
+import { getLang, t } from '../i18n';
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+// Data w języku aplikacji (dawniej język telefonu – po polsku w Nexo pokazywało się „12 dic 2026” na iPhonie po hiszpańsku).
+const day = (iso: string) => new Date(iso).toLocaleDateString(getLang() === 'es' ? 'es-ES' : 'pl-PL', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /**
  * Ustawienia → „Klucz dostępu” (12.12.2026): logowanie Face ID / odciskiem palca / blokadą ekranu zamiast kodu konta.

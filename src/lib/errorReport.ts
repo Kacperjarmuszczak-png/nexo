@@ -17,11 +17,24 @@ export function setErrorScreen(path: string) {
   currentScreen = path;
 }
 
+/**
+ * Wersja iOS z user agenta. Od iOS 26 Safari podaje w „iPhone OS …” zamrożone 18_x (Apple robi tak dla zgodności stron),
+ * więc iOS 27.3 wyglądał jak „iOS 18.7”. Prawdziwą wersję widać w „Version/27.3” (Safari ma od iOS 26 ten sam numer co system).
+ * Inne przeglądarki na iPhonie (Chrome, Firefox) nie podają „Version/” – wtedy bez numeru, żeby nie pokazywać złego.
+ */
+function iosVersion(ua: string): string {
+  const safari = ua.match(/Version\/(\d+)(?:\.(\d+))?/);
+  if (safari && Number(safari[1]) >= 26) return safari[2] ? `${safari[1]}.${safari[2]}` : safari[1];
+  const os = ua.match(/OS (\d+)[._](\d+)/);
+  if (os && Number(os[1]) < 18) return `${os[1]}.${os[2]}`;
+  return '';
+}
+
 /** Krótko o urządzeniu: system i przeglądarka, bez pełnego user agenta. */
 export function shortDevice(ua?: string): string {
   if (Platform.OS !== 'web') return `${Platform.OS} ${String(Platform.Version ?? '')}`.trim();
   const s = ua ?? (typeof navigator !== 'undefined' ? navigator.userAgent : '');
-  const os = /iPhone|iPad/.test(s) ? `iOS ${(s.match(/OS (\d+)[._](\d+)/) ?? []).slice(1, 3).join('.')}`
+  const os = /iPhone|iPad/.test(s) ? `${/iPad/.test(s) ? 'iPadOS' : 'iOS'} ${iosVersion(s)}`
     : /Android/.test(s) ? `Android ${(s.match(/Android (\d+)/) ?? [])[1] ?? ''}`
       : /Mac OS X/.test(s) ? 'macOS' : /Windows/.test(s) ? 'Windows' : 'inny system';
   const browser = /SamsungBrowser/.test(s) ? 'Samsung Internet' : /CriOS|Chrome/.test(s) ? 'Chrome'
