@@ -18,7 +18,7 @@ export const FOOTER_TEXT = '© 2026 Kacper Jarmuszczak, twórca aplikacji Nexo.'
 
 /** Stopka z autorem. `polish` – zawsze po polsku (panel, /testy: te ekrany nie są tłumaczone). */
 export function Footer({ polish = false }: { polish?: boolean } = {}) {
-  return <T variant="small" style={{ textAlign: 'center', marginTop: space.sm, fontSize: 12 }}>{polish ? FOOTER_TEXT : t(FOOTER_TEXT)}</T>;
+  return <T variant="small" style={{ textAlign: 'center', marginTop: space.sm, fontSize: 13 }}>{polish ? FOOTER_TEXT : t(FOOTER_TEXT)}</T>;
 }
 
 /** Kolor osłony pod wyspą – górna, śliwkowa część obrazu tła (`zachod-gwiazdy`). */
@@ -39,7 +39,9 @@ export function headerSpace(insetTop: number, large = false): number {
  * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
  * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
-export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false, keyboardOpen = false, islandFrom, islandDate, underIsland }: {
+export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false, keyboardOpen = false, islandFrom, islandDate, underIsland, progress }: {
+  /** Quiz: postęp w wyspie zamiast nazwy ekranu (`HeaderPill progress`). */
+  progress?: { index: number; total: number };
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
   /** Rozmowa: zdjęcie osoby w bańce wyspy i akcje rozmowy w otwartej wyspie. */
   person?: IslandPerson; actions?: IslandAction[];
@@ -117,7 +119,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
       </ScreenMotion>
       {header ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
-          <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} onBack={onBack} large={bigIsland} morphFrom={islandFrom} date={islandDate} />
+          <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} onBack={onBack} large={bigIsland} morphFrom={islandFrom} date={islandDate} progress={progress} />
         </View>
       ) : null}
     </View>
@@ -220,7 +222,7 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: space.lg, paddingTop: space.sm, width: '100%', maxWidth: 520, alignSelf: 'center', gap: space.sm },
   input: {
     minHeight: MIN_TOUCH + 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass,
-    color: colors.text, paddingHorizontal: space.lg, paddingVertical: space.md, fontFamily: font.regular, fontSize: 16,
+    color: colors.text, paddingHorizontal: space.lg, paddingVertical: space.md, fontFamily: font.regular, fontSize: 17,
   },
   checkRow: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', minHeight: MIN_TOUCH, paddingVertical: space.xs },
   box: { width: 28, height: 28, borderRadius: 8, borderWidth: 1.5, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginTop: 2 },

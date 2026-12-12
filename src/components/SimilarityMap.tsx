@@ -57,7 +57,7 @@ export function SimilarityMap({ shape, name }: { shape?: { me: number[]; them: n
               const side = Math.abs(p.x - cx) < 4 ? 'center' : p.x > cx ? 'left' : 'right';
               const left = side === 'center' ? p.x - LABEL_W / 2 : side === 'left' ? p.x - 6 : p.x - LABEL_W + 6;
               return (
-                <T key={d} numberOfLines={2} style={{ position: 'absolute', width: LABEL_W, left, top: p.y - (side === 'center' ? (p.y < cy ? 18 : 0) : 9), textAlign: side, fontSize: 11.5, lineHeight: 14, fontFamily: font.semibold, color: colors.textMuted }}>
+                <T key={d} numberOfLines={2} style={{ position: 'absolute', width: LABEL_W, left, top: p.y - (side === 'center' ? (p.y < cy ? 18 : 0) : 9), textAlign: side, fontSize: 11, lineHeight: 13, fontFamily: font.semibold, color: colors.textMuted }}>
                   {t(SHAPE_LABELS[d])}
                 </T>
               );

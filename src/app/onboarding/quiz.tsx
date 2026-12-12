@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/Button';
-import { Eyebrow, ProgressRow } from '../../components/bits';
+import { Eyebrow } from '../../components/bits';
+import { reducedMotion } from '../../lib/motion';
 import { T } from '../../components/Text';
 import { Chip, ErrorText, Screen } from '../../components/ui';
 import { api, toNexoError } from '../../lib/api';
@@ -25,10 +26,13 @@ export default function Quiz() {
   const onTags = index === QUIZ.length;
   const q = QUIZ[index];
 
+  // 12.12.2026 (punkt 8): wybór sam przechodzi do następnego pytania – chwilę po podświetleniu, bez „Dalej”.
   const choose = (i: number) => {
     const next = [...answers];
     next[index] = i;
     setAnswers(next);
+    const at = index;
+    setTimeout(() => setIndex((x) => (x === at ? Math.min(x + 1, QUIZ.length) : x)), reducedMotion() ? 0 : 260);
   };
   const toggleTag = (tag: string) => setTags((s) => (s.includes(tag) ? s.filter((x) => x !== tag) : s.length < MAX_TAGS ? [...s, tag] : s));
 
@@ -50,33 +54,33 @@ export default function Quiz() {
   return (
     <Screen
       header={t('Quiz')}
+      progress={{ index: Math.min(index, QUIZ.length - 1), total: QUIZ.length }}
       footer={
-        <>
-          <ErrorText>{error}</ErrorText>
-          {onTags ? (
+        onTags ? (
+          <>
+            <ErrorText>{error}</ErrorText>
             <Button title={t('Zapisz odpowiedzi')} onPress={submit} loading={busy} disabled={answers.some((a) => a === null)} />
-          ) : (
-            <Button title={t('Dalej')} disabled={answers[index] === null} onPress={() => setIndex((x) => x + 1)} />
-          )}
-        </>
+          </>
+        ) : undefined
       }
     >
-      <ProgressRow value={(onTags ? QUIZ.length : index + 1) / QUIZ.length} label={onTags ? t('Na koniec') : t('Pytanie {n} z {total}', { n: index + 1, total: QUIZ.length })} />
-      <Eyebrow right={back}>{onTags ? t('Co lubisz') : t('Poznajmy Twój typ')}</Eyebrow>
+      <Eyebrow right={back}>{onTags ? t('Co lubisz') : t(TOPICS[q.dimension])}</Eyebrow>
       {!onTags ? (
         <>
           {renewed && index === 0 ? <T variant="muted">{t('Mamy nowe pytania – tym razem o tym, kim jesteś. Odpowiedz jeszcze raz, żeby dopasowania były trafne.')}</T> : null}
-          <T variant="title" accessibilityRole="header">{t(q.question)}</T>
-          <View style={{ gap: space.md }} accessibilityRole="radiogroup">
+          <T accessibilityRole="header" style={styles.question}>{t(q.question)}</T>
+          <View style={{ gap: space.sm + 2 }} accessibilityRole="radiogroup">
             {q.options.map((o, i) => {
               const selected = answers[index] === i;
               return (
-                <Pressable key={o} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => choose(i)} style={[styles.option, selected && styles.optionOn]}>
-                  <T style={{ fontFamily: selected ? font.bold : font.medium, fontSize: 17 }}>{t(o)}</T>
+                <Pressable key={o} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => choose(i)} style={({ pressed }) => [styles.option, selected && styles.optionOn, pressed && !selected ? { transform: [{ scale: 0.98 }] } : null]}>
+                  <View style={[styles.radio, selected && { borderColor: colors.accent }]}>{selected ? <View style={styles.radioDot} /> : null}</View>
+                  <T style={{ flex: 1, fontFamily: selected ? font.bold : font.medium, fontSize: 17, lineHeight: 22 }}>{t(o)}</T>
                 </Pressable>
               );
             })}
           </View>
+          <T variant="small" style={{ textAlign: 'center', marginTop: space.xs }}>{t('Wybór przechodzi sam do następnego pytania.')}</T>
         </>
       ) : (
         <>
@@ -91,7 +95,15 @@ export default function Quiz() {
   );
 }
 
+/** Nazwa wymiaru nad pytaniem (zamiast „Poznajmy Twój typ”). */
+const TOPICS: Record<(typeof QUIZ)[number]['dimension'], string> = {
+  tempo: 'Zaufanie', humor: 'Dystans do siebie', rozmowa: 'Konflikty', granice: 'Bliskość', styl: 'Decyzje', wartosci: 'Co najważniejsze',
+};
+
 const styles = StyleSheet.create({
-  option: { minHeight: MIN_TOUCH + 16, borderRadius: radius.md + 2, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, paddingHorizontal: space.xl, justifyContent: 'center' },
-  optionOn: { borderColor: colors.accent, borderWidth: 2, backgroundColor: 'rgba(255,125,176,0.12)' },
+  question: { fontFamily: font.black, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, color: colors.text },
+  option: { minHeight: MIN_TOUCH + 12, flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, paddingHorizontal: space.lg, paddingVertical: space.md },
+  optionOn: { borderColor: colors.accent, borderWidth: 1.5, backgroundColor: 'rgba(255,125,176,0.2)', boxShadow: '0 0 18px rgba(255,125,176,0.35)' },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: 'rgba(255,255,255,0.45)', alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
 });

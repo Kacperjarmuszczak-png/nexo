@@ -87,7 +87,7 @@ export default function Photos() {
       </View>
       {picked !== null ? (
         <GlassCard style={{ gap: space.sm }}>
-          <T style={{ fontFamily: font.bold, fontSize: 16 }}>{picked === 0 ? t('Zdjęcie główne') : t('Zdjęcie {n}', { n: picked + 1 })}</T>
+          <T style={{ fontFamily: font.bold, fontSize: 17 }}>{picked === 0 ? t('Zdjęcie główne') : t('Zdjęcie {n}', { n: picked + 1 })}</T>
           {picked > 0 ? <Button title={t('Ustaw jako główne')} loading={busy} onPress={() => run(() => api.changePhoto(picked, 'main'))} /> : null}
           <Button title={t('Usuń zdjęcie')} variant="secondary" loading={busy} onPress={() => run(() => api.changePhoto(picked, 'remove'))} />
           {me?.verified ? <T variant="small">{t('Zmiana zdjęcia głównego zdejmuje znaczek „Zweryfikowane” – selfie potwierdzało poprzednie.')}</T> : null}

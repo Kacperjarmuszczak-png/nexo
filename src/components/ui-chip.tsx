@@ -16,7 +16,7 @@ export function Chip({ label, selected, onPress, disabled, small }: { label: str
       disabled={disabled || !interactive}
       style={[styles.chip, { borderColor: p.glassBorder, backgroundColor: p.glass }, small && styles.small, selected && styles.on, selected && { borderColor: p.accent, backgroundColor: p.accentSoft }, disabled && { opacity: 0.45 }]}
     >
-      <T style={{ color: p.text, fontFamily: selected ? font.semibold : font.medium, fontSize: small ? 14 : 15 }}>{label}</T>
+      <T style={{ color: p.text, fontFamily: selected ? font.semibold : font.medium, fontSize: small ? 15 : 15 }}>{label}</T>
     </Pressable>
   );
 }

@@ -53,11 +53,11 @@ function ChatRow({ title, preview, time, unread, avatar, onPress, gold = false }
       {avatar}
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <T numberOfLines={1} style={{ flex: 1, fontFamily: font.bold, fontSize: 16, lineHeight: 21, color: gold ? GOLD_PALETTE.accent2 : colors.text }}>{title}</T>
-          <T style={{ fontFamily: fresh ? font.semibold : font.regular, fontSize: 12, lineHeight: 16, color: fresh ? colors.accent : colors.textMuted }}>{when(time)}</T>
+          <T numberOfLines={1} style={{ flex: 1, fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: gold ? GOLD_PALETTE.accent2 : colors.text }}>{title}</T>
+          <T style={{ fontFamily: fresh ? font.semibold : font.regular, fontSize: 13, lineHeight: 17, color: fresh ? colors.accent : colors.textMuted }}>{when(time)}</T>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <T numberOfLines={1} style={{ flex: 1, fontFamily: fresh ? font.semibold : font.regular, fontSize: 14, lineHeight: 19, color: fresh ? colors.text : colors.textMuted }}>{preview}</T>
+          <T numberOfLines={1} style={{ flex: 1, fontFamily: fresh ? font.semibold : font.regular, fontSize: 15, lineHeight: 20, color: fresh ? colors.text : colors.textMuted }}>{preview}</T>
           {fresh ? (
             <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>
               <T style={{ fontFamily: font.bold, fontSize: 11, lineHeight: 14, color: colors.textOnAccent }}>{unread > 9 ? '9+' : String(unread)}</T>
@@ -380,7 +380,7 @@ function TestersInner() {
         </Group>
       </View>
       <Group>
-        <SwitchRow label="Mam 18–35 lat" value={adult} onChange={setAdult}><T style={{ fontSize: 16 }}>Mam 18–35 lat</T></SwitchRow>
+        <SwitchRow label="Mam 18–35 lat" value={adult} onChange={setAdult}><T style={{ fontSize: 17 }}>Mam 18–35 lat</T></SwitchRow>
         <SwitchRow label="Zgoda na zapis do testów" value={consent} onChange={setConsent}>
           <T style={{ fontSize: 15, lineHeight: 21 }}>Zgoda na zapis na liście testerów (możesz poprosić o usunięcie w każdej chwili) · <Link href="/legal/prywatnosc" style={{ color: colors.accent }}>Prywatność</Link></T>
         </SwitchRow>

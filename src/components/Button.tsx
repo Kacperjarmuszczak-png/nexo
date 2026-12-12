@@ -45,5 +45,5 @@ const styles = StyleSheet.create({
   danger: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.danger },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.5 },
-  text: { fontFamily: font.semibold, fontSize: 16 },
+  text: { fontFamily: font.semibold, fontSize: 17 },
 });

@@ -17,7 +17,7 @@ export const UNIQUE: Record<string, string> = {
   'Dziękujemy za pożegnanie zamiast znikania – dzięki temu Nexo jest miłym miejscem.': 'Gracias por despedirte en lugar de desaparecer: así Nexo es un lugar agradable.',
   'Szkoda, ale dobrze wiedzieć. Nexo szuka dalej – zajrzyj do Odkrywaj.': 'Una pena, pero es bueno saberlo. Nexo sigue buscando: echa un vistazo a Descubrir.',
   'Usuń z listy czatów': 'Quitar de la lista de chats',
-  '🤝 Pożegnanie': '🤝 Despedida',
+  'Pożegnanie': 'Despedida',
   'Nie znika bez słowa – odpowiada albo kończy rozmowy z szacunkiem': 'No desaparece sin decir nada: responde o termina las conversaciones con respeto',
   'Nie znika bez słowa': 'No desaparece sin más',
   'Dzięki za rozmowę! Nie czuję, że to jest to, ale życzę Ci powodzenia. 🙂': '¡Gracias por la conversación! No siento que sea lo que busco, pero te deseo mucha suerte. 🙂',
@@ -193,4 +193,18 @@ export const UNIQUE: Record<string, string> = {
   '{name} tego nie widzi.': '{name} no lo ve.',
   // Krótsza wyspa w czacie (11.12.2026).
   'Zakończ': 'Terminar',
+  // Zmiany wyglądu (12.12.2026, punkty 5, 6, 8).
+  'Przesuń w górę – o mnie i co Was łączy': 'Desliza hacia arriba: sobre mí y lo que os une',
+  'Na razie nikogo nowego': 'De momento no hay nadie nuevo',
+  'Nexo szuka dalej i samo doda nowe osoby. W międzyczasie uzupełnij gust – propozycje będą trafniejsze.': 'Nexo sigue buscando y añadirá personas nuevas. Mientras tanto, completa tus gustos: las propuestas serán más acertadas.',
+  'Uzupełnij gust': 'Completar mis gustos',
+  'Zajrzyj do Oczekujących': 'Mira en Pendientes',
+  'Sprawdzam…': 'Comprobando…',
+  'Na razie nikt nie czeka': 'De momento no hay nadie esperando',
+  'Nexo dokłada tu osoby po kolei. Im lepiej zna Twój gust, tym trafniejsze propozycje.': 'Nexo añade personas aquí poco a poco. Cuanto mejor conozca tus gustos, más acertadas serán las propuestas.',
+  'Przejdź do Odkrywaj': 'Ir a Descubrir',
+  'Tu pojawią się Twoje rozmowy': 'Aquí aparecerán tus conversaciones',
+  'Wybór przechodzi sam do następnego pytania.': 'Al elegir, pasas solo a la siguiente pregunta.',
+  'Decyzje': 'Decisiones',
+  'Co najważniejsze': 'Lo más importante',
 };

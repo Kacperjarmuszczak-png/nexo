@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -45,10 +46,10 @@ export function RecoveryNudge() {
   };
   const passkey = passkeySupported();
   return (
-    <GlassCard padded={false} style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.pill, paddingLeft: 6, paddingRight: 4, paddingVertical: 5, alignSelf: 'center', maxWidth: 360 }}>
+    <GlassCard padded={false} style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.pill, paddingLeft: 6, paddingRight: 4, paddingVertical: 4, alignSelf: 'center', maxWidth: 360 }}>
       <Pressable onPress={() => router.push('/menu/settings')} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 }}>
         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <T style={{ color: '#fff', fontSize: 13, lineHeight: 18 }}>🔑</T>
+          <Icon name="key" size={16} color="#fff" strokeWidth={2} />
         </View>
         <View style={{ flexShrink: 1 }}>
           <T style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 17 }} numberOfLines={1}>{passkey ? t('Zabezpiecz konto Face ID') : t('Masz zapisany kod konta?')}</T>

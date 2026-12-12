@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { useEffect, useState, useRef } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -132,12 +133,12 @@ export function RespectBadge({ small }: { small?: boolean }) {
       accessibilityRole="image"
       accessibilityLabel={t('Nie znika bez słowa – odpowiada albo kończy rozmowy z szacunkiem')}
       style={{
-        flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5,
+        flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4,
         paddingHorizontal: small ? 8 : 10, paddingVertical: small ? 3 : 4,
         borderRadius: 999, backgroundColor: 'rgba(255,179,138,0.16)', borderWidth: 1, borderColor: 'rgba(255,179,138,0.55)',
       }}
     >
-      <T style={{ fontSize: small ? 11 : 13, lineHeight: small ? 14 : 16 }}>🤝</T>
+      <Icon name="hand" size={small ? 13 : 15} color="#FFD3B8" />
       <T style={{ color: '#FFD3B8', fontFamily: font.bold, fontSize: small ? 11 : 13, lineHeight: small ? 14 : 16 }}>{t('Nie znika bez słowa')}</T>
     </View>
   );

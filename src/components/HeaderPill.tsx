@@ -48,7 +48,9 @@ interface Rect { x: number; y: number; w: number; h: number; titleW: number }
  * (sprężyście rośnie z miejsca pigułki, zawartość pojawia się chwilę później): przełączanie widoków,
  * postęp poznawania typu, granice i zgoda, ustawienia. Zamknięcie zwija panel z powrotem do pigułki.
  */
-export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia', onBack, large = false, morphFrom, date }: {
+export function HeaderPill({ title, menu = true, person, actions, count, verified, onSettings, settingsLabel = 'Ustawienia', onBack, large = false, morphFrom, date, progress }: {
+  /** Quiz (12.12.2026, punkt 8): zamiast nazwy ekranu kreski postępu i „3/10”. */
+  progress?: { index: number; total: number };
   title: string; menu?: boolean; person?: IslandPerson; actions?: IslandAction[]; count?: number; verified?: boolean;
   date?: IslandDate;
   /** Przemiana przy wejściu na ekran (10.12.2026, /testy): z dużej wyspy w małą z ‹ albo odwrotnie. */
@@ -256,7 +258,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
             <Animated.View style={morphs ? markGrow : null} onLayout={(e) => { markW.value = e.nativeEvent.layout.width; }}><Wordmark size={head.mark} beta /></Animated.View>
             <Animated.View style={[styles.right, morphs ? titleOut : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               {live ? <LiveDot /> : null}
-              <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null, live ? styles.sectionLive : null]} numberOfLines={1}>{live ? live.short : t(title)}</T>
+              {progress && !live ? <ProgressDashes {...progress} /> : <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null, live ? styles.sectionLive : null]} numberOfLines={1}>{live ? live.short : t(title)}</T>}
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {/* Profil zweryfikowanej osoby z „wstecz” (7.12.2026): pigułka najwęższa – bez strzałki, żeby zmieścił się napis. */}
               {enabled && count !== undefined && !dateOn ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) && !live && !dateOn ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
@@ -432,6 +434,21 @@ function IslandChip({ label }: { label: string }) {
 }
 
 const TILE_GAP = space.sm;
+/** Postęp quizu w pigułce: kreska na pytanie (zrobione i bieżące różowe) i „n/total”. */
+function ProgressDashes({ index, total }: { index: number; total: number }) {
+  const n = Math.min(index + 1, total);
+  return (
+    <View accessible accessibilityLabel={t('Pytanie {n} z {total}', { n, total })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 3 }}>
+        {Array.from({ length: total }, (_, i) => (
+          <View key={i} style={{ width: 8, height: 4, borderRadius: 2, backgroundColor: i <= index ? colors.accent : 'rgba(255,255,255,0.25)' }} />
+        ))}
+      </View>
+      <T style={{ fontFamily: font.bold, fontSize: 13, lineHeight: 18, color: colors.text }}>{n}/{total}</T>
+    </View>
+  );
+}
+
 /** Kafelki w wyspie menu (ekrany główne). `title` = nazwa ekranu w pigułce – podświetla bieżący. */
 const MENU_TILES: { icon: IconName; title: string; subtitle: string; href: string }[] = [
   { icon: 'card', title: 'Odkrywaj', subtitle: 'Osoby, które mają podobnie', href: '/discover' },

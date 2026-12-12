@@ -6,10 +6,11 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACTION_BAR_HEIGHT, ActionBar } from '../../components/ActionBar';
-import { Button } from '../../components/Button';
+import { Icon } from '../../components/Icon';
+import { EmptyState } from '../../components/EmptyState';
+import { goTo } from '../../lib/nav';
 import { BLUR_FADE as FADE, BlurSheet } from '../../components/BlurSheet';
 import { CardInfo } from '../../components/CardInfo';
-import { GlassCard } from '../../components/GlassCard';
 import { GlowBackground } from '../../components/GlowBackground';
 import { SwipeCard, type SwipeDirection } from '../../components/SwipeCard';
 import { tabBarSpace } from '../../components/TabBar';
@@ -112,7 +113,8 @@ export default function Discover() {
   }, []);
   const ignoreTap = useCallback(() => Date.now() - swipedAt.current < 600, []);
   const onVertical = useCallback((dir: 'up' | 'down') => {
-    if (dir === 'up') setStage((st) => (st === 0 ? 1 : 2));
+    // 12.12.2026 (punkt 5 z propozycji wyglądu): jedno przesunięcie w górę od razu odsłania informacje – bez komunikatu „Odblokuj…”.
+    if (dir === 'up') setStage(2);
     else setStage(0);
   }, []);
   const pan = usePanGesture({
@@ -226,7 +228,9 @@ export default function Discover() {
       onSwipe={top ? decide : () => undefined}
       onPress={top ? () => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } }) : undefined}
       pressLabel={t('Zobacz profil')}
-    />
+    >
+      <CardTeaser tags={c.sharedTags} />
+    </SwipeCard>
   );
   // Pod bieżącą kartą leży już następna (z wczytanym zdjęciem), więc po wyborze pojawia się od razu.
   // Następna rysowana najpierw (pod spodem), bieżąca na wierzchu; przyciski są rysowane dalej.
@@ -274,23 +278,16 @@ export default function Discover() {
         <View style={[styles.empty, { paddingTop: headerSpace(insets.top) + space.xxl, paddingBottom: barSpace + space.xl }]}>
           {me?.onBreak ? <BreakBanner onBack={load} /> : (
             <>
-              <T variant="title" accessibilityRole="header" style={{ textAlign: 'center' }}>{t('Na razie nikogo nowego.')}</T>
-              <T variant="muted" style={{ textAlign: 'center' }}>{t('Nexo szuka na bieżąco – nowe osoby pojawią się tu same. Zajrzyj też do Oczekujących.')}</T>
-              <Button title={t('Sprawdź ponownie')} variant="secondary" onPress={load} loading={checking} />
+              <EmptyState
+                title={t('Na razie nikogo nowego')}
+                text={t('Nexo szuka dalej i samo doda nowe osoby. W międzyczasie uzupełnij gust – propozycje będą trafniejsze.')}
+                action={{ title: t('Uzupełnij gust'), onPress: () => goTo('/menu/gust', '/discover') }}
+                links={[{ title: t('Zajrzyj do Oczekujących'), onPress: () => goTo('/pending', '/discover') }, { title: checking ? t('Sprawdzam…') : t('Sprawdź ponownie'), onPress: load }]}
+              />
             </>
           )}
         </View>
       )}
-
-      {card && stage === 1 ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: Math.round(height * 0.36), alignItems: 'center' }}>
-          <GlassCard accessibilityLiveRegion="polite" style={styles.hint}>
-            <T style={styles.hintArrows}>⇡  ⇡</T>
-            <T style={styles.hintTitle}>{t('Odblokuj informacje o tej osobie')}</T>
-            <T variant="small" style={{ textAlign: 'center' }}>{t('Przesuń palcem w górę jeszcze raz.')}</T>
-          </GlassCard>
-        </View>
-      ) : null}
 
       {card ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: actionsBottom }}>
@@ -315,7 +312,28 @@ export default function Discover() {
 
 const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', gap: space.lg, paddingHorizontal: space.xl },
-  hint: { width: 300, maxWidth: '86%', alignItems: 'center', gap: 6, paddingVertical: space.lg, paddingHorizontal: space.xl, borderRadius: 24 },
-  hintArrows: { color: colors.accent, fontSize: 24, letterSpacing: 4, fontFamily: font.bold },
-  hintTitle: { fontFamily: font.bold, fontSize: 18, lineHeight: 24, textAlign: 'center', color: colors.text },
+  tag: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  tagText: { fontFamily: font.semibold, fontSize: 13, lineHeight: 18, color: colors.text },
+  more: { fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.8)' },
 });
+
+/** Pod imieniem na karcie (12.12.2026, punkt 5): do 2 wspólnych zainteresowań i podpowiedź, że wyżej jest więcej. */
+function CardTeaser({ tags }: { tags: string[] }) {
+  return (
+    <View style={{ gap: space.sm, marginTop: space.xs }}>
+      {tags.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {tags.slice(0, 2).map((tag) => (
+            <View key={tag} style={styles.tag}>
+              <T style={styles.tagText} numberOfLines={1}>{t(tag)}</T>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Icon name="chevron-up" size={15} color="rgba(255,255,255,0.8)" />
+        <T style={styles.more}>{t('Przesuń w górę – o mnie i co Was łączy')}</T>
+      </View>
+    </View>
+  );
+}

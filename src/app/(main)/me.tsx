@@ -58,7 +58,7 @@ export default function Me() {
       <GlassCard style={{ gap: space.md }}>
         <T variant="label">{t('Twój typ · {pct}% poznany', { pct })}</T>
         <ProgressRow value={pct / 100} label="" />
-        {typeText ? <T style={{ fontSize: 16, lineHeight: 23 }}>{typeText}</T> : null}
+        {typeText ? <T style={{ fontSize: 17, lineHeight: 24 }}>{typeText}</T> : null}
         {!hasTaste ? <T variant="small">{t('Zaznacz w „Twój gust”, co Ci się podoba – Nexo opisze tu Twój typ dokładniej.')}</T> : null}
         {Platform.OS === 'web' && me.answers?.length ? (
           <Button title={t('Udostępnij „Mój typ” na Instagramie')} variant="secondary" loading={sharing} onPress={() => void shareType()} />

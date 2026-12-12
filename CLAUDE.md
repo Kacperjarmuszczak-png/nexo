@@ -98,8 +98,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   pokazuje ekran „Do zobaczenia!” (daty: testerzy 1.01.2027, premiera 1.04.2027 – `LAUNCH_DATES`) z animowanym neonowym logo
   „nexo / bye!” (3.12.2026: kafelki n e x o z literami na środku, świetlisty łuk na orbicie z rozbłyskiem, serduszka, „bye!” pisane neonem, pętla 9 s – `NeonByeLogo`, SVG + CSS na webie;
   w aplikacji natywnej dawne `NexoByeLogo`) na ciemnym tle jak w podglądzie (bordowa poświata za logo, dalej czerń – bez `GlowBackground`) (`OfflineScreen`), co minutę sprawdzają, czy wrócić.
-- **Odkrywaj – informacje pod zdjęciem (30.11.2026):** 1. przesunięcie palcem w górę = komunikat „Odblokuj informacje o tej osobie”
-  (dymek, wariant A), 2. = od dołu wjeżdża rozmyta warstwa ze zdjęciem (`BlurSheet`, płynne przejście bez ostrej krawędzi) z sekcją `CardInfo` (styl 1 „Szkło”: o mnie, dlaczego pasujecie, wspólne). Przy każdej osobie od nowa;
+- **Odkrywaj – informacje pod zdjęciem (30.11.2026; od 12.12.2026 jedno przesunięcie – punkt 5 niżej):** przesunięcie palcem w górę
+  od razu: od dołu wjeżdża rozmyta warstwa ze zdjęciem (`BlurSheet`, płynne przejście bez ostrej krawędzi) z sekcją `CardInfo` (styl 1 „Szkło”: o mnie, dlaczego pasujecie, wspólne). Przy każdej osobie od nowa;
   w dół (na zdjęciu albo na górnym brzegu warstwy) lub „Wróć do zdjęcia” wraca. Koniec przesunięcia nie działa jak dotknięcie karty (`ignoreTap` w `SwipeCard`).
 - **Decyzja „Nie” / „Tak” (30.11.2026):** `ActionBar` – projekt 18 (okrągłe szklane przyciski ✕ czerwone, ♥ różowe, mały biały podpis) + neonowa ramka z 17
   (świecący obrys w kolorze ikony). Od 3.12.2026 (wybór właściciela ze zrzutu): neutralne szare szklane kółka bez neonu i bez podpisów
@@ -276,6 +276,21 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   8. Podział serwera – patrz „Backend”.
   9. **Profil przykładowy z przełącznikiem:** karta „Przed premierą” → „Profil przykładowy” (`POST /api/panel/przyklad`, ustawienie `przyklad` = `wylaczony`);
      `/api/status` zwraca `przyklad`, `withPreview` chowa Szymona (`setPreviewDisabled`, pamiętane w `nexo-przyklad-wylaczony`). Na premierę wyłączyć.
+- **Zmiany wyglądu (12.12.2026, prośba właściciela „Zrób opcję 3 … 5-6-7-8” z artefaktu „Nexo – zmiany w wyglądzie (1–8)”; 1, 2 i 4 nie):**
+  3. **Ikony zamiast emotek** w przyciskach i znaczkach: `Icon` ma `bulb`, `hand`, `alert`, `key` – „Pytanie dnia” (`chat`), „Pomysł na randkę” (`bulb`),
+     ostrzeżenie przed oszustwem (`alert`), pożegnanie i „Nie znika bez słowa” (`hand`), „Zabezpiecz konto” (`key`). Emotki zostają w treści (reakcje, teksty).
+  5. **Karta w Odkrywaj:** pod opisem do 2 wspólnych zainteresowań (`sharedTags`) i „⌃ Przesuń w górę – o mnie i co Was łączy” (`CardTeaser` w `discover.tsx`);
+     jedno przesunięcie w górę od razu otwiera informacje (bez dymka „Odblokuj informacje…”).
+  6. **Puste ekrany:** `EmptyState` (`src/components/EmptyState.tsx`) – neonowe kafelki n e x o na orbicie z serduszkami (litery optycznie na środku kafelka),
+     tytuł, jedno zdanie, główny przycisk i linki. Odkrywaj („Uzupełnij gust”, Oczekujące, „Sprawdź ponownie”), Czaty („Przejdź do Odkrywaj”), Oczekujące
+     (nad stałym opisem reguły kropli).
+  7. **Skala pisma i odstępów** (`tokens.ts`): `type` – caption 13/18, small 15/21, body 17/24, title 22/28, screen 28/34 (warianty `T` z niej), `MICRO` = 11,
+     odstępy tylko `space` (4/8/12/16/24/32; zostały drobne 2, 3 i 6). Rozmiary wpisane w ekranach przesunięte na skalę (wysokość linii razem z nimi).
+     Wyjątki z własną geometrią: `HeaderPill`, `TabBar`, `ActionBar`, `LaunchTrain`, `MatchCelebration`, logo „bye”, `TestyHero`, emotki reakcji i napisy powyżej 28.
+     Nowe napisy brać ze skali, nie wpisywać innych rozmiarów.
+  8. **Quiz:** postęp w wyspie (`Screen progress` → `HeaderPill` – 10 kresek i „3/10” zamiast nazwy ekranu), nad pytaniem nazwa wymiaru (Zaufanie, Dystans do siebie,
+     Konflikty, Bliskość, Decyzje, Co najważniejsze), pytanie 28 px, odpowiedzi jako szklane kafelki z kółkiem wyboru; dotknięcie sam przechodzi dalej (bez „Dalej”,
+     „Zapisz odpowiedzi” tylko na zainteresowaniach). Test e2e czeka na „n/10”.
 - **Przed startem:** włączyć karencję nowych kont – od 4.12.2026 przełącznik w panelu (karta „Przed premierą”, ustawienie `karencja` = `wlaczona`,
   serwer odfiltrowuje konta młodsze niż `LAUNCH_GRACE_MS` w `candidatesFor`); na czas testów wyłączona, nowe konta proponowane od razu.
   Stała `NEW_ACCOUNT_GRACE_MS` w `shared/matching/compatibility.ts` zostaje 0 (demo, testy).

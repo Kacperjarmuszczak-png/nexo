@@ -336,7 +336,7 @@ export default function SparkScreen() {
             send();
           }
         }}
-        style={{ flex: 1, minHeight: MIN_TOUCH, height: inputHeight, maxHeight: 112, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingVertical: 10, fontFamily: font.regular, fontSize: 16, lineHeight: 22 }}
+        style={{ flex: 1, minHeight: MIN_TOUCH, height: inputHeight, maxHeight: 112, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingVertical: 12, fontFamily: font.regular, fontSize: 17, lineHeight: 23 }}
         onContentSizeChange={(e) => {
           // Tolerancja kilku pikseli: na webie (Safari) wysokość treści zaokrągla się w górę, a każda zmiana
           // wysokości pola zmieniała ją znowu – nieskończona pętla aktualizacji (React #185). Nowa linia to ok. 22 px.
@@ -456,7 +456,7 @@ export default function SparkScreen() {
               </Pressable>
               <ReactionPills list={m.reactions} mine={mine} onToggle={(e) => react(m, myReaction === e ? null : e)} />
               {pickFor === m.id ? <ReactionPicker mine={mine} current={myReaction} onPick={(e) => react(m, e)} onClose={() => setPickFor(null)} /> : null}
-              {seenHere ? <T variant="small" style={{ alignSelf: 'flex-end', fontSize: 12, color: colors.textMuted }} accessibilityLiveRegion="polite">{t('Przeczytane')}</T> : null}
+              {seenHere ? <T variant="small" style={{ alignSelf: 'flex-end', fontSize: 13, color: colors.textMuted }} accessibilityLiveRegion="polite">{t('Przeczytane')}</T> : null}
               {!mine && m.warn ? <ScamNotice kind={m.warn} onReport={() => { setReason('inne'); setDetails(t('Podejrzana wiadomość: prośba o pieniądze, dane do płatności albo link.')); setReporting(true); }} /> : null}
               </Appear>
             );

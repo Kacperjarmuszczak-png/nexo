@@ -49,20 +49,20 @@ export function InputRow({ label, multiline, ...rest }: TextInputProps & { label
       multiline={multiline}
       numberOfLines={multiline ? 3 : undefined}
       {...rest}
-      style={[{ flex: 1, color: colors.text, fontFamily: font.regular, fontSize: 16, paddingVertical: 0 }, multiline && { minHeight: 66, maxHeight: 110, textAlignVertical: 'top' }]}
+      style={[{ flex: 1, color: colors.text, fontFamily: font.regular, fontSize: 17, paddingVertical: 0 }, multiline && { minHeight: 66, maxHeight: 110, textAlignVertical: 'top' }]}
     />
   );
   if (multiline) {
     return (
       <View style={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: 6 }}>
-        <T style={{ fontSize: 16, color: colors.text }}>{label}</T>
+        <T style={{ fontSize: 17, color: colors.text }}>{label}</T>
         {input}
       </View>
     );
   }
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, height: ROW_H }}>
-      <T style={{ width: 88, fontSize: 16, color: colors.text }}>{label}</T>
+      <T style={{ width: 88, fontSize: 17, color: colors.text }}>{label}</T>
       {input}
     </View>
   );
@@ -84,7 +84,7 @@ export function Segmented<K extends string>({ options, value, onChange, label }:
             onPress={() => onChange(o.id)}
             style={{ flex: 1, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.accentSoft : 'transparent', shadowColor: '#000', shadowOpacity: on ? 0.35 : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } }}
           >
-            <T numberOfLines={1} style={{ fontSize: 14, fontFamily: on ? font.semibold : font.medium, color: on ? colors.text : colors.textMuted }}>{o.label}</T>
+            <T numberOfLines={1} style={{ fontSize: 15, fontFamily: on ? font.semibold : font.medium, color: on ? colors.text : colors.textMuted }}>{o.label}</T>
           </Pressable>
         );
       })}
@@ -101,7 +101,7 @@ export function SwitchRow({ value, onChange, label, children }: { value: boolean
       accessibilityState={{ checked: value }}
       accessibilityLabel={label}
       onPress={() => onChange(!value)}
-      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, paddingHorizontal: space.lg, paddingVertical: 10, minHeight: ROW_H }}
+      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, paddingHorizontal: space.lg, paddingVertical: 12, minHeight: ROW_H }}
     >
       <View style={{ flex: 1 }}>{children}</View>
       <View style={{ width: 51, height: 31, borderRadius: 16, padding: 2, backgroundColor: value ? colors.accent : 'rgba(255,255,255,0.16)', alignItems: value ? 'flex-end' : 'flex-start' }}>

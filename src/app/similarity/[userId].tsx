@@ -132,7 +132,7 @@ export default function Profile() {
         ) : null}
         <View style={{ gap: 2 }}>
           <T style={styles.eyebrow}>{eyebrow}</T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <T accessibilityRole="header" style={styles.name}>{card.name}</T>
             {card.verified ? <VerifiedBadge /> : null}
           </View>
@@ -141,7 +141,7 @@ export default function Profile() {
         {card.bio ? (
           <GlassCard style={{ gap: space.xs }}>
             <T variant="small">{t('O mnie')}</T>
-            <T style={{ fontSize: 16, lineHeight: 23 }}>{t(card.bio)}</T>
+            <T style={{ fontSize: 17, lineHeight: 24 }}>{t(card.bio)}</T>
           </GlassCard>
         ) : null}
         <PromptCards prompts={card.prompts} />

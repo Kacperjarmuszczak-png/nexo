@@ -1,3 +1,4 @@
+import { Icon } from '../Icon';
 import { Pressable, View } from 'react-native';
 import { T } from '../Text';
 import { colors, font, radius, space } from '../../theme/tokens';
@@ -14,7 +15,7 @@ export const SCAM_TEXTS: Record<ScamWarning, string> = {
 export function ScamNotice({ kind, onReport }: { kind: ScamWarning; onReport: () => void }) {
   return (
     <View accessibilityRole="alert" style={{ alignSelf: 'flex-start', maxWidth: '88%', flexDirection: 'row', gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: 'rgba(255,193,94,0.14)', borderWidth: 1, borderColor: 'rgba(255,193,94,0.55)', marginTop: -4 }}>
-      <T style={{ fontSize: 16, lineHeight: 20 }}>⚠️</T>
+      <View style={{ paddingTop: 1 }}><Icon name="alert" size={18} color={colors.sun} /></View>
       <View style={{ flex: 1, gap: 4 }}>
         <T style={{ fontSize: 13, lineHeight: 18, color: colors.text }}>{t(SCAM_TEXTS[kind])}</T>
         <Pressable onPress={onReport} accessibilityRole="button" hitSlop={8}>

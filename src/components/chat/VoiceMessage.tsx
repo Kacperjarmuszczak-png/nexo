@@ -32,7 +32,7 @@ export function VoiceMessage({ url, ms, mine }: { url?: string | null; ms: numbe
   const progress = ms > 0 ? Math.min(1, pos / ms) : 0;
   return (
     <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={playing ? t('Zatrzymaj wiadomość głosową') : t('Odtwórz wiadomość głosową ({time})', { time: formatMs(ms) })}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 180 }}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 180 }}>
       <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: mine ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.14)' }}>
         <Icon name={playing ? 'pause' : 'play'} size={16} color={ink} />
       </View>

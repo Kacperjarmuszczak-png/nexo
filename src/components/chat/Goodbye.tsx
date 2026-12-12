@@ -1,3 +1,4 @@
+import { Icon } from '../Icon';
 import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { SheetModal } from '../SheetModal';
@@ -94,7 +95,10 @@ export function EndedCard({ byMe, name, onHide }: { byMe: boolean; name: string;
 export function GoodbyeBubble({ body, mine }: { body: string; mine: boolean }) {
   return (
     <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', gap: 4 }}>
-      <T variant="small" style={{ fontSize: 12, alignSelf: mine ? 'flex-end' : 'flex-start' }}>{t('🤝 Pożegnanie')}</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: mine ? 'flex-end' : 'flex-start' }}>
+        <Icon name="hand" size={14} color={colors.textMuted} />
+        <T variant="small" style={{ fontSize: 13 }}>{t('Pożegnanie')}</T>
+      </View>
       <View style={{ borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent, backgroundColor: colors.glass, paddingHorizontal: space.lg, paddingVertical: space.md }}>
         <T style={{ fontSize: 15, lineHeight: 21 }}>{body}</T>
       </View>

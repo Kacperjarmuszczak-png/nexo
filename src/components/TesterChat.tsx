@@ -160,7 +160,7 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
                 >
                   {m.photos?.length ? <ChatPhotos uris={m.photos} gold={nexo && !mine} /> : null}
                   {emoji ? <T selectable style={{ fontSize: 40, lineHeight: 48 }}>{m.body.trim()}</T> : m.body ? (
-                    <View style={[{ maxWidth: '100%', overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 9, backgroundColor: mine ? colors.accent : colors.glassStrong }, nexo && !mine ? { borderWidth: 1.5, borderColor: GOLD, backgroundColor: 'rgba(212,168,87,0.14)' } : null, corners]}>
+                    <View style={[{ maxWidth: '100%', overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 8, backgroundColor: mine ? colors.accent : colors.glassStrong }, nexo && !mine ? { borderWidth: 1.5, borderColor: GOLD, backgroundColor: 'rgba(212,168,87,0.14)' } : null, corners]}>
                       {mine ? <LinearGradient colors={[colors.accent2, colors.accent]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
                       <T selectable style={{ color: textColor, fontSize: 15, lineHeight: 21 }}>{m.body}</T>
                     </View>
@@ -201,7 +201,7 @@ export function TesterChatList({ messages, me, moderate, onDeleteOwn, reserve = 
         onPress={() => toBottom()}
         style={{ position: 'absolute', bottom: space.sm, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: unseen ? colors.accent : colors.glassSolid, borderWidth: 1, borderColor: colors.accent }}
       >
-        <T style={{ fontFamily: font.semibold, fontSize: 14, color: unseen ? colors.textOnAccent : colors.text }}>{unseen ? '↓ Nowe wiadomości' : '↓ Najnowsze'}</T>
+        <T style={{ fontFamily: font.semibold, fontSize: 15, color: unseen ? colors.textOnAccent : colors.text }}>{unseen ? '↓ Nowe wiadomości' : '↓ Najnowsze'}</T>
       </Pressable>
     ) : null}
     </View>
@@ -256,9 +256,9 @@ function MessageActions({ alignEnd, open, onToggle, onDelete, onDetails, own = f
     return (
       <View style={row}>
         <Pressable accessibilityRole="button" accessibilityLabel="Opcje wiadomości" onPress={onToggle} hitSlop={6}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: colors.glassBorder }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: colors.glassBorder }}>
           <Icon name="more" size={14} color={colors.textMuted} />
-          <T variant="small" style={{ fontSize: 12.5, color: colors.textMuted }}>Opcje</T>
+          <T variant="small" style={{ fontSize: 13, color: colors.textMuted }}>Opcje</T>
         </Pressable>
       </View>
     );
@@ -276,9 +276,9 @@ function MenuItem({ icon, label, onPress, danger = false, iconOnly = false }: { 
   const colors = usePalette();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      hitSlop={4} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: iconOnly ? 8 : 9, borderRadius: 10 }}>
+      hitSlop={4} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: iconOnly ? 8 : 9, borderRadius: 10 }}>
       <Icon name={icon} size={14} color={danger ? colors.danger : colors.textMuted} />
-      {iconOnly ? null : <T variant="small" numberOfLines={1} style={{ fontSize: 12.5, color: danger ? colors.danger : colors.text }}>{label}</T>}
+      {iconOnly ? null : <T variant="small" numberOfLines={1} style={{ fontSize: 13, color: danger ? colors.danger : colors.text }}>{label}</T>}
     </Pressable>
   );
 }
@@ -349,11 +349,11 @@ export function TesterChatInput({ onSend, photos: withPhotos = false, placeholde
           {picked.length < MAX_PHOTOS ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Dodaj kolejne zdjęcia" onPress={pickPhotos} disabled={busy}
               style={{ width: 72, height: 72, borderRadius: radius.sm, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center' }}>
-              <T style={{ fontSize: 24, color: colors.textMuted }}>+</T>
+              <T style={{ fontSize: 22, color: colors.textMuted }}>+</T>
             </Pressable>
           ) : null}
         </ScrollView>
-        <T variant="small" style={{ fontSize: 12 }}>{`${picked.length === 1 ? '1 zdjęcie' : `${picked.length} zdjęcia`} (najwyżej ${MAX_PHOTOS}) · dopisz tekst, jeśli chcesz, i dotknij strzałki`}</T>
+        <T variant="small" style={{ fontSize: 13 }}>{`${picked.length === 1 ? '1 zdjęcie' : `${picked.length} zdjęcia`} (najwyżej ${MAX_PHOTOS}) · dopisz tekst, jeśli chcesz, i dotknij strzałki`}</T>
       </View>
     ) : null}
     <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
@@ -372,7 +372,7 @@ export function TesterChatInput({ onSend, photos: withPhotos = false, placeholde
         numberOfLines={1}
         onContentSizeChange={(e) => setInputH(Math.min(120, Math.max(ROW_H, Math.ceil(e.nativeEvent.contentSize.height))))}
         accessibilityLabel="Treść wiadomości"
-        style={{ flex: 1, height: inputH, minHeight: ROW_H, maxHeight: 120, borderRadius: ROW_H / 2, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingTop: 15, paddingBottom: 13, fontFamily: font.regular, fontSize: 16, lineHeight: 22, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as object : null) }}
+        style={{ flex: 1, height: inputH, minHeight: ROW_H, maxHeight: 120, borderRadius: ROW_H / 2, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.lg, paddingTop: 16, paddingBottom: 12, fontFamily: font.regular, fontSize: 17, lineHeight: 23, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } as object : null) }}
       />
       {/* Messenger (10.12.2026): okrągły przycisk ze strzałką zamiast „Wyślij” */}
       <Pressable accessibilityRole="button" accessibilityLabel="Wyślij" accessibilityState={{ disabled: !ready || busy, busy }} onPress={send} disabled={!ready || busy}

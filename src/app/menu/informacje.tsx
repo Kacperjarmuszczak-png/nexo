@@ -10,8 +10,8 @@ import { t } from '../../i18n';
 function Point({ text }: { text: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: space.sm }}>
-      <T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 16, lineHeight: 23 }}>•</T>
-      <T style={{ flex: 1, fontSize: 16, lineHeight: 23 }}>{text}</T>
+      <T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 17, lineHeight: 24 }}>•</T>
+      <T style={{ flex: 1, fontSize: 17, lineHeight: 24 }}>{text}</T>
     </View>
   );
 }
@@ -26,7 +26,7 @@ export default function Info() {
       <GlassCard style={{ gap: space.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <Icon name="list" size={24} color={colors.accent} />
-          <T style={{ fontFamily: font.bold, fontSize: 19 }}>{t('Jak działają Oczekujące')}</T>
+          <T style={{ fontFamily: font.bold, fontSize: 17 }}>{t('Jak działają Oczekujące')}</T>
         </View>
         <Point text={t('Po założeniu konta pierwsza propozycja pojawia się od razu, druga po godzinie, a potem nowa osoba mniej więcej co 10 minut.')} />
         <Point text={t('W Oczekujących czeka naraz najwyżej 10 osób.')} />
@@ -36,7 +36,7 @@ export default function Info() {
       </GlassCard>
       <GlassCard style={{ gap: space.sm }}>
         <T style={{ fontFamily: font.bold, fontSize: 17 }}>{t('Dlaczego tak?')}</T>
-        <T style={{ fontSize: 16, lineHeight: 23 }}>{t('Żeby nikt nie czekał na odzew od osób, które nie korzystają z aplikacji. Propozycje dostają osoby, które naprawdę odpowiadają.')}</T>
+        <T style={{ fontSize: 17, lineHeight: 24 }}>{t('Żeby nikt nie czekał na odzew od osób, które nie korzystają z aplikacji. Propozycje dostają osoby, które naprawdę odpowiadają.')}</T>
       </GlassCard>
       <Footer />
     </Screen>

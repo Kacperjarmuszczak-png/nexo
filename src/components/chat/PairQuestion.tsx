@@ -1,3 +1,4 @@
+import { Icon } from '../Icon';
 import { Pressable, View } from 'react-native';
 import { SheetModal } from '../SheetModal';
 import { Button } from '../Button';
@@ -18,9 +19,9 @@ export function PairQuestionPill({ state, onPress }: { state: PairQuestionState 
   const label = state.mine === null ? t('Pytanie dnia – odpowiedz') : both ? t('Pytanie dnia – zobacz odpowiedzi') : t('Pytanie dnia – czekamy na drugą osobę');
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => (pressed ? { transform: [{ scale: 0.96 }] } : null)}>
-      <GlassCard padded={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 14, borderRadius: radius.pill, ...(state.mine === null ? { borderColor: colors.accent } : null) }}>
-        <T style={{ fontSize: 14 }}>💬</T>
-        <T style={{ fontSize: 14, lineHeight: 18, fontFamily: font.semibold }}>{t('Pytanie dnia')}</T>
+      <GlassCard padded={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 16, borderRadius: radius.pill, ...(state.mine === null ? { borderColor: colors.accent } : null) }}>
+        <Icon name="chat" size={16} />
+        <T style={{ fontSize: 15, lineHeight: 19, fontFamily: font.semibold }}>{t('Pytanie dnia')}</T>
         {state.mine === null ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent }} /> : null}
       </GlassCard>
     </Pressable>

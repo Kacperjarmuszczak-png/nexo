@@ -22,18 +22,18 @@ export function TypeChangeCard({ me }: { me: Me }) {
       <T variant="label">{t('Twój typ się zmienia')}</T>
       <T variant="small">{t('Porównanie z {month}', { month: `${m}.${y}` })}</T>
       {gain > 0 ? (
-        <T style={{ fontSize: 16, lineHeight: 22 }}>
-          {t('Nexo zna Twój typ lepiej o')} <T style={{ fontFamily: font.bold, fontSize: 16, color: colors.accent }}>{t('{n} pkt', { n: gain })}</T> ({Math.round(shift.from * 100)}% → {Math.round(shift.to * 100)}%).
+        <T style={{ fontSize: 17, lineHeight: 23 }}>
+          {t('Nexo zna Twój typ lepiej o')} <T style={{ fontFamily: font.bold, fontSize: 17, color: colors.accent }}>{t('{n} pkt', { n: gain })}</T> ({Math.round(shift.from * 100)}% → {Math.round(shift.to * 100)}%).
         </T>
       ) : null}
       {shift.lines.map((line) => (
         <View key={line} style={{ flexDirection: 'row', gap: 8 }}>
-          <T style={{ color: colors.accent, fontSize: 16, lineHeight: 22 }}>↗</T>
-          <T style={{ flex: 1, fontSize: 16, lineHeight: 22 }}>{t(line)}</T>
+          <T style={{ color: colors.accent, fontSize: 17, lineHeight: 23 }}>↗</T>
+          <T style={{ flex: 1, fontSize: 17, lineHeight: 23 }}>{t(line)}</T>
         </View>
       ))}
       {shift.newTags.length ? <T style={{ fontSize: 15, lineHeight: 21 }}>{t('Nowe w Twoim typie: {tags}.', { tags: shift.newTags.map((x) => t(x)).join(', ') })}</T> : null}
-      {calm ? <T style={{ fontSize: 16, lineHeight: 22 }}>{t('Twój typ jest stabilny – wybierasz podobnie jak wcześniej.')}</T> : null}
+      {calm ? <T style={{ fontSize: 17, lineHeight: 23 }}>{t('Twój typ jest stabilny – wybierasz podobnie jak wcześniej.')}</T> : null}
     </GlassCard>
   );
 }

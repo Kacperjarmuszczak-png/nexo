@@ -1,3 +1,5 @@
+import { goTo } from '../../lib/nav';
+import { EmptyState } from '../../components/EmptyState';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -50,7 +52,14 @@ export default function Sparks() {
       <Eyebrow>{t('Obopólnie zatwierdzone')}</Eyebrow>
       <ErrorText>{error}</ErrorText>
       {sparks && sparks.length === 0 ? (
-        <GlassCard><T variant="muted">{t('Pierwsze dopasowanie jeszcze przed Tobą. Zatwierdzaj osoby w Odkrywaj i Oczekujących – rozmowa zacznie się, gdy obie strony się zgodzą.')}</T></GlassCard>
+        <View style={{ marginTop: space.xl }}>
+          <EmptyState
+            title={t('Tu pojawią się Twoje rozmowy')}
+            text={t('Pierwsze dopasowanie jeszcze przed Tobą. Zatwierdzaj osoby w Odkrywaj i Oczekujących – rozmowa zacznie się, gdy obie strony się zgodzą.')}
+            action={{ title: t('Przejdź do Odkrywaj'), onPress: () => goTo('/discover', '/sparks') }}
+            links={[{ title: t('Zajrzyj do Oczekujących'), onPress: () => goTo('/pending', '/sparks') }]}
+          />
+        </View>
       ) : null}
       {/* „Wszystko OK?” po randce (8.12.2026) – na górze, dopóki nie padnie odpowiedź. */}
       {(sparks ?? []).filter((s) => s.date?.ask).map((s) => (
@@ -73,7 +82,7 @@ export default function Sparks() {
               <Portrait uri={s.photoUrl} hue={s.hue} seed={s.otherId} style={{ width: 58, height: 58, borderRadius: radius.md }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <T style={{ fontFamily: font.bold, fontSize: 19, flexShrink: 1 }} numberOfLines={1}>{s.name}</T>
+                  <T style={{ fontFamily: font.bold, fontSize: 17, flexShrink: 1 }} numberOfLines={1}>{s.name}</T>
                   {s.verified ? <VerifiedBadge small /> : null}
                 </View>
                 <T variant="small" style={{ color: !s.ended && (counts[s.matchId] === 0 || s.quiet) ? colors.accent : colors.textMuted }}>{stateLabel(s, counts[s.matchId])}</T>
@@ -82,11 +91,11 @@ export default function Sparks() {
               {s.score !== null ? (
                 <View style={{ alignItems: 'center' }}>
                   <T style={{ color: colors.accent, fontFamily: font.bold, fontSize: 17 }}>{s.score}%</T>
-                  <T style={{ fontSize: 10, lineHeight: 12, color: colors.textMuted }}>{t('dopasowania')}</T>
+                  <T style={{ fontSize: 11, lineHeight: 13, color: colors.textMuted }}>{t('dopasowania')}</T>
                 </View>
               ) : null}
               {s.unread ? (
-                <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>
+                <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>
                   <T style={{ fontFamily: font.bold, fontSize: 13, lineHeight: 16, color: '#1a0610' }}>{s.unread > 9 ? '9+' : s.unread}</T>
                 </View>
               ) : null}

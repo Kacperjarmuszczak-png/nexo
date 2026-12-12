@@ -16,7 +16,7 @@ export function ReactionPills({ list, mine, onToggle }: { list?: Reaction[]; min
       {list.map((r) => (
         <Pressable key={r.emoji} onPress={() => onToggle(r.emoji)} accessibilityRole="button"
           accessibilityLabel={r.mine ? t('Twoja reakcja {emoji} – dotknij, aby usunąć', { emoji: r.emoji }) : t('Reakcja {emoji}', { emoji: r.emoji })}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.glassSolid, borderWidth: 1, borderColor: r.mine ? colors.accent : colors.glassBorder }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.glassSolid, borderWidth: 1, borderColor: r.mine ? colors.accent : colors.glassBorder }}>
           <T style={{ fontSize: 14, lineHeight: 18 }}>{r.emoji}</T>
           {r.count > 1 ? <T style={{ fontSize: 12, lineHeight: 16, fontFamily: font.semibold }}>{r.count}</T> : null}
         </Pressable>

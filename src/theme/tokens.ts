@@ -28,7 +28,27 @@ export const colors = {
 } as const;
 
 export const radius = { sm: 12, md: 18, lg: 26, pill: 999 } as const;
+/** Odstępy – tylko te sześć wartości (12.12.2026, punkt 7 z propozycji wyglądu). */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
+
+/**
+ * Skala pisma (12.12.2026, punkt 7 z propozycji wyglądu): pięć rozmiarów zamiast 27 wpisywanych ręcznie.
+ * Wyjątki: `MICRO` (11 – znaczki, etykiety pigułek) i duże napisy powyżej 28 (logo, imię na karcie, procent, ekran „Do zobaczenia!”),
+ * a także wyspa (`HeaderPill`), pasek zakładek, tor `LaunchTrain` i animacja „¡Es un match!”, które mają własną, dopasowaną geometrię.
+ */
+export const type = {
+  /** Podpis, etykieta, godzina, „Przeczytane”. */
+  caption: { fontSize: 13, lineHeight: 18 },
+  /** Drobny tekst, opisy pod tytułami. */
+  small: { fontSize: 15, lineHeight: 21 },
+  /** Zwykły tekst, odpowiedzi, przyciski. */
+  body: { fontSize: 17, lineHeight: 24 },
+  /** Tytuł karty, okienka. */
+  title: { fontSize: 22, lineHeight: 28 },
+  /** Nagłówek ekranu. */
+  screen: { fontSize: 28, lineHeight: 34 },
+} as const;
+export const MICRO = 11;
 export const MIN_TOUCH = 44;
 
 /** Krój „edytorialny”: Plus Jakarta Sans (najgrubszy wariant to ExtraBold 800). */

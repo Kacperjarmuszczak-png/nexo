@@ -31,8 +31,8 @@ export function SecondChanceCard({ card, onOpen, onAnswer }: { card: Card; onOpe
       >
         <Portrait uri={card.photoUrl} hue={card.hue} seed={card.id} style={{ width: 58, height: 58, borderRadius: radius.md }} />
         <View style={{ flex: 1, gap: 2 }}>
-          <T style={{ fontFamily: font.bold, fontSize: 19 }}>{card.name}, {card.age}</T>
-          <T variant="small" style={{ fontSize: 14, lineHeight: 19 }}>
+          <T style={{ fontFamily: font.bold, fontSize: 17 }}>{card.name}, {card.age}</T>
+          <T variant="small" style={{ fontSize: 15, lineHeight: 20 }}>
             {t('Ta osoba dostała od Ciebie „nie”, ale macie {score}% dopasowania.', { score: card.score })} {secondChanceReason(card)}
           </T>
         </View>

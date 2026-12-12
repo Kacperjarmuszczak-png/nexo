@@ -255,8 +255,8 @@ function Stat({ label, value, active, highlight = false, onPress }: { label: str
         backgroundColor: active ? colors.accentSoft : colors.glass, borderWidth: active ? 1.5 : 1, borderColor: active ? colors.accent : colors.glassBorder,
       }}
     >
-      <T style={{ fontFamily: font.bold, fontSize: 24, color: highlight ? colors.accent : colors.text }}>{value === null ? '💬' : value}</T>
-      <T variant="small" style={{ fontSize: 12, textAlign: 'center' }}>{label}</T>
+      <T style={{ fontFamily: font.bold, fontSize: 22, color: highlight ? colors.accent : colors.text }}>{value === null ? '💬' : value}</T>
+      <T variant="small" style={{ fontSize: 13, textAlign: 'center' }}>{label}</T>
     </Pressable>
   );
 }
@@ -266,14 +266,14 @@ function Empty({ children }: { children: string }) {
 }
 
 function Meta({ children }: { children: string }) {
-  return <T variant="small" style={{ fontSize: 12 }}>{children}</T>;
+  return <T variant="small" style={{ fontSize: 13 }}>{children}</T>;
 }
 
 function Badge({ label, tone = 'muted' }: { label: string; tone?: 'accent' | 'muted' | 'danger' | 'success' }) {
   const color = tone === 'accent' ? colors.accent : tone === 'danger' ? colors.danger : tone === 'success' ? colors.success : colors.textMuted;
   return (
     <View style={{ borderRadius: radius.pill, borderWidth: 1, borderColor: color, paddingHorizontal: space.sm, paddingVertical: 2 }}>
-      <T style={{ color, fontFamily: font.semibold, fontSize: 12 }}>{label}</T>
+      <T style={{ color, fontFamily: font.semibold, fontSize: 13 }}>{label}</T>
     </View>
   );
 }
@@ -319,7 +319,7 @@ function TesterCodeCard({ info, run }: { info: TesterCodeInfo; run: Run }) {
       <T variant="label">Kod dostępu dla testerów</T>
       <T variant="small">Jeden kod dla wszystkich – każdy może nim założyć konto. Podaj go testerom (np. 1 stycznia na czacie).</T>
       <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.accent, padding: space.md, alignItems: 'center' }}>
-        <T selectable style={{ fontFamily: font.bold, fontSize: 24, color: colors.accent, letterSpacing: 1.5 }}>{info.code}</T>
+        <T selectable style={{ fontFamily: font.bold, fontSize: 22, color: colors.accent, letterSpacing: 1.5 }}>{info.code}</T>
       </View>
       <Button title={done === 'copied' ? 'Skopiowano ✓' : 'Kopiuj / wyślij kod z linkiem'} variant="secondary" onPress={async () => setDone(await shareText(accessMessage(info.code)))} />
       <Row style={{ justifyContent: 'space-between', marginTop: space.sm }}>
@@ -405,7 +405,7 @@ function MenuRow({ title, note, onPress }: { title: string; note: string; onPres
         <T style={{ fontFamily: font.semibold }}>{title}</T>
         <Meta>{note}</Meta>
       </View>
-      <T style={{ color: colors.accent, fontSize: 20 }}>›</T>
+      <T style={{ color: colors.accent, fontSize: 22 }}>›</T>
     </Pressable>
   );
 }
@@ -437,7 +437,7 @@ function TesterManager({ items, onBack, onOpen }: { items: TesterSignup[]; onBac
             <T style={{ fontFamily: font.semibold }}>{t.name}</T>
             <Meta>{[activeLabel(t.lastActive), t.joined ? 'ma konto' : 'bez konta', t.muted ? 'wyciszony' : null].filter(Boolean).join(' · ')}</Meta>
           </View>
-          <T style={{ color: colors.textMuted, fontSize: 18 }}>›</T>
+          <T style={{ color: colors.textMuted, fontSize: 17 }}>›</T>
         </Pressable>
       ))}
     </>
@@ -448,7 +448,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <Row style={{ justifyContent: 'space-between', gap: space.md, alignItems: 'flex-start' }}>
       <Meta>{label}</Meta>
-      <T selectable style={{ flex: 1, textAlign: 'right', fontSize: 14 }}>{value}</T>
+      <T selectable style={{ flex: 1, textAlign: 'right', fontSize: 15 }}>{value}</T>
     </Row>
   );
 }
@@ -465,7 +465,7 @@ function TesterDetails({ tester: t, run, onBack, onProfile, onWrite }: { tester:
     <>
       <BackLink label="← Wszyscy testerzy" onPress={onBack} />
       <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-        <T selectable style={{ fontFamily: font.bold, fontSize: 20, flexShrink: 1 }}>{t.name}</T>
+        <T selectable style={{ fontFamily: font.bold, fontSize: 22, flexShrink: 1 }}>{t.name}</T>
         {t.joined ? <Badge label="Ma konto" tone="success" /> : <Badge label="Bez konta" />}
       </Row>
       <Row style={{ gap: space.sm }}>
@@ -567,7 +567,7 @@ function ProfilesView({ profiles, setProfiles, openId, onOpen, onBack, backLabel
             <Meta>{[p.city, ACCOUNT_LABEL[p.status] ?? p.status, p.lastActive ? `aktywność ${timeAgo(p.lastActive)}` : null].filter(Boolean).join(' · ')}</Meta>
           </View>
           {p.verified ? <T style={{ color: colors.success, fontFamily: font.bold }}>✓</T> : null}
-          <T style={{ color: colors.textMuted, fontSize: 18 }}>›</T>
+          <T style={{ color: colors.textMuted, fontSize: 17 }}>›</T>
         </Pressable>
       ))}
     </>
@@ -581,7 +581,7 @@ function ProfileDetails({ p }: { p: AdminProfile }) {
         ? <Image source={{ uri: p.photoUrl }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.md, backgroundColor: colors.glass }} resizeMode="cover" accessibilityLabel="Zdjęcie profilu" />
         : <View style={{ width: '100%', aspectRatio: 3 / 2, borderRadius: radius.md, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' }}><Meta>Bez zdjęcia</Meta></View>}
       <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-        <T selectable style={{ fontFamily: font.bold, fontSize: 20, flexShrink: 1 }}>{[p.name ?? 'Bez imienia', p.age].filter((x) => x != null).join(', ')}</T>
+        <T selectable style={{ fontFamily: font.bold, fontSize: 22, flexShrink: 1 }}>{[p.name ?? 'Bez imienia', p.age].filter((x) => x != null).join(', ')}</T>
         <Badge label={ACCOUNT_LABEL[p.status] ?? p.status} tone={p.status === 'active' ? 'success' : p.status === 'banned' || p.status === 'suspended' ? 'danger' : 'muted'} />
       </Row>
       {p.verified ? <View style={{ alignSelf: 'flex-start' }}><Badge label="✓ Zweryfikowane" tone="success" /></View> : null}
@@ -737,7 +737,7 @@ function PrivateChats({ testers, onOpen }: { testers: TesterSignup[]; onOpen: (i
                 <T style={{ fontFamily: font.semibold }}>{t.name}</T>
                 <Meta>{[activeLabel(t.lastActive), withThread.has(t.id) ? 'jest już rozmowa' : null].filter(Boolean).join(' · ')}</Meta>
               </View>
-              <T style={{ color: colors.textMuted, fontSize: 18 }}>›</T>
+              <T style={{ color: colors.textMuted, fontSize: 17 }}>›</T>
             </Pressable>
           ))}
         </>
@@ -749,10 +749,10 @@ function PrivateChats({ testers, onOpen }: { testers: TesterSignup[]; onOpen: (i
               <T style={{ fontFamily: font.semibold, flexShrink: 1 }}>{th.name}</T>
               {th.last ? <Meta>{timeAgo(th.last.createdAt)}</Meta> : null}
             </Row>
-            {th.last ? <T numberOfLines={1} style={{ fontSize: 14, color: th.unread ? colors.text : colors.textMuted }}>{`${th.last.from === 'admin' ? 'Ty: ' : ''}${th.last.body}`}</T> : null}
+            {th.last ? <T numberOfLines={1} style={{ fontSize: 15, color: th.unread ? colors.text : colors.textMuted }}>{`${th.last.from === 'admin' ? 'Ty: ' : ''}${th.last.body}`}</T> : null}
           </View>
           {th.unread ? <Badge label={th.unread > 9 ? '9+' : String(th.unread)} tone="accent" /> : null}
-          <T style={{ color: colors.textMuted, fontSize: 18 }}>›</T>
+          <T style={{ color: colors.textMuted, fontSize: 17 }}>›</T>
         </Pressable>
       ))}
       <ErrorText>{error}</ErrorText>
@@ -893,7 +893,7 @@ function TodayCard({ data }: { data: AdminToday }) {
         <Row key={k} style={{ justifyContent: 'space-between' }}>
           <T>{label}</T>
           <Row style={{ gap: space.sm }}>
-            <T style={{ fontFamily: font.bold, fontSize: 18, color: data.dzis[k] > 0 ? colors.accent : colors.text }}>{String(data.dzis[k])}</T>
+            <T style={{ fontFamily: font.bold, fontSize: 17, color: data.dzis[k] > 0 ? colors.accent : colors.text }}>{String(data.dzis[k])}</T>
             <Meta>{`wczoraj ${data.wczoraj[k]}`}</Meta>
           </Row>
         </Row>
@@ -920,7 +920,7 @@ function FunnelCard({ data }: { data: AdminFunnel }) {
         return (
           <View key={st.key} style={{ gap: 3 }} accessible accessibilityLabel={`${st.label}: ${st.n}, ${pct}%`}>
             <Row style={{ justifyContent: 'space-between' }}>
-              <T style={{ fontSize: 14 }}>{st.label}</T>
+              <T style={{ fontSize: 15 }}>{st.label}</T>
               <Row style={{ gap: space.sm }}>
                 {i > 0 && lost > 0 ? <Meta>{`−${lost}`}</Meta> : null}
                 <T style={{ fontFamily: font.bold, fontSize: 15 }}>{`${st.n} · ${pct}%`}</T>
@@ -958,7 +958,7 @@ function ClientErrors({ items, run }: { items: ClientErrorGroup[]; run: Run }) {
                 <Badge label={`${e.count}×`} />
                 {e.people > 1 ? <Badge label={`${e.people} osoby`} /> : null}
               </Row>
-              <T selectable style={{ fontFamily: font.semibold, fontSize: 14 }}>{e.message}</T>
+              <T selectable style={{ fontFamily: font.semibold, fontSize: 15 }}>{e.message}</T>
               <Meta>{[e.screen ? `ekran ${e.screen}` : null, e.device, e.version ? `wersja ${e.version}` : null].filter(Boolean).join(' · ')}</Meta>
               <Row style={{ justifyContent: 'space-between' }}>
                 <Meta>{e.count > 1 ? `pierwszy ${timeAgo(e.first)}, ostatni ${timeAgo(e.last)}` : timeAgo(e.last)}</Meta>

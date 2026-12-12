@@ -106,12 +106,12 @@ test('nowe konto → dopasowanie → pierwsza wiadomość', async () => {
   await snap(page, 'profil');
   await button(page, 'Dalej').click();
 
-  // quiz: zawsze pierwsza odpowiedź, na koniec zainteresowanie
+  // quiz: zawsze pierwsza odpowiedź (wybór sam przechodzi dalej), na koniec zainteresowanie
   for (let q = 0; q < 10; q++) {
+    await page.getByText(`${q + 1}/10`).waitFor();
+    if (q === 2) await snap(page, 'quiz');
     await page.getByRole('radio').first().click();
-    if (q < 9) await button(page, 'Dalej').click();
   }
-  await button(page, 'Dalej').click().catch(() => undefined);
   await chip(page, /góry/i).click();
   await snap(page, 'zainteresowania');
   await button(page, 'Zapisz odpowiedzi').click();

@@ -32,10 +32,10 @@ export default function HowItWorks() {
         <GlassCard key={s.title} style={{ paddingVertical: space.lg }}>
           <Row style={{ gap: space.lg }}>
             <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-              <T style={{ color: colors.textOnAccent, fontFamily: font.bold, fontSize: 18 }}>{i + 1}</T>
+              <T style={{ color: colors.textOnAccent, fontFamily: font.bold, fontSize: 17 }}>{i + 1}</T>
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <T style={{ fontFamily: font.bold, fontSize: 18 }}>{t(s.title)}</T>
+              <T style={{ fontFamily: font.bold, fontSize: 17 }}>{t(s.title)}</T>
               <T variant="muted">{t(s.body)}</T>
             </View>
           </Row>

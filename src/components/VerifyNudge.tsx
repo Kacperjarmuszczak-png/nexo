@@ -45,10 +45,10 @@ export function VerifyNudge() {
     setHidden(true);
   };
   return (
-    <GlassCard padded={false} style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.pill, paddingLeft: 6, paddingRight: 4, paddingVertical: 5, alignSelf: 'center', maxWidth: 360 }}>
+    <GlassCard padded={false} style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.pill, paddingLeft: 6, paddingRight: 4, paddingVertical: 4, alignSelf: 'center', maxWidth: 360 }}>
       <Pressable onPress={() => router.push('/menu/weryfikacja')} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 }}>
         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: VERIFIED_GREEN, alignItems: 'center', justifyContent: 'center' }}>
-          <T style={{ color: '#fff', fontFamily: font.bold, fontSize: 14, lineHeight: 18 }}>✓</T>
+          <T style={{ color: '#fff', fontFamily: font.bold, fontSize: 15, lineHeight: 19 }}>✓</T>
         </View>
         <View style={{ flexShrink: 1 }}>
           <T style={{ fontFamily: font.semibold, fontSize: 13, lineHeight: 17 }} numberOfLines={1}>{status === 'rejected' ? t('Wyślij selfie jeszcze raz') : t('Zweryfikuj zdjęcie')}</T>

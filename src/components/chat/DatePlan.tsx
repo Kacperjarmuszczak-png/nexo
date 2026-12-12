@@ -102,13 +102,13 @@ export function DateSheet({ visible, name, plan, initialPlace, onSave, onClose }
             <View>
             <TextInput value={place} onChangeText={setPlace} placeholder={t('Miejsce, np. Kawiarnia Pod Arkadami, Rynek 5')} placeholderTextColor={colors.textMuted} maxLength={200}
               accessibilityLabel={t('Miejsce spotkania')}
-              style={{ minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.md, fontFamily: font.regular, fontSize: 16 }} />
+              style={{ minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, paddingHorizontal: space.md, fontFamily: font.regular, fontSize: 17 }} />
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' }}>
               {[t('Dziś'), t('Jutro'), t('Pojutrze')].map((label, i) => <Chip key={label} label={label} selected={day === i} onPress={() => setDay(i)} />)}
               <TextInput value={time} onChangeText={(v) => setTime(formatTime(v))} placeholder="19:30" placeholderTextColor={colors.textMuted} maxLength={5} inputMode="numeric"
                 accessibilityLabel={t('Godzina spotkania')}
-                style={{ width: 84, height: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, textAlign: 'center', fontFamily: font.semibold, fontSize: 16 }} />
+                style={{ width: 84, height: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, color: colors.text, textAlign: 'center', fontFamily: font.semibold, fontSize: 17 }} />
             </View>
             {error ? <T style={{ color: colors.danger }}>{error}</T> : null}
             {note ? <T style={{ color: colors.success }}>{note}</T> : null}
@@ -139,7 +139,7 @@ function IslandButton({ label, danger, onPress }: { label: string; danger?: bool
     <Pressable onPress={onPress} accessibilityRole="button" hitSlop={4}
       style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center', alignItems: 'center',
         borderColor: danger ? 'rgba(255,120,120,0.5)' : colors.glassBorder, backgroundColor: pressed ? colors.glassStrong : colors.glass })}>
-      <T style={{ fontSize: 14, fontFamily: font.semibold, color: danger ? '#FFB4B4' : colors.text }}>{label}</T>
+      <T style={{ fontSize: 15, fontFamily: font.semibold, color: danger ? '#FFB4B4' : colors.text }}>{label}</T>
     </Pressable>
   );
 }
@@ -159,7 +159,7 @@ export function DateIslandCard({ plan, name, onChange, onShare, onCancel, onOk, 
           {plan.ask ? <T style={{ fontFamily: font.black, fontSize: 22, color: colors.textOnAccent }}>?</T> : <Icon name="calendar" size={22} color={colors.textOnAccent} />}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <T style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>{plan.ask ? badge.label : t('Randka: {place}, {when}', { place: plan.place, when: whenLabel(plan.at) })}</T>
+          <T style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 22 }}>{plan.ask ? badge.label : t('Randka: {place}, {when}', { place: plan.place, when: whenLabel(plan.at) })}</T>
           <T variant="small">{plan.ask ? t('Daj znać, że wszystko OK. Jeśli coś było nie tak – jesteśmy tu.') : t('{name} tego nie widzi.', { name })}</T>
         </View>
       </View>

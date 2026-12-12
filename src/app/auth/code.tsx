@@ -38,7 +38,7 @@ export default function AccountCode() {
       <Eyebrow>{t('Zapisz go teraz')}</Eyebrow>
       <T variant="title" accessibilityRole="header">{t('Twój kod konta.')}</T>
       <GlassCard style={{ alignItems: 'center', gap: space.md, paddingVertical: space.xl }}>
-        <T selectable accessibilityLabel={t('Kod konta: {code}', { code: code.split('').join(' ') })} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.bold, fontSize: 21, letterSpacing: 1, color: colors.accent, textAlign: 'center' }}>{code}</T>
+        <T selectable accessibilityLabel={t('Kod konta: {code}', { code: code.split('').join(' ') })} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.bold, fontSize: 22, letterSpacing: 1, color: colors.accent, textAlign: 'center' }}>{code}</T>
         <Button title={copied ? t('Skopiowano') : Platform.OS === 'web' ? t('Kopiuj') : t('Zapisz / udostępnij sobie')} variant="secondary" onPress={copy} />
       </GlassCard>
       <View style={{ gap: space.sm }}>

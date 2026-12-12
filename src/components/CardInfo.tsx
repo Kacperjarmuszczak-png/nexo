@@ -36,7 +36,7 @@ export function CardInfo({ card, bottomSpace, onClose }: { card: Card; bottomSpa
       {card.bio ? (
         <GlassCard style={{ gap: space.xs }}>
           <T variant="small">{t('O mnie')}</T>
-          <T style={{ fontSize: 16, lineHeight: 23 }}>{t(card.bio)}</T>
+          <T style={{ fontSize: 17, lineHeight: 24 }}>{t(card.bio)}</T>
         </GlassCard>
       ) : null}
       <PromptCards prompts={card.prompts} />
