@@ -3,7 +3,8 @@
  * Nie ma go w bazie – dokłada go aplikacja: zawsze w Odkrywaj (po decyzji wraca) i jako stała rozmowa w Czatach.
  * „Tak” dla niego pokazuje animację „¡Es un match!” (dopasowanie) – można ją obejrzeć na prawdziwej stronie.
  * Decyzje i wiadomości z nim zostają na tym urządzeniu i nie trafiają na serwer.
- * Znika tylko po „Zablokuj” albo zgłoszeniu (też tylko na tym urządzeniu).
+ * Znika po „Zablokuj” albo zgłoszeniu (też tylko na tym urządzeniu) i u wszystkich, gdy panel go wyłączy
+ * (karta „Przed premierą” → „Profil przykładowy”, 12.12.2026; stan przychodzi z /api/status).
  */
 import {
   GENDERS,
@@ -65,6 +66,26 @@ let state: PreviewState = (() => {
     return fresh();
   }
 })();
+
+/** Wyłączony w panelu (12.12.2026) – pamiętane na urządzeniu, żeby po starcie nie mignął, zanim odpowie /api/status. */
+const OFF_KEY = 'nexo-przyklad-wylaczony';
+let disabled = (() => {
+  try {
+    return storage()?.getItem(OFF_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+export function setPreviewDisabled(off: boolean) {
+  disabled = off;
+  try {
+    if (off) storage()?.setItem(OFF_KEY, '1');
+    else storage()?.removeItem(OFF_KEY);
+  } catch {
+    // bez pamięci – stan tylko do przeładowania
+  }
+}
+const gone = () => state.hidden || disabled;
 
 function save() {
   try {
@@ -148,17 +169,17 @@ export function withPreview(base: NexoApi): NexoApi {
     async getDiscover() {
       const cards = await base.getDiscover();
       // Przerwa (10.12.2026): Odkrywaj pusty – bez profilu podglądowego.
-      if (state.hidden || (await me())?.onBreak) return cards;
+      if (gone() || (await me())?.onBreak) return cards;
       return [...cards.filter((c) => !isPreview(c.id)), previewCard(await me())];
     },
     async getCard(userId) {
-      if (isPreview(userId)) return state.hidden ? null : previewCard(await me());
+      if (isPreview(userId)) return gone() ? null : previewCard(await me());
       return base.getCard(userId);
     },
     // Decyzja nie trafia na serwer, a profil wraca do Odkrywaj przy kolejnym wczytaniu.
     // „Tak” = dopasowanie: pokazuje animację „¡Es un match!” i prowadzi do stałej rozmowy z nim (o ile nie zablokowany).
     async decide(userId, decision) {
-      if (isPreview(userId)) return { matchId: decision === 'approve' && !state.hidden ? PREVIEW_MATCH : null };
+      if (isPreview(userId)) return { matchId: decision === 'approve' && !gone() ? PREVIEW_MATCH : null };
       return base.decide(userId, decision);
     },
     // Decyzja o profilu podglądowym nie trafia na serwer, więc i cofnięcie jest tylko lokalne.
@@ -169,7 +190,7 @@ export function withPreview(base: NexoApi): NexoApi {
 
     async listSparks() {
       const sparks = await base.listSparks();
-      if (state.hidden) return sparks;
+      if (gone()) return sparks;
       return [...sparks, previewSpark(await me())];
     },
     async listMessages(matchId) {
@@ -199,7 +220,7 @@ export function withPreview(base: NexoApi): NexoApi {
     async liveStatus() {
       // Bez serwera (błąd sieci, stara wersja API) randka i „pisze…” z Szymonem i tak mają się pokazać.
       const live = await base.liveStatus().catch(() => ({ typing: null, date: null, pending: 0 }));
-      if (state.hidden || state.ended) return live;
+      if (gone() || state.ended) return live;
       const plan = extras.date(PREVIEW_MATCH);
       return {
         ...live,

@@ -480,8 +480,16 @@ route('GET', '/api/panel/premiera', async (ctx) => {
     zgloszoneOsoby: await count("SELECT COUNT(*) AS n FROM moderation_queue WHERE status = 'open'"),
     weryfikacje: await count("SELECT COUNT(*) AS n FROM verifications WHERE status = 'pending'"),
     noweZdjecia: await count('SELECT COUNT(*) AS n FROM photo_reviews'),
+    przyklad: (await setting(db, 'przyklad')) !== 'wylaczony',
     noweBledy: await count("SELECT COUNT(*) AS n FROM feedback WHERE status = 'nowe'"),
   });
+});
+// Profil przykładowy „Szymon” (12.12.2026): na testy włączony, przed premierą do wyłączenia – znika u wszystkich przy następnym wejściu.
+route('POST', '/api/panel/przyklad', async (ctx) => {
+  await requireAdmin(ctx);
+  const { on } = await body<{ on?: boolean }>(ctx.request);
+  await setSetting(ctx.env.DB, 'przyklad', on ? 'wlaczony' : 'wylaczony');
+  return json({ ok: true, on: !!on });
 });
 route('POST', '/api/panel/karencja', async (ctx) => {
   await requireAdmin(ctx);

@@ -123,4 +123,5 @@ export const offlineAllowed = (method: string, path: string) =>
   path.startsWith('/api/panel/') || path === '/api/status' || path === '/api/blad' ||
   path === '/api/testy' || path.startsWith('/api/tester/') || path.startsWith('/api/push/') || path === '/api/zgloszenie' || /^\/api\/zgloszenie\/[^/]+\/zdjecie$/.test(path) ||
   (method === 'GET' && (path === '/api/rejestracja' || path.startsWith('/api/zdjecie/') || path === '/api/zgloszenie-zdjecie'));
-route('GET', '/api/status', async (ctx) => json({ wylaczona: await siteOffline(ctx.env.DB) }));
+// przyklad: profil przykładowy (Szymon) w aplikacji – wyłączany w panelu przed premierą (12.12.2026)
+route('GET', '/api/status', async (ctx) => json({ wylaczona: await siteOffline(ctx.env.DB), przyklad: (await setting(ctx.env.DB, 'przyklad')) !== 'wylaczony' }));

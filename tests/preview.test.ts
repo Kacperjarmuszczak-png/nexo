@@ -1,4 +1,4 @@
-import { PREVIEW_ID, PREVIEW_MATCH, withPreview } from '../src/lib/api/preview';
+import { PREVIEW_ID, PREVIEW_MATCH, setPreviewDisabled, withPreview } from '../src/lib/api/preview';
 import type { Card, Me, NexoApi, Spark } from '../src/lib/api/types';
 
 /** Atrapa prawdziwego API: zapisuje, co trafiło na serwer. */
@@ -34,6 +34,17 @@ describe('profil podglądowy na prawdziwej stronie', () => {
 
     const sparks = await api.listSparks();
     expect(sparks.map((s) => s.matchId)).toEqual(['m1', PREVIEW_MATCH]);
+  });
+
+  test('wyłączony w panelu znika z Odkrywaj i Czatów, włączony wraca (12.12.2026)', async () => {
+    const { base } = fakeBase();
+    const api = withPreview(base);
+    setPreviewDisabled(true);
+    expect((await api.getDiscover()).map((c) => c.id)).toEqual(['u2']);
+    expect((await api.listSparks()).map((s) => s.matchId)).toEqual(['m1']);
+    expect(await api.getCard(PREVIEW_ID)).toBeNull();
+    setPreviewDisabled(false);
+    expect((await api.getDiscover()).map((c) => c.id)).toEqual(['u2', PREVIEW_ID]);
   });
 
   test('rozmowa działa od razu (bez zasad): wiadomość i odpowiedź', async () => {

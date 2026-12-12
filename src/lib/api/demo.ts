@@ -173,6 +173,7 @@ const demoTyping = new Map<string, number>();
 let demoVerification: { status: VerificationStatus; uri: string | null } = { status: 'none', uri: null };
 /** Demo: czy przykładowe „nowe zdjęcie” w panelu już przejrzano. */
 let demoPhotoReviewed = false;
+let demoPreviewOn = true;
 
 const s: State = {
   email: null, signedIn: false, me: freshMe(), swipes: [], decisions: new Map(), suggestions: new Map(), sparks: new Map(),
@@ -1025,8 +1026,13 @@ const rawDemoApi: NexoApi = {
         zgloszoneOsoby: s.moderation.filter((m) => m.status === 'open').length,
         weryfikacje: demoVerification.status === 'pending' ? 1 : 0,
         noweZdjecia: s.me.photoUrl && !demoPhotoReviewed ? 1 : 0,
+        przyklad: demoPreviewOn,
         noweBledy: s.feedback.filter((f) => f.status === 'nowe').length,
       };
+    },
+    // demo: Szymon jest w danych przykładowych – przełącznik tylko pokazuje stan
+    async setPreviewProfile(on) {
+      demoPreviewOn = on;
     },
     async setGrace(on) {
       demoGrace = on;

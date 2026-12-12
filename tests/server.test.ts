@@ -859,6 +859,18 @@ describe('zgłoszenie z profilu – osoba niepełnoletnia (12.12.2026)', () => {
   });
 });
 
+describe('profil przykładowy w panelu (12.12.2026)', () => {
+  it('/api/status mówi, czy pokazywać Szymona; przełącznik tylko z hasłem panelu', async () => {
+    expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: false, przyklad: true });
+    expect((await call('POST', '/api/panel/przyklad', { admin: 'zle', body: { on: false } })).status).toBe(401);
+    await call('POST', '/api/panel/przyklad', { admin: 'haslo-panelu', body: { on: false } });
+    expect((await call('GET', '/api/status')).data.przyklad).toBe(false);
+    expect((await call('GET', '/api/panel/premiera', { admin: 'haslo-panelu' })).data.przyklad).toBe(false);
+    await call('POST', '/api/panel/przyklad', { admin: 'haslo-panelu', body: { on: true } });
+    expect((await call('GET', '/api/status')).data.przyklad).toBe(true);
+  });
+});
+
 describe('hasło testera', () => {
   it('zapis wymaga hasła; imieniem i hasłem wchodzi się do czatu na innym urządzeniu', async () => {
     expect((await call('POST', '/api/testy', { body: { name: 'MartaK24', password: '123', device: 'iPhone', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_PASSWORD_SHORT');
@@ -1008,12 +1020,12 @@ describe('zgłoszenia, testerzy, panel', () => {
 describe('wyłączenie strony przez programistę', () => {
   it('przy wyłączonej stronie działa tylko panel i stan; po włączeniu wszystko wraca', async () => {
     const anna = await register('Anna', 'kobieta', ['mezczyzna']);
-    expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: false });
+    expect((await call('GET', '/api/status')).data).toMatchObject({ wylaczona: false });
     // bez hasła panelu nie da się wyłączyć
     expect((await call('POST', '/api/panel/strona', { admin: 'zle', body: { offline: true } })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
-    expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: false });
+    expect((await call('GET', '/api/status')).data).toMatchObject({ wylaczona: false });
     await call('POST', '/api/panel/strona', { admin: 'haslo-panelu', body: { offline: true } });
-    expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: true });
+    expect((await call('GET', '/api/status')).data).toMatchObject({ wylaczona: true });
     // aplikacja i nowe konta są wyłączone
     expect(await call('GET', '/api/ja', { token: anna.token })).toEqual({ status: 503, data: { blad: 'NEXO_OFFLINE' } });
     expect((await call('POST', '/api/konto/nowe')).data.blad).toBe('NEXO_OFFLINE');
@@ -1026,7 +1038,7 @@ describe('wyłączenie strony przez programistę', () => {
     // panel działa
     expect((await call('GET', '/api/panel/statystyki', { admin: 'haslo-panelu' })).data.konta).toBe(1);
     await call('POST', '/api/panel/strona', { admin: 'haslo-panelu', body: { offline: false } });
-    expect((await call('GET', '/api/status')).data).toEqual({ wylaczona: false });
+    expect((await call('GET', '/api/status')).data).toMatchObject({ wylaczona: false });
     expect((await call('GET', '/api/ja', { token: anna.token })).status).toBe(200);
   });
 });

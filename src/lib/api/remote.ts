@@ -10,6 +10,7 @@ import { secureStorage } from '../secureStorage';
 import { reportSiteOffline } from '../siteStatus';
 import { disablePush } from '../webPush';
 import { createPasskey, getPasskey, type PasskeyCreateOptions } from '../passkey';
+import { setPreviewDisabled } from './preview';
 import { toNexoError } from './errors';
 import { getLang } from '../../i18n';
 import type { AdminFunnel, ChatState, LiveStatus, ClientErrorGroup, DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult, PasskeyInfo, PhotoReviewItem } from './types';
@@ -92,7 +93,10 @@ export const remoteApi: NexoApi = {
     return (await get<{ open: boolean }>('/api/rejestracja')).open;
   },
   async siteOffline() {
-    return (await get<{ wylaczona: boolean }>('/api/status')).wylaczona;
+    const r = await get<{ wylaczona: boolean; przyklad?: boolean }>('/api/status');
+    // profil przykładowy (Szymon) włączany i wyłączany w panelu (12.12.2026)
+    if (typeof r.przyklad === 'boolean') setPreviewDisabled(!r.przyklad);
+    return r.wylaczona;
   },
   async createAccount(access) {
     // przepustka z zapisu do testów na tym urządzeniu – panel widzi, że ta osoba ma już konto
@@ -551,6 +555,10 @@ export const remoteApi: NexoApi = {
     },
     async launchChecklist() {
       return admin<LaunchChecklist>('GET', 'premiera');
+    },
+    async setPreviewProfile(on) {
+      await admin('POST', 'przyklad', { on });
+      setPreviewDisabled(!on);
     },
     async setGrace(on) {
       await admin('POST', 'karencja', { on });

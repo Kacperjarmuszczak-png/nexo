@@ -1064,6 +1064,7 @@ function LaunchCard({ data, run }: { data: LaunchChecklist; run: Run }) {
     [data.zgloszoneOsoby === 0, 'Zgłoszone osoby przejrzane', data.zgloszoneOsoby ? `Czeka: ${data.zgloszoneOsoby}.` : 'Nic nie czeka.'],
     [data.weryfikacje === 0, 'Selfie sprawdzone', data.weryfikacje ? `Czeka: ${data.weryfikacje}.` : 'Nic nie czeka.'],
     [!data.noweZdjecia, 'Nowe zdjęcia przejrzane', data.noweZdjecia ? `Czeka: ${data.noweZdjecia}.` : 'Nic nie czeka.'],
+    [data.przyklad === false, 'Profil przykładowy wyłączony', 'Szymon (prawdziwa osoba, za zgodą) pokazuje się w Odkrywaj i Czatach – na premierę przełącznik niżej.'],
     [data.noweBledy === 0, 'Błędy i pomysły przejrzane', data.noweBledy ? `Nowe: ${data.noweBledy}.` : 'Nic nowego.'],
   ];
   const manual = [
@@ -1093,6 +1094,12 @@ function LaunchCard({ data, run }: { data: LaunchChecklist; run: Run }) {
         description={data.karencja ? 'Nowe konta są proponowane innym po godzinie od założenia.' : 'Nowe konta są proponowane od razu – wygodne na czas testów.'}
         value={data.karencja}
         onChange={(on) => run(() => api.admin.setGrace(on))}
+      />
+      <ToggleRow
+        label={data.przyklad !== false ? 'Profil przykładowy włączony' : 'Profil przykładowy wyłączony'}
+        description={data.przyklad !== false ? 'Szymon jest w Odkrywaj i w Czatach u wszystkich – dobre na testy, żeby było z kim wypróbować dopasowanie i rozmowę.' : 'Szymona nie ma w aplikacji – znika u wszystkich przy następnym wejściu.'}
+        value={data.przyklad !== false}
+        onChange={(on) => run(() => api.admin.setPreviewProfile(on))}
       />
       <T variant="label" style={{ marginTop: space.sm }}>Poza panelem</T>
       {manual.map((m) => (
