@@ -5,7 +5,7 @@ import { ageOn, body, decrypt, parseJson, warsawDate } from './lib';
 import { DATE_CHECK_HOURS, QUIET_DAYS, QUIET_MAX_DAYS, respectfulOf } from './routes/chat';
 import { ERRORS_KEEP_DAYS } from './routes/feedback';
 import { type Ctx, type D1Database } from './types';
-import { notify } from './webpush';
+import { notify, notifyUsers } from './webpush';
 
 // ---------------------------------------------------------------------------
 // Algorytm: pula, wykluczenia, model preferencji
@@ -132,7 +132,7 @@ export async function topUp(ctx: Ctx, me: PoolEntry, pool: PoolEntry[]): Promise
   return ranked.length;
 }
 
-/** Powiadomienia (Expo Push – tylko aplikacje na telefon). */
+/** Powiadomienia: Expo Push (aplikacja natywna) i od 12.12.2026 Web Push (wersja webowa, `notifyUsers`). */
 /** Powiadomienia po hiszpańsku (4.12.2026) – kluczem polski tekst, jak w słowniku aplikacji. */
 export const PUSH_ES: Record<string, string> = {
   'Nexo znalazł nowe osoby, które mają podobnie.': 'Nexo ha encontrado nuevas personas parecidas a ti.',
@@ -168,6 +168,16 @@ export async function sendPush(ctx: Ctx, userIds: string[], title: string, text:
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(messages.slice(i, i + 100)),
     }).catch(() => undefined);
   }
+  // wersja webowa (12.12.2026): te same teksty przez Web Push
+  await notifyUsers(ctx, userIds, (lang) => ({ title: pushText(title, lang), body: pushText(text, lang), url: pushUrl(data) })).catch(() => undefined);
+}
+
+/** Adres w aplikacji webowej dla danych powiadomienia (te same, które dostaje aplikacja natywna). */
+export function pushUrl(data: Record<string, unknown>): string {
+  if (data.screen === 'spark' && typeof data.matchId === 'string') return `/spark/${encodeURIComponent(data.matchId)}`;
+  if (data.screen === 'pending') return '/pending';
+  if (data.screen === 'sparks') return '/sparks';
+  return '/discover';
 }
 
 /** Zamiast crona: przy ruchu na stronie najwyżej co 5 minut dokładamy propozycje (po jednej, patrz topUp) i sprzątamy. */
@@ -255,7 +265,7 @@ export async function weeklySummary(ctx: Ctx, pool: PoolEntry[]) {
     const uid = me.person.id;
     const r = await db.prepare('SELECT pp.last_weekly_push_at AS t, p.lang FROM profile_private pp JOIN profiles p ON p.id = pp.user_id WHERE pp.user_id = ?').bind(uid).first<{ t: string | null; lang: string | null }>();
     if (r?.t && r.t > since) continue;
-    if (!(await db.prepare('SELECT 1 FROM push_tokens WHERE user_id = ? LIMIT 1').bind(uid).first())) continue;
+    if (!(await db.prepare("SELECT 1 FROM push_tokens WHERE user_id = ? UNION ALL SELECT 1 FROM web_push WHERE kind = 'user' AND user_id = ? LIMIT 1").bind(uid, uid).first())) continue;
     const pending = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE user_id = ? AND kind = 'daily' AND status = 'pending'").bind(uid).first<{ n: number }>())?.n ?? 0;
     const matches = (await db.prepare('SELECT COUNT(*) AS n FROM matches WHERE (user_a = ? OR user_b = ?) AND created_at >= ?').bind(uid, uid, weekAgo).first<{ n: number }>())?.n ?? 0;
     await db.prepare('UPDATE profile_private SET last_weekly_push_at = ? WHERE user_id = ?').bind(ctx.now.toISOString(), uid).run();
@@ -268,10 +278,12 @@ export async function weeklySummary(ctx: Ctx, pool: PoolEntry[]) {
 export async function sendPushRaw(ctx: Ctx, uid: string, title: string, text: string, data: Record<string, unknown>) {
   const { results } = await ctx.env.DB.prepare('SELECT token FROM push_tokens WHERE user_id = ?').bind(uid).all<{ token: string }>();
   const messages = results.filter((t) => t.token.startsWith('ExponentPushToken')).map((t) => ({ to: t.token, title, body: text, data, sound: 'default' }));
-  if (!messages.length) return;
-  await fetch('https://exp.host/--/api/v2/push/send', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(messages),
-  }).catch(() => undefined);
+  if (messages.length) {
+    await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(messages),
+    }).catch(() => undefined);
+  }
+  await notifyUsers(ctx, [uid], () => ({ title, body: text, url: pushUrl(data) })).catch(() => undefined);
 }
 
 /** „Wszystko OK?” po randce: DATE_CHECK_HOURS po umówionej godzinie jedno powiadomienie (pytanie czeka też w aplikacji). */

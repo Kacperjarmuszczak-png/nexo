@@ -180,6 +180,7 @@ route('POST', '/api/panel/usun-wszystkie-konta', async (ctx) => {
     ...['sessions', 'profile_private', 'sensitive_attributes', 'consents', 'quiz_responses', 'training_swipes', 'preference_models',
       'suggestions', 'decisions', 'messages', 'matches', 'blocks', 'reports', 'moderation_queue', 'push_tokens', 'looks', 'verifications', 'profiles']
       .map((tbl) => db.prepare(`DELETE FROM ${tbl}`)),
+    db.prepare("DELETE FROM web_push WHERE kind = 'user'"),
     db.prepare('UPDATE feedback SET user_id = NULL'),
   ]);
   return json({ deleted: count });

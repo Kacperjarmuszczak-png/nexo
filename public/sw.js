@@ -1,4 +1,4 @@
-// Powiadomienia na telefon (Web Push, 5.12.2026) – czat testerów (/testy) i panel (/admin).
+// Powiadomienia na telefon (Web Push, 5.12.2026) – czat testerów (/testy), panel (/admin) i od 12.12.2026 konta randkowe (/spark/…, /pending).
 // Treść przychodzi zaszyfrowana (przeglądarka odszyfrowuje ją sama): { title, body, url }.
 // Ten plik nie przechowuje stron w pamięci – służy tylko powiadomieniom.
 self.addEventListener('install', () => self.skipWaiting());
@@ -35,6 +35,13 @@ self.addEventListener('notificationclick', (event) => {
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of list) {
       if (new URL(c.url).pathname.startsWith(url) && 'focus' in c) return c.focus();
+    }
+    // Randki (12.12.2026): otwarte okno aplikacji (nie /testy i nie /admin) przechodzi do rozmowy zamiast nowego okna.
+    const area = (p) => (p.startsWith('/testy') ? 'testy' : p.startsWith('/admin') ? 'admin' : 'app');
+    const same = list.find((c) => area(new URL(c.url).pathname) === area(url) && 'navigate' in c);
+    if (same) {
+      const c = await same.navigate(url).catch(() => null);
+      if (c && 'focus' in c) return c.focus();
     }
     return self.clients.openWindow(url);
   })());

@@ -666,6 +666,41 @@ describe('powiadomienia na telefon (Web Push)', () => {
     await call('POST', '/api/panel/grupa', { admin: 'haslo-panelu', body: { body: 'Halo' } });
     expect(sent).toEqual([]);
   });
+
+  it('konto randkowe w przeglądarce dostaje powiadomienia o dopasowaniu i wiadomościach w swoim języku (12.12.2026)', async () => {
+    const a = await register('Gosia', 'kobieta', ['mezczyzna']);
+    const b = await register('Henryk', 'mezczyzna', ['kobieta']);
+    const phone = await device('https://fcm.googleapis.com/fcm/send/gosia');
+    expect((await call('POST', '/api/powiadomienia/web', { body: { subscription: phone.subscription } })).status).toBe(401);
+    expect((await call('POST', '/api/powiadomienia/web', { token: a.token, lang: 'es', body: { subscription: phone.subscription } })).data).toEqual({ ok: true, on: true });
+    expect((await call('GET', '/api/zgody', { token: a.token })).data.some((c: { kind: string }) => c.kind === 'push')).toBe(true);
+    await env.DB!.prepare("UPDATE profiles SET lang = 'es' WHERE id = ?").bind(a.id).run();
+    now = new Date(now.getTime() + 2 * 3600e3);
+    await call('GET', '/api/oczekujace', { token: a.token });
+    await call('GET', '/api/oczekujace', { token: b.token });
+    sent = [];
+    await call('POST', '/api/decyzja', { token: b.token, body: { userId: a.id, decision: 'approve' } });
+    const { matchId } = (await call('POST', '/api/decyzja', { token: a.token, body: { userId: b.id, decision: 'approve' } })).data;
+    expect(matchId).toBeTruthy();
+    sent = [];
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Cześć!' } });
+    const push = sent.filter((x) => x.url.includes('gosia'));
+    expect(push).toHaveLength(1);
+    expect(await phone.open(push[0].body)).toEqual({ title: 'Nexo', body: 'Nuevo mensaje.', url: `/spark/${matchId}` });
+    // próbne powiadomienie tylko na urządzenia tej osoby
+    sent = [];
+    expect((await call('POST', '/api/powiadomienia/web', { token: a.token, body: { test: true } })).data.sent).toBe(1);
+    expect((await call('POST', '/api/powiadomienia/web', { token: b.token, body: { test: true } })).data.sent).toBe(0);
+    // wycofanie zgody wyłącza powiadomienia w przeglądarce
+    await call('POST', '/api/zgody/wycofaj', { token: a.token, body: { kind: 'push' } });
+    sent = [];
+    await call('POST', '/api/wiadomosci', { token: b.token, body: { matchId, body: 'Halo?' } });
+    expect(sent.filter((x) => x.url.includes('gosia'))).toEqual([]);
+    // usunięcie konta usuwa subskrypcję
+    await call('POST', '/api/powiadomienia/web', { token: a.token, body: { subscription: phone.subscription } });
+    await call('POST', '/api/konto/usun', { token: a.token });
+    expect(await env.DB!.prepare("SELECT COUNT(*) AS n FROM web_push WHERE kind = 'user'").first<{ n: number }>()).toEqual({ n: 0 });
+  });
 });
 
 describe('hasło testera', () => {

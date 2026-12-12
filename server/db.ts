@@ -176,6 +176,8 @@ const COLUMNS = [
   'ALTER TABLE profile_private ADD COLUMN second_chance_id TEXT',
   // 11.12.2026: dodatkowe zdjęcia profilu (JSON z kluczami R2, główne zostaje w photo_key)
   'ALTER TABLE profiles ADD COLUMN photo_keys TEXT',
+  // 12.12.2026: powiadomienia w przeglądarce także dla kont randkowych (web_push.kind = 'user')
+  'ALTER TABLE web_push ADD COLUMN user_id TEXT',
 ];
 
 let ready = false;
@@ -206,4 +208,5 @@ export const USER_TABLES: [string, string][] = [
   ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
   ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'], ['looks', 'user_id'], ['verifications', 'user_id'],
   ['message_reactions', 'user_id'], ['pair_answers', 'user_id'], ['date_plans', 'user_id'], ['client_errors', 'user_id'], ['type_snapshots', 'user_id'],
+  ['web_push', 'user_id'],
 ];

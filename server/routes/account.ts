@@ -500,7 +500,10 @@ route('POST', '/api/zgody/wycofaj', async (ctx) => {
   } else if (kind === 'terms' || kind === 'privacy') {
     await db.prepare("UPDATE profiles SET status = 'paused' WHERE id = ? AND status = 'active'").bind(uid).run();
   } else if (kind === 'push') {
-    await db.prepare('DELETE FROM push_tokens WHERE user_id = ?').bind(uid).run();
+    await db.batch([
+      db.prepare('DELETE FROM push_tokens WHERE user_id = ?').bind(uid),
+      db.prepare("DELETE FROM web_push WHERE kind = 'user' AND user_id = ?").bind(uid),
+    ]);
   }
   return json({ ok: true });
 });

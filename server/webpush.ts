@@ -4,7 +4,7 @@
 // Service worker (public/sw.js) pokazuje powiadomienie i po dotknięciu otwiera `url`.
 import type { Ctx, D1Database } from './types';
 
-export type PushKind = 'tester' | 'admin';
+export type PushKind = 'tester' | 'admin' | 'user';
 export interface PushMessage { title: string; body: string; url: string }
 export interface PushSubscriptionIn { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }
 
@@ -102,15 +102,31 @@ export interface PushResult { service: string; status: number; info: string }
  * Bez nagłówka Topic: Apple go odrzucał (400 BadWebPushTopic) – lekcja ze strony fotograficznej.
  */
 export async function notify(ctx: Ctx, kind: PushKind, msg: PushMessage, opts: { exceptTester?: number; onlyTester?: number } = {}): Promise<PushResult[]> {
-  const db = ctx.env.DB;
-  const { results } = await db.prepare('SELECT endpoint, tester_id, p256dh, auth FROM web_push WHERE kind = ?').bind(kind)
+  const { results } = await ctx.env.DB.prepare('SELECT endpoint, tester_id, p256dh, auth FROM web_push WHERE kind = ?').bind(kind)
     .all<{ endpoint: string; tester_id: number | null; p256dh: string; auth: string }>();
   const targets = results.filter((r) => r.tester_id !== opts.exceptTester && (opts.onlyTester === undefined || r.tester_id === opts.onlyTester));
+  return pushTo(ctx, kind, targets.map((r) => ({ ...r, msg })));
+}
+
+/**
+ * Konta randkowe (12.12.2026): powiadomienia w wersji webowej (dotąd tylko Expo w aplikacji natywnej).
+ * `msgFor` dostaje język osoby – teksty jak w powiadomieniach Expo (PUSH_ES).
+ */
+export async function notifyUsers(ctx: Ctx, userIds: string[], msgFor: (lang: string | null, userId: string) => PushMessage): Promise<PushResult[]> {
+  if (!userIds.length) return [];
+  const { results } = await ctx.env.DB.prepare(`SELECT w.endpoint, w.user_id, w.p256dh, w.auth, p.lang FROM web_push w LEFT JOIN profiles p ON p.id = w.user_id
+    WHERE w.kind = 'user' AND w.user_id IN (${userIds.map(() => '?').join(',')})`).bind(...userIds)
+    .all<{ endpoint: string; user_id: string; p256dh: string; auth: string; lang: string | null }>();
+  return pushTo(ctx, 'user', results.map((r) => ({ ...r, msg: msgFor(r.lang, r.user_id) })));
+}
+
+async function pushTo(ctx: Ctx, kind: PushKind, targets: { endpoint: string; p256dh: string; auth: string; msg: PushMessage }[]): Promise<PushResult[]> {
   if (!targets.length) return [];
+  const db = ctx.env.DB;
   const keys = await vapidKeys(db);
-  const payload = te.encode(JSON.stringify({ title: msg.title.slice(0, 80), body: msg.body.slice(0, 180), url: msg.url }));
   return Promise.all(targets.map(async (r): Promise<PushResult> => {
     const service = new URL(r.endpoint).hostname;
+    const payload = te.encode(JSON.stringify({ title: r.msg.title.slice(0, 80), body: r.msg.body.slice(0, 180), url: r.msg.url }));
     try {
       const res = await fetch(r.endpoint, {
         method: 'POST',

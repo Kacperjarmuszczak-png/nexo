@@ -16,6 +16,7 @@ import { saveTextFile } from '../../lib/share';
 import { space } from '../../theme/tokens';
 import { LANGS, setLang, t, useLang, type Lang } from '../../i18n';
 import { Chip } from '../../components/ui-chip';
+import { WebPushCard } from '../../components/WebPushCard';
 
 function ask(title: string, message: string, ok: string, onOk: () => void) {
   if (Platform.OS === 'web') {
@@ -139,9 +140,12 @@ export default function Settings() {
       <GlassCard>
         <ToggleRow label={t('Przerwa')} description={t('Znikasz z Odkrywaj i nie dostajesz nowych propozycji. Rozmowy i dopasowania zostają – możesz dalej pisać.')} value={!!me?.onBreak} disabled={breakBusy} onChange={toggleBreak} />
       </GlassCard>
-      <GlassCard>
-        <ToggleRow label={t('Powiadomienia')} description={t('Nowe propozycje (najwyżej co kilka godzin) i nowe czaty. Bez reklam.')} value={push} onChange={togglePush} />
-      </GlassCard>
+      {/* Wersja webowa (12.12.2026): Web Push zamiast tokenu Expo; demo i aplikacja natywna – dawny przełącznik. */}
+      {Platform.OS === 'web' && !api.demo ? <WebPushCard /> : (
+        <GlassCard>
+          <ToggleRow label={t('Powiadomienia')} description={t('Nowe propozycje (najwyżej co kilka godzin) i nowe czaty. Bez reklam.')} value={push} onChange={togglePush} />
+        </GlassCard>
+      )}
       <GlassCard style={{ gap: space.sm }}>
         <T variant="label">Nexo</T>
         <T variant="muted">{t('Nexo jest darmowe i nie ma płatnych funkcji. Nie sprzedajemy danych i nie wyświetlamy reklam. Startujemy 1 kwietnia 2027.')}</T>

@@ -1,9 +1,11 @@
 // Powiadomienia na telefon przez przeglądarkę (Web Push, 5.12.2026) – czat testerów (/testy) i panel (/admin).
 // Service worker: public/sw.js. Na iPhonie działa tylko ze strony dodanej do ekranu początkowego (iOS 16.4+).
-// Ta sama przeglądarka ma jedną subskrypcję dla obu miejsc – to, gdzie jest włączona, pamięta localStorage.
+// Od 12.12.2026 także konto randkowe w wersji webowej (Ustawienia → „Powiadomienia”, miejsce `user`).
+// Ta sama przeglądarka ma jedną subskrypcję dla wszystkich miejsc – to, gdzie jest włączona, pamięta localStorage.
 import { Platform } from 'react-native';
 
-export type PushPlace = 'tester' | 'admin';
+export type PushPlace = 'tester' | 'admin' | 'user';
+const PLACES: PushPlace[] = ['tester', 'admin', 'user'];
 export type PushSupport = 'ok' | 'ios-install' | 'unsupported';
 type Save = (subscription: PushSubscriptionJSON | null, endpoint?: string) => Promise<void>;
 
@@ -183,12 +185,15 @@ function sameKey(sub: PushSubscription, key: Uint8Array): boolean {
   return a.length === key.length && a.every((v, i) => v === key[i]);
 }
 
-/** Wyłącza powiadomienia w tym miejscu (subskrypcja zostaje, jeśli drugie miejsce jej używa). */
+/** Czy w tym miejscu włączono powiadomienia na tym urządzeniu (bez sprawdzania subskrypcji). */
+export const pushFlag = (place: PushPlace) => web() && typeof localStorage !== 'undefined' && localStorage.getItem(flag(place)) === '1';
+
+/** Wyłącza powiadomienia w tym miejscu (subskrypcja zostaje, jeśli inne miejsce jej używa). */
 export async function disablePush(place: PushPlace, save: Save): Promise<void> {
+  if (!pushFlag(place)) return;
   const reg = await registration();
   const sub = await reg.pushManager.getSubscription();
   if (sub) await save(null, sub.endpoint);
   localStorage.removeItem(flag(place));
-  const other: PushPlace = place === 'tester' ? 'admin' : 'tester';
-  if (sub && localStorage.getItem(flag(other)) !== '1') await sub.unsubscribe().catch(() => undefined);
+  if (sub && !PLACES.some((p) => p !== place && pushFlag(p))) await sub.unsubscribe().catch(() => undefined);
 }

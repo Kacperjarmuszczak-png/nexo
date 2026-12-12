@@ -8,6 +8,7 @@ import { API_URL, LEGAL_VERSION } from '../config';
 import { seedFromString } from '../matching';
 import { secureStorage } from '../secureStorage';
 import { reportSiteOffline } from '../siteStatus';
+import { disablePush } from '../webPush';
 import { toNexoError } from './errors';
 import { getLang } from '../../i18n';
 import type { AdminFunnel, ChatState, LiveStatus, ClientErrorGroup, DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult } from './types';
@@ -109,6 +110,8 @@ export const remoteApi: NexoApi = {
     return r.code;
   },
   async signOut() {
+    // ta przeglądarka nie dostaje już powiadomień wylogowanego konta
+    await disablePush('user', (sub, endpoint) => remoteApi.webPush(sub, endpoint)).catch(() => undefined);
     await post('/api/konto/wyjdz').catch(() => undefined);
     await setToken(null);
   },
@@ -314,6 +317,12 @@ export const remoteApi: NexoApi = {
   },
   async setPushEnabled(t) {
     await post('/api/powiadomienia', { token: t, version: LEGAL_VERSION });
+  },
+  async webPush(subscription, endpoint) {
+    await post('/api/powiadomienia/web', { subscription, endpoint });
+  },
+  async webPushTest() {
+    return post<PushTestResult>('/api/powiadomienia/web', { test: true });
   },
   async deleteAccount() {
     await post('/api/konto/usun');

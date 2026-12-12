@@ -737,6 +737,11 @@ const rawDemoApi: NexoApi = {
     s.consents = s.consents.filter((c) => c.kind !== 'push');
     if (token) s.consents.push({ kind: 'push', version: 'szkic-2026-11', grantedAt: now() });
   },
+  // demo: bez Web Push (Ustawienia pokazują zwykły przełącznik)
+  async webPush() {},
+  async webPushTest() {
+    return { sent: 0, results: [] };
+  },
   async saveProfilePrompts(prompts) {
     await wait(100);
     s.me = { ...s.me, prompts: cleanPrompts(prompts) };

@@ -410,6 +410,9 @@ export interface NexoApi {
   getConsents(): Promise<Consent[]>;
   withdrawConsent(kind: Consent['kind']): Promise<void>;
   setPushEnabled(token: string | null): Promise<void>;
+  /** 12.12.2026: powiadomienia w wersji webowej (Web Push) dla konta randkowego; subscription null = wyłącz to urządzenie. */
+  webPush(subscription: PushSubscriptionJSON | null, endpoint?: string): Promise<void>;
+  webPushTest(): Promise<PushTestResult>;
   deleteAccount(): Promise<void>;
 
   /** Czy na tym urządzeniu można zgłaszać problemy (zalogowane konto albo zapis do testów). */

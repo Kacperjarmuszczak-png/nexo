@@ -5,7 +5,10 @@ import { GlassCard } from './GlassCard';
 import { T } from './Text';
 import { ErrorText } from './ui';
 import { api, toNexoError } from '../lib/api';
-import { androidInBrowser, disablePush, enablePush, pushEnabled, pushSupport, registration, samsungBrowser, waitForPush, type PushPlace, type PushStep } from '../lib/webPush';
+import { androidInBrowser, disablePush, enablePush, pushEnabled, pushSupport, registration, samsungBrowser, waitForPush, type PushStep } from '../lib/webPush';
+
+/** Czat testerów i panel; konto randkowe ma własną kartę (`WebPushCard`). */
+type PushPlace = 'tester' | 'admin';
 import type { PushTestResult } from '../lib/api';
 import { usePalette } from '../theme/palette';
 import { space } from '../theme/tokens';
