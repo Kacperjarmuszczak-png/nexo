@@ -703,6 +703,108 @@ describe('powiadomienia na telefon (Web Push)', () => {
   });
 });
 
+describe('klucze dostępu (passkey, 12.12.2026)', () => {
+  const te = new TextEncoder();
+  const b64 = (x: ArrayBuffer | Uint8Array) => b64url(x);
+  /** Uwierzytelniacz w telefonie: para kluczy ES256, podpis w DER jak w prawdziwych urządzeniach. */
+  async function authenticator() {
+    const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
+    const id = b64(crypto.getRandomValues(new Uint8Array(32)));
+    let counter = 0;
+    const der = (raw: Uint8Array) => {
+      const int = (v: Uint8Array) => {
+        let i = 0;
+        while (i < v.length - 1 && v[i] === 0) i++;
+        let x = v.slice(i);
+        if (x[0] & 0x80) x = Uint8Array.from([0, ...x]);
+        return [0x02, x.length, ...x];
+      };
+      const body = [...int(raw.slice(0, 32)), ...int(raw.slice(32))];
+      return Uint8Array.from([0x30, body.length, ...body]);
+    };
+    return {
+      id,
+      async create(challenge: string, origin = 'https://nexo.test') {
+        return {
+          id, alg: -7, device: 'iPhone',
+          clientDataJSON: b64(te.encode(JSON.stringify({ type: 'webauthn.create', challenge, origin }))),
+          publicKey: b64(await crypto.subtle.exportKey('spki', pair.publicKey)),
+        };
+      },
+      async get(challenge: string, rpId = 'nexo.test', origin = 'https://nexo.test') {
+        counter += 1;
+        const rp = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(rpId)));
+        const auth = new Uint8Array(37);
+        auth.set(rp, 0);
+        auth[32] = 0x05;
+        new DataView(auth.buffer).setUint32(33, counter);
+        const clientData = te.encode(JSON.stringify({ type: 'webauthn.get', challenge, origin }));
+        const signed = Uint8Array.from([...auth, ...new Uint8Array(await crypto.subtle.digest('SHA-256', clientData))]);
+        const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, signed));
+        return { id, clientDataJSON: b64(clientData), authenticatorData: b64(auth), signature: b64(der(sig)) };
+      },
+    };
+  }
+
+  it('dodany klucz loguje bez kodu; obce pochodzenie, zużyte wyzwanie i nowy kod konta go nie przepuszczają', async () => {
+    const a = await register('Gosia', 'kobieta', ['mezczyzna']);
+    const phone = await authenticator();
+    expect((await call('GET', '/api/ja', { token: a.token })).data.passkeys).toBe(0);
+    const opts = (await call('POST', '/api/klucze-dostepu/opcje', { token: a.token })).data;
+    expect(opts).toMatchObject({ rpId: 'nexo.test', name: 'Gosia · Nexo', exclude: [] });
+    // obca strona nie doda klucza
+    expect((await call('POST', '/api/klucze-dostepu/dodaj', { token: a.token, body: await phone.create(opts.challenge, 'https://zla.example') })).data.blad).toBe('NEXO_PASSKEY_INVALID');
+    const opts2 = (await call('POST', '/api/klucze-dostepu/opcje', { token: a.token })).data;
+    expect((await call('POST', '/api/klucze-dostepu/dodaj', { token: a.token, body: await phone.create(opts2.challenge) })).data).toEqual({ ok: true });
+    // to samo wyzwanie drugi raz nie działa
+    expect((await call('POST', '/api/klucze-dostepu/dodaj', { token: a.token, body: await phone.create(opts2.challenge) })).data.blad).toBe('NEXO_PASSKEY_EXPIRED');
+    expect((await call('GET', '/api/ja', { token: a.token })).data.passkeys).toBe(1);
+    expect((await call('GET', '/api/klucze-dostepu', { token: a.token })).data).toMatchObject([{ id: phone.id, device: 'iPhone', lastUsedAt: null }]);
+
+    // logowanie kluczem
+    const ch = (await call('POST', '/api/klucze-dostepu/wyzwanie')).data;
+    const login = await call('POST', '/api/klucze-dostepu/wejdz', { body: await phone.get(ch.challenge) });
+    expect(login.status).toBe(200);
+    expect((await call('GET', '/api/ja', { token: login.data.token })).data.id).toBe(a.id);
+    // powtórka tej samej odpowiedzi (zużyte wyzwanie) i podpis dla innej domeny – nie
+    const ch2 = (await call('POST', '/api/klucze-dostepu/wyzwanie')).data;
+    const replay = await phone.get(ch2.challenge);
+    expect((await call('POST', '/api/klucze-dostepu/wejdz', { body: replay })).status).toBe(200);
+    expect((await call('POST', '/api/klucze-dostepu/wejdz', { body: replay })).data.blad).toBe('NEXO_PASSKEY_EXPIRED');
+    const ch3 = (await call('POST', '/api/klucze-dostepu/wyzwanie')).data;
+    expect((await call('POST', '/api/klucze-dostepu/wejdz', { body: await phone.get(ch3.challenge, 'zla.example') })).data.blad).toBe('NEXO_PASSKEY_INVALID');
+    // zmieniony podpis
+    const ch4 = (await call('POST', '/api/klucze-dostepu/wyzwanie')).data;
+    const forged = await phone.get(ch4.challenge);
+    expect((await call('POST', '/api/klucze-dostepu/wejdz', { body: { ...forged, authenticatorData: (await phone.get('x')).authenticatorData } })).data.blad).toBe('NEXO_PASSKEY_INVALID');
+    // wyzwanie po 5 minutach wygasa
+    const ch5 = (await call('POST', '/api/klucze-dostepu/wyzwanie')).data;
+    now = new Date(now.getTime() + 6 * 60e3);
+    expect((await call('POST', '/api/klucze-dostepu/wejdz', { body: await phone.get(ch5.challenge) })).data.blad).toBe('NEXO_PASSKEY_EXPIRED');
+
+    // nowy kod konta usuwa klucze (ktoś mógł dodać własny)
+    const fresh = (await call('POST', '/api/konto/nowy-kod', { token: a.token })).data;
+    const ch6 = (await call('POST', '/api/klucze-dostepu/wyzwanie')).data;
+    expect((await call('POST', '/api/klucze-dostepu/wejdz', { body: await phone.get(ch6.challenge) })).data.blad).toBe('NEXO_PASSKEY_UNKNOWN');
+    expect((await call('GET', '/api/ja', { token: fresh.token })).data.passkeys).toBe(0);
+  });
+
+  it('cudzy klucz nie da się usunąć, usunięcie konta usuwa klucze', async () => {
+    const a = await register('Gosia', 'kobieta', ['mezczyzna']);
+    const b = await register('Henryk', 'mezczyzna', ['kobieta']);
+    const phone = await authenticator();
+    const opts = (await call('POST', '/api/klucze-dostepu/opcje', { token: a.token })).data;
+    await call('POST', '/api/klucze-dostepu/dodaj', { token: a.token, body: await phone.create(opts.challenge) });
+    // wyzwanie jednej osoby nie zadziała u drugiej
+    const optsB = (await call('POST', '/api/klucze-dostepu/opcje', { token: b.token })).data;
+    expect((await call('POST', '/api/klucze-dostepu/dodaj', { token: a.token, body: await (await authenticator()).create(optsB.challenge) })).data.blad).toBe('NEXO_PASSKEY_EXPIRED');
+    await call('POST', '/api/klucze-dostepu/usun', { token: b.token, body: { id: phone.id } });
+    expect((await call('GET', '/api/ja', { token: a.token })).data.passkeys).toBe(1);
+    await call('POST', '/api/konto/usun', { token: a.token });
+    expect(await env.DB!.prepare('SELECT COUNT(*) AS n FROM passkeys').first<{ n: number }>()).toEqual({ n: 0 });
+  });
+});
+
 describe('hasło testera', () => {
   it('zapis wymaga hasła; imieniem i hasłem wchodzi się do czatu na innym urządzeniu', async () => {
     expect((await call('POST', '/api/testy', { body: { name: 'MartaK24', password: '123', device: 'iPhone', platform: 'ios', consent: true } })).data.blad).toBe('NEXO_PASSWORD_SHORT');

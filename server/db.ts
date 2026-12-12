@@ -79,6 +79,12 @@ SCHEMA.push(`CREATE TABLE IF NOT EXISTS verifications (user_id TEXT PRIMARY KEY,
 SCHEMA.push(`CREATE TABLE IF NOT EXISTS web_push (endpoint TEXT NOT NULL, kind TEXT NOT NULL, tester_id INTEGER, p256dh TEXT NOT NULL,
   auth TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (endpoint, kind))`);
 
+// 12.12.2026: klucze dostępu (passkey) – logowanie bez kodu konta; wyzwania jednorazowe na 5 minut
+SCHEMA.push(`CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, public_key TEXT NOT NULL, alg INTEGER NOT NULL,
+  sign_count INTEGER NOT NULL DEFAULT 0, device TEXT, created_at TEXT NOT NULL, last_used_at TEXT)`);
+SCHEMA.push('CREATE INDEX IF NOT EXISTS passkeys_user ON passkeys (user_id)');
+SCHEMA.push('CREATE TABLE IF NOT EXISTS passkey_challenges (challenge TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT, created_at TEXT NOT NULL)');
+
 // 7.12.2026: prywatne rozmowy moderatora z pojedynczym testerem (obok wspólnego czatu; dawne czaty 1:1 usunięto 3.12.2026)
 SCHEMA.push(`CREATE TABLE IF NOT EXISTS private_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, tester_id INTEGER NOT NULL, sender TEXT NOT NULL,
   body TEXT NOT NULL, photo_keys TEXT, created_at TEXT NOT NULL)`);
@@ -208,5 +214,5 @@ export const USER_TABLES: [string, string][] = [
   ['blocks', 'blocker_id'], ['blocks', 'blocked_id'], ['reports', 'reported_id'],
   ['moderation_queue', 'user_id'], ['push_tokens', 'user_id'], ['looks', 'user_id'], ['verifications', 'user_id'],
   ['message_reactions', 'user_id'], ['pair_answers', 'user_id'], ['date_plans', 'user_id'], ['client_errors', 'user_id'], ['type_snapshots', 'user_id'],
-  ['web_push', 'user_id'],
+  ['web_push', 'user_id'], ['passkeys', 'user_id'], ['passkey_challenges', 'user_id'],
 ];

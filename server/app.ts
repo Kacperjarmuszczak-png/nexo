@@ -13,6 +13,7 @@ import './routes/feedback';
 import './routes/testers';
 import './routes/push';
 import './routes/panel';
+import './routes/passkeys';
 
 export * from './core';
 export * from './matching';
@@ -23,6 +24,7 @@ export * from './routes/feedback';
 export * from './routes/testers';
 export * from './routes/push';
 export * from './routes/panel';
+export * from './routes/passkeys';
 
 // ---------------------------------------------------------------------------
 // Wejście

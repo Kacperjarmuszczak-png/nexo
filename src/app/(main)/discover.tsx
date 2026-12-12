@@ -16,6 +16,7 @@ import { tabBarSpace } from '../../components/TabBar';
 import { T } from '../../components/Text';
 import { ErrorText, Screen, headerSpace } from '../../components/ui';
 import { VerifyNudge } from '../../components/VerifyNudge';
+import { RecoveryNudge, recoveryNeeded } from '../../components/RecoveryNudge';
 import { BreakBanner } from '../../components/BreakBanner';
 import { api, peekDiscover, toNexoError, type Card } from '../../lib/api';
 import { useSession } from '../../lib/session';
@@ -305,7 +306,8 @@ export default function Discover() {
       <View pointerEvents="box-none" style={{ position: 'absolute', left: space.lg, right: space.lg, top: headerSpace(insets.top) - space.sm, gap: space.sm }}>
         <ErrorText>{error}</ErrorText>
         {/* 8.12.2026: zachęta do weryfikacji selfie (pod paskami galerii, znika przy informacjach o osobie) */}
-        {card && stage === 0 ? <View style={{ marginTop: 12 }}><VerifyNudge /></View> : null}
+        {/* 12.12.2026: najpierw „Zabezpiecz konto” (klucz dostępu), dopiero potem weryfikacja – nigdy dwie pigułki naraz */}
+        {card && stage === 0 ? <View style={{ marginTop: 12 }}>{recoveryNeeded(me) ? <RecoveryNudge /> : <VerifyNudge />}</View> : null}
       </View>
     </Screen>
   );

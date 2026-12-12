@@ -9,6 +9,7 @@ import { routeFor } from '../../lib/routing';
 import { useSession } from '../../lib/session';
 import { openOwnApp } from '../../lib/webManifest';
 import { t } from '../../i18n';
+import { PasskeyCancelled, passkeySupported } from '../../lib/passkey';
 
 /** Nowe konto (osobisty kod zamiast maila i hasła) albo logowanie tym kodem. */
 export default function Login() {
@@ -48,6 +49,17 @@ export default function Login() {
     await api.signInWithCode(code.trim());
     router.replace(routeFor(await refresh()));
   });
+  // Klucz dostępu (12.12.2026): Face ID / odcisk palca zamiast kodu; zamknięte okienko nie jest błędem.
+  const withPasskey = () => run(async () => {
+    try {
+      await api.signInWithPasskey();
+    } catch (e) {
+      if (e instanceof PasskeyCancelled) return;
+      throw e;
+    }
+    router.replace(routeFor(await refresh()));
+  });
+  const passkey = passkeySupported() && !api.demo;
 
   if (!login) {
     const closed = open === false;
@@ -92,6 +104,8 @@ export default function Login() {
         placeholder="NEXO-XXXX-XXXX-XXXX" maxLength={24} onSubmitEditing={() => valid && signIn()}
       />
       <ErrorText>{error}</ErrorText>
+      {passkey ? <Button title={t('Wejdź kluczem dostępu')} variant="secondary" onPress={withPasskey} disabled={busy} /> : null}
+      {passkey ? <T variant="small">{t('Działa, jeśli klucz dostępu dodano w Ustawieniach (Face ID, odcisk palca albo blokada ekranu).')}</T> : null}
       <Button title={t('Zgubiony kod? Zgłoś problem')} variant="ghost" onPress={() => router.push('/menu/feedback')} />
     </Screen>
   );

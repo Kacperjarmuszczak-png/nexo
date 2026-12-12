@@ -47,7 +47,13 @@ export interface Me {
   prompts?: ProfilePrompt[];
   /** Tryb przerwy: nie ma Cię w propozycjach innych i nie dostajesz nowych; rozmowy zostają (10.12.2026). */
   onBreak?: boolean;
+  /** Ile kluczy dostępu (passkey) ma konto – przypomnienie „Zabezpiecz konto” (12.12.2026). */
+  passkeys?: number;
+  createdAt?: string;
 }
+
+/** Klucz dostępu konta (Face ID / odcisk palca) – lista w Ustawieniach. */
+export interface PasskeyInfo { id: string; device: string | null; createdAt: string; lastUsedAt: string | null }
 
 /** Stan rozmowy (10.12.2026): do której wiadomości druga osoba przeczytała i czy właśnie pisze. */
 /** Wyspa na żywo: ktoś pisze, najbliższa randka (ask = już po, pora zapytać „Jak poszło?”), ile osób w Oczekujących. */
@@ -329,6 +335,11 @@ export interface NexoApi {
   createAccount(access?: string): Promise<string>;
   /** Logowanie osobistym kodem konta (NEXO-XXXX-XXXX-XXXX). */
   signInWithCode(code: string): Promise<void>;
+  /** 12.12.2026: klucze dostępu – logowanie bez kodu, dodawanie i usuwanie w Ustawieniach (tylko web). */
+  signInWithPasskey(): Promise<void>;
+  passkeys(): Promise<PasskeyInfo[]>;
+  addPasskey(): Promise<void>;
+  removePasskey(id: string): Promise<void>;
   /** Nowy kod konta – stary przestaje działać, inne urządzenia są wylogowane. */
   newAccountCode(): Promise<string>;
   signOut(): Promise<void>;

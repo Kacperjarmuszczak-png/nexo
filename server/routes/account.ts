@@ -115,6 +115,8 @@ route('POST', '/api/konto/nowy-kod', async (ctx) => {
   await ctx.env.DB.batch([
     ctx.env.DB.prepare('UPDATE profiles SET code_hash = ? WHERE id = ?').bind(await codeHash(ctx, code), uid),
     ctx.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid),
+    // klucze dostępu też – ktoś, kto poznał stary kod, mógł dodać własny (12.12.2026)
+    ctx.env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(uid),
     ctx.env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at) VALUES (?, ?, ?)').bind(await hmac(ctx.env.CODE_PEPPER, `s:${token}`), uid, ctx.now.toISOString()),
   ]);
   return json({ code, token });
@@ -168,6 +170,9 @@ route('GET', '/api/ja', async (ctx) => {
     verified: !!p!.verified,
     prompts: cleanPrompts(parseJson(p!.prompts as string | null, [])),
     onBreak: !!p!.on_break,
+    // przypomnienie „Zabezpiecz konto” (12.12.2026): ile kluczy dostępu i od kiedy konto
+    passkeys: (await db.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?').bind(uid).first<{ n: number }>())?.n ?? 0,
+    createdAt: p!.created_at,
   });
 });
 
@@ -240,6 +245,7 @@ route('GET', '/api/moje-dane', async (ctx) => {
     quiz: quiz ? { odpowiedzi: parseJson(quiz.answers, []), zainteresowania: parseJson(quiz.tags, []), wersja: quiz.version, zapisano: quiz.updated_at } : null,
     gust: lk ? { ja: parseJson(lk.own, {}), podobaMiSie: parseJson(lk.likes, {}), zapisano: lk.updated_at } : null,
     zgody: await all('SELECT kind AS rodzaj, version AS wersja, granted_at AS udzielona, withdrawn_at AS wycofana FROM consents WHERE user_id = ? ORDER BY granted_at', uid),
+    klucze_dostepu: await all('SELECT device AS urzadzenie, created_at AS dodany, last_used_at AS ostatnio_uzyty FROM passkeys WHERE user_id = ? ORDER BY created_at', uid),
     treningNaProfilachPrzykladowych: (await all<{ profile_id: string; liked: number; created_at: string }>('SELECT profile_id, liked, created_at FROM training_swipes WHERE user_id = ?', uid))
       .map((x) => ({ profil: x.profile_id, podobaSie: !!x.liked, kiedy: x.created_at })),
     decyzje: decisions,

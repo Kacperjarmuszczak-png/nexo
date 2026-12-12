@@ -17,6 +17,7 @@ import { space } from '../../theme/tokens';
 import { LANGS, setLang, t, useLang, type Lang } from '../../i18n';
 import { Chip } from '../../components/ui-chip';
 import { WebPushCard } from '../../components/WebPushCard';
+import { PasskeyCard } from '../../components/PasskeyCard';
 
 function ask(title: string, message: string, ok: string, onOk: () => void) {
   if (Platform.OS === 'web') {
@@ -102,7 +103,7 @@ export default function Settings() {
   };
 
   const newCode = () =>
-    ask(t('Wygenerować nowy kod?'), t('Stary kod przestanie działać, a inne urządzenia zostaną wylogowane.'), t('Nowy kod'), async () => {
+    ask(t('Wygenerować nowy kod?'), t('Stary kod i klucze dostępu przestaną działać, a inne urządzenia zostaną wylogowane. Klucz dostępu możesz potem dodać od nowa.'), t('Nowy kod'), async () => {
       try {
         const code = await api.newAccountCode();
         router.push({ pathname: '/auth/code', params: { code, from: 'settings' } });
@@ -131,6 +132,7 @@ export default function Settings() {
         <T variant="small">{t('Logujesz się osobistym kodem konta. Zgubiony lub ktoś go poznał? Wygeneruj nowy – stary przestanie działać.')}</T>
         <Button title={t('Nowy kod konta')} variant="secondary" onPress={newCode} />
       </GlassCard>
+      <PasskeyCard />
       <GlassCard style={{ gap: space.sm }}>
         <T variant="label">{t('Język · Idioma')}</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>

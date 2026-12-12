@@ -413,6 +413,17 @@ const rawDemoApi: NexoApi = {
     s.authListeners.forEach((cb) => cb());
     return code;
   },
+  // demo: bez kluczy dostępu (Ustawienia i logowanie ich nie pokazują)
+  async signInWithPasskey() {
+    throw new Error('NEXO_PASSKEY_UNSUPPORTED');
+  },
+  async passkeys() {
+    return [];
+  },
+  async addPasskey() {
+    throw new Error('NEXO_PASSKEY_UNSUPPORTED');
+  },
+  async removePasskey() {},
   async signInWithCode(code) {
     await wait();
     const norm = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^NEXO/, '');
