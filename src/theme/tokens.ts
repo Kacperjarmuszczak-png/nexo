@@ -9,11 +9,15 @@ export const colors = {
   accent: '#FF7DB0',
   accent2: '#FFB38A',
   text: '#FFFFFF',
-  textMuted: '#B8B8BD',
+  /** Napisy drugorzędne (12.12.2026: jaśniejsze, czytelne na różowym tle). */
+  textMuted: '#DDD7DE',
   textOnAccent: '#000000',
-  /** Szkło: 6% bieli na czarnym tle. Do kontrastu liczymy kolor wynikowy z zapasem (glassSolid). */
-  glass: 'rgba(255,255,255,0.06)',
-  glassStrong: 'rgba(255,255,255,0.12)',
+  /**
+   * Płaskie szkło (bez rozmycia): od 12.12.2026 przyciemnione śliwkowo zamiast bieli – na jasnym zachodzie słońca
+   * biały tekst stoi na ciemniejszym tle. Do kontrastu liczymy kolor wynikowy z zapasem (glassSolid).
+   */
+  glass: 'rgba(22,7,16,0.30)',
+  glassStrong: 'rgba(22,7,16,0.46)',
   glassSolid: '#1F1F21',
   /** Krawędź szkła – neutralna, jak w iOS 26. */
   glassBorder: 'rgba(255,255,255,0.2)',

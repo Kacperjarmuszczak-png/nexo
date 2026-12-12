@@ -37,3 +37,14 @@ export function GlowBackground() {
     </View>
   );
 }
+
+/**
+ * Przyciemnienie tła pod rozmową: u góry nic (osłona pod wyspą ma kolor samego tła), niżej coraz ciemniej.
+ * Kolory jak w propozycji „1 · Czytelność” z artefaktu „Nexo – zmiany w wyglądzie (1–8)”.
+ */
+export function BackdropDim() {
+  return (
+    <LinearGradient pointerEvents="none" colors={['rgba(14,5,11,0)', 'rgba(14,5,11,0.30)', 'rgba(14,5,11,0.58)', 'rgba(14,5,11,0.70)']}
+      locations={[0, 0.22, 0.6, 1]} style={StyleSheet.absoluteFill} />
+  );
+}

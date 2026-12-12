@@ -379,6 +379,7 @@ export default function SparkScreen() {
         header={spark?.name ?? t('Czat')}
         onBack={() => backOr('/sparks')}
         scroll={false}
+        dim
         style={{ paddingTop: 0 }}
         footer={<><ErrorText>{error}</ErrorText>{input}</>}
         islandDate={islandDate}

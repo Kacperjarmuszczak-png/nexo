@@ -276,7 +276,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   8. Podział serwera – patrz „Backend”.
   9. **Profil przykładowy z przełącznikiem:** karta „Przed premierą” → „Profil przykładowy” (`POST /api/panel/przyklad`, ustawienie `przyklad` = `wylaczony`);
      `/api/status` zwraca `przyklad`, `withPreview` chowa Szymona (`setPreviewDisabled`, pamiętane w `nexo-przyklad-wylaczony`). Na premierę wyłączyć.
-- **Zmiany wyglądu (12.12.2026, prośba właściciela „Zrób opcję 3 … 5-6-7-8” z artefaktu „Nexo – zmiany w wyglądzie (1–8)”; 1, 2 i 4 nie):**
+- **Zmiany wyglądu (12.12.2026, prośba właściciela „Zrób opcję 3 … 5-6-7-8”, potem „Zrób też tą opcję” – 1, z artefaktu „Nexo – zmiany w wyglądzie (1–8)”; 2 i 4 nie):**
+  1. **Czytelność:** ciemniejsze szkło – `LIGHT_TINT` = `rgba(26,10,20,0.42)` (było 9% bieli), `GlassFill` jasność tła 0,95 (było 1,12), płaskie `colors.glass` / `glassStrong`
+     śliwkowe (0,30 / 0,46) zamiast bieli; napisy drugorzędne `textMuted` `#DDD7DE` (było `#B8B8BD`); w rozmowie tło przyciemnione ku dołowi (`Screen dim` → `BackdropDim`
+     w `GlowBackground.tsx`, też w zasłonie `ScreenMotion`; u góry bez przyciemnienia, żeby osłona pod wyspą pasowała). Tło to samo. Przyciski „Nie/Tak” (`ActionBar`) mają własne szare szkło – bez zmian.
   3. **Ikony zamiast emotek** w przyciskach i znaczkach: `Icon` ma `bulb`, `hand`, `alert`, `key` – „Pytanie dnia” (`chat`), „Pomysł na randkę” (`bulb`),
      ostrzeżenie przed oszustwem (`alert`), pożegnanie i „Nie znika bez słowa” (`hand`), „Zabezpiecz konto” (`key`). Emotki zostają w treści (reakcje, teksty).
   5. **Karta w Odkrywaj:** pod opisem do 2 wspólnych zainteresowań (`sharedTags`) i „⌃ Przesuń w górę – o mnie i co Was łączy” (`CardTeaser` w `discover.tsx`);
@@ -369,7 +372,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Gradienty: `LinearGradient` z `src/components/Gradient.tsx` (nie wprost z `expo-linear-gradient`) – pionowe na webie w CSS,
   bo `expo-linear-gradient` przed pierwszym pomiarem rysował je poziomo (łuna tła przez klatkę pionowym pasem z lewej).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
-  mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
+  mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx` (od 12.12.2026 ciemne śliwkowe – „Czytelność”). Nie nadpisywać tint/blur lokalnie.
 
 ## Panel
 

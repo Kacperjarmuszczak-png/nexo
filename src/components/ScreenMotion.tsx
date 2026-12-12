@@ -5,7 +5,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { scheduleOnRN } from 'react-native-worklets';
 import { enterKind, reducedMotion, type EnterKind } from '../lib/motion';
 import { setLeaveAnimation } from '../lib/nav';
-import { GlowBackground } from './GlowBackground';
+import { BackdropDim, GlowBackground } from './GlowBackground';
 
 /**
  * Na webie bez przezroczystości treści (7.12.2026, z nagrania właściciela): rodzic z `opacity` < 1 wyłącza rozmycie
@@ -31,7 +31,7 @@ const START: Record<Exclude<EnterKind, 'none'>, { x: number; y: number; s: numbe
  * Treść ekranu wjeżdża przy każdym pokazaniu i wyjeżdża przed zmianą ekranu (`leaveThen`): czat i profil z prawej,
  * powrót z lewej (zamykany ekran odjeżdża w prawo), zakładki podnoszą się lekko z dołu. Tło i wyspa stoją.
  */
-export function ScreenMotion({ children }: { children: ReactNode }) {
+export function ScreenMotion({ children, dim = false }: { children: ReactNode; dim?: boolean }) {
   const focused = useIsFocused();
   const path = usePathname();
   const o = useSharedValue(reducedMotion() ? 1 : 0);
@@ -93,6 +93,7 @@ export function ScreenMotion({ children }: { children: ReactNode }) {
       <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, curtain]}>
         <GlowBackground />
+        {dim ? <BackdropDim /> : null}
       </Animated.View>
     </>
   );

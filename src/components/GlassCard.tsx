@@ -8,15 +8,18 @@ import { usePalette } from '../theme/palette';
  * Warstwy „płynnego szkła” w stylu iOS 26 do włożenia w dowolny kontener z overflow: hidden:
  * rozmycie tła z podbitym nasyceniem, połysk wpadający od góry i delikatne odbicie przy dolnej krawędzi.
  */
-/** Jasne, przejrzyste szkło (jak w iOS 26): neutralny biały odcień, bez różu i bez cieni. */
-export const LIGHT_TINT = 'rgba(255,255,255,0.09)';
+/**
+ * Odcień szkła. Od 12.12.2026 („Czytelność”) ciemne śliwkowe zamiast 9% bieli – na jasnym zachodzie słońca
+ * biały tekst i szare podpisy były słabo czytelne. Nazwa została, żeby nie zmieniać importów.
+ */
+export const LIGHT_TINT = 'rgba(26,10,20,0.42)';
 /**
  * Jedno szkło w całej aplikacji (30.11.2026): pasek zakładek, przyciski, wyspa, pigułka, karty i komunikaty
  * mają to samo rozmycie i tę samą jasność. Nie nadpisuj tint/blur w pojedynczych miejscach.
  */
 export const GLASS_BLUR = 30;
 
-export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR, saturate = 160, brightness = 1.12, sheen = true }: {
+export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR, saturate = 160, brightness = 0.95, sheen = true }: {
   intensity?: number; tint?: string; blur?: number;
   /** Tylko web: nasycenie i jasność tła pod szkłem (CSS backdrop-filter). */
   saturate?: number; brightness?: number;

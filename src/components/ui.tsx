@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type TextIn
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { GlassCard } from './GlassCard';
-import { GlowBackground } from './GlowBackground';
+import { BackdropDim, GlowBackground } from './GlowBackground';
 import { LinearGradient } from './Gradient';
 import { ScreenMotion } from './ScreenMotion';
 import { HeaderPill, LARGE_ISLAND_H, type IslandAction, type IslandDate, type IslandPerson } from './HeaderPill';
@@ -39,7 +39,9 @@ export function headerSpace(insetTop: number, large = false): number {
  * (treść przewija się pod nią – bez osobnego pola z tłem), treść i opcjonalna stopka przypięta
  * nisko przy dolnej krawędzi (np. „Dalej”, pole wiadomości). `tabBar` zostawia miejsce na pasek zakładek.
  */
-export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false, keyboardOpen = false, islandFrom, islandDate, underIsland, progress }: {
+export function Screen({ children, header, menu = true, footer, scroll = true, style, tabBar = false, bleed = false, person, actions, count, verified, onSettings, settingsLabel, onBack, bigIsland = false, glassFooter = false, keyboardOpen = false, islandFrom, islandDate, underIsland, progress, dim = false }: {
+  /** Rozmowa (12.12.2026, „Czytelność”): tło przyciemnione ku dołowi – dymki i podpisy czytelne na jasnym zachodzie. */
+  dim?: boolean;
   /** Quiz: postęp w wyspie zamiast nazwy ekranu (`HeaderPill progress`). */
   progress?: { index: number; total: number };
   children: ReactNode; header?: string; menu?: boolean; footer?: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; tabBar?: boolean;
@@ -86,7 +88,8 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
   return (
     <View style={{ flex: 1, backgroundColor: pal.bgTop }}>
       <GlowBackground />
-      <ScreenMotion>
+      {dim ? <BackdropDim /> : null}
+      <ScreenMotion dim={dim}>
       {bleed ? (
         <View style={StyleSheet.absoluteFill}>{children}</View>
       ) : scroll ? (
