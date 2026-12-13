@@ -22,6 +22,19 @@ const PULSE_H = 80;
 const HEART_PATH = 'M50 88 C20 66 4 48 6 30 C8 12 30 4 50 24 C70 4 92 12 94 30 C96 48 80 66 50 88Z';
 /** Chwila, w której linia pulsu dochodzi do środka (skok) – wtedy zdjęcia, fala i wibracja. */
 const HIT = 1250;
+const GAP = 8;
+/** Prostokąt z jedną funkcją: serduszko i „match!” (odstęp od brzegu i wielkość serduszka – stąd wypada serce). */
+const CAP_PAD = 16;
+const CAP_HEART = 24;
+
+/** Okrągłe zdjęcie w bańce (2 kule, 2 w prostokącie): Ty i druga osoba. */
+function Face({ uri, hue, seed, size }: { uri: string | null; hue: number; seed?: string; size: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', borderWidth: 2, borderColor: '#fff', backgroundColor: '#2a0d1b' }}>
+      <Portrait uri={uri} hue={hue} seed={seed} style={styles.photo} />
+    </View>
+  );
+}
 
 /** Ruch po punktach (względem startu) – serce spada łukiem. */
 function along(val: Animated.Value, pts: [number, number][]) {
@@ -77,7 +90,8 @@ function webBackdrop(on: boolean) {
 
 /**
  * Wariant I „Puls” (wybór właściciela 3.12.2026): ekran pod spodem się rozmywa, wyspa rozbłyska różową ramką i pokazuje „¡Es un match!”,
- * a kółko z procentem obok niej rozbłyska różowym pierścieniem. Z kółka wypada serce i łukiem spada do prawego brzegu,
+ * a bańki obok niej rozbłyskują w ustawionym kształcie (kula – różowy pierścień, 2 kule i 2 w prostokącie – Twoje zdjęcie i drugiej osoby,
+ * prostokąt – serduszko i „match!”). Z nich wypada serce i łukiem spada do prawego brzegu,
  * stamtąd przez ekran biegnie linia pulsu (jak EKG) – na jej skoku pośrodku pojawiają się dwa zdjęcia z bijącym sercem
  * (w tej chwili telefon krótko wibruje); niżej napis, podpis i przyciski. Przy włączonym „Ogranicz ruch” bez animacji.
  */
@@ -99,10 +113,17 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
   const pillW = Math.min(W - space.xl * 2, 440);
   const pill = island ?? { x: (W - pillW) / 2, y: insets.top + space.sm, w: pillW, h: 56 };
   const cy = Math.max(pill.y + pill.h + 150, Math.round(H * 0.36));
-  // Kółko z procentem stoi tuż za pigułką (średnica = wysokość pigułki). Bez niego (np. przed końcem rejestracji)
-  // pigułka zajmuje całą szerokość – wtedy serce wypada ze środka pigułki.
-  const hasBubble = pill.x + pill.w + 8 + pill.h <= W + 1;
-  const bub = hasBubble ? { x: pill.x + pill.w + 8, y: pill.y, s: pill.h } : { x: W / 2 - pill.h / 2, y: pill.y, s: pill.h };
+  // Bańki obok pigułki (13.12.2026): animacja rozbłyskuje w tym, co ktoś ustawił – kula, prostokąt, 2 kule, 2 w prostokącie.
+  // Bez baniek (np. przed końcem rejestracji) pigułka zajmuje całą szerokość – wtedy serce wypada ze środka pigułki.
+  const spec = island?.bubbles ?? null;
+  const S = pill.h;
+  const bx = pill.x + pill.w + GAP;
+  const shapeW = !spec ? 0 : spec.shape === 'capsule' ? S * 2 + GAP : spec.n * S + (spec.n - 1) * GAP;
+  const hasBubble = !!spec && bx + shapeW <= W + 1;
+  // Skąd wypada serce: kula – jej środek, 2 kule – szczelina między nimi, prostokąt – serduszko w nim, 2 w prostokącie – kreska pośrodku.
+  const fromX = !hasBubble ? W / 2 : spec!.shape === 'ball' ? (spec!.n === 1 ? bx + S / 2 : bx + S + GAP / 2)
+    : spec!.n === 1 ? bx + CAP_PAD + CAP_HEART / 2 : bx + shapeW / 2;
+  const bub = { x: fromX - S / 2, y: pill.y, s: S };
   const bcx = bub.x + bub.s / 2;
   const bcy = bub.y + bub.s / 2;
   const heartPath = curve([-10, (cy - bcy) * 0.2], [W - 22 - bcx, cy - bcy]);
@@ -188,14 +209,35 @@ function MatchCelebration({ match, island }: { match: MatchInfo; island: IslandR
         }]} />
       </View>
 
-      {/* Kółko z procentem: pierścień dopełnia się na różowo i rozbłyska (obwódka nad szkłem – pod nim rozmycie łapało poświatę) */}
+      {/* Bańki obok pigułki w kształcie, jaki ktoś ustawił – rozbłyskują różową obwódką (nad szkłem – pod nim rozmycie łapało poświatę) */}
       {hasBubble ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: bub.x, top: bub.y, width: bub.s, height: bub.s }}>
-          <GlassCard padded={false} style={[StyleSheet.absoluteFill, { borderRadius: bub.s / 2 }]}>
-            <Animated.View style={[styles.bubRing, { opacity: v.chip, transform: [{ scale: v.chip.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]} />
-          </GlassCard>
-          <Animated.View style={[StyleSheet.absoluteFill, styles.glow, { borderRadius: bub.s / 2,
-            opacity: v.glow.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 0.35] }) }]} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: bx, top: pill.y, height: S, flexDirection: 'row', gap: GAP }}>
+          {(spec!.shape === 'ball' ? Array.from({ length: spec!.n }, (_, i) => i) : [0]).map((i) => (
+            <View key={i} style={{ width: spec!.shape === 'ball' ? S : shapeW, height: S }}>
+              <GlassCard padded={false} style={[StyleSheet.absoluteFill, { borderRadius: S / 2 }]}>
+                <Animated.View style={[StyleSheet.absoluteFill, styles.bubCenter, { opacity: v.chip, transform: [{ scale: v.chip.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
+                  {spec!.shape === 'ball' && spec!.n === 1 ? <View style={styles.bubRing} />
+                    : spec!.shape === 'ball' ? <Face uri={i === 0 ? me?.photoUrl ?? null : match.photoUrl} hue={i === 0 ? 330 : match.hue} seed={i === 0 ? me?.id : match.seed} size={S - 10} />
+                    : spec!.n === 1 ? (
+                      <View style={styles.capRow}>
+                        <Svg width={CAP_HEART} height={CAP_HEART} viewBox="0 0 100 100"><Path d={HEART_PATH} fill={YES_PINK} /></Svg>
+                        <T style={styles.capText} numberOfLines={1}>match!</T>
+                      </View>
+                    ) : (
+                      <View style={styles.capRow2}>
+                        <Face uri={me?.photoUrl ?? null} hue={330} seed={me?.id} size={S - 12} />
+                        <Face uri={match.photoUrl} hue={match.hue} seed={match.seed} size={S - 12} />
+                        <View style={styles.capMid}>
+                          <Svg width={20} height={20} viewBox="0 0 100 100"><Path d={HEART_PATH} fill={YES_PINK} stroke="#fff" strokeWidth={8} /></Svg>
+                        </View>
+                      </View>
+                    )}
+                </Animated.View>
+              </GlassCard>
+              <Animated.View style={[StyleSheet.absoluteFill, styles.glow, { borderRadius: S / 2,
+                opacity: v.glow.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 0.35] }) }]} />
+            </View>
+          ))}
         </View>
       ) : null}
 
@@ -270,6 +312,11 @@ const styles = StyleSheet.create({
   pillCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   chip: { fontFamily: 'Pacifico_400Regular', fontSize: 19, lineHeight: 34, color: YES_PINK },
   bubRing: { position: 'absolute', left: 5, top: 5, right: 5, bottom: 5, borderRadius: 999, borderWidth: 3, borderColor: YES_PINK },
+  bubCenter: { alignItems: 'center', justifyContent: 'center' },
+  capRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: CAP_PAD, paddingRight: 12, alignSelf: 'stretch' },
+  capText: { fontFamily: 'Pacifico_400Regular', fontSize: 17, lineHeight: 30, color: YES_PINK, flexShrink: 1 },
+  capRow2: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  capMid: { position: 'absolute', left: '50%', top: '50%', marginLeft: -10, marginTop: -10 },
   fallHeart: { position: 'absolute', width: 24, height: 24 },
   spark: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff',
     shadowColor: YES_PINK, shadowOpacity: 1, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },

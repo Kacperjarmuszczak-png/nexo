@@ -130,6 +130,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   stamtąd przez ekran biegnie linia pulsu (EKG) – na jej skoku pośrodku dwa zdjęcia z bijącym sercem, napis „¡Es un match!” (czcionka Pacifico),
   potem „Napisz pierwszą wiadomość” (`openChat`) / „Odkrywaj dalej”. Animacje RN `Animated` (linia pulsu – szerokość, bez sterownika natywnego);
   przy „Ogranicz ruch” bez animacji. Propozycje A–L do wyboru były w artefakcie „Nexo – „¡Es un match!” z kółka (A–L)”.
+  **W każdym kształcie baniek (13.12.2026, z nagrania właściciela – rozbłyskiwało zawsze jedno kółko):** `HeaderPill` zgłasza w `registerIsland` też kształt baniek obok
+  (`CelebrateBubbles`: kula / prostokąt, 1 lub 2; domyślna kula z ✓ = 2 kule), a `MatchCelebration` rysuje dokładnie je: kula – różowy pierścień (serce z jej środka),
+  2 kule – Twoje zdjęcie i drugiej osoby (serce ze szczeliny), prostokąt – serduszko i „match!” (serce z serduszka), 2 w prostokącie – dwa zdjęcia z serduszkiem pośrodku.
+  Test w przeglądarce: `tests/e2e/match.e2e.ts` (wszystkie kształty, „Tak” dla Szymona; zrzuty z `E2E_SHOTS`), wizualizacja: artefakt „Nexo – „¡Es un match!” w każdej opcji baniek”.
   Na skoku pulsu telefon krótko wibruje (`expo-haptics`, „sukces”; w przeglądarce `navigator.vibrate`, Safari na iPhonie nie wibruje).
 - **Rozmowa i bezpieczeństwo (8.12.2026, punkty 2.1–2.3, 3.1–3.3 i 4.3 z listy propozycji właściciela):**
   - **Pytanie dnia** (`shared/pairQuestions.ts`, 20 pytań po 4 odpowiedzi, `pairQuestionIndex(matchId, dzień w Polsce)` – każda para inna kolejność):

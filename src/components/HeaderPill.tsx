@@ -21,7 +21,7 @@ import { describeSeeking, messagesLabel } from '../content/copy';
 import { BodyPortal } from './portal';
 import { goTo, openChat, setLeaveAnimation } from '../lib/nav';
 import { reducedMotion } from '../lib/motion';
-import { registerIsland } from '../lib/celebrate';
+import { registerIsland, type CelebrateBubbles } from '../lib/celebrate';
 import { Chip } from './ui-chip';
 import { t } from '../i18n';
 import { chatDateItem, liveItem, pillDot, pillItem, useLiveStatus, type LiveItem } from '../lib/liveIsland';
@@ -243,9 +243,14 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   const pill = !person ? pillItem(island.pill, liveStatus, here, { pct, lastChat }) : null;
   const bubbleData: BubbleData = { pct, live: liveStatus, unread };
   // Animacja „¡Es un match!” startuje z tej pigułki i kółka obok niej.
+  // Kształt baniek obok (13.12.2026) – „¡Es un match!” rozbłyskuje w tych, które ktoś ustawił.
+  const celebrateBubbles = useRef<CelebrateBubbles | null>(null);
+  celebrateBubbles.current = !enabled || person ? null
+    : ownBubbles ? { shape: bub.shape, n: bub.items.length > 1 ? 2 : 1 }
+    : { shape: 'ball', n: showCheck ? 2 : 1 };
   useEffect(() => registerIsland((cb) => {
     if (!ref.current) cb(null);
-    else ref.current.measureInWindow((x: number, y: number, w: number, h: number) => cb(w > 0 ? { x, y, w, h } : null));
+    else ref.current.measureInWindow((x: number, y: number, w: number, h: number) => cb(w > 0 ? { x, y, w, h, bubbles: celebrateBubbles.current } : null));
   }), []);
   // Bańka z randką (styl 4, 11.12.2026): otwiera samą kartę randki – wyspa rośnie od pigułki w prawo, ‹ zostaje na miejscu.
   const [dateOnly, setDateOnly] = useState(false);

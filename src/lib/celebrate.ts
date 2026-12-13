@@ -18,8 +18,13 @@ export function onCelebrate(l: Listener): () => void {
   return () => { listeners.delete(l); };
 }
 
-/** Pozycja pigułki-wyspy w oknie – w niej „¡Es un match!”, a z kółka tuż obok wypada serce. */
-export interface IslandRect { x: number; y: number; w: number; h: number }
+/**
+ * Bańki obok pigułki w chwili dopasowania (13.12.2026): kształt i liczba – animacja rozbłyskuje dokładnie w nich
+ * (kula / prostokąt / 2 kule / 2 w prostokącie). `null` – obok pigułki nic nie stoi.
+ */
+export interface CelebrateBubbles { shape: 'ball' | 'capsule'; n: 1 | 2 }
+/** Pozycja pigułki-wyspy w oknie – w niej „¡Es un match!”, a z baniek tuż obok wypada serce. */
+export interface IslandRect { x: number; y: number; w: number; h: number; bubbles?: CelebrateBubbles | null }
 type Measure = (cb: (r: IslandRect | null) => void) => void;
 const islands: Measure[] = [];
 
