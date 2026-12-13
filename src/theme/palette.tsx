@@ -36,8 +36,9 @@ export const DEFAULT_PALETTE: Palette = {
   backdropBase: '#3a1020',
   headingFont: '',
   accentSoft: 'rgba(255,125,176,0.16)',
-  glassRim: 'rgba(255,255,255,0.34)',
-  glassTint: 'rgba(255,255,255,0.09)',
+  // „Liquid glass” (13.12.2026): ramka 35% i ukośny gradient bieli – wartość LIGHT_TINT z GlassCard.tsx.
+  glassRim: 'rgba(255,255,255,0.35)',
+  glassTint: 'rgba(255,255,255,0.15)',
 };
 
 const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, "Times New Roman", serif' }) as string;
@@ -72,8 +73,9 @@ export const GOLD_PALETTE: Palette = {
   backdropBase: '#3a1020',
   accentSoft: 'rgba(212,168,87,0.14)',
   headingFont: SERIF,
-  glassRim: 'rgba(212,168,87,0.24)',
-  glassTint: 'rgba(255,255,255,0.03)',
+  glassRim: 'rgba(212,168,87,0.35)',
+  // Panel też w „liquid glass” (13.12.2026), ramka zostaje złota.
+  glassTint: 'rgba(255,255,255,0.15)',
 };
 
 /**

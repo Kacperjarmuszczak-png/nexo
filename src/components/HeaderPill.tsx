@@ -8,7 +8,7 @@ import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { IconCircle, IconRow } from './bits';
-import { GLASS_BLUR, GlassCard, GlassFill, LIGHT_TINT, RIM_ALPHA } from './GlassCard';
+import { GLASS_BLUR, GlassCard, GlassFill, GlassTint, LIGHT_TINT, RIM_ALPHA } from './GlassCard';
 import { Icon, type IconName } from './Icon';
 import { Portrait } from './Portrait';
 import { T } from './Text';
@@ -555,8 +555,6 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
       borderColor: `rgba(255,255,255,${RIM_ALPHA * rimAt(k)})`,
     };
   });
-  const tintOpen = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
-  const tintClosed = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [1, 0], Extrapolation.CLAMP) }));
   const smallCountOut = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.35], [1, 0], Extrapolation.CLAMP), transform: [{ scale: interpolate(p.value, [0, 0.35], [1, 0.6], Extrapolation.CLAMP) }] }));
   const backdrop = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 1], [0, 1], Extrapolation.CLAMP) }));
   const body = useAnimatedStyle(() => ({
@@ -630,8 +628,7 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
       </Animated.View>
       <Animated.View style={[styles.island, island]}>
         <GlassFill blur={ISLAND_GLASS.blur} tint="transparent" />
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: CLOSED_GLASS.tint }, tintClosed]} />
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ISLAND_GLASS.tint }, tintOpen]} />
+        <GlassTint tint={ISLAND_GLASS.tint} />
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h - BORDER * 2, paddingHorizontal: head.pad }]}>
           <Animated.View style={markMove}><Wordmark size={head.mark} beta /></Animated.View>
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>

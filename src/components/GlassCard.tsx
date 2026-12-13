@@ -1,57 +1,107 @@
+import { useRef } from 'react';
 import { BlurView } from 'expo-blur';
+import { LinearGradient as ExpoLinearGradient } from 'expo-linear-gradient';
 import { LinearGradient } from './Gradient';
 import { Platform, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
 import { radius, space } from '../theme/tokens';
 import { usePalette } from '../theme/palette';
 
 /**
- * Warstwy „płynnego szkła” w stylu iOS 26 do włożenia w dowolny kontener z overflow: hidden:
- * rozmycie tła z podbitym nasyceniem, połysk wpadający od góry i delikatne odbicie przy dolnej krawędzi.
+ * „Liquid glass” (13.12.2026, prośba właściciela „Wdróż to w całej aplikacji” – z podglądu „Nexo – podgląd „liquid glass””):
+ * jasne szkło z ukośnym gradientem bieli (25% → 5%), rozmycie 20 px z nasyceniem 180%, jasna ramka 35%,
+ * wewnętrzne bliki (górny blik, dolne przyciemnienie, poświata) i cień pod spodem. Na webie w Chrome / Edge
+ * tło pod szkłem dodatkowo faluje (filtr SVG `nexo-liquid` w backdrop-filter – Safari go nie obsługuje, tam samo rozmycie),
+ * a na kartach (`GlassCard`) blik idzie za kursorem / palcem.
+ * Zastąpiło ciemne śliwkowe szkło z 12.12.2026 („Czytelność”).
  */
-/**
- * Odcień szkła. Od 12.12.2026 („Czytelność”) ciemne śliwkowe zamiast 9% bieli – na jasnym zachodzie słońca
- * biały tekst i szare podpisy były słabo czytelne. Nazwa została, żeby nie zmieniać importów.
- */
-export const LIGHT_TINT = 'rgba(26,10,20,0.42)';
+/** Odcień szkła – znacznik „liquid glass” (GlassFill rysuje wtedy ukośny gradient `LIQUID_COLORS`). */
+export const LIGHT_TINT = 'rgba(255,255,255,0.15)';
+/** Ukośny gradient szkła: od lewego górnego rogu (25% bieli) do prawego dolnego (5%). */
+export const LIQUID_COLORS = ['rgba(255,255,255,0.25)', 'rgba(255,255,255,0.05)'] as const;
 /**
  * Jedno szkło w całej aplikacji (30.11.2026): pasek zakładek, przyciski, wyspa, pigułka, karty i komunikaty
  * mają to samo rozmycie i tę samą jasność. Nie nadpisuj tint/blur w pojedynczych miejscach.
  */
-export const GLASS_BLUR = 30;
+export const GLASS_BLUR = 20;
+/** Wewnętrzne bliki szkła (web, CSS box-shadow inset). */
+const LIQUID_INSET = 'inset 0 2px 3px rgba(255,255,255,0.6), inset 0 -2px 4px rgba(0,0,0,0.2), inset 0 0 12px rgba(255,255,255,0.15)';
+/** Cień pod szkłem (web) – do kontenera szkła (GlassCard ma go sam). */
+export const LIQUID_SHADOW = (Platform.OS === 'web'
+  ? { boxShadow: '0 8px 32px rgba(0,0,0,0.25)' }
+  : { shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } }) as ViewStyle;
 
-export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR, saturate = 160, brightness = 0.95, sheen = true }: {
+/** Wypełnienie szkła: dla LIGHT_TINT ukośny gradient bieli, inaczej jednolity kolor. */
+export function GlassTint({ tint = LIGHT_TINT }: { tint?: string }) {
+  if (tint !== LIGHT_TINT) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />;
+  if (Platform.OS === 'web') {
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(135deg, ${LIQUID_COLORS[0]} 0%, ${LIQUID_COLORS[1]} 100%)` } as object]} />;
+  }
+  return <ExpoLinearGradient pointerEvents="none" colors={LIQUID_COLORS} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />;
+}
+
+export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR, saturate = 180, brightness = 1, sheen = true }: {
   intensity?: number; tint?: string; blur?: number;
   /** Tylko web: nasycenie i jasność tła pod szkłem (CSS backdrop-filter). */
   saturate?: number; brightness?: number;
-  /** Połysk od góry i odbicie przy dolnej krawędzi. */
+  /** Wewnętrzne bliki (górny blik, dolne przyciemnienie, poświata). */
   sheen?: boolean;
 }) {
   return (
     <>
       {Platform.OS === 'web' && blur ? (
-        // Na webie BlurView rozmywa najwyżej o 20 px – mocniejsze rozmycie (jak w pasku iOS 26) wprost w CSS.
-        <View style={[StyleSheet.absoluteFill, webBlur(blur, saturate, brightness)]} />
+        // Na webie BlurView rozmywa najwyżej o 20 px – rozmycie wprost w CSS (z falowaniem w Chrome).
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, webBlur(blur, saturate, brightness)]} />
       ) : (
         <BlurView intensity={blur ? Math.min(100, blur * 5) : intensity} tint="dark" style={StyleSheet.absoluteFill} />
       )}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
-      {sheen ? <LinearGradient
-        pointerEvents="none"
-        colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.05)']}
-        locations={[0, 0.32, 0.7, 1]}
-        style={StyleSheet.absoluteFill}
-      /> : null}
+      <GlassTint tint={tint} />
+      {sheen ? (Platform.OS === 'web' ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { boxShadow: LIQUID_INSET, borderRadius: 'inherit' } as object]} />
+      ) : (
+        <>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.10)']}
+            locations={[0, 0.08, 0.85, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          <View pointerEvents="none" style={styles.nativeTopGlint} />
+        </>
+      )) : null}
     </>
   );
 }
 
+/** Chrome / Edge / Samsung Internet (Blink) – tylko one załamują tło filtrem SVG w backdrop-filter. */
+const BLINK = Platform.OS === 'web' && typeof navigator !== 'undefined'
+  && /Chrome\/|Chromium\/|SamsungBrowser\//.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+const REFRACTION_ID = 'nexo-liquid';
+
+/** Wstawia raz do strony ukryty filtr SVG falowania tła (feTurbulence + feDisplacementMap). */
+function ensureRefraction(): boolean {
+  if (!BLINK || typeof document === 'undefined') return false;
+  if (document.getElementById(REFRACTION_ID)) return true;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.position = 'absolute';
+  svg.innerHTML = `<filter id="${REFRACTION_ID}"><feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="2" result="noise"/>`
+    + '<feDisplacementMap in="SourceGraphic" in2="noise" scale="12" xChannelSelector="R" yChannelSelector="G"/></filter>';
+  (document.body ?? document.documentElement).appendChild(svg);
+  return true;
+}
+
 function webBlur(px: number, saturate: number, brightness: number) {
   const filter = `blur(${px}px) saturate(${saturate}%)${brightness !== 1 ? ` brightness(${brightness})` : ''}`;
-  return { backdropFilter: filter, WebkitBackdropFilter: filter } as unknown as ViewStyle;
+  // -webkit- (Safari) bez filtra SVG – inaczej Safari mógłby nie rozmyć wcale.
+  const refract = ensureRefraction() ? ` url(#${REFRACTION_ID})` : '';
+  return { backdropFilter: filter + refract, WebkitBackdropFilter: filter } as unknown as ViewStyle;
 }
 
 /** Przezroczystość jednolitej ramki szkła (ta sama dookoła – góra, dół i boki). */
-export const RIM_ALPHA = 0.34;
+export const RIM_ALPHA = 0.35;
 
 /** Ramka szkła: jeden jednolity, jasny kolor dookoła. */
 export const glassRim = {
@@ -59,18 +109,47 @@ export const glassRim = {
   borderColor: `rgba(255,255,255,${RIM_ALPHA})`,
 } as const;
 
+/** Blik za kursorem / palcem na karcie (web): radialna poświata w miejscu wskaźnika, poza nim gaśnie. */
+function usePointerGlint() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ref = useRef<any>(null);
+  if (Platform.OS !== 'web') return { handlers: {} as Partial<ViewProps>, glint: null };
+  const el = () => ref.current as HTMLElement | null;
+  const handlers = {
+    onPointerMove: (e: { nativeEvent: { clientX: number; clientY: number }; currentTarget: unknown }) => {
+      const node = el();
+      const host = e.currentTarget as unknown as HTMLElement;
+      if (!node || !host?.getBoundingClientRect) return;
+      const r = host.getBoundingClientRect();
+      const x = e.nativeEvent.clientX - r.left;
+      const y = e.nativeEvent.clientY - r.top;
+      node.style.background = `radial-gradient(circle at ${x}px ${y}px, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.05) 60%)`;
+      node.style.opacity = '1';
+    },
+    onPointerLeave: () => { const node = el(); if (node) node.style.opacity = '0'; },
+    onPointerUp: (e: { nativeEvent: { pointerType?: string } }) => {
+      if (e.nativeEvent.pointerType !== 'mouse') { const node = el(); if (node) node.style.opacity = '0'; }
+    },
+  } as unknown as Partial<ViewProps>;
+  const glint = <View ref={ref} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0, transition: 'opacity 0.25s ease' } as object]} />;
+  return { handlers, glint };
+}
+
 /** Szklany element w stylu iOS 26: przezroczysty, rozmyty, z połyskiem i jasną krawędzią. */
 export function GlassCard({ style, children, padded = true, intensity, tint, blur, ...rest }: ViewProps & { padded?: boolean; intensity?: number; tint?: string; blur?: number }) {
   const p = usePalette();
+  const { handlers, glint } = usePointerGlint();
   return (
-    <View {...rest} style={[styles.card, { borderColor: p.glassRim }, padded && styles.padded, style]}>
+    <View {...handlers} {...rest} style={[styles.card, { borderColor: p.glassRim }, padded && styles.padded, style]}>
       <GlassFill intensity={intensity} tint={tint ?? p.glassTint} blur={blur} />
+      {glint}
       {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, overflow: 'hidden', ...glassRim },
+  card: { borderRadius: radius.lg, overflow: 'hidden', ...glassRim, ...LIQUID_SHADOW },
+  nativeTopGlint: { position: 'absolute', top: 0, left: 12, right: 12, height: 1, backgroundColor: 'rgba(255,255,255,0.6)' },
   padded: { padding: space.lg },
 });

@@ -13,14 +13,14 @@ export const colors = {
   textMuted: '#DDD7DE',
   textOnAccent: '#000000',
   /**
-   * Płaskie szkło (bez rozmycia): od 12.12.2026 przyciemnione śliwkowo zamiast bieli – na jasnym zachodzie słońca
-   * biały tekst stoi na ciemniejszym tle. Do kontrastu liczymy kolor wynikowy z zapasem (glassSolid).
+   * Płaskie szkło (bez rozmycia): od 13.12.2026 („liquid glass”) znowu jasne – biel jak w GlassFill
+   * (12.12.2026 było śliwkowe). Do kontrastu liczymy kolor wynikowy z zapasem (glassSolid).
    */
-  glass: 'rgba(22,7,16,0.30)',
-  glassStrong: 'rgba(22,7,16,0.46)',
+  glass: 'rgba(255,255,255,0.12)',
+  glassStrong: 'rgba(255,255,255,0.2)',
   glassSolid: '#1F1F21',
   /** Krawędź szkła – neutralna, jak w iOS 26. */
-  glassBorder: 'rgba(255,255,255,0.2)',
+  glassBorder: 'rgba(255,255,255,0.35)',
   track: 'rgba(255,255,255,0.14)',
   danger: '#FF6B6B',
   success: '#5EE6A0',

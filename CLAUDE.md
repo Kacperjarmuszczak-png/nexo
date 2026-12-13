@@ -277,7 +277,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   9. **Profil przykładowy z przełącznikiem:** karta „Przed premierą” → „Profil przykładowy” (`POST /api/panel/przyklad`, ustawienie `przyklad` = `wylaczony`);
      `/api/status` zwraca `przyklad`, `withPreview` chowa Szymona (`setPreviewDisabled`, pamiętane w `nexo-przyklad-wylaczony`). Na premierę wyłączyć.
 - **Zmiany wyglądu (12.12.2026, prośba właściciela „Zrób opcję 3 … 5-6-7-8”, potem „Zrób też tą opcję” – 1, z artefaktu „Nexo – zmiany w wyglądzie (1–8)”; 2 i 4 nie):**
-  1. **Czytelność:** ciemniejsze szkło – `LIGHT_TINT` = `rgba(26,10,20,0.42)` (było 9% bieli), `GlassFill` jasność tła 0,95 (było 1,12), płaskie `colors.glass` / `glassStrong`
+  1. **Czytelność** (szkło od 13.12.2026 znowu jasne – „Liquid glass” niżej przy „Jedno szkło”; `textMuted` i `BackdropDim` zostały): ciemniejsze szkło – `LIGHT_TINT` = `rgba(26,10,20,0.42)` (było 9% bieli), `GlassFill` jasność tła 0,95 (było 1,12), płaskie `colors.glass` / `glassStrong`
      śliwkowe (0,30 / 0,46) zamiast bieli; napisy drugorzędne `textMuted` `#DDD7DE` (było `#B8B8BD`); w rozmowie tło przyciemnione ku dołowi (`Screen dim` → `BackdropDim`
      w `GlowBackground.tsx`, też w zasłonie `ScreenMotion`; u góry bez przyciemnienia, żeby osłona pod wyspą pasowała). Tło to samo. Przyciski „Nie/Tak” (`ActionBar`) mają własne szare szkło – bez zmian.
   3. **Ikony zamiast emotek** w przyciskach i znaczkach: `Icon` ma `bulb`, `hand`, `alert`, `key` – „Pytanie dnia” (`chat`), „Pomysł na randkę” (`bulb`),
@@ -372,7 +372,13 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Gradienty: `LinearGradient` z `src/components/Gradient.tsx` (nie wprost z `expo-linear-gradient`) – pionowe na webie w CSS,
   bo `expo-linear-gradient` przed pierwszym pomiarem rysował je poziomo (łuna tła przez klatkę pionowym pasem z lewej).
 - **Jedno szkło (30.11.2026):** wszystkie szklane elementy (pasek zakładek, przyciski, pigułka i wyspa, karty, komunikaty, menu)
-  mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx` (od 12.12.2026 ciemne śliwkowe – „Czytelność”). Nie nadpisywać tint/blur lokalnie.
+  mają to samo rozmycie i jasność – `GLASS_BLUR` i `LIGHT_TINT` w `src/components/GlassCard.tsx`. Nie nadpisywać tint/blur lokalnie.
+  **„Liquid glass” (13.12.2026, prośba właściciela „Wdróż to w całej aplikacji”, z artefaktu „Nexo – podgląd „liquid glass””; zastąpiło ciemne szkło z „Czytelności” 12.12.2026):**
+  `LIGHT_TINT` to znacznik – `GlassTint` rysuje wtedy ukośny gradient bieli 25% → 5% (`LIQUID_COLORS`), rozmycie 20 px, nasycenie 180%, bez przyciemnienia,
+  ramka 35% (`RIM_ALPHA`, `glassRim` w paletach; panel – złota 35%), wewnętrzne bliki (web: `box-shadow inset`, w aplikacji natywnej gradient i linia u góry),
+  cień `LIQUID_SHADOW` na `GlassCard`. W Chrome / Edge / Samsung Internet tło pod szkłem faluje (filtr SVG `nexo-liquid`, wstawiany raz, tylko w niepoprzedzonym
+  `backdrop-filter` – `-webkit-` bez niego, Safari rozmywa normalnie). Na `GlassCard` (web) blik idzie za kursorem / palcem (`usePointerGlint`, styl ustawiany wprost w DOM, bez renderów).
+  Płaskie `colors.glass` / `glassStrong` znowu białe (12% / 20%). Wyspa w menu: jedna warstwa `GlassTint`. `ActionBar` ma własne szare wypełnienie, ale bliki ze wspólnego `GlassFill`.
 
 ## Panel
 
