@@ -19,9 +19,7 @@ export const TILE_DEFS: Record<IslandTile, TileDef> = {
   ty: { key: 'ty', icon: 'person', title: 'Ty', subtitle: 'Twój profil i typ', href: '/me' },
   zdjecia: { key: 'zdjecia', icon: 'camera', title: 'Zdjęcia', subtitle: 'Twoje zdjęcia w profilu', href: '/menu/zdjecia' },
   pytania: { key: 'pytania', icon: 'bulb', title: 'Pytania', subtitle: 'Pytania w profilu', href: '/menu/pytania' },
-  weryfikacja: { key: 'weryfikacja', icon: 'shield', title: 'Weryfikacja', subtitle: 'Weryfikacja zdjęcia', href: '/menu/weryfikacja' },
   informacje: { key: 'informacje', icon: 'info', title: 'Informacje', subtitle: 'Jak działa Nexo', href: '/menu/informacje' },
-  blad: { key: 'blad', icon: 'bug', title: 'Zgłoś błąd', subtitle: 'Opisz, co nie działa', href: '/menu/feedback' },
 };
 
 /** Tryby zamkniętej pigułki – kolejność jak w edytorze. */
@@ -40,7 +38,6 @@ export const BUBBLE_LABELS: Record<BubbleKey, string> = {
   oczek: 'Oczekujące',
   nowe: 'Nowe wiadomości',
   randka: 'Randka',
-  ver: 'Weryfikacja',
   odlicz: 'Odliczanie',
 };
 

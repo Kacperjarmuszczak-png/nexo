@@ -234,7 +234,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   }));
   const pct = Math.round((me?.confidence ?? 0) * 100);
   const pill = !person && !onBack ? pillItem(island.pill, liveStatus, here, { pct, lastChat }) : null;
-  const bubbleData: BubbleData = { pct, live: liveStatus, unread, verified: !!me?.verified };
+  const bubbleData: BubbleData = { pct, live: liveStatus, unread };
   // Animacja „¡Es un match!” startuje z tej pigułki i kółka obok niej.
   useEffect(() => registerIsland((cb) => {
     if (!ref.current) cb(null);
@@ -748,7 +748,7 @@ function MenuIsland({ rect, title, live, head: headItem, tight = false, bubbles,
                 {tilePrefs.map((key) => {
                   const m = TILE_DEFS[key];
                   return (
-                    <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${t(m.title)}. ${t(m.subtitle)}`} onPress={() => (key === 'blad' ? reportBug() : close(m.href))}
+                    <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${t(m.title)}. ${t(m.subtitle)}`} onPress={() => close(m.href)}
                       style={({ pressed }) => [styles.tile, { width: tile4W }, title === m.title ? styles.tileActive : null, pressed ? styles.tilePressed : null]}>
                       <IconCircle name={m.icon} size={40} />
                       <T style={[styles.tileLabel, { fontSize: 11.5, letterSpacing: -0.2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(m.title)}</T>
@@ -759,14 +759,12 @@ function MenuIsland({ rect, title, live, head: headItem, tight = false, bubbles,
                   );
                 })}
               </View>
-              {/* Własna wyspa (13.12.2026): „Edytuj wyspę” obok „Zgłoś błąd” (gdy błąd nie jest już kafelkiem – sam link edycji). */}
-              <View style={[styles.footRow, tilePrefs.includes('blad') ? { justifyContent: 'center' } : null]}>
-                {tilePrefs.includes('blad') ? null : (
-                  <Pressable accessibilityRole="button" accessibilityLabel={t('Zgłoś błąd')} onPress={reportBug} hitSlop={8} style={styles.footLink}>
-                    <Icon name="bug" size={15} color={ON_GLASS} />
-                    <T style={styles.footText}>{t('Zgłoś błąd')}</T>
-                  </Pressable>
-                )}
+              {/* Własna wyspa (13.12.2026): „Edytuj wyspę” obok „Zgłoś błąd” (zgłoszenie zawsze tutaj – nie ma go wśród kafelków). */}
+              <View style={styles.footRow}>
+                <Pressable accessibilityRole="button" accessibilityLabel={t('Zgłoś błąd')} onPress={reportBug} hitSlop={8} style={styles.footLink}>
+                  <Icon name="bug" size={15} color={ON_GLASS} />
+                  <T style={styles.footText}>{t('Zgłoś błąd')}</T>
+                </Pressable>
                 {onEdit ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={t('Edytuj wyspę')} onPress={() => close(onEdit)} hitSlop={8} style={styles.footLink}>
                     <Icon name="settings" size={15} color={ON_GLASS} />

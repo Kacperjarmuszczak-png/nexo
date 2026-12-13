@@ -212,13 +212,14 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   u góry wyspa w trybie edycji (kafelki trzęsą się jak na iPhonie, „−” chowa, świecące „Upuść tutaj”), na dole szuflada: rząd „Zamknięta wyspa pokazuje”
   (Na żywo / Nazwa ekranu / Oczekujące / Ostatnia rozmowa / Randka / Twój typ) i pozostałe funkcje z „+”; przytrzymanie (220 ms) i przeciągnięcie kafelka z szuflady
   na wyspę dodaje, z wyspy w dół – chowa (`usePanGesture activateAfterLongPress`). „Gotowe” zapisuje, tło zamyka bez zmian. Do `ISLAND_MAX` (8) kafelków z `ISLAND_TILES`
-  (`shared/island.ts`, `cleanIsland`; opisy i adresy – `TILE_DEFS` w `src/lib/island.ts`, kafelek „Zgłoś błąd” otwiera zgłoszenie z ekranem jak link).
+  (`shared/island.ts`, `cleanIsland`; opisy i adresy – `TILE_DEFS` w `src/lib/island.ts`). Bez kafelków „Zgłoś błąd” i „Weryfikacja” i bez bańki „Weryfikacja”
+  (13.12.2026, prośba właściciela – zgłoszenie błędu jest zawsze jako link w otwartej wyspie; zapisane wcześniej odpadają w `cleanIsland`).
   Zapis na koncie: `profiles.island` (JSON), `POST /api/wyspa`, `/api/ja` zwraca `island` (domyślnie dawne 4 kafelki i `live`); `saveIsland` zmienia od razu, zapis w tle.
   Zamknięta pigułka: `pillItem` w `liveIsland.ts` (`live` – jak dotąd; `pending` – „Oczekujące: N”; `chat` – imię z ostatniej rozmowy i licznik; `date`; `type` – „Twój typ · X%”;
   bez danych – nazwa ekranu), pulsująca kropka tylko przy rzeczach na żywo (`pillDot`). Otwarta wyspa: wiersz na żywo, „Twój typ”, wybrane kafelki, „Zgłoś błąd” i „Edytuj wyspę”.
   Test w przeglądarce: `tests/e2e/island.e2e.ts` (też przeciąganie). Demo – w pamięci (`me.island`).
   **Bańki obok pigułki (13.12.2026, prośba właściciela „Wprowadź opcję 6” z artefaktu „Nexo – kółka obok wyspy (1–5)”):** w szufladzie edytora rząd „Obok wyspy” –
-  kształt (1 kula / 1 prostokąt / 2 kule / „2 w prostokącie” – zamiast „2 prostokątów”, usuniętych tego samego dnia na prośbę właściciela) i funkcje (`BUBBLE_KEYS`: Twój typ, Oczekujące, Nowe wiadomości, Randka, Weryfikacja, Odliczanie do testów / premiery);
+  kształt (1 kula / 1 prostokąt / 2 kule / „2 w prostokącie” – zamiast „2 prostokątów”, usuniętych tego samego dnia na prośbę właściciela) i funkcje (`BUBBLE_KEYS`: Twój typ, Oczekujące, Nowe wiadomości, Randka, Odliczanie do testów / premiery);
   przy jednej bańce dotknięcie zamienia funkcję, przy dwóch nowa wypiera starszą (numerki 1 i 2). `IslandPrefs.bubbles` (`{ shape: 'ball' | 'capsule', items }`, `cleanBubbles`,
   domyślnie jedna kula „Twój typ” – stare kółko z lotem pierścienia do wyspy). Rysuje `src/components/IslandBubbles.tsx` (`BubbleView`, szerokości `bubbleWidth`: kula 56, prostokąt 120 (jak dwie kule) – zawsze jeden: z jedną funkcją obrazek, wartość i podpis, z dwiema – dwie połówki jak kule pod jednym szkłem z kreską (`BubbleGroup`); przy kilku bańkach pigułka ciaśniejsza jak z ‹). Tylko ekrany główne – w czacie, profilu z ✓ i na dużej wyspie jak dotąd.
   Dotknięcie bańki otwiera wyspę (kopia baniek gaśnie, gdy pigułka się z nimi zlewa – `ownGlass`).

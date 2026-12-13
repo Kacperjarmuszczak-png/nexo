@@ -3,7 +3,8 @@
  * wybór zamkniętej pigułki z 3, otwarta wyspa jak w 2). Każdy wybiera kafelki w otwartej wyspie (do `ISLAND_MAX`, w swojej kolejności)
  * i to, co pokazuje zamknięta pigułka. Zapis na koncie (`profiles.island`), wspólny dla aplikacji, demo i serwera.
  */
-export const ISLAND_TILES = ['odkrywaj', 'oczekujace', 'czaty', 'gust', 'ustawienia', 'ty', 'zdjecia', 'pytania', 'weryfikacja', 'informacje', 'blad'] as const;
+// Bez „Zgłoś błąd” i „Weryfikacji” (13.12.2026, prośba właściciela – zgłoszenie błędu i tak jest zawsze w otwartej wyspie); zapisane wcześniej znikają w `cleanIsland`.
+export const ISLAND_TILES = ['odkrywaj', 'oczekujace', 'czaty', 'gust', 'ustawienia', 'ty', 'zdjecia', 'pytania', 'informacje'] as const;
 export type IslandTile = (typeof ISLAND_TILES)[number];
 
 /** Co pokazuje zamknięta pigułka. `live` – jak dotąd: pisze / randka / nowe w Oczekujących, inaczej nazwa ekranu. */
@@ -14,7 +15,7 @@ export type IslandPill = (typeof ISLAND_PILLS)[number];
  * Bańki obok pigułki (13.12.2026, prośba właściciela – opcja 6 z artefaktu „Nexo – kółka obok wyspy (1–5)”): jedna albo dwie kule (`ball`)
  * albo jeden zaokrąglony prostokąt – dwie połączone pigułki (`capsule`) z jedną albo dwiema funkcjami (zamiast dwóch prostokątów, tego samego dnia).
  */
-export const BUBBLE_KEYS = ['typ', 'oczek', 'nowe', 'randka', 'ver', 'odlicz'] as const;
+export const BUBBLE_KEYS = ['typ', 'oczek', 'nowe', 'randka', 'odlicz'] as const;
 export type BubbleKey = (typeof BUBBLE_KEYS)[number];
 export const BUBBLE_SHAPES = ['ball', 'capsule'] as const;
 export type BubbleShape = (typeof BUBBLE_SHAPES)[number];

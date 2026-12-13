@@ -9,12 +9,11 @@ import { GlassCard, GLASS_BLUR, LIGHT_TINT } from './GlassCard';
 import { Icon, type IconName } from './Icon';
 import { T } from './Text';
 import { TypeRing } from './TypeRing';
-import { VerifiedRing } from './VerifiedBadge';
 
 /**
  * Bańki obok pigułki (13.12.2026, opcja 6 z artefaktu „Nexo – kółka obok wyspy (1–5)”): jedna albo dwie, okrągłe albo
  * w kształcie zaokrąglonego prostokąta (dwie połączone pigułki). Każda pokazuje wybraną funkcję: Twój typ, Oczekujące,
- * nowe wiadomości, randkę, weryfikację albo odliczanie do testów / premiery. Dotknięcie otwiera wyspę (jak dotąd kółko).
+ * nowe wiadomości, randkę albo odliczanie do testów / premiery. Dotknięcie otwiera wyspę (jak dotąd kółko).
  */
 export const BUBBLE = 56;
 export const BUBBLE_GAP = 8;
@@ -32,7 +31,7 @@ export const bubblesTight = (b: IslandBubbles) => b.shape === 'capsule' || b.ite
 export const isDefaultBubbles = (b: IslandBubbles) => b.shape === 'ball' && b.items.length === 1 && b.items[0] === 'typ';
 
 /** Dane do baniek – wszystko, co już jest w wyspie (bez osobnych zapytań). */
-export interface BubbleData { pct: number; live: LiveStatus | null; unread: number; verified: boolean; now?: number }
+export interface BubbleData { pct: number; live: LiveStatus | null; unread: number; now?: number }
 
 /** Północ w Polsce: 1.01.2027 (UTC+1) i 1.04.2027 (UTC+2) – jak `LaunchTrain`. */
 const TESTS_AT = Date.UTC(2026, 11, 31, 23);
@@ -61,10 +60,6 @@ export function bubbleFace(key: BubbleKey, d: BubbleData): Face {
       const day = today ? t('dziś') : t(WEEKDAYS[at.getDay()]);
       return { value: time, caption: day, icon: 'heart', label: t('Randka {day} {time}', { day, time }) };
     }
-    case 'ver':
-      return d.verified
-        ? { value: '✓', caption: t('zweryfikowane'), label: t('Zdjęcie zweryfikowane') }
-        : { value: '–', caption: t('zweryfikuj'), icon: 'shield', label: t('Zdjęcie bez weryfikacji'), dim: true };
     case 'odlicz': {
       const target = now < TESTS_AT ? TESTS_AT : LAUNCH_AT;
       const days = Math.max(0, Math.ceil((target - now) / 864e5));
@@ -74,10 +69,9 @@ export function bubbleFace(key: BubbleKey, d: BubbleData): Face {
   }
 }
 
-/** Kółko z obrazkiem: pierścień typu, ✓ albo ikona (wspólne dla kuli i lewej części prostokąta). */
+/** Kółko z obrazkiem: pierścień typu albo ikona (wspólne dla kuli i lewej części prostokąta). */
 function Visual({ k, face, size, d, number = true }: { k: BubbleKey; face: Face; size: number; d: BubbleData; number?: boolean }) {
   if (k === 'typ') return <TypeRing pct={d.pct} size={size} number={number} stroke={number ? 4 : 3.5} />;
-  if (k === 'ver' && d.verified) return <VerifiedRing size={size} />;
   return (
     <View style={[styles.iconDot, { width: size, height: size, borderRadius: size / 2 }]}>
       <Icon name={face.icon ?? 'star'} size={size * 0.46} color={face.dim ? colors.textMuted : colors.text} />
@@ -85,10 +79,9 @@ function Visual({ k, face, size, d, number = true }: { k: BubbleKey; face: Face;
   );
 }
 
-/** Środek kuli: liczba albo godzina nad krótkim podpisem (typ i ✓ – sam obrazek). */
+/** Środek kuli: liczba albo godzina nad krótkim podpisem (typ – sam pierścień). */
 function BallFace({ k, face, d }: { k: BubbleKey; face: Face; d: BubbleData }) {
-  if (k === 'typ' || (k === 'ver' && d.verified)) return <Visual k={k} face={face} size={RING} d={d} />;
-  if (k === 'ver') return <Icon name="shield" size={24} color={colors.textMuted} />;
+  if (k === 'typ') return <Visual k={k} face={face} size={RING} d={d} />;
   return (
     <View style={{ alignItems: 'center', maxWidth: BUBBLE - 6 }}>
       <T style={[styles.ballValue, face.dim ? { color: colors.textMuted } : null, face.value.length > 4 ? { fontSize: 13 } : null]} maxFontSizeMultiplier={1.1} numberOfLines={1}>{face.value}</T>
