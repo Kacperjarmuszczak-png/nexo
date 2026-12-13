@@ -19,19 +19,12 @@ import { VerifiedRing } from './VerifiedBadge';
 export const BUBBLE = 56;
 export const BUBBLE_GAP = 8;
 const RING = 46;
-const LOGO_PILL = 108;
+const CAPSULE_W = BUBBLE * 2 + BUBBLE_GAP;
 
-/** Szerokość jednej bańki: kula = średnica pigułki, jeden prostokąt = dwie kule z odstępem, dwa prostokąty – węższe. */
-export function bubbleWidth(b: IslandBubbles, groupW: number): number {
-  if (b.shape === 'ball') return BUBBLE;
-  if (b.items.length < 2) return 112;
-  // Dwa prostokąty: pigułce zostaje miejsce na samo logo (`LOGO_PILL`).
-  return Math.max(BUBBLE + 16, Math.min(112, Math.floor((groupW - BUBBLE_GAP * 2 - LOGO_PILL) / 2)));
-}
+/** Szerokość jednej bańki: kula = średnica pigułki, prostokąt (zawsze jeden – dwa usunięte 13.12.2026) – tyle co dwie kule (120). */
+export const bubbleWidth = (b: IslandBubbles) => (b.shape === 'ball' ? BUBBLE : CAPSULE_W);
 /** Ile miejsca obok pigułki zajmują wszystkie bańki (bez odstępu od pigułki). */
-export const bubblesWidth = (b: IslandBubbles, groupW: number) => b.items.length * bubbleWidth(b, groupW) + (b.items.length - 1) * BUBBLE_GAP;
-/** Przy dwóch prostokątach w pigułce mieści się samo logo. */
-export const bubblesCrowd = (b: IslandBubbles) => b.shape === 'capsule' && b.items.length > 1;
+export const bubblesWidth = (b: IslandBubbles) => b.items.length * bubbleWidth(b) + (b.items.length - 1) * BUBBLE_GAP;
 /** Więcej niż jedna kula – pigułka ciaśniejsza (mniejsze marginesy i logo), żeby zmieścił się napis. */
 export const bubblesTight = (b: IslandBubbles) => b.shape === 'capsule' || b.items.length > 1;
 /** Domyślne kółko „Twój typ” – zostaje stara animacja pierścienia wlatującego w wyspę. */
@@ -104,10 +97,10 @@ function BallFace({ k, face, d }: { k: BubbleKey; face: Face; d: BubbleData }) {
 }
 
 /** Prostokąt: obrazek po lewej, wartość i podpis po prawej. */
-function CapsuleFace({ k, face, d, compact }: { k: BubbleKey; face: Face; d: BubbleData; compact: boolean }) {
-  const size = compact ? 28 : 36;
+function CapsuleFace({ k, face, d }: { k: BubbleKey; face: Face; d: BubbleData }) {
+  const size = 30;
   return (
-    <View style={[styles.capsuleRow, { paddingHorizontal: compact ? 8 : 10, gap: compact ? 5 : 8 }]}>
+    <View style={[styles.capsuleRow, { paddingHorizontal: 10, gap: 7 }]}>
       <Visual k={k} face={face} size={size} d={d} number={false} />
       <View style={{ flexShrink: 1, minWidth: 0 }}>
         <T style={[styles.capValue, face.dim ? { color: colors.textMuted } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.1}>{face.value}</T>
@@ -118,9 +111,9 @@ function CapsuleFace({ k, face, d, compact }: { k: BubbleKey; face: Face; d: Bub
 }
 
 /** Jedna bańka: szkło jak pigułka i środek według kształtu. `glass={false}` – sama treść (kopia w animacji wyspy). */
-export function BubbleView({ k, shape, width, d, compact = false, glass = true }: { k: BubbleKey; shape: IslandBubbles['shape']; width: number; d: BubbleData; compact?: boolean; glass?: boolean }) {
+export function BubbleView({ k, shape, width, d, glass = true }: { k: BubbleKey; shape: IslandBubbles['shape']; width: number; d: BubbleData; glass?: boolean }) {
   const face = bubbleFace(k, d);
-  const inner = shape === 'ball' ? <BallFace k={k} face={face} d={d} /> : <CapsuleFace k={k} face={face} d={d} compact={compact} />;
+  const inner = shape === 'ball' ? <BallFace k={k} face={face} d={d} /> : <CapsuleFace k={k} face={face} d={d} />;
   const box = [styles.box, { width, borderRadius: BUBBLE / 2 }, shape === 'ball' ? styles.center : null];
   if (!glass) return <View style={box}>{inner}</View>;
   return (

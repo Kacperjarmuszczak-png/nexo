@@ -28,7 +28,7 @@ import { chatDateItem, liveItem, pillDot, pillItem, useLiveStatus, type LiveItem
 import { TILE_DEFS, useIsland } from '../lib/island';
 import { peekSparks } from '../lib/api/cache';
 import { IslandEditor } from './IslandEditor';
-import { BubbleView, bubbleWidth, bubblesCrowd, bubblesLabel, bubblesTight, bubblesWidth, isDefaultBubbles, type BubbleData } from './IslandBubbles';
+import { BubbleView, bubbleWidth, bubblesLabel, bubblesTight, bubblesWidth, isDefaultBubbles, type BubbleData } from './IslandBubbles';
 import { DEFAULT_BUBBLES, type IslandBubbles } from '../../shared/island';
 import { useUnread } from '../lib/unread';
 import { withRepeat } from 'react-native-reanimated';
@@ -117,8 +117,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   const custom = enabled && !person && !onBack && !showCheck && !large;
   const bub: IslandBubbles = custom ? island.bubbles : DEFAULT_BUBBLES;
   const ownBubbles = custom && !isDefaultBubbles(bub);
-  const rightW = ownBubbles ? bubblesWidth(bub, groupW) : BUBBLE;
-  const crowd = ownBubbles && bubblesCrowd(bub);
+  const rightW = ownBubbles ? bubblesWidth(bub) : BUBBLE;
   // „Wstecz” (7.12.2026): okrągła bańka po lewej zabiera miejsce pigułce – w pigułce wtedy samo imię, bez logo.
   const pillW = (enabled ? groupW - rightW - BUBBLE_GAP : groupW) - (onBack ? BUBBLE + BUBBLE_GAP : 0) - dateW;
   // Z „wstecz” pigułka jest węższa: mniejsze marginesy i logo, żeby zmieściło się imię (7.12.2026).
@@ -245,7 +244,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   const [dateOnly, setDateOnly] = useState(false);
   const openMenu = () => {
     setDateOnly(false);
-    ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setRect({ x, y, w, h, titleW: crowd ? 0 : titleW.current }));
+    ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setRect({ x, y, w, h, titleW: titleW.current }));
   };
   const openDate = () => {
     setDateOnly(true);
@@ -284,14 +283,14 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
             {/* Duża wyspa: u góry logo i nazwa, pod nimi tor ze stacjami (LaunchTrain). */}
             <Animated.View style={[large ? styles.largeTop : styles.contents, sizeMorph ? [sizeContent, large ? null : styles.morphRow] : null]}>
             <Animated.View style={morphs ? markGrow : null} onLayout={(e) => { markW.value = e.nativeEvent.layout.width; }}><Wordmark size={head.mark} beta /></Animated.View>
-            {crowd ? null : <Animated.View style={[styles.right, morphs ? titleOut : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
+            <Animated.View style={[styles.right, morphs ? titleOut : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
               {pillDot(pill) ? <LiveDot /> : null}
               {progress && !pill ? <ProgressDashes {...progress} /> : <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null, pill ? styles.sectionLive : null]} numberOfLines={1}>{pill ? pill.short : t(title)}</T>}
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {/* Profil zweryfikowanej osoby z „wstecz” (7.12.2026): pigułka najwęższa – bez strzałki, żeby zmieścił się napis. */}
               {enabled && count !== undefined && !dateOn ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) && !pill && !dateOn ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
               {!enabled && onSettings ? <View style={{ width: large ? LARGE_GEAR : 34, height: large ? LARGE_GEAR : 34 }} /> : null}
-            </Animated.View>}
+            </Animated.View>
             </Animated.View>
             {large ? <Animated.View style={sizeMorph ? sizeContent : null}><LaunchTrain /></Animated.View> : null}
           </GlassCard>
@@ -318,7 +317,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         ) : null}
         {ownBubbles ? (
           <Pressable style={[styles.group, bubbleGone ? { opacity: 0 } : null]} accessibilityRole="button" accessibilityLabel={`${bubblesLabel(bub, bubbleData)}. ${t('Otwórz menu')}`} onPress={openMenu}>
-            {bub.items.map((k) => <BubbleView key={k} k={k} shape={bub.shape} width={bubbleWidth(bub, groupW)} d={bubbleData} compact={crowd} />)}
+            {bub.items.map((k) => <BubbleView key={k} k={k} shape={bub.shape} width={bubbleWidth(bub)} d={bubbleData} />)}
           </Pressable>
         ) : enabled ? (
           <Pressable style={[showCheck ? { zIndex: 2 } : null, bubbleGone ? { opacity: 0 } : null]} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
@@ -346,9 +345,8 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           title={title}
           live={live}
           head={pill}
-          crowd={crowd}
           tight={tight}
-          bubbles={ownBubbles ? { spec: bub, data: bubbleData, w: rightW, one: bubbleWidth(bub, groupW) } : undefined}
+          bubbles={ownBubbles ? { spec: bub, data: bubbleData, w: rightW, one: bubbleWidth(bub) } : undefined}
           onEdit={() => setEditing(true)}
           chatLive={chatLive}
           pct={pct}
@@ -500,7 +498,7 @@ function DateFace({ date }: { date: IslandDate }) {
   );
 }
 
-function MenuIsland({ rect, title, live, head: headItem, crowd = false, tight = false, bubbles, onEdit, chatLive, pct, person, actions, count, back = false, date, dateOnly = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; /** To, co stoi w zamkniętej pigułce (własna wyspa) – nagłówek wyspy przy otwieraniu. */ head?: LiveItem | null; /** Dwa prostokąty obok – pigułka ciasna, samo logo. */ crowd?: boolean; /** Więcej niż jedna kula – ciaśniejsza pigułka. */ tight?: boolean; /** Własne bańki (opcja 6) – kopia gaśnie, gdy pigułka się z nimi zlewa. */ bubbles?: { spec: IslandBubbles; data: BubbleData; w: number; one: number }; /** „Edytuj wyspę” (13.12.2026). */ onEdit?: () => void; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; date?: IslandDate; dateOnly?: boolean; onShown: () => void; onClosed: () => void }) {
+function MenuIsland({ rect, title, live, head: headItem, tight = false, bubbles, onEdit, chatLive, pct, person, actions, count, back = false, date, dateOnly = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; /** To, co stoi w zamkniętej pigułce (własna wyspa) – nagłówek wyspy przy otwieraniu. */ head?: LiveItem | null; /** Więcej niż jedna kula – ciaśniejsza pigułka. */ tight?: boolean; /** Własne bańki (opcja 6) – kopia gaśnie, gdy pigułka się z nimi zlewa. */ bubbles?: { spec: IslandBubbles; data: BubbleData; w: number; one: number }; /** „Edytuj wyspę” (13.12.2026). */ onEdit?: () => void; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; date?: IslandDate; dateOnly?: boolean; onShown: () => void; onClosed: () => void }) {
   const head = headLayout(back || tight, !!date);
   // Bańka z randką między pigułką a zdjęciem – wyspa zlewa się z obiema.
   const dateW = date ? BUBBLE + BUBBLE_GAP : 0;
@@ -785,7 +783,7 @@ function MenuIsland({ rect, title, live, head: headItem, crowd = false, tight = 
       {bubbles ? (
         // Własne bańki: szkło i treść gasną, gdy pigułka do nich dochodzi (bez lotu pierścienia).
         <Animated.View pointerEvents="none" style={[styles.ownFly, { left: rect.x + rect.w + BUBBLE_GAP, top: rect.y + rect.h / 2 - BUBBLE / 2, width: bubbles.w }, ownGlass]}>
-          {bubbles.spec.items.map((k) => <BubbleView key={k} k={k} shape={bubbles.spec.shape} width={bubbles.one} d={bubbles.data} compact={crowd} />)}
+          {bubbles.spec.items.map((k) => <BubbleView key={k} k={k} shape={bubbles.spec.shape} width={bubbles.one} d={bubbles.data} />)}
         </Animated.View>
       ) : <Animated.View pointerEvents="none" style={[styles.ringFly, ringMove]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.bubbleGlass, bubbleGlass]}>

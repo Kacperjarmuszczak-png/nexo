@@ -1299,9 +1299,11 @@ describe('nowości 10.12.2026: pytania w profilu, przerwa, moje dane, przeczytan
     const a = await register('Ola', 'kobieta', ['mezczyzna']);
     expect((await call('GET', '/api/ja', { token: a.token })).data.island).toEqual({ tiles: ['odkrywaj', 'oczekujace', 'gust', 'ustawienia'], pill: 'live', bubbles: { shape: 'ball', items: ['typ'] } });
     const r = await call('POST', '/api/wyspa', { token: a.token, body: { tiles: ['czaty', 'czaty', 'hakerka', 'blad', 'ty', 'zdjecia', 'pytania', 'weryfikacja', 'informacje', 'gust', 'odkrywaj'], pill: 'chat', bubbles: { shape: 'capsule', items: ['odlicz', 'odlicz', 'zle', 'nowe', 'typ'] } } });
-    expect(r.data.island).toEqual({ tiles: ['czaty', 'blad', 'ty', 'zdjecia', 'pytania', 'weryfikacja', 'informacje', 'gust'], pill: 'chat', bubbles: { shape: 'capsule', items: ['odlicz', 'nowe'] } });
+    expect(r.data.island).toEqual({ tiles: ['czaty', 'blad', 'ty', 'zdjecia', 'pytania', 'weryfikacja', 'informacje', 'gust'], pill: 'chat', bubbles: { shape: 'capsule', items: ['odlicz'] } });
     expect((await call('GET', '/api/ja', { token: a.token })).data.island.pill).toBe('chat');
-    expect((await call('GET', '/api/ja', { token: a.token })).data.island.bubbles).toEqual({ shape: 'capsule', items: ['odlicz', 'nowe'] });
+    expect((await call('GET', '/api/ja', { token: a.token })).data.island.bubbles).toEqual({ shape: 'capsule', items: ['odlicz'] });
+    // Dwie kule zostają – dwóch prostokątów nie ma (13.12.2026).
+    expect((await call('POST', '/api/wyspa', { token: a.token, body: { tiles: [], bubbles: { shape: 'ball', items: ['nowe', 'odlicz', 'typ'] } } })).data.island.bubbles).toEqual({ shape: 'ball', items: ['nowe', 'odlicz'] });
     // Zły kształt i brak funkcji – domyślne kółko „Twój typ”.
     expect((await call('POST', '/api/wyspa', { token: a.token, body: { tiles: [], pill: 'zle', bubbles: { shape: 'trojkat', items: [] } } })).data.island).toEqual({ tiles: [], pill: 'live', bubbles: { shape: 'ball', items: ['typ'] } });
     expect((await call('POST', '/api/wyspa', { body: { tiles: [] } })).status).toBe(401);

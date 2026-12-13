@@ -218,10 +218,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   bez danych – nazwa ekranu), pulsująca kropka tylko przy rzeczach na żywo (`pillDot`). Otwarta wyspa: wiersz na żywo, „Twój typ”, wybrane kafelki, „Zgłoś błąd” i „Edytuj wyspę”.
   Test w przeglądarce: `tests/e2e/island.e2e.ts` (też przeciąganie). Demo – w pamięci (`me.island`).
   **Bańki obok pigułki (13.12.2026, prośba właściciela „Wprowadź opcję 6” z artefaktu „Nexo – kółka obok wyspy (1–5)”):** w szufladzie edytora rząd „Obok wyspy” –
-  kształt (1 kula / 1 prostokąt / 2 kule / 2 prostokąty) i funkcje (`BUBBLE_KEYS`: Twój typ, Oczekujące, Nowe wiadomości, Randka, Weryfikacja, Odliczanie do testów / premiery);
+  kształt (1 kula / 1 prostokąt / 2 kule; „2 prostokąty” usunięte tego samego dnia na prośbę właściciela) i funkcje (`BUBBLE_KEYS`: Twój typ, Oczekujące, Nowe wiadomości, Randka, Weryfikacja, Odliczanie do testów / premiery);
   przy jednej bańce dotknięcie zamienia funkcję, przy dwóch nowa wypiera starszą (numerki 1 i 2). `IslandPrefs.bubbles` (`{ shape: 'ball' | 'capsule', items }`, `cleanBubbles`,
-  domyślnie jedna kula „Twój typ” – stare kółko z lotem pierścienia do wyspy). Rysuje `src/components/IslandBubbles.tsx` (`BubbleView`, szerokości `bubbleWidth`: kula 56, prostokąt 112,
-  dwa prostokąty do 112 – pigułce zostaje samo logo; przy kilku bańkach pigułka ciaśniejsza jak z ‹). Tylko ekrany główne – w czacie, profilu z ✓ i na dużej wyspie jak dotąd.
+  domyślnie jedna kula „Twój typ” – stare kółko z lotem pierścienia do wyspy). Rysuje `src/components/IslandBubbles.tsx` (`BubbleView`, szerokości `bubbleWidth`: kula 56, prostokąt 120 (jak dwie kule) – zawsze jeden, `cleanBubbles` przy `capsule` zostawia jedną funkcję; przy kilku bańkach pigułka ciaśniejsza jak z ‹). Tylko ekrany główne – w czacie, profilu z ✓ i na dużej wyspie jak dotąd.
   Dotknięcie bańki otwiera wyspę (kopia baniek gaśnie, gdy pigułka się z nimi zlewa – `ownGlass`).
 - **Kilka zdjęć w profilu (11.12.2026, prośba właściciela):** do `PROFILE_PHOTOS` (6). Główne zostaje w `profiles.photo_key` (lista czatów, wyspa, weryfikacja selfie),
   dodatkowe w `profiles.photo_keys` (JSON, R2 `p/<konto>/…`). `POST /api/zdjecia` (JPEG jak `/api/zdjecie`, na koniec; bez zdjęć – zostaje głównym; pełne – `NEXO_PROFILE_PHOTOS_FULL`),

@@ -256,7 +256,6 @@ const SHAPES: { shape: BubbleShape; n: 1 | 2; title: string }[] = [
   { shape: 'ball', n: 1, title: '1 kula' },
   { shape: 'capsule', n: 1, title: '1 prostokąt' },
   { shape: 'ball', n: 2, title: '2 kule' },
-  { shape: 'capsule', n: 2, title: '2 prostokąty' },
 ];
 
 const styles = StyleSheet.create({
