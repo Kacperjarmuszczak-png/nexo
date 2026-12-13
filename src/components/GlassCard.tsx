@@ -29,12 +29,17 @@ const LIQUID_INSET = 'inset 0 2px 3px rgba(255,255,255,0.6), inset 0 -2px 4px rg
 export const LIQUID_SHADOW = (Platform.OS === 'web'
   ? { boxShadow: '0 8px 32px rgba(0,0,0,0.25)' }
   : { shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } }) as ViewStyle;
+/**
+ * Szkło na szkle (kafelki w szufladzie edytora wyspy) bez cienia (13.12.2026, ze zrzutu właściciela): cienie sąsiednich kafelków
+ * zlewały się w ciemne plamy, a przewijana lista ucinała je w ciemny prostokąt.
+ */
+export const NO_SHADOW = (Platform.OS === 'web' ? { boxShadow: 'none' } : { shadowOpacity: 0, elevation: 0 }) as ViewStyle;
 
 /** Wypełnienie szkła: dla LIGHT_TINT ukośny gradient bieli, inaczej jednolity kolor. */
 export function GlassTint({ tint = LIGHT_TINT }: { tint?: string }) {
   if (tint !== LIGHT_TINT) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />;
   if (Platform.OS === 'web') {
-    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(135deg, ${LIQUID_COLORS[0]} 0%, ${LIQUID_COLORS[1]} 100%)` } as object]} />;
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(135deg, ${LIQUID_COLORS[0]} 0%, ${LIQUID_COLORS[1]} 100%)`, borderRadius: 'inherit' } as object]} />;
   }
   return <ExpoLinearGradient pointerEvents="none" colors={LIQUID_COLORS} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />;
 }
@@ -50,7 +55,9 @@ export function GlassFill({ intensity = 40, tint = LIGHT_TINT, blur = GLASS_BLUR
     <>
       {Platform.OS === 'web' && blur ? (
         // Na webie BlurView rozmywa najwyżej o 20 px – rozmycie wprost w CSS (z falowaniem w Chrome).
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, webBlur(blur, saturate, brightness)]} />
+        // borderRadius: 'inherit' (13.12.2026, ze zrzutu właściciela): w Chrome warstwa z backdrop-filter (z falowaniem SVG) nie była
+        // przycinana zaokrągleniem rodzica – przy rogach kafelków widać było ciemne, kwadratowe kontury.
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, webBlur(blur, saturate, brightness), { borderRadius: 'inherit' } as object]} />
       ) : (
         <BlurView intensity={blur ? Math.min(100, blur * 5) : intensity} tint="dark" style={StyleSheet.absoluteFill} />
       )}

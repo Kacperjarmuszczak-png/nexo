@@ -11,7 +11,7 @@ import { reducedMotion } from '../lib/motion';
 import { useSession } from '../lib/session';
 import { colors, font, radius, space } from '../theme/tokens';
 import { IconCircle } from './bits';
-import { GlassCard } from './GlassCard';
+import { GlassCard, NO_SHADOW } from './GlassCard';
 import { LinearGradient } from './Gradient';
 import { Icon } from './Icon';
 import { BodyPortal } from './portal';
@@ -197,7 +197,7 @@ export function IslandEditor({ onClose }: { onClose: () => void }) {
 
 function TileFace({ icon, title }: { icon: (typeof TILE_DEFS)[IslandTile]['icon']; title: string }) {
   return (
-    <GlassCard padded={false} style={styles.tile}>
+    <GlassCard padded={false} style={[styles.tile, NO_SHADOW]}>
       <IconCircle name={icon} size={38} />
       <T style={styles.tileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</T>
     </GlassCard>
