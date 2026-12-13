@@ -212,7 +212,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   u góry wyspa w trybie edycji (kafelki trzęsą się jak na iPhonie, „−” chowa, świecące „Upuść tutaj”), na dole szuflada: rząd „Zamknięta wyspa pokazuje”
   (Na żywo / Nazwa ekranu / Oczekujące / Ostatnia rozmowa / Randka / Twój typ) i pozostałe funkcje z „+”; przytrzymanie (220 ms) i przeciągnięcie kafelka z szuflady
   na wyspę dodaje, z wyspy w dół – chowa (`usePanGesture activateAfterLongPress`). „Gotowe” zapisuje, tło zamyka bez zmian. Do `ISLAND_MAX` (8) kafelków z `ISLAND_TILES`
-  (`shared/island.ts`, `cleanIsland`; opisy i adresy – `TILE_DEFS` w `src/lib/island.ts`). Bez kafelków „Zgłoś błąd” i „Weryfikacja” i bez bańki „Weryfikacja”
+  (`shared/island.ts`, `cleanIsland`; opisy i adresy – `TILE_DEFS` w `src/lib/island.ts`). Bez kafelków „Zgłoś błąd”, „Weryfikacja” i „Zdjęcia” i bez bańki „Weryfikacja”
   (13.12.2026, prośba właściciela – zgłoszenie błędu jest zawsze jako link w otwartej wyspie; zapisane wcześniej odpadają w `cleanIsland`).
   Zapis na koncie: `profiles.island` (JSON), `POST /api/wyspa`, `/api/ja` zwraca `island` (domyślnie dawne 4 kafelki i `live`); `saveIsland` zmienia od razu, zapis w tle.
   Zamknięta pigułka: `pillItem` w `liveIsland.ts` (`live` – jak dotąd; `pending` – „Oczekujące: N”; `chat` – imię z ostatniej rozmowy i licznik; `date`; `type` – „Twój typ · X%”;

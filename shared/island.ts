@@ -3,8 +3,8 @@
  * wybór zamkniętej pigułki z 3, otwarta wyspa jak w 2). Każdy wybiera kafelki w otwartej wyspie (do `ISLAND_MAX`, w swojej kolejności)
  * i to, co pokazuje zamknięta pigułka. Zapis na koncie (`profiles.island`), wspólny dla aplikacji, demo i serwera.
  */
-// Bez „Zgłoś błąd” i „Weryfikacji” (13.12.2026, prośba właściciela – zgłoszenie błędu i tak jest zawsze w otwartej wyspie); zapisane wcześniej znikają w `cleanIsland`.
-export const ISLAND_TILES = ['odkrywaj', 'oczekujace', 'czaty', 'gust', 'ustawienia', 'ty', 'zdjecia', 'pytania', 'informacje'] as const;
+// Bez „Zgłoś błąd”, „Weryfikacji” i „Zdjęć” (13.12.2026, prośba właściciela – zgłoszenie błędu i tak jest zawsze w otwartej wyspie); zapisane wcześniej znikają w `cleanIsland`.
+export const ISLAND_TILES = ['odkrywaj', 'oczekujace', 'czaty', 'gust', 'ustawienia', 'ty', 'pytania', 'informacje'] as const;
 export type IslandTile = (typeof ISLAND_TILES)[number];
 
 /** Co pokazuje zamknięta pigułka. `live` – jak dotąd: pisze / randka / nowe w Oczekujących, inaczej nazwa ekranu. */

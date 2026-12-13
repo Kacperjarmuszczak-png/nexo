@@ -17,7 +17,6 @@ export const TILE_DEFS: Record<IslandTile, TileDef> = {
   gust: { key: 'gust', icon: 'heart', title: 'Twój gust', subtitle: 'Kogo szukasz, wygląd i styl życia', href: '/menu/gust' },
   ustawienia: { key: 'ustawienia', icon: 'settings', title: 'Ustawienia', subtitle: 'Konto, powiadomienia i zgody', href: '/menu/settings' },
   ty: { key: 'ty', icon: 'person', title: 'Ty', subtitle: 'Twój profil i typ', href: '/me' },
-  zdjecia: { key: 'zdjecia', icon: 'camera', title: 'Zdjęcia', subtitle: 'Twoje zdjęcia w profilu', href: '/menu/zdjecia' },
   pytania: { key: 'pytania', icon: 'bulb', title: 'Pytania', subtitle: 'Pytania w profilu', href: '/menu/pytania' },
   informacje: { key: 'informacje', icon: 'info', title: 'Informacje', subtitle: 'Jak działa Nexo', href: '/menu/informacje' },
 };

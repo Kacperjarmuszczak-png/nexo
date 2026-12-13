@@ -78,7 +78,7 @@ test('własna wyspa: edytor, szuflada, zamknięta pigułka, zapis na koncie', as
   await page.getByRole('button', { name: 'Schowaj z wyspy: Ustawienia', exact: true }).first().click({ force: true });
 
   // przytrzymanie i przeciągnięcie z szuflady na wyspę
-  const from = await page.getByRole('button', { name: 'Dodaj do wyspy: Zdjęcia', exact: true }).first().boundingBox();
+  const from = await page.getByRole('button', { name: 'Dodaj do wyspy: Pytania', exact: true }).first().boundingBox();
   const to = await page.getByText('Upuść tutaj').first().boundingBox();
   if (!from || !to) throw new Error('brak kafelka albo miejsca');
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -87,7 +87,7 @@ test('własna wyspa: edytor, szuflada, zamknięta pigułka, zapis na koncie', as
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
   await snap(page, '2-przeciaganie');
   await page.mouse.up();
-  await page.getByRole('button', { name: 'Schowaj z wyspy: Zdjęcia', exact: true }).first().waitFor();
+  await page.getByRole('button', { name: 'Schowaj z wyspy: Pytania', exact: true }).first().waitFor();
 
   await page.getByRole('radio', { name: 'Twój typ', exact: true }).first().click();
   // bańki obok pigułki (opcja 6): dwie kule – do „Twój typ” dochodzi pierwsza wolna funkcja, kolejna wypiera starszą
@@ -106,7 +106,7 @@ test('własna wyspa: edytor, szuflada, zamknięta pigułka, zapis na koncie', as
   await snap(page, '5-wyspa');
 
   const island = (await api('GET', '/api/ja', { token })).data.island;
-  expect(island).toEqual({ tiles: ['odkrywaj', 'oczekujace', 'gust', 'czaty', 'zdjecia'], pill: 'type', bubbles: { shape: 'ball', items: ['oczek', 'odlicz'] } });
+  expect(island).toEqual({ tiles: ['odkrywaj', 'oczekujace', 'gust', 'czaty', 'pytania'], pill: 'type', bubbles: { shape: 'ball', items: ['oczek', 'odlicz'] } });
 
   // pozostałe kształty – tylko zrzuty do obejrzenia (E2E_SHOTS)
   if (SHOTS) {
