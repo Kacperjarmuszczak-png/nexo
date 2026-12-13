@@ -594,7 +594,10 @@ function MenuIsland({ rect, title, live, head: headItem, tight = false, bubbles,
   // Napis z nazwą widoku przesuwa się z prawej strony pigułki na środek nagłówka, strzałka obraca się w górę.
   // Pozycje liczone wewnątrz ramki (1 px z każdej strony) – tak jak w pigułce, co do piksela.
   const titleFrom = rect.w - BORDER * 2 - head.pad - rect.titleW;
-  const titleTo = (targetW - BORDER * 2 - rect.titleW) / 2;
+  // Czat (13.12.2026, ze zrzutu właściciela – imię było na lewo od środka): kółko z licznikiem gaśnie przy otwieraniu,
+  // więc na środku ma stać samo imię – szerokość kółka z odstępem (34 + 6) nie wlicza się do środkowania.
+  const fadingTail = !date && count !== undefined ? 34 + 6 : 0;
+  const titleTo = (targetW - BORDER * 2 - rect.titleW + fadingTail) / 2;
   // Z „wstecz” wyspa rozszerza się też w lewo – napis i logo przesuwamy o tyle samo, żeby stały w miejscu,
   // a do swoich miejsc w wyspie jechały dopiero przy rośnięciu.
   const titleMove = useAnimatedStyle(() => {
