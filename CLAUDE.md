@@ -234,7 +234,8 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   także na „Ty”, w profilu osoby (obok ‹) i w menu; z własnymi bańkami bez dawnej bańki ✓ (`showCheck`) i bez nazwy ekranu przy ‹, gdy brak miejsca. Domyślne ustawienie
   (jedna kula „Twój typ”) zachowuje się jak dawniej. Wyjście z czatu ‹ przechodzi płynnie w ten układ (`exitBubbles`: bańka ze zdjęciem rozszerza się do szerokości baniek,
   zdjęcie gaśnie, bańki się pojawiają, logo od razu w docelowym rozmiarze). Przy otwieraniu wyspy zawartość baniek leci do prawej części nagłówka wyspy (`ownContent`, skala `OWN_HEAD_SCALE`),
-  a szkło baniek wtapia się w pigułkę (`ownGlass`).
+  a szkło baniek gaśnie w miejscu, gdy pigułka na nie nachodzi (`ownGlass` – sama kopia szkła bez treści, `BubbleGroup content={false}`; od 13.12.2026 z nagrań właściciela:
+  wcześniej kopia niosła też treść i była przesuwana / rozciągana, więc przy zamykaniu napisy się dublowały, a przy 2 kulach zostawały „duchy” obrysów).
 - **Kilka zdjęć w profilu (11.12.2026, prośba właściciela):** do `PROFILE_PHOTOS` (6). Główne zostaje w `profiles.photo_key` (lista czatów, wyspa, weryfikacja selfie),
   dodatkowe w `profiles.photo_keys` (JSON, R2 `p/<konto>/…`). `POST /api/zdjecia` (JPEG jak `/api/zdjecie`, na koniec; bez zdjęć – zostaje głównym; pełne – `NEXO_PROFILE_PHOTOS_FULL`),
   `POST /api/zdjecia/zmien {index, action: 'remove' | 'main'}` (0 = główne; usunięte głównego – następne zostaje głównym). Zmiana głównego zdejmuje znaczek „Zweryfikowane”.

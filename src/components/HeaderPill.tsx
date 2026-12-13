@@ -646,13 +646,9 @@ function MenuIsland({ rect, title, live, head: headItem, tight = false, bubbles,
       transform: [{ translateX: (BUBBLE_GAP + 10) * m }, { scaleX: 1 + 0.28 * m }, { scaleY: 1 - 0.08 * m }],
     };
   });
-  const ownGlass = useAnimatedStyle(() => {
-    const m = interpolate(p.value, [0, MERGE], [0, 1], Extrapolation.CLAMP);
-    return {
-      opacity: interpolate(p.value, [MERGE * 0.45, MERGE], [1, 0], Extrapolation.CLAMP),
-      transform: [{ translateX: -(BUBBLE_GAP + 10) * m }, { scaleX: 1 + 0.12 * m }, { scaleY: 1 - 0.08 * m }],
-    };
-  });
+  // Szkło własnych baniek gaśnie w miejscu, gdy pigułka na nie nachodzi (bez przesuwania i rozciągania – przy dwóch kulach
+  // rozciągnięta całość rozjeżdżała się z bańkami i przy zamykaniu zostawały „duchy” obrysów, 13.12.2026 z nagrania właściciela).
+  const ownGlass = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, MERGE * 0.7], [1, 0], Extrapolation.CLAMP) }));
   // Treść własnych baniek: z miejsca obok pigułki do prawego rogu nagłówka (skala OWN_HEAD_SCALE, prawy brzeg jak pierścień).
   const ownW = bubbles?.w ?? 0;
   const ownFromX = rect.x + rect.w + BUBBLE_GAP;
@@ -821,7 +817,7 @@ function MenuIsland({ rect, title, live, head: headItem, tight = false, bubbles,
         // lekko mniejsza – przy zamykaniu wraca tą samą drogą.
         <>
           <Animated.View pointerEvents="none" style={[styles.ownFly, { left: rect.x + rect.w + BUBBLE_GAP, top: rect.y + rect.h / 2 - BUBBLE / 2, width: bubbles.w }, ownGlass]}>
-            <BubbleGroup b={bubbles.spec} d={bubbles.data} />
+            <BubbleGroup b={bubbles.spec} d={bubbles.data} content={false} />
           </Animated.View>
           <Animated.View pointerEvents="none" style={[styles.ownFly, { left: 0, top: rect.y + rect.h / 2 - BUBBLE / 2, width: bubbles.w }, ownContent]}>
             <BubbleGroup b={bubbles.spec} d={bubbles.data} glass={false} />

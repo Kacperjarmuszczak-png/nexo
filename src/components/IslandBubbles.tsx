@@ -118,7 +118,16 @@ function Glass({ width, center, glass = true, children }: { width: number; cente
  * Wszystkie bańki obok pigułki: jedna albo dwie kule, prostokąt z jedną funkcją (obrazek, wartość, podpis)
  * albo prostokąt z dwiema – jak dwie połączone kule pod jednym szkłem, rozdzielone cienką kreską (13.12.2026).
  */
-export function BubbleGroup({ b, d, glass = true }: { b: IslandBubbles; d: BubbleData; glass?: boolean }) {
+export function BubbleGroup({ b, d, glass = true, content = true }: { b: IslandBubbles; d: BubbleData; glass?: boolean; content?: boolean }) {
+  // Samo szkło bez treści (13.12.2026): kopia, która przy otwieraniu / zamykaniu wyspy rozpływa się w pigułce – treść leci osobno,
+  // więc w kopii szkła jej nie ma (inaczej napisy dublowały się przy zamykaniu).
+  if (!content) {
+    return (
+      <View style={styles.row}>
+        {(b.shape === 'ball' ? b.items : [b.items.join()]).map((k) => <Glass key={k} width={b.shape === 'ball' ? BUBBLE : CAPSULE_W}>{null}</Glass>)}
+      </View>
+    );
+  }
   if (b.shape === 'ball') {
     return (
       <View style={styles.row}>
