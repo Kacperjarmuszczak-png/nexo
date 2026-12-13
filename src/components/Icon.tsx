@@ -5,7 +5,7 @@ import { colors } from '../theme/tokens';
 export type IconName =
   | 'card' | 'chat' | 'list' | 'person' | 'star' | 'shield' | 'settings' | 'sun' | 'heart' | 'x'
   | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'chevron-left' | 'send' | 'more' | 'spark' | 'undo' | 'info' | 'camera' | 'trash'
-  | 'mic' | 'play' | 'pause' | 'share' | 'calendar' | 'bug' | 'bulb' | 'hand' | 'alert' | 'key';
+  | 'mic' | 'play' | 'pause' | 'share' | 'calendar' | 'bug' | 'bulb' | 'hand' | 'alert' | 'key' | 'plus' | 'minus';
 
 /** Proste, cienkie ikony liniowe (SVG), spójne z konturowym logo. */
 export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.8, filled }: { name: IconName; size?: number; color?: string; strokeWidth?: number; filled?: boolean }) {
@@ -24,6 +24,8 @@ export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.8, 
       {name === 'sun' && (<><Circle cx="12" cy="12" r="4.2" fill={color} stroke="none" />{[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const r = (a * Math.PI) / 180; return <Line key={a} x1={12 + Math.cos(r) * 6.6} y1={12 + Math.sin(r) * 6.6} x2={12 + Math.cos(r) * 9.4} y2={12 + Math.sin(r) * 9.4} {...p} />; })}</>)}
       {name === 'heart' && <Path d="M12 20s-7.5-4.6-9-9.6C2 6.9 4.4 4.5 7.2 4.5c2 0 3.6 1.2 4.8 3 1.2-1.8 2.8-3 4.8-3 2.8 0 5.2 2.4 4.2 5.9-1.5 5-9 9.6-9 9.6z" {...p} />}
       {name === 'x' && (<><Line x1="6.5" y1="6.5" x2="17.5" y2="17.5" {...p} /><Line x1="17.5" y1="6.5" x2="6.5" y2="17.5" {...p} /></>)}
+      {name === 'plus' && (<><Line x1="12" y1="5" x2="12" y2="19" {...p} /><Line x1="5" y1="12" x2="19" y2="12" {...p} /></>)}
+      {name === 'minus' && <Line x1="6" y1="12" x2="18" y2="12" {...p} />}
       {name === 'chevron-down' && <Path d="M7 10l5 5 5-5" {...p} />}
       {name === 'chevron-up' && <Path d="M7 14l5-5 5 5" {...p} />}
       {name === 'chevron-right' && <Path d="M10 7l5 5-5 5" {...p} />}

@@ -1,5 +1,7 @@
 import type { DisplayDimension, Gender, ProfileStatus } from '../matching';
 import type { ProfilePrompt } from '../../../shared/profilePrompts';
+import type { IslandPrefs } from '../../../shared/island';
+export type { IslandPrefs } from '../../../shared/island';
 export type { ProfilePrompt } from '../../../shared/profilePrompts';
 
 /** „Znaleźliśmy się”: aplikacja, na którą para przechodzi. */
@@ -47,6 +49,8 @@ export interface Me {
   prompts?: ProfilePrompt[];
   /** Tryb przerwy: nie ma Cię w propozycjach innych i nie dostajesz nowych; rozmowy zostają (10.12.2026). */
   onBreak?: boolean;
+  /** Własna wyspa (13.12.2026): kafelki i zamknięta pigułka. */
+  island?: IslandPrefs;
   /** Ile kluczy dostępu (passkey) ma konto – przypomnienie „Zabezpiecz konto” (12.12.2026). */
   passkeys?: number;
   createdAt?: string;
@@ -363,6 +367,8 @@ export interface NexoApi {
   saveProfilePrompts(prompts: ProfilePrompt[]): Promise<void>;
   /** Tryb przerwy – znikasz z propozycji, rozmowy zostają. */
   setBreak(on: boolean): Promise<void>;
+  /** Własna wyspa (13.12.2026). */
+  saveIsland(prefs: IslandPrefs): Promise<IslandPrefs>;
   /** „Pobierz moje dane” (RODO art. 15 i 20): wszystko o Tobie w jednym obiekcie (zapisywanym jako JSON). */
   exportMyData(): Promise<unknown>;
   /** Błąd zauważony w aplikacji – trafia do panelu (bez danych z formularzy). */

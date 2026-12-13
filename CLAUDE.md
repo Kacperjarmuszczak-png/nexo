@@ -159,7 +159,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
     (`IslandAction.short`, `danger` – czerwone „Zgłoś”; ostatni rząd wyśrodkowany), na dole dwa małe linki „Wszystkie czaty” i „Zgłoś błąd”. Wyspa ok. 375 px zamiast ~800.
     Z bańką randki w nagłówku wyspy nie ma kółka z licznikiem (migało przy otwieraniu).
     **Krótsza wyspa menu (11.12.2026, „Ta wyspa też po co taka długa?”):** poza czatem otwarta wyspa ma u góry wiersz na żywo, „Twój typ · X% poznany” w dwóch linijkach
-    (dotknięcie – „Twój gust”), jeden rząd 4 kafelków (`MENU_TILES`: Odkrywaj, Oczekujące z licznikiem, Twój gust, Ustawienia; bieżący podświetlony) i mały link „Zgłoś błąd”.
+    (dotknięcie – „Twój gust”), kafelki (od 13.12.2026 własne – „Własna wyspa”; domyślnie Odkrywaj, Oczekujące z licznikiem, Twój gust, Ustawienia; bieżący podświetlony), „Zgłoś błąd” i „Edytuj wyspę”.
   - **Zachęta do weryfikacji** w Odkrywaj (`VerifyNudge`): pigułka pod wyspą dla osób bez ✓ i bez selfie w kolejce, ✕ chowa na 3 dni.
     Tekst „Zweryfikowanym profilom łatwiej zaufać” (nie obiecujemy więcej dopasowań – algorytm ich nie premiuje).
   - **„Mój typ według Nexo”** (zakładka „Ty”, tylko web): `src/lib/typeGraphic.ts` rysuje PNG 1080 × 1920 (tło, procent, cechy z `describeType`, zainteresowania;
@@ -207,6 +207,16 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   6. **Twój typ się zmienia:** `/api/ja` zapisuje pierwszy stan typu w miesiącu (`type_snapshots`, miesiąc w Polsce) i zwraca `typePrev` – ostatni z wcześniejszego miesiąca.
      `typeShift` (`shared/matching/typeShift.ts`, zmiana wymiaru ≥ 0,12 → „Coraz częściej wybierasz osoby …”, nowe zainteresowania, wzrost znajomości typu) → karta `TypeChangeCard` na „Ty”.
      Demo: zapisy w `nexo-demo-typ-miesiace`.
+- **Własna wyspa (13.12.2026, prośba właściciela „Zrób 6” – wariant 6 z artefaktu „Nexo – własna wyspa (1–5)”: wygląd 5 „Przeciągnij z szuflady”,
+  wybór zamkniętej pigułki z 3, otwarta wyspa jak w 2):** w otwartej wyspie (ekrany główne) link „Edytuj wyspę” → `IslandEditor` (`src/components/IslandEditor.tsx`):
+  u góry wyspa w trybie edycji (kafelki trzęsą się jak na iPhonie, „−” chowa, świecące „Upuść tutaj”), na dole szuflada: rząd „Zamknięta wyspa pokazuje”
+  (Na żywo / Nazwa ekranu / Oczekujące / Ostatnia rozmowa / Randka / Twój typ) i pozostałe funkcje z „+”; przytrzymanie (220 ms) i przeciągnięcie kafelka z szuflady
+  na wyspę dodaje, z wyspy w dół – chowa (`usePanGesture activateAfterLongPress`). „Gotowe” zapisuje, tło zamyka bez zmian. Do `ISLAND_MAX` (8) kafelków z `ISLAND_TILES`
+  (`shared/island.ts`, `cleanIsland`; opisy i adresy – `TILE_DEFS` w `src/lib/island.ts`, kafelek „Zgłoś błąd” otwiera zgłoszenie z ekranem jak link).
+  Zapis na koncie: `profiles.island` (JSON), `POST /api/wyspa`, `/api/ja` zwraca `island` (domyślnie dawne 4 kafelki i `live`); `saveIsland` zmienia od razu, zapis w tle.
+  Zamknięta pigułka: `pillItem` w `liveIsland.ts` (`live` – jak dotąd; `pending` – „Oczekujące: N”; `chat` – imię z ostatniej rozmowy i licznik; `date`; `type` – „Twój typ · X%”;
+  bez danych – nazwa ekranu), pulsująca kropka tylko przy rzeczach na żywo (`pillDot`). Otwarta wyspa: wiersz na żywo, „Twój typ”, wybrane kafelki, „Zgłoś błąd” i „Edytuj wyspę”.
+  Test w przeglądarce: `tests/e2e/island.e2e.ts` (też przeciąganie). Demo – w pamięci (`me.island`).
 - **Kilka zdjęć w profilu (11.12.2026, prośba właściciela):** do `PROFILE_PHOTOS` (6). Główne zostaje w `profiles.photo_key` (lista czatów, wyspa, weryfikacja selfie),
   dodatkowe w `profiles.photo_keys` (JSON, R2 `p/<konto>/…`). `POST /api/zdjecia` (JPEG jak `/api/zdjecie`, na koniec; bez zdjęć – zostaje głównym; pełne – `NEXO_PROFILE_PHOTOS_FULL`),
   `POST /api/zdjecia/zmien {index, action: 'remove' | 'main'}` (0 = główne; usunięte głównego – następne zostaje głównym). Zmiana głównego zdejmuje znaczek „Zweryfikowane”.

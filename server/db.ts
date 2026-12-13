@@ -172,6 +172,8 @@ const COLUMNS = [
   // 10.12.2026: pytania w profilu (JSON [{q, a}], do 3), tryb przerwy (znika z propozycji, rozmowy zostają),
   // „pisze…” w rozmowie (kiedy ostatnio każda strona pisała), podsumowanie tygodnia (kiedy ostatnio wysłane)
   'ALTER TABLE profiles ADD COLUMN prompts TEXT',
+  // 13.12.2026: własna wyspa – kafelki i to, co pokazuje zamknięta pigułka (JSON, shared/island.ts)
+  'ALTER TABLE profiles ADD COLUMN island TEXT',
   'ALTER TABLE profiles ADD COLUMN on_break INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE matches ADD COLUMN typing_a TEXT',
   'ALTER TABLE matches ADD COLUMN typing_b TEXT',

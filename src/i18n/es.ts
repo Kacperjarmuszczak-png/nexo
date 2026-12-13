@@ -8,6 +8,7 @@ import { NOVELTIES } from './es/novelties';
 import { UNIQUE } from './es/unique';
 import { PHOTOS } from './es/photos';
 import { SAFETY } from './es/safety';
+import { ISLAND } from './es/island';
 
 /** Słownik hiszpański: polski tekst → hiszpański. Podzielony na części według miejsc w aplikacji. */
 export const ES: Record<string, string> = {
@@ -21,4 +22,5 @@ export const ES: Record<string, string> = {
   ...UNIQUE,
   ...PHOTOS,
   ...SAFETY,
+  ...ISLAND,
 };

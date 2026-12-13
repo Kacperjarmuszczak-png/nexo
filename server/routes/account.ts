@@ -1,5 +1,6 @@
 import { USER_TABLES } from '../db';
 import { MAX_TAGS, type PreferenceModel, QUIZ_VERSION, cleanLookPrefs, cleanLooks, combinedConfidence, detectAbuse, trainingProfileById, validAnswers } from '../../shared/matching/index.ts';
+import { cleanIsland } from '../../shared/island.ts';
 import { cleanPrompts } from '../../shared/profilePrompts.ts';
 import { GENDERS_ALLOWED, MODERATION_TERMS, PROFILE_PHOTOS, advanceStep, allPhotoKeys, codeHash, hasConsent, newSession, photoUrl, photoUrls, registrationOpen, requireUser, route, setting } from '../core';
 import { ageOn, body, clientIp, decrypt, encrypt, equal, fail, hmac, json, newAccountCode, normalizeAccessCode, normalizeCode, parseJson, randomToken, recordAttempt, tooMany, warsawDate } from '../lib';
@@ -170,6 +171,7 @@ route('GET', '/api/ja', async (ctx) => {
     verified: !!p!.verified,
     prompts: cleanPrompts(parseJson(p!.prompts as string | null, [])),
     onBreak: !!p!.on_break,
+    island: cleanIsland(parseJson(p!.island as string | null, null)),
     // przypomnienie „Zabezpiecz konto” (12.12.2026): ile kluczy dostępu i od kiedy konto
     passkeys: (await db.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?').bind(uid).first<{ n: number }>())?.n ?? 0,
     createdAt: p!.created_at,
@@ -184,6 +186,14 @@ route('POST', '/api/pytania-profilu', async (ctx) => {
   if (prompts.some((x) => detectAbuse(x.a, MODERATION_TERMS).flagged)) fail('NEXO_INVALID_PROMPT');
   await ctx.env.DB.prepare('UPDATE profiles SET prompts = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(prompts), ctx.now.toISOString(), uid).run();
   return json({ ok: true, prompts });
+});
+
+// Własna wyspa (13.12.2026): kafelki w otwartej wyspie i to, co pokazuje zamknięta pigułka.
+route('POST', '/api/wyspa', async (ctx) => {
+  const uid = await requireUser(ctx);
+  const island = cleanIsland(await body<unknown>(ctx.request));
+  await ctx.env.DB.prepare('UPDATE profiles SET island = ? WHERE id = ?').bind(JSON.stringify(island), uid).run();
+  return json({ ok: true, island });
 });
 
 // Tryb przerwy (10.12.2026): osoba znika z propozycji innych i sama nie dostaje nowych; rozmowy zostają.

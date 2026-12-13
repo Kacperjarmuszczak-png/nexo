@@ -27,6 +27,7 @@ import {
 import { reportSiteOffline } from '../siteStatus';
 import { NexoError } from './types';
 import { normalizeTesterNick } from '../../../shared/testerNick.ts';
+import { cleanIsland } from '../../../shared/island';
 import { cleanPrompts } from '../../../shared/profilePrompts';
 import { blobUrl, liveDate, localExtras, withReaction } from './local';
 import type { TypeSnapshot, ClientErrorGroup, ClientErrorInput, VerificationStatus, Card, Consent, FeedbackItem, Me, Message, ModerationItem, NexoApi, Spark, TesterChatMessage, TesterSignup } from './types';
@@ -763,6 +764,11 @@ const rawDemoApi: NexoApi = {
   async setBreak(on) {
     await wait(100);
     s.me = { ...s.me, onBreak: on };
+  },
+  async saveIsland(prefs) {
+    const island = cleanIsland(prefs);
+    s.me = { ...s.me, island };
+    return island;
   },
   async exportMyData() {
     await wait(100);

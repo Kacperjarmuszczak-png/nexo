@@ -13,7 +13,7 @@ import { createPasskey, getPasskey, type PasskeyCreateOptions } from '../passkey
 import { setPreviewDisabled } from './preview';
 import { toNexoError } from './errors';
 import { getLang } from '../../i18n';
-import type { AdminFunnel, ChatState, LiveStatus, ClientErrorGroup, DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult, PasskeyInfo, PhotoReviewItem } from './types';
+import type { AdminFunnel, ChatState, LiveStatus, ClientErrorGroup, DatePlan, PairQuestionState, AdminProfile, AdminToday, LaunchChecklist, VerificationItem, VerificationStatus, AdminStats, TesterChat, TesterChatMessage, PrivateThread, Card, Consent, FeedbackItem, FeedbackMedia, Me, Message, ModerationItem, NexoApi, Spark, TesterCodeInfo, TesterSignup, PushTestResult, PasskeyInfo, PhotoReviewItem, IslandPrefs } from './types';
 
 const TOKEN_KEY = 'nexo-token';
 const ADMIN_KEY = 'nexo-panel';
@@ -153,6 +153,9 @@ export const remoteApi: NexoApi = {
   },
   async setBreak(on) {
     await post('/api/przerwa', { on });
+  },
+  async saveIsland(prefs) {
+    return (await post<{ island: IslandPrefs }>('/api/wyspa', prefs)).island;
   },
   async exportMyData() {
     return get<unknown>('/api/moje-dane');

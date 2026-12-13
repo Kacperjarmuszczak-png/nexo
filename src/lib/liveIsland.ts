@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import type { LiveStatus } from './api/types';
+import type { LiveStatus, Spark } from './api/types';
+import type { IslandPill } from '../../shared/island';
 import { t } from '../i18n';
 
 /**
@@ -12,7 +13,7 @@ export const POLL_MS = 8000;
 const SEEN_KEY = 'nexo-oczekujace-widziane';
 
 export interface LiveItem {
-  kind: 'typing' | 'ask' | 'date' | 'pending';
+  kind: 'typing' | 'ask' | 'date' | 'pending' | 'chat' | 'type';
   /** Pełny tekst (otwarta wyspa). */
   label: string;
   /** Krótko – w zamkniętej pigułce jest miejsce na kilkanaście znaków. */
@@ -124,3 +125,38 @@ export function liveItem(s: LiveStatus | null, pathname: string, now = new Date(
   }
   return null;
 }
+
+/**
+ * Zamknięta pigułka według wyboru osoby (13.12.2026, własna wyspa): `live` jak dotąd, `screen` zawsze nazwa ekranu,
+ * `pending` – ile osób czeka w Oczekujących, `chat` – ostatnia rozmowa, `date` – najbliższa randka, `type` – ile Nexo zna Twój typ.
+ * null = pigułka pokazuje nazwę ekranu.
+ */
+export function pillItem(mode: IslandPill, s: LiveStatus | null, pathname: string, extra: { pct: number; lastChat: Spark | null }, now = new Date()): LiveItem | null {
+  switch (mode) {
+    case 'screen':
+      return null;
+    case 'pending': {
+      const n = s?.pending ?? 0;
+      if (!n || pathname === '/pending') return null;
+      const label = t('Oczekujące: {n}', { n });
+      return { kind: 'pending', label, short: label, hint: t('Nowe osoby czekają na Twoją decyzję'), icon: 'list', href: '/pending' };
+    }
+    case 'chat': {
+      const c = extra.lastChat;
+      if (!c || pathname === `/spark/${c.matchId}`) return null;
+      const short = c.unread ? `${c.name} · ${c.unread > 9 ? '9+' : c.unread}` : c.name;
+      return { kind: 'chat', label: t('Ostatnia rozmowa: {name}', { name: c.name }), short, hint: t('Otwórz rozmowę'), icon: 'chat', href: `/spark/${c.matchId}` };
+    }
+    case 'date':
+      return s?.date ? liveItem({ typing: null, date: s.date, pending: 0 }, pathname, now) : null;
+    case 'type': {
+      const label = t('Twój typ · {pct}%', { pct: extra.pct });
+      return { kind: 'type', label, short: label, hint: t('Twój gust'), icon: 'heart', href: '/menu/gust' };
+    }
+    default:
+      return liveItem(s, pathname, now);
+  }
+}
+
+/** Pulsująca kropka tylko przy rzeczach „na żywo” (nie przy procencie typu ani nazwie rozmowy bez nowych wiadomości). */
+export const pillDot = (item: LiveItem | null) => !!item && item.kind !== 'type' && item.kind !== 'chat';

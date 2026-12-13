@@ -24,7 +24,10 @@ import { reducedMotion } from '../lib/motion';
 import { registerIsland } from '../lib/celebrate';
 import { Chip } from './ui-chip';
 import { t } from '../i18n';
-import { chatDateItem, liveItem, useLiveStatus, type LiveItem } from '../lib/liveIsland';
+import { chatDateItem, liveItem, pillDot, pillItem, useLiveStatus, type LiveItem } from '../lib/liveIsland';
+import { TILE_DEFS, useIsland } from '../lib/island';
+import { peekSparks } from '../lib/api/cache';
+import { IslandEditor } from './IslandEditor';
 import { withRepeat } from 'react-native-reanimated';
 
 export type Section = 'Odkrywaj' | 'Oczekujące' | 'Czaty' | 'Czat' | 'Ty' | 'Ustawienia';
@@ -87,6 +90,16 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
   const liveStatus = useLiveStatus(enabled && !large && (!onBack || !!person));
   const live = !person && !onBack ? liveItem(liveStatus, here) : null;
   const chatLive = person ? chatDateItem(liveStatus, here) : null;
+  // Własna wyspa (13.12.2026): zamknięta pigułka pokazuje to, co ktoś wybrał w edytorze (domyślnie „na żywo” jak wyżej).
+  const island = useIsland();
+  const [editing, setEditing] = useState(false);
+  const [lastChat, setLastChat] = useState(() => peekSparks()?.[0] ?? null);
+  useEffect(() => {
+    if (island.pill !== 'chat' || !enabled) return;
+    const known = peekSparks();
+    if (known) setLastChat(known[0] ?? null);
+    else api.listSparks().then((list) => setLastChat(list[0] ?? null)).catch(() => undefined);
+  }, [island.pill, enabled, here]);
   // Szeroka pigułka: prawie cała szerokość ekranu (24 px marginesu), jak otwarta wyspa.
   const { width: screenW } = useWindowDimensions();
   const groupW = Math.min(screenW - space.xl * 2, 440);
@@ -208,6 +221,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
     opacity: large ? interpolate(k.value, [0.55, 1], [0, 1], Extrapolation.CLAMP) : interpolate(k.value, [0, 0.45], [1, 0], Extrapolation.CLAMP),
   }));
   const pct = Math.round((me?.confidence ?? 0) * 100);
+  const pill = !person && !onBack ? pillItem(island.pill, liveStatus, here, { pct, lastChat }) : null;
   // Animacja „¡Es un match!” startuje z tej pigułki i kółka obok niej.
   useEffect(() => registerIsland((cb) => {
     if (!ref.current) cb(null);
@@ -247,7 +261,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         <Animated.View style={showCheck ? pillAnim : morphs ? exitPill : sizeMorph ? [sizeBox, styles.morphBox] : null}>
         <Pressable
           accessibilityRole={enabled ? 'button' : 'header'}
-          accessibilityLabel={enabled ? t('Menu. Teraz: {title}', { title: live ? live.label : t(title) }) : t(title)}
+          accessibilityLabel={enabled ? t('Menu. Teraz: {title}', { title: pill ? pill.label : t(title) }) : t(title)}
           disabled={!enabled}
           onPress={openMenu}
           style={sizeMorph ? { flex: 1 } : undefined}
@@ -257,11 +271,11 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
             <Animated.View style={[large ? styles.largeTop : styles.contents, sizeMorph ? [sizeContent, large ? null : styles.morphRow] : null]}>
             <Animated.View style={morphs ? markGrow : null} onLayout={(e) => { markW.value = e.nativeEvent.layout.width; }}><Wordmark size={head.mark} beta /></Animated.View>
             <Animated.View style={[styles.right, morphs ? titleOut : null]} onLayout={(e) => (titleW.current = e.nativeEvent.layout.width)}>
-              {live ? <LiveDot /> : null}
-              {progress && !live ? <ProgressDashes {...progress} /> : <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null, live ? styles.sectionLive : null]} numberOfLines={1}>{live ? live.short : t(title)}</T>}
+              {pillDot(pill) ? <LiveDot /> : null}
+              {progress && !pill ? <ProgressDashes {...progress} /> : <T style={[styles.section, { color: pal.text }, large ? styles.sectionLarge : null, pill ? styles.sectionLive : null]} numberOfLines={1}>{pill ? pill.short : t(title)}</T>}
               {/* Czat: zamiast strzałki szklane kółko z liczbą wymienionych wiadomości. */}
               {/* Profil zweryfikowanej osoby z „wstecz” (7.12.2026): pigułka najwęższa – bez strzałki, żeby zmieścił się napis. */}
-              {enabled && count !== undefined && !dateOn ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) && !live && !dateOn ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
+              {enabled && count !== undefined && !dateOn ? <CountCircle n={count} size={34} /> : enabled && !(onBack && showCheck) && !pill && !dateOn ? <Icon name="chevron-down" size={16} color={colors.textMuted} /> : null}
               {!enabled && onSettings ? <View style={{ width: large ? LARGE_GEAR : 34, height: large ? LARGE_GEAR : 34 }} /> : null}
             </Animated.View>
             </Animated.View>
@@ -313,6 +327,8 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           rect={rect}
           title={title}
           live={live}
+          head={pill}
+          onEdit={() => setEditing(true)}
           chatLive={chatLive}
           pct={pct}
           person={person}
@@ -330,6 +346,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           }}
         />
       ) : null}
+      {editing ? <IslandEditor onClose={() => setEditing(false)} /> : null}
     </View>
   );
 }
@@ -449,13 +466,6 @@ function ProgressDashes({ index, total }: { index: number; total: number }) {
   );
 }
 
-/** Kafelki w wyspie menu (ekrany główne). `title` = nazwa ekranu w pigułce – podświetla bieżący. */
-const MENU_TILES: { icon: IconName; title: string; subtitle: string; href: string }[] = [
-  { icon: 'card', title: 'Odkrywaj', subtitle: 'Osoby, które mają podobnie', href: '/discover' },
-  { icon: 'list', title: 'Oczekujące', subtitle: 'Do zatwierdzenia', href: '/pending' },
-  { icon: 'heart', title: 'Twój gust', subtitle: 'Kogo szukasz, wygląd i styl życia', href: '/menu/gust' },
-  { icon: 'settings', title: 'Ustawienia', subtitle: 'Konto, powiadomienia i zgody', href: '/menu/settings' },
-];
 const DANGER_SOFT = '#FFB4B4';
 
 /** Środek bańki z randką: dzień nad godziną albo „?” po spotkaniu. */
@@ -469,7 +479,7 @@ function DateFace({ date }: { date: IslandDate }) {
   );
 }
 
-function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, back = false, date, dateOnly = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; date?: IslandDate; dateOnly?: boolean; onShown: () => void; onClosed: () => void }) {
+function MenuIsland({ rect, title, live, head: headItem, onEdit, chatLive, pct, person, actions, count, back = false, date, dateOnly = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; /** To, co stoi w zamkniętej pigułce (własna wyspa) – nagłówek wyspy przy otwieraniu. */ head?: LiveItem | null; /** „Edytuj wyspę” (13.12.2026). */ onEdit?: () => void; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; date?: IslandDate; dateOnly?: boolean; onShown: () => void; onClosed: () => void }) {
   const head = headLayout(back, !!date);
   // Bańka z randką między pigułką a zdjęciem – wyspa zlewa się z obiema.
   const dateW = date ? BUBBLE + BUBBLE_GAP : 0;
@@ -489,6 +499,7 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
   const { me } = useSession();
+  const tilePrefs = useIsland().tiles;
   const [pending, setPending] = useState(0);
   const [bodyH, setBodyH] = useState(0);
   const p = useSharedValue(0);
@@ -632,8 +643,8 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
         <Pressable accessibilityRole="button" accessibilityLabel="Zamknij menu" onPress={() => close()} style={[styles.islandHead, { height: rect.h - BORDER * 2, paddingHorizontal: head.pad }]}>
           <Animated.View style={markMove}><Wordmark size={head.mark} beta /></Animated.View>
           <Animated.View style={[styles.right, styles.titleFly, titleMove]}>
-            {live ? <LiveDot /> : null}
-            <T style={[styles.section, { flexShrink: 0 }, live ? styles.sectionLive : null]} numberOfLines={1}>{live ? live.short : t(title)}</T>
+            {pillDot(headItem ?? null) ? <LiveDot /> : null}
+            <T style={[styles.section, { flexShrink: 0 }, headItem ? styles.sectionLive : null]} numberOfLines={1}>{headItem ? headItem.short : t(title)}</T>
             {date ? null : count !== undefined ? (
               // Małe kółko z pigułki znika – liczba pojawia się w dużym kole na górze wyspy.
               // Z bańką randki pigułka nie ma kółka ani strzałki – wyspa też nie (11.12.2026, z nagrania: kółko „14” mignęło przy imieniu).
@@ -708,22 +719,34 @@ function MenuIsland({ rect, title, live, chatLive, pct, person, actions, count, 
                 </T>
               </Pressable>
               <View style={[styles.tiles, { marginTop: space.sm }]}>
-                {MENU_TILES.map((m) => (
-                  <Pressable key={m.href} accessibilityRole="button" accessibilityLabel={`${t(m.title)}. ${t(m.subtitle)}`} onPress={() => close(m.href)}
-                    style={({ pressed }) => [styles.tile, { width: tile4W }, title === m.title ? styles.tileActive : null, pressed ? styles.tilePressed : null]}>
-                    <IconCircle name={m.icon} size={40} />
-                    <T style={[styles.tileLabel, { fontSize: 11.5, letterSpacing: -0.2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(m.title)}</T>
-                    {m.href === '/pending' && pending ? (
-                      <View style={styles.tileBadge}><T style={{ color: colors.textOnAccent, fontFamily: font.bold, fontSize: 12 }}>{pending}</T></View>
-                    ) : null}
-                  </Pressable>
-                ))}
+                {tilePrefs.map((key) => {
+                  const m = TILE_DEFS[key];
+                  return (
+                    <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${t(m.title)}. ${t(m.subtitle)}`} onPress={() => (key === 'blad' ? reportBug() : close(m.href))}
+                      style={({ pressed }) => [styles.tile, { width: tile4W }, title === m.title ? styles.tileActive : null, pressed ? styles.tilePressed : null]}>
+                      <IconCircle name={m.icon} size={40} />
+                      <T style={[styles.tileLabel, { fontSize: 11.5, letterSpacing: -0.2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(m.title)}</T>
+                      {key === 'oczekujace' && pending ? (
+                        <View style={styles.tileBadge}><T style={{ color: colors.textOnAccent, fontFamily: font.bold, fontSize: 12 }}>{pending}</T></View>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
               </View>
-              <View style={[styles.footRow, { justifyContent: 'center' }]}>
-                <Pressable accessibilityRole="button" accessibilityLabel={t('Zgłoś błąd')} onPress={reportBug} hitSlop={8} style={styles.footLink}>
-                  <Icon name="bug" size={15} color={ON_GLASS} />
-                  <T style={styles.footText}>{t('Zgłoś błąd')}</T>
-                </Pressable>
+              {/* Własna wyspa (13.12.2026): „Edytuj wyspę” obok „Zgłoś błąd” (gdy błąd nie jest już kafelkiem – sam link edycji). */}
+              <View style={[styles.footRow, tilePrefs.includes('blad') ? { justifyContent: 'center' } : null]}>
+                {tilePrefs.includes('blad') ? null : (
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Zgłoś błąd')} onPress={reportBug} hitSlop={8} style={styles.footLink}>
+                    <Icon name="bug" size={15} color={ON_GLASS} />
+                    <T style={styles.footText}>{t('Zgłoś błąd')}</T>
+                  </Pressable>
+                )}
+                {onEdit ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Edytuj wyspę')} onPress={() => close(onEdit)} hitSlop={8} style={styles.footLink}>
+                    <Icon name="settings" size={15} color={ON_GLASS} />
+                    <T style={styles.footText}>{t('Edytuj wyspę')}</T>
+                  </Pressable>
+                ) : null}
               </View>
                 </>
               )}
