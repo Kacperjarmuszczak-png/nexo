@@ -34,6 +34,7 @@ export const ISLAND: Record<string, string> = {
   '1 kula': '1 bola',
   '1 prostokąt': '1 rectángulo',
   '2 kule': '2 bolas',
+  '2 w prostokącie': '2 en un rectángulo',
   'Nowe wiadomości': 'Mensajes nuevos',
   'Odliczanie': 'Cuenta atrás',
   'Otwórz menu': 'Abrir el menú',

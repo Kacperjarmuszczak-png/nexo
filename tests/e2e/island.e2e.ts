@@ -110,12 +110,12 @@ test('własna wyspa: edytor, szuflada, zamknięta pigułka, zapis na koncie', as
 
   // pozostałe kształty – tylko zrzuty do obejrzenia (E2E_SHOTS)
   if (SHOTS) {
-    for (const [name, bubbles] of [['1-prostokat', { shape: 'capsule', items: ['typ'] }], ['1-prostokat-odlicz', { shape: 'capsule', items: ['odlicz'] }], ['1-kula-ver', { shape: 'ball', items: ['ver'] }]] as const) {
+    for (const [name, bubbles] of [['1-prostokat', { shape: 'capsule', items: ['typ'] }], ['prostokat-2-funkcje', { shape: 'capsule', items: ['oczek', 'odlicz'] }], ['1-kula-ver', { shape: 'ball', items: ['ver'] }]] as const) {
       await api('POST', '/api/wyspa', { token, body: { ...island, bubbles } });
       await page.goto(`${nexo.url}/discover`);
       await page.getByRole('button', { name: /Otwórz menu$/ }).first().waitFor();
       await snap(page, `6-${name}`);
-      if (name === '1-prostokat-odlicz') {
+      if (name === 'prostokat-2-funkcje') {
         await page.getByRole('button', { name: /^Menu\. Teraz/ }).first().click();
         await page.waitForTimeout(150);
         await page.screenshot({ path: path.join(SHOTS, 'wyspa-7-otwieranie.png') });

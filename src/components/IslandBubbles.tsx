@@ -21,10 +21,11 @@ export const BUBBLE_GAP = 8;
 const RING = 46;
 const CAPSULE_W = BUBBLE * 2 + BUBBLE_GAP;
 
-/** Szerokość jednej bańki: kula = średnica pigułki, prostokąt (zawsze jeden – dwa usunięte 13.12.2026) – tyle co dwie kule (120). */
-export const bubbleWidth = (b: IslandBubbles) => (b.shape === 'ball' ? BUBBLE : CAPSULE_W);
-/** Ile miejsca obok pigułki zajmują wszystkie bańki (bez odstępu od pigułki). */
-export const bubblesWidth = (b: IslandBubbles) => b.items.length * bubbleWidth(b) + (b.items.length - 1) * BUBBLE_GAP;
+/**
+ * Ile miejsca obok pigułki zajmują bańki: kula = średnica pigułki, dwie kule z odstępem, prostokąt (zawsze jeden, z 1 albo 2 funkcjami;
+ * dwa prostokąty usunięte 13.12.2026) – tyle co dwie kule (120).
+ */
+export const bubblesWidth = (b: IslandBubbles) => (b.shape === 'capsule' ? CAPSULE_W : b.items.length * BUBBLE + (b.items.length - 1) * BUBBLE_GAP);
 /** Więcej niż jedna kula – pigułka ciaśniejsza (mniejsze marginesy i logo), żeby zmieścił się napis. */
 export const bubblesTight = (b: IslandBubbles) => b.shape === 'capsule' || b.items.length > 1;
 /** Domyślne kółko „Twój typ” – zostaje stara animacja pierścienia wlatującego w wyspę. */
@@ -110,16 +111,41 @@ function CapsuleFace({ k, face, d }: { k: BubbleKey; face: Face; d: BubbleData }
   );
 }
 
-/** Jedna bańka: szkło jak pigułka i środek według kształtu. `glass={false}` – sama treść (kopia w animacji wyspy). */
-export function BubbleView({ k, shape, width, d, glass = true }: { k: BubbleKey; shape: IslandBubbles['shape']; width: number; d: BubbleData; glass?: boolean }) {
-  const face = bubbleFace(k, d);
-  const inner = shape === 'ball' ? <BallFace k={k} face={face} d={d} /> : <CapsuleFace k={k} face={face} d={d} />;
-  const box = [styles.box, { width, borderRadius: BUBBLE / 2 }, shape === 'ball' ? styles.center : null];
-  if (!glass) return <View style={box}>{inner}</View>;
+/** Szkło jak pigułka. */
+function Glass({ width, center, children }: { width: number; center?: boolean; children: React.ReactNode }) {
   return (
-    <GlassCard padded={false} blur={GLASS_BLUR} tint={LIGHT_TINT} style={box}>
-      {inner}
+    <GlassCard padded={false} blur={GLASS_BLUR} tint={LIGHT_TINT} style={[styles.box, { width, borderRadius: BUBBLE / 2 }, center ? styles.center : null]}>
+      {children}
     </GlassCard>
+  );
+}
+
+/**
+ * Wszystkie bańki obok pigułki: jedna albo dwie kule, prostokąt z jedną funkcją (obrazek, wartość, podpis)
+ * albo prostokąt z dwiema – jak dwie połączone kule pod jednym szkłem, rozdzielone cienką kreską (13.12.2026).
+ */
+export function BubbleGroup({ b, d }: { b: IslandBubbles; d: BubbleData }) {
+  if (b.shape === 'ball') {
+    return (
+      <View style={styles.row}>
+        {b.items.map((k) => <Glass key={k} width={BUBBLE} center><BallFace k={k} face={bubbleFace(k, d)} d={d} /></Glass>)}
+      </View>
+    );
+  }
+  if (b.items.length < 2) {
+    const k = b.items[0];
+    return <Glass width={CAPSULE_W}><CapsuleFace k={k} face={bubbleFace(k, d)} d={d} /></Glass>;
+  }
+  return (
+    <Glass width={CAPSULE_W}>
+      <View style={styles.split}>
+        {b.items.map((k, i) => (
+          <View key={k} style={[styles.half, i ? styles.halfLine : null]}>
+            <BallFace k={k} face={bubbleFace(k, d)} d={d} />
+          </View>
+        ))}
+      </View>
+    </Glass>
   );
 }
 
@@ -131,6 +157,10 @@ export function bubblesLabel(b: IslandBubbles, d: BubbleData): string {
 const styles = StyleSheet.create({
   box: { height: BUBBLE, overflow: 'hidden' },
   center: { alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', gap: BUBBLE_GAP },
+  split: { flex: 1, flexDirection: 'row' },
+  half: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  halfLine: { borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.22)', marginVertical: 10 },
   capsuleRow: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   iconDot: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   ballValue: { fontFamily: font.black, fontSize: 17, lineHeight: 19, color: colors.accent, letterSpacing: -0.3 },

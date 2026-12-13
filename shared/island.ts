@@ -12,7 +12,7 @@ export type IslandPill = (typeof ISLAND_PILLS)[number];
 
 /**
  * Bańki obok pigułki (13.12.2026, prośba właściciela – opcja 6 z artefaktu „Nexo – kółka obok wyspy (1–5)”): jedna albo dwie kule (`ball`)
- * albo jeden zaokrąglony prostokąt – dwie połączone pigułki (`capsule`; dwa prostokąty usunięte tego samego dnia), każda z wybraną funkcją.
+ * albo jeden zaokrąglony prostokąt – dwie połączone pigułki (`capsule`) z jedną albo dwiema funkcjami (zamiast dwóch prostokątów, tego samego dnia).
  */
 export const BUBBLE_KEYS = ['typ', 'oczek', 'nowe', 'randka', 'ver', 'odlicz'] as const;
 export type BubbleKey = (typeof BUBBLE_KEYS)[number];
@@ -27,7 +27,7 @@ export const ISLAND_MAX = 8;
 export const DEFAULT_BUBBLES: IslandBubbles = { shape: 'ball', items: ['typ'] };
 export const DEFAULT_ISLAND: IslandPrefs = { tiles: ['odkrywaj', 'oczekujace', 'gust', 'ustawienia'], pill: 'live', bubbles: DEFAULT_BUBBLES };
 
-/** Bańki: znany kształt, znane funkcje bez powtórzeń – 1–2 kule albo 1 prostokąt (puste – domyślne kółko „Twój typ”). */
+/** Bańki: znany kształt, 1–2 znane funkcje bez powtórzeń (puste – domyślne kółko „Twój typ”). */
 export function cleanBubbles(raw: unknown): IslandBubbles {
   const r = raw && typeof raw === 'object' ? (raw as { shape?: unknown; items?: unknown }) : {};
   const shape = typeof r.shape === 'string' && (BUBBLE_SHAPES as readonly string[]).includes(r.shape) ? (r.shape as BubbleShape) : DEFAULT_BUBBLES.shape;
@@ -35,7 +35,7 @@ export function cleanBubbles(raw: unknown): IslandBubbles {
   if (Array.isArray(r.items)) {
     for (const x of r.items) {
       if (typeof x === 'string' && (BUBBLE_KEYS as readonly string[]).includes(x) && !items.includes(x as BubbleKey)) items.push(x as BubbleKey);
-      if (items.length >= (shape === 'capsule' ? 1 : 2)) break;
+      if (items.length >= 2) break;
     }
   }
   return { shape, items: items.length ? items : [...DEFAULT_BUBBLES.items] };

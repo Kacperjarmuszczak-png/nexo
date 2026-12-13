@@ -150,9 +150,11 @@ export function IslandEditor({ onClose }: { onClose: () => void }) {
                     style={[styles.shape, on ? styles.chipOn : null]}>
                     <View style={styles.shapeArt}>
                       <View style={styles.shapePill} />
-                      {Array.from({ length: o.n }, (_, i) => <View key={i} style={[styles.shapeBubble, { width: o.shape === 'ball' ? 12 : o.n === 1 ? 26 : 18 }]} />)}
+                      {o.shape === 'capsule' ? (
+                        <View style={[styles.shapeBubble, { width: 26 }]}>{o.n === 2 ? <View style={styles.shapeSplit} /> : null}</View>
+                      ) : Array.from({ length: o.n }, (_, i) => <View key={i} style={[styles.shapeBubble, { width: 12 }]} />)}
                     </View>
-                    <T style={styles.shapeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(o.title)}</T>
+                    <T style={styles.shapeText} numberOfLines={2}>{t(o.title)}</T>
                   </Pressable>
                 );
               })}
@@ -256,6 +258,7 @@ const SHAPES: { shape: BubbleShape; n: 1 | 2; title: string }[] = [
   { shape: 'ball', n: 1, title: '1 kula' },
   { shape: 'capsule', n: 1, title: '1 prostokąt' },
   { shape: 'ball', n: 2, title: '2 kule' },
+  { shape: 'capsule', n: 2, title: '2 w prostokącie' },
 ];
 
 const styles = StyleSheet.create({
@@ -263,8 +266,9 @@ const styles = StyleSheet.create({
   shape: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: space.sm, paddingHorizontal: 4, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', backgroundColor: 'rgba(255,255,255,0.08)' },
   shapeArt: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 12 },
   shapePill: { width: 26, height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.55)' },
-  shapeBubble: { height: 12, borderRadius: 6, backgroundColor: colors.accent },
-  shapeText: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
+  shapeBubble: { height: 12, borderRadius: 6, backgroundColor: colors.accent, alignItems: 'center' },
+  shapeSplit: { width: 2, height: 12, backgroundColor: 'rgba(40,10,25,0.7)' },
+  shapeText: { fontFamily: font.semibold, fontSize: 12, lineHeight: 15, color: colors.text, textAlign: 'center' },
   chipRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   order: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   orderText: { fontFamily: font.bold, fontSize: 11, color: colors.textOnAccent },

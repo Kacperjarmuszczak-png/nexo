@@ -28,7 +28,7 @@ import { chatDateItem, liveItem, pillDot, pillItem, useLiveStatus, type LiveItem
 import { TILE_DEFS, useIsland } from '../lib/island';
 import { peekSparks } from '../lib/api/cache';
 import { IslandEditor } from './IslandEditor';
-import { BubbleView, bubbleWidth, bubblesLabel, bubblesTight, bubblesWidth, isDefaultBubbles, type BubbleData } from './IslandBubbles';
+import { BubbleGroup, bubblesLabel, bubblesTight, bubblesWidth, isDefaultBubbles, type BubbleData } from './IslandBubbles';
 import { DEFAULT_BUBBLES, type IslandBubbles } from '../../shared/island';
 import { useUnread } from '../lib/unread';
 import { withRepeat } from 'react-native-reanimated';
@@ -317,7 +317,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
         ) : null}
         {ownBubbles ? (
           <Pressable style={[styles.group, bubbleGone ? { opacity: 0 } : null]} accessibilityRole="button" accessibilityLabel={`${bubblesLabel(bub, bubbleData)}. ${t('Otwórz menu')}`} onPress={openMenu}>
-            {bub.items.map((k) => <BubbleView key={k} k={k} shape={bub.shape} width={bubbleWidth(bub)} d={bubbleData} />)}
+            <BubbleGroup b={bub} d={bubbleData} />
           </Pressable>
         ) : enabled ? (
           <Pressable style={[showCheck ? { zIndex: 2 } : null, bubbleGone ? { opacity: 0 } : null]} accessibilityRole="button" accessibilityLabel={person ? t('Opcje rozmowy: {name}', { name: t(title) }) : t('Twój typ poznany w {pct}%. Otwórz menu', { pct })} onPress={openMenu}>
@@ -346,7 +346,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           live={live}
           head={pill}
           tight={tight}
-          bubbles={ownBubbles ? { spec: bub, data: bubbleData, w: rightW, one: bubbleWidth(bub) } : undefined}
+          bubbles={ownBubbles ? { spec: bub, data: bubbleData, w: rightW } : undefined}
           onEdit={() => setEditing(true)}
           chatLive={chatLive}
           pct={pct}
@@ -498,7 +498,7 @@ function DateFace({ date }: { date: IslandDate }) {
   );
 }
 
-function MenuIsland({ rect, title, live, head: headItem, tight = false, bubbles, onEdit, chatLive, pct, person, actions, count, back = false, date, dateOnly = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; /** To, co stoi w zamkniętej pigułce (własna wyspa) – nagłówek wyspy przy otwieraniu. */ head?: LiveItem | null; /** Więcej niż jedna kula – ciaśniejsza pigułka. */ tight?: boolean; /** Własne bańki (opcja 6) – kopia gaśnie, gdy pigułka się z nimi zlewa. */ bubbles?: { spec: IslandBubbles; data: BubbleData; w: number; one: number }; /** „Edytuj wyspę” (13.12.2026). */ onEdit?: () => void; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; date?: IslandDate; dateOnly?: boolean; onShown: () => void; onClosed: () => void }) {
+function MenuIsland({ rect, title, live, head: headItem, tight = false, bubbles, onEdit, chatLive, pct, person, actions, count, back = false, date, dateOnly = false, onShown, onClosed }: { rect: Rect; title: string; live?: LiveItem | null; /** To, co stoi w zamkniętej pigułce (własna wyspa) – nagłówek wyspy przy otwieraniu. */ head?: LiveItem | null; /** Więcej niż jedna kula – ciaśniejsza pigułka. */ tight?: boolean; /** Własne bańki (opcja 6) – kopia gaśnie, gdy pigułka się z nimi zlewa. */ bubbles?: { spec: IslandBubbles; data: BubbleData; w: number }; /** „Edytuj wyspę” (13.12.2026). */ onEdit?: () => void; chatLive?: LiveItem | null; pct: number; person?: IslandPerson; actions?: IslandAction[]; count?: number; back?: boolean; date?: IslandDate; dateOnly?: boolean; onShown: () => void; onClosed: () => void }) {
   const head = headLayout(back || tight, !!date);
   // Bańka z randką między pigułką a zdjęciem – wyspa zlewa się z obiema.
   const dateW = date ? BUBBLE + BUBBLE_GAP : 0;
@@ -783,7 +783,7 @@ function MenuIsland({ rect, title, live, head: headItem, tight = false, bubbles,
       {bubbles ? (
         // Własne bańki: szkło i treść gasną, gdy pigułka do nich dochodzi (bez lotu pierścienia).
         <Animated.View pointerEvents="none" style={[styles.ownFly, { left: rect.x + rect.w + BUBBLE_GAP, top: rect.y + rect.h / 2 - BUBBLE / 2, width: bubbles.w }, ownGlass]}>
-          {bubbles.spec.items.map((k) => <BubbleView key={k} k={k} shape={bubbles.spec.shape} width={bubbles.one} d={bubbles.data} />)}
+          <BubbleGroup b={bubbles.spec} d={bubbles.data} />
         </Animated.View>
       ) : <Animated.View pointerEvents="none" style={[styles.ringFly, ringMove]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.bubbleGlass, bubbleGlass]}>
