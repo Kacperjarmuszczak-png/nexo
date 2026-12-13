@@ -68,8 +68,11 @@ test('własna wyspa: edytor, szuflada, zamknięta pigułka, zapis na koncie', as
 
   await page.getByRole('button', { name: /^Menu\. Teraz/ }).first().click();
   await page.getByRole('button', { name: 'Edytuj wyspę', exact: true }).first().click();
-  await page.getByText('Układasz wyspę').first().waitFor();
+  await page.getByText('Edytujesz wyspę').first().waitFor();
   await snap(page, '1-edytor');
+
+  // kafelki: „Otwarta wyspa – kafelki” na makiecie przełącza zakładkę (styl 4 + 5)
+  await page.getByRole('button', { name: 'Otwarta wyspa – kafelki', exact: true }).first().click();
 
   // dotknięcie kafelka w szufladzie dodaje go do wyspy, „−” chowa
   await page.getByRole('button', { name: 'Dodaj do wyspy: Czaty', exact: true }).first().click();
@@ -89,11 +92,19 @@ test('własna wyspa: edytor, szuflada, zamknięta pigułka, zapis na koncie', as
   await page.mouse.up();
   await page.getByRole('button', { name: 'Schowaj z wyspy: Pytania', exact: true }).first().waitFor();
 
+  // pigułka: dotknięcie pigułki na makiecie otwiera zakładkę „Pigułka”
+  await page.getByRole('button', { name: 'Zmień, co pokazuje pigułka', exact: true }).first().click();
   await page.getByRole('radio', { name: 'Twój typ', exact: true }).first().click();
-  // bańki obok pigułki (opcja 6): dwie kule – do „Twój typ” dochodzi pierwsza wolna funkcja, kolejna wypiera starszą
-  await page.getByRole('radio', { name: '2 kule', exact: true }).first().click();
-  await page.getByRole('checkbox', { name: 'Obok wyspy: Odliczanie', exact: true }).first().click();
+  // bańki obok pigułki: dwie kule – do „Twój typ” dochodzi pierwsza wolna funkcja (Oczekujące)
+  await page.getByRole('tab', { name: 'Obok wyspy', exact: true }).first().click();
+  await page.getByRole('radio', { name: 'Dwie bańki', exact: true }).first().click();
+  // miejsce 1 → Oczekujące: stoi już na miejscu 2, więc się zamieniają (Oczekujące, Twój typ)
+  await page.getByRole('button', { name: /^Miejsce 1: Twój typ\. Zmień$/ }).first().click();
+  await page.getByRole('radio', { name: 'Miejsce 1: Oczekujące', exact: true }).first().click();
   await snap(page, '3-po-zmianach');
+  // zaznaczenie samo przeszło na miejsce 2 → Odliczanie
+  await page.getByRole('radio', { name: 'Miejsce 2: Odliczanie', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Miejsce 2: Odliczanie. Zmień', exact: true }).first().waitFor();
   await page.getByRole('button', { name: 'Gotowe', exact: true }).first().click();
 
   // zamknięta pigułka pokazuje „Twój typ · X%”, otwarta wyspa – nowe kafelki

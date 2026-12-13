@@ -390,7 +390,7 @@ export function HeaderPill({ title, menu = true, person, actions, count, verifie
           }}
         />
       ) : null}
-      {editing ? <IslandEditor onClose={() => setEditing(false)} /> : null}
+      {editing ? <IslandEditor onClose={() => setEditing(false)} data={bubbleData} pillText={(m) => (m === 'screen' ? t(title) : pillItem(m, liveStatus, here, { pct, lastChat })?.short ?? null)} /> : null}
     </View>
   );
 }

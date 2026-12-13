@@ -225,6 +225,12 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Zamknięta pigułka: `pillItem` w `liveIsland.ts` (`live` – jak dotąd; `pending` – „Oczekujące: N”; `chat` – imię z ostatniej rozmowy i licznik; `date`; `type` – „Twój typ · X%”;
   bez danych – nazwa ekranu), pulsująca kropka tylko przy rzeczach na żywo (`pillDot`). Otwarta wyspa: wiersz na żywo, „Twój typ”, wybrane kafelki, „Zgłoś błąd” i „Edytuj wyspę”.
   Test w przeglądarce: `tests/e2e/island.e2e.ts` (też przeciąganie). Demo – w pamięci (`me.island`).
+  **Edytor czytelniej (13.12.2026, prośba właściciela „Opcja 4 i 5 … połącz je razem” z artefaktu „Nexo – edytor wyspy, 5 stylów (czytelniej)”):** u góry prawdziwa
+  zamknięta wyspa w swoim miejscu (pigułka + bańki z danymi, przy 2 bańkach numerki 1 / 2, wybrane miejsce z różową obwódką), pod nią „↑ pigułka”, „↑ obok wyspy”
+  i przycisk „Otwarta wyspa – kafelki (N)”; dotknięcie którejś części przełącza zakładkę w arkuszu na dole (styl 4). Arkusz: zakładki Pigułka (lista z opisem trybu) /
+  Obok wyspy (przełączniki Kule–Prostokąt i 1–2, wiersze „Miejsce 1 / Miejsce 2” z tym samym numerem, rozwijane na miejscu; funkcja z drugiego miejsca zamienia się
+  miejscami, po wyborze zaznaczenie przechodzi na miejsce 2) / Kafelki (dawne trzęsące się kafelki, „Upuść tutaj”, „Do dodania” z „+” i przeciąganiem) – styl 5.
+  `HeaderPill` podaje edytorowi `data` (bańki) i `pillText` (napis pigułki w danym trybie).
   **Bańki obok pigułki (13.12.2026, prośba właściciela „Wprowadź opcję 6” z artefaktu „Nexo – kółka obok wyspy (1–5)”):** w szufladzie edytora rząd „Obok wyspy” –
   kształt (1 kula / 1 prostokąt / 2 kule / „2 w prostokącie” – zamiast „2 prostokątów”, usuniętych tego samego dnia na prośbę właściciela) i funkcje (`BUBBLE_KEYS`: Twój typ, Oczekujące, Nowe wiadomości, Randka, Odliczanie do testów / premiery);
   przy jednej bańce dotknięcie zamienia funkcję, przy dwóch nowa wypiera starszą (numerki 1 i 2). `IslandPrefs.bubbles` (`{ shape: 'ball' | 'capsule', items }`, `cleanBubbles`,
