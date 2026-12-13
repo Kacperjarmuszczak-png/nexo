@@ -10,7 +10,7 @@ import { t } from '../i18n';
  * Pierścień „ile Nexo zna Twój typ”: ciemne koło, szary tor i różowo-brzoskwiniowy łuk od góry
  * zgodnie z ruchem wskazówek zegara; w środku liczba (opcjonalnie z „%”).
  */
-export function TypeRing({ pct, size = 46, stroke = 4, percentSign = true }: { pct: number; size?: number; stroke?: number; percentSign?: boolean }) {
+export function TypeRing({ pct, size = 46, stroke = 4, percentSign = true, number = true }: { pct: number; size?: number; stroke?: number; percentSign?: boolean; /** false – sam pierścień (liczba stoi obok, np. bańka-prostokąt). */ number?: boolean }) {
   const id = `typeRing${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const value = Math.max(0, Math.min(100, Math.round(pct)));
   const r = (size - stroke) / 2;
@@ -41,12 +41,12 @@ export function TypeRing({ pct, size = 46, stroke = 4, percentSign = true }: { p
           />
         ) : null}
       </Svg>
-      <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
+      {number ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
         <T style={[styles.num, { fontSize: size * (percentSign ? 0.26 : 0.32) }]} maxFontSizeMultiplier={1.1}>
           {value}
           {percentSign ? '%' : ''}
         </T>
-      </View>
+      </View> : null}
     </View>
   );
 }

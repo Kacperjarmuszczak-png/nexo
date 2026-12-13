@@ -4,9 +4,9 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ISLAND_MAX, ISLAND_PILLS, ISLAND_TILES, type IslandPill, type IslandTile } from '../../shared/island';
+import { BUBBLE_KEYS, ISLAND_MAX, ISLAND_PILLS, ISLAND_TILES, type BubbleKey, type BubbleShape, type IslandPill, type IslandTile } from '../../shared/island';
 import { t } from '../i18n';
-import { PILL_LABELS, TILE_DEFS, saveIsland, useIsland } from '../lib/island';
+import { BUBBLE_LABELS, PILL_LABELS, TILE_DEFS, saveIsland, useIsland } from '../lib/island';
 import { reducedMotion } from '../lib/motion';
 import { useSession } from '../lib/session';
 import { colors, font, radius, space } from '../theme/tokens';
@@ -40,6 +40,15 @@ export function IslandEditor({ onClose }: { onClose: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
   const [tiles, setTiles] = useState<IslandTile[]>(saved.tiles);
   const [pill, setPill] = useState<IslandPill>(saved.pill);
+  // Bańki obok pigułki (opcja 6): kształt × liczba i funkcje w kolejności dotknięć.
+  const [shape, setShape] = useState<BubbleShape>(saved.bubbles.shape);
+  const [items, setItems] = useState<BubbleKey[]>(saved.bubbles.items);
+  const pickShape = (sh: BubbleShape, n: 1 | 2) => {
+    setShape(sh);
+    setItems((list) => (n === 1 ? list.slice(0, 1) : list.length >= 2 ? list : [...list, BUBBLE_KEYS.find((k) => !list.includes(k))!]));
+  };
+  // Jedna bańka – dotknięcie zamienia funkcję; dwie – nowa wypiera starszą (kolejność jak w dotknięciach).
+  const pickItem = (k: BubbleKey) => setItems((list) => (list.includes(k) ? list : list.length < 2 ? [k] : [list[1], k]));
   const [dragging, setDragging] = useState<{ key: IslandTile; from: Where } | null>(null);
   const draggedAt = useRef(0);
   const islandRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -80,7 +89,7 @@ export function IslandEditor({ onClose }: { onClose: () => void }) {
     if (from === 'island' && (inside(drawerRect.current, x, y) || !inside(islandRect.current, x, y))) remove(key);
   };
   const done = () => {
-    void saveIsland({ tiles, pill }, me?.id ?? null);
+    void saveIsland({ tiles, pill, bubbles: { shape, items } }, me?.id ?? null);
     onClose();
   };
 
@@ -120,8 +129,8 @@ export function IslandEditor({ onClose }: { onClose: () => void }) {
           </GlassCard>
         </View>
         <View style={{ flex: 1 }} pointerEvents="none" />
-        <View ref={drawerRef} collapsable={false} onLayout={() => measure(drawerRef, drawerRect)} style={{ width: '100%', maxWidth: 520, maxHeight: H * 0.52 }}>
-          <GlassCard padded={false} style={[styles.drawer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+        <View ref={drawerRef} collapsable={false} onLayout={() => measure(drawerRef, drawerRect)} style={{ width: '100%', maxWidth: 520 }}>
+          <GlassCard padded={false} style={[styles.drawer, { maxHeight: H * 0.6, paddingBottom: Math.max(insets.bottom, space.lg) }]}>
             <View style={styles.handle} />
             <T variant="label" style={styles.label}>{t('Zamknięta wyspa pokazuje')}</T>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -132,11 +141,39 @@ export function IslandEditor({ onClose }: { onClose: () => void }) {
                 </Pressable>
               ))}
             </ScrollView>
+            <T variant="label" style={[styles.label, { marginTop: space.xs }]}>{t('Obok wyspy')}</T>
+            <View style={styles.shapes}>
+              {SHAPES.map((o) => {
+                const on = o.shape === shape && o.n === items.length;
+                return (
+                  <Pressable key={o.title} accessibilityRole="radio" accessibilityLabel={t(o.title)} accessibilityState={{ selected: on }} onPress={() => pickShape(o.shape, o.n)}
+                    style={[styles.shape, on ? styles.chipOn : null]}>
+                    <View style={styles.shapeArt}>
+                      <View style={styles.shapePill} />
+                      {Array.from({ length: o.n }, (_, i) => <View key={i} style={[styles.shapeBubble, { width: o.shape === 'ball' ? 12 : o.n === 1 ? 26 : 18 }]} />)}
+                    </View>
+                    <T style={styles.shapeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(o.title)}</T>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              {BUBBLE_KEYS.map((k) => {
+                const at = items.indexOf(k);
+                return (
+                  <Pressable key={k} accessibilityRole={items.length > 1 ? 'checkbox' : 'radio'} accessibilityLabel={t('Obok wyspy: {name}', { name: t(BUBBLE_LABELS[k]) })} accessibilityState={{ selected: at >= 0 }} onPress={() => pickItem(k)}
+                    style={[styles.chip, styles.chipRow, at >= 0 ? styles.chipOn : null]}>
+                    {at >= 0 && items.length > 1 ? <View style={styles.order}><T style={styles.orderText}>{at + 1}</T></View> : null}
+                    <T style={styles.chipText}>{t(BUBBLE_LABELS[k])}</T>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
             <View style={styles.drawerHead}>
               <T style={styles.drawerTitle}>{t('Szuflada')}</T>
               <T style={styles.drawerHint}>{t('przytrzymaj i przeciągnij')}</T>
             </View>
-            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={[styles.grid, styles.drawerGrid]} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={[styles.grid, styles.drawerGrid]} showsVerticalScrollIndicator={false}>
               {free.length ? free.map((k) => (
                 <DragTile key={k} k={k} where="drawer" width={tileW} onTap={tap} onStart={start} onDrop={drop} gx={gx} gy={gy} hidden={dragging?.key === k} disabled={!room} />
               )) : <T style={styles.hint}>{t('Wszystko jest już w wyspie.')}</T>}
@@ -215,7 +252,23 @@ function DragTile({ k, where, width, index = 0, jiggle = false, hidden, disabled
   );
 }
 
+const SHAPES: { shape: BubbleShape; n: 1 | 2; title: string }[] = [
+  { shape: 'ball', n: 1, title: '1 kula' },
+  { shape: 'capsule', n: 1, title: '1 prostokąt' },
+  { shape: 'ball', n: 2, title: '2 kule' },
+  { shape: 'capsule', n: 2, title: '2 prostokąty' },
+];
+
 const styles = StyleSheet.create({
+  shapes: { flexDirection: 'row', gap: space.sm, paddingTop: space.sm },
+  shape: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: space.sm, paddingHorizontal: 4, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', backgroundColor: 'rgba(255,255,255,0.08)' },
+  shapeArt: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 12 },
+  shapePill: { width: 26, height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.55)' },
+  shapeBubble: { height: 12, borderRadius: 6, backgroundColor: colors.accent },
+  shapeText: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  order: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  orderText: { fontFamily: font.bold, fontSize: 11, color: colors.textOnAccent },
   fixed: { position: 'fixed' as 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000 },
   fill: { flex: 1 },
   scrim: { backgroundColor: 'rgba(10,4,8,0.5)' },

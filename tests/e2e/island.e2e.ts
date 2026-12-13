@@ -90,11 +90,15 @@ test('własna wyspa: edytor, szuflada, zamknięta pigułka, zapis na koncie', as
   await page.getByRole('button', { name: 'Schowaj z wyspy: Zdjęcia', exact: true }).first().waitFor();
 
   await page.getByRole('radio', { name: 'Twój typ', exact: true }).first().click();
+  // bańki obok pigułki (opcja 6): dwie kule – do „Twój typ” dochodzi pierwsza wolna funkcja, kolejna wypiera starszą
+  await page.getByRole('radio', { name: '2 kule', exact: true }).first().click();
+  await page.getByRole('checkbox', { name: 'Obok wyspy: Odliczanie', exact: true }).first().click();
   await snap(page, '3-po-zmianach');
   await page.getByRole('button', { name: 'Gotowe', exact: true }).first().click();
 
   // zamknięta pigułka pokazuje „Twój typ · X%”, otwarta wyspa – nowe kafelki
   await page.getByText(/Twój typ · \d+%$/).first().waitFor();
+  await page.getByRole('button', { name: /^Oczekujące: 0 · \d+ dni do testów\. Otwórz menu$/ }).first().waitFor();
   await snap(page, '4-pigulka');
   await page.getByRole('button', { name: /^Menu\. Teraz/ }).first().click();
   await page.getByRole('button', { name: /^Czaty\./ }).first().waitFor();
@@ -102,6 +106,22 @@ test('własna wyspa: edytor, szuflada, zamknięta pigułka, zapis na koncie', as
   await snap(page, '5-wyspa');
 
   const island = (await api('GET', '/api/ja', { token })).data.island;
-  expect(island).toEqual({ tiles: ['odkrywaj', 'oczekujace', 'gust', 'czaty', 'zdjecia'], pill: 'type' });
+  expect(island).toEqual({ tiles: ['odkrywaj', 'oczekujace', 'gust', 'czaty', 'zdjecia'], pill: 'type', bubbles: { shape: 'ball', items: ['oczek', 'odlicz'] } });
+
+  // pozostałe kształty – tylko zrzuty do obejrzenia (E2E_SHOTS)
+  if (SHOTS) {
+    for (const [name, bubbles] of [['1-prostokat', { shape: 'capsule', items: ['typ'] }], ['2-prostokaty', { shape: 'capsule', items: ['nowe', 'odlicz'] }], ['1-kula-ver', { shape: 'ball', items: ['ver'] }]] as const) {
+      await api('POST', '/api/wyspa', { token, body: { ...island, bubbles } });
+      await page.goto(`${nexo.url}/discover`);
+      await page.getByRole('button', { name: /Otwórz menu$/ }).first().waitFor();
+      await snap(page, `6-${name}`);
+      if (name === '2-prostokaty') {
+        await page.getByRole('button', { name: /^Menu\. Teraz/ }).first().click();
+        await page.waitForTimeout(150);
+        await page.screenshot({ path: path.join(SHOTS, 'wyspa-7-otwieranie.png') });
+        await snap(page, '7-otwarta');
+      }
+    }
+  }
   expect(errors).toEqual([]);
 });

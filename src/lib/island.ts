@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_ISLAND, cleanIsland, type IslandPill, type IslandPrefs, type IslandTile } from '../../shared/island';
+import { DEFAULT_ISLAND, cleanIsland, type BubbleKey, type IslandPill, type IslandPrefs, type IslandTile } from '../../shared/island';
 import type { IconName } from '../components/Icon';
 import { api } from './api';
 import { useSession } from './session';
@@ -32,6 +32,16 @@ export const PILL_LABELS: Record<IslandPill, string> = {
   chat: 'Ostatnia rozmowa',
   date: 'Randka',
   type: 'Twój typ',
+};
+
+/** Funkcje baniek obok pigułki (opcja 6) – kolejność jak w edytorze. */
+export const BUBBLE_LABELS: Record<BubbleKey, string> = {
+  typ: 'Twój typ',
+  oczek: 'Oczekujące',
+  nowe: 'Nowe wiadomości',
+  randka: 'Randka',
+  ver: 'Weryfikacja',
+  odlicz: 'Odliczanie',
 };
 
 let local: IslandPrefs | null = null;

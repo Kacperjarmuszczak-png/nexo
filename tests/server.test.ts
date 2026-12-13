@@ -1295,13 +1295,15 @@ describe('nowości 10.12.2026: pytania w profilu, przerwa, moje dane, przeczytan
     expect((await call('GET', '/api/ja', { token: c.token })).data.onBreak).toBe(false);
   });
 
-  test('własna wyspa: domyślne kafelki, zapis czyszczony (znane, bez powtórek, najwyżej 8), widać w /api/ja', async () => {
+  test('własna wyspa: domyślne kafelki, zapis czyszczony (znane, bez powtórek, najwyżej 8, bańki 1–2), widać w /api/ja', async () => {
     const a = await register('Ola', 'kobieta', ['mezczyzna']);
-    expect((await call('GET', '/api/ja', { token: a.token })).data.island).toEqual({ tiles: ['odkrywaj', 'oczekujace', 'gust', 'ustawienia'], pill: 'live' });
-    const r = await call('POST', '/api/wyspa', { token: a.token, body: { tiles: ['czaty', 'czaty', 'hakerka', 'blad', 'ty', 'zdjecia', 'pytania', 'weryfikacja', 'informacje', 'gust', 'odkrywaj'], pill: 'chat' } });
-    expect(r.data.island).toEqual({ tiles: ['czaty', 'blad', 'ty', 'zdjecia', 'pytania', 'weryfikacja', 'informacje', 'gust'], pill: 'chat' });
+    expect((await call('GET', '/api/ja', { token: a.token })).data.island).toEqual({ tiles: ['odkrywaj', 'oczekujace', 'gust', 'ustawienia'], pill: 'live', bubbles: { shape: 'ball', items: ['typ'] } });
+    const r = await call('POST', '/api/wyspa', { token: a.token, body: { tiles: ['czaty', 'czaty', 'hakerka', 'blad', 'ty', 'zdjecia', 'pytania', 'weryfikacja', 'informacje', 'gust', 'odkrywaj'], pill: 'chat', bubbles: { shape: 'capsule', items: ['odlicz', 'odlicz', 'zle', 'nowe', 'typ'] } } });
+    expect(r.data.island).toEqual({ tiles: ['czaty', 'blad', 'ty', 'zdjecia', 'pytania', 'weryfikacja', 'informacje', 'gust'], pill: 'chat', bubbles: { shape: 'capsule', items: ['odlicz', 'nowe'] } });
     expect((await call('GET', '/api/ja', { token: a.token })).data.island.pill).toBe('chat');
-    expect((await call('POST', '/api/wyspa', { token: a.token, body: { tiles: [], pill: 'zle' } })).data.island).toEqual({ tiles: [], pill: 'live' });
+    expect((await call('GET', '/api/ja', { token: a.token })).data.island.bubbles).toEqual({ shape: 'capsule', items: ['odlicz', 'nowe'] });
+    // Zły kształt i brak funkcji – domyślne kółko „Twój typ”.
+    expect((await call('POST', '/api/wyspa', { token: a.token, body: { tiles: [], pill: 'zle', bubbles: { shape: 'trojkat', items: [] } } })).data.island).toEqual({ tiles: [], pill: 'live', bubbles: { shape: 'ball', items: ['typ'] } });
     expect((await call('POST', '/api/wyspa', { body: { tiles: [] } })).status).toBe(401);
   });
 
