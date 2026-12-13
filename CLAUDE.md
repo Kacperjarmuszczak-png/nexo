@@ -101,6 +101,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Odkrywaj – informacje pod zdjęciem (30.11.2026; od 12.12.2026 jedno przesunięcie – punkt 5 niżej):** przesunięcie palcem w górę
   od razu: od dołu wjeżdża rozmyta warstwa ze zdjęciem (`BlurSheet`, płynne przejście bez ostrej krawędzi) z sekcją `CardInfo` (styl 1 „Szkło”: o mnie, dlaczego pasujecie, wspólne). Przy każdej osobie od nowa;
   w dół (na zdjęciu albo na górnym brzegu warstwy) lub „Wróć do zdjęcia” wraca. Koniec przesunięcia nie działa jak dotknięcie karty (`ignoreTap` w `SwipeCard`).
+  **Od 13.12.2026 (z nagrań właściciela):** dotknięcie środka karty nie otwiera już profilu (lewa / prawa strona dalej przełącza zdjęcia); warstwa z informacjami idzie za palcem
+  przez cały ekran (`travel` = 85% wysokości, w górę do samej wyspy – `headerSpace`), puszczona w połowie domyka się według odległości i prędkości; przesunięcie zaczęte poniżej
+  górnej krawędzi przycisków Nie / Tak (`swipeFloor` – pasek zakładek, gest „do domu” iPhone'a) nic nie otwiera. Propozycje linii pokazującej, skąd ciągnąć: artefakt „Nexo – linia „przesuń w górę” (1–5)”.
 - **Decyzja „Nie” / „Tak” (30.11.2026):** `ActionBar` – projekt 18 (okrągłe szklane przyciski ✕ czerwone, ♥ różowe, mały biały podpis) + neonowa ramka z 17
   (świecący obrys w kolorze ikony). Od 3.12.2026 (wybór właściciela ze zrzutu): neutralne szare szklane kółka bez neonu i bez podpisów
   (nazwy w etykietach dostępności), grube białe ✕, pełne serce `#FF6BB5` (`YES_PINK`), mniejszy „Cofnij” z szarą ikoną, gdy nie ma czego cofnąć
@@ -223,6 +226,11 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   przy jednej bańce dotknięcie zamienia funkcję, przy dwóch nowa wypiera starszą (numerki 1 i 2). `IslandPrefs.bubbles` (`{ shape: 'ball' | 'capsule', items }`, `cleanBubbles`,
   domyślnie jedna kula „Twój typ” – stare kółko z lotem pierścienia do wyspy). Rysuje `src/components/IslandBubbles.tsx` (`BubbleView`, szerokości `bubbleWidth`: kula 56, prostokąt 120 (jak dwie kule) – zawsze jeden: z jedną funkcją obrazek, wartość i podpis, z dwiema – dwie połówki jak kule pod jednym szkłem z kreską (`BubbleGroup`); przy kilku bańkach pigułka ciaśniejsza jak z ‹). Tylko ekrany główne – w czacie, profilu z ✓ i na dużej wyspie jak dotąd.
   Dotknięcie bańki otwiera wyspę (kopia baniek gaśnie, gdy pigułka się z nimi zlewa – `ownGlass`).
+  **Wszędzie poza czatem (13.12.2026, prośba właściciela „Tak jak ktoś dostosuje tak ma być cały czas, jedynym wyjątkiem jest czat”):** własne bańki i treść zamkniętej pigułki
+  także na „Ty”, w profilu osoby (obok ‹) i w menu; z własnymi bańkami bez dawnej bańki ✓ (`showCheck`) i bez nazwy ekranu przy ‹, gdy brak miejsca. Domyślne ustawienie
+  (jedna kula „Twój typ”) zachowuje się jak dawniej. Wyjście z czatu ‹ przechodzi płynnie w ten układ (`exitBubbles`: bańka ze zdjęciem rozszerza się do szerokości baniek,
+  zdjęcie gaśnie, bańki się pojawiają, logo od razu w docelowym rozmiarze). Przy otwieraniu wyspy zawartość baniek leci do prawej części nagłówka wyspy (`ownContent`, skala `OWN_HEAD_SCALE`),
+  a szkło baniek wtapia się w pigułkę (`ownGlass`).
 - **Kilka zdjęć w profilu (11.12.2026, prośba właściciela):** do `PROFILE_PHOTOS` (6). Główne zostaje w `profiles.photo_key` (lista czatów, wyspa, weryfikacja selfie),
   dodatkowe w `profiles.photo_keys` (JSON, R2 `p/<konto>/…`). `POST /api/zdjecia` (JPEG jak `/api/zdjecie`, na koniec; bez zdjęć – zostaje głównym; pełne – `NEXO_PROFILE_PHOTOS_FULL`),
   `POST /api/zdjecia/zmien {index, action: 'remove' | 'main'}` (0 = główne; usunięte głównego – następne zostaje głównym). Zmiana głównego zdejmuje znaczek „Zweryfikowane”.

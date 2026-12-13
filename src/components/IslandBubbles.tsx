@@ -104,8 +104,9 @@ function CapsuleFace({ k, face, d }: { k: BubbleKey; face: Face; d: BubbleData }
   );
 }
 
-/** Szkło jak pigułka. */
-function Glass({ width, center, children }: { width: number; center?: boolean; children: React.ReactNode }) {
+/** Szkło jak pigułka (`glass={false}` – sama treść w tym samym kształcie, do animacji wyspy). */
+function Glass({ width, center, glass = true, children }: { width: number; center?: boolean; glass?: boolean; children: React.ReactNode }) {
+  if (!glass) return <View style={[styles.box, { width }, center ? styles.center : null]}>{children}</View>;
   return (
     <GlassCard padded={false} blur={GLASS_BLUR} tint={LIGHT_TINT} style={[styles.box, { width, borderRadius: BUBBLE / 2 }, center ? styles.center : null]}>
       {children}
@@ -117,20 +118,20 @@ function Glass({ width, center, children }: { width: number; center?: boolean; c
  * Wszystkie bańki obok pigułki: jedna albo dwie kule, prostokąt z jedną funkcją (obrazek, wartość, podpis)
  * albo prostokąt z dwiema – jak dwie połączone kule pod jednym szkłem, rozdzielone cienką kreską (13.12.2026).
  */
-export function BubbleGroup({ b, d }: { b: IslandBubbles; d: BubbleData }) {
+export function BubbleGroup({ b, d, glass = true }: { b: IslandBubbles; d: BubbleData; glass?: boolean }) {
   if (b.shape === 'ball') {
     return (
       <View style={styles.row}>
-        {b.items.map((k) => <Glass key={k} width={BUBBLE} center><BallFace k={k} face={bubbleFace(k, d)} d={d} /></Glass>)}
+        {b.items.map((k) => <Glass key={k} width={BUBBLE} center glass={glass}><BallFace k={k} face={bubbleFace(k, d)} d={d} /></Glass>)}
       </View>
     );
   }
   if (b.items.length < 2) {
     const k = b.items[0];
-    return <Glass width={CAPSULE_W}><CapsuleFace k={k} face={bubbleFace(k, d)} d={d} /></Glass>;
+    return <Glass width={CAPSULE_W} glass={glass}><CapsuleFace k={k} face={bubbleFace(k, d)} d={d} /></Glass>;
   }
   return (
-    <Glass width={CAPSULE_W}>
+    <Glass width={CAPSULE_W} glass={glass}>
       <View style={styles.split}>
         {b.items.map((k, i) => (
           <View key={k} style={[styles.half, i ? styles.halfLine : null]}>

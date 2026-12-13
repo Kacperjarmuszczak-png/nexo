@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -29,12 +28,11 @@ import { t } from '../../i18n';
 
 /**
  * 5. Odkrywaj – karta osoby z procentem dopasowania. Decyzja przyciskami „Pomiń” / „Tak”.
- * Informacje o osobie: 1. przesunięcie palcem w górę pokazuje komunikat, 2. – strona „zjeżdża” w dół
- * do informacji (CardInfo). Przy każdej osobie od nowa. Przesunięcie w dół wraca do zdjęcia.
+ * Informacje o osobie: przesunięcie palcem w górę (zaczęte nad przyciskami) wysuwa za palcem rozmytą warstwę
+ * z informacjami (CardInfo) aż pod wyspę. Przy każdej osobie od nowa. Przesunięcie w dół za jej górny brzeg wraca do zdjęcia.
  * Gdy osoby się skończą – komunikat i możliwość ponownego sprawdzenia.
  */
 export default function Discover() {
-  const router = useRouter();
   const { me, refresh } = useSession();
   // Po powrocie do Odkrywaj od razu ostatnie karty (bez kręcącego się kółka); świeże dochodzą w tle.
   const [cards, setCards] = useState<Card[] | null>(() => peekDiscover());
@@ -73,8 +71,8 @@ export default function Discover() {
   // 0 – samo zdjęcie, 1 – komunikat „przesuń jeszcze raz”, 2 – informacje pod zdjęciem.
   const [stage, setStage] = useState<0 | 1 | 2>(0);
   const open = useSharedValue(0);
-  const dragY = useSharedValue(0);
-  const shift = Math.round(height * 0.68);
+  // Gdzie zaczął się gest – od dolnej krawędzi (pasek zakładek, gest iPhone'a „zmień aplikację”) informacje się nie otwierają.
+  const startY = useSharedValue(0);
 
   const load = useCallback(async () => {
     setError(null);
@@ -112,50 +110,60 @@ export default function Discover() {
     swipedAt.current = Date.now();
   }, []);
   const ignoreTap = useCallback(() => Date.now() - swipedAt.current < 600, []);
-  const onVertical = useCallback((dir: 'up' | 'down') => {
-    // 12.12.2026 (punkt 5 z propozycji wyglądu): jedno przesunięcie w górę od razu odsłania informacje – bez komunikatu „Odblokuj…”.
-    if (dir === 'up') setStage(2);
-    else setStage(0);
-  }, []);
+  // Układ pełnoekranowy: zdjęcie od góry do dołu, na nim przyciski i przezroczysty pasek zakładek.
+  const barSpace = tabBarSpace(insets.bottom);
+  const actionsBottom = barSpace + space.xs;
+  const infoBottom = actionsBottom + ACTION_BAR_HEIGHT + space.md;
+  // Gest w górę liczy się tylko, gdy zaczyna się nad przyciskami „Nie / Tak” (13.12.2026, z nagrania właściciela:
+  // przesunięcie od dolnej krawędzi iPhone'a, żeby zmienić aplikację, otwierało informacje o osobie).
+  const swipeFloor = height - actionsBottom - ACTION_BAR_HEIGHT;
+  // Warstwa z informacjami na cały ekran (13.12.2026, z nagrania: zatrzymywała się w połowie) – idzie za palcem,
+  // a po puszczeniu dojeżdża do góry albo wraca. `travel` – ile trzeba przesunąć, żeby otworzyć do końca.
+  const travel = height * 0.85;
+  const contentTop = headerSpace(insets.top);
   const pan = usePanGesture({
     activeOffsetY: [-15, 15],
     failOffsetX: [-25, 25],
+    onBegin: (e) => {
+      'worklet';
+      startY.value = e.absoluteY;
+    },
     onActivate: () => {
       'worklet';
       scheduleOnRN(markSwipe);
     },
     onUpdate: (e) => {
       'worklet';
-      dragY.value = e.translationY;
+      if (startY.value > swipeFloor) return;
+      open.value = Math.min(1, Math.max(0, -e.translationY / travel));
     },
-    onDeactivate: () => {
+    onDeactivate: (e) => {
       'worklet';
       scheduleOnRN(markSwipe);
-      const dy = dragY.value;
-      dragY.value = 0;
-      if (dy < -40) scheduleOnRN(onVertical, 'up');
-      else if (dy > 40) scheduleOnRN(onVertical, 'down');
+      if (startY.value > swipeFloor) return;
+      const up = e.translationY < -60 || (e.translationY < -20 && e.velocityY < -500);
+      open.value = withTiming(up ? 1 : 0, { duration: 260 });
+      if (up) scheduleOnRN(setStage, 2);
     },
   });
-  // Górny brzeg otwartej warstwy z informacjami: przesunięcie w dół wraca do zdjęcia (treść niżej się przewija).
-  const sheetDragY = useSharedValue(0);
+  // Otwarta warstwa: przeciągnięcie w dół za górny brzeg (nad treścią) zamyka ją, też idąc za palcem.
   const sheetPan = usePanGesture({
     activeOffsetY: [-15, 15],
     failOffsetX: [-25, 25],
     onUpdate: (e) => {
       'worklet';
-      sheetDragY.value = e.translationY;
+      open.value = Math.min(1, Math.max(0, 1 - e.translationY / travel));
     },
-    onDeactivate: () => {
+    onDeactivate: (e) => {
       'worklet';
-      const dy = sheetDragY.value;
-      sheetDragY.value = 0;
-      if (dy > 40) scheduleOnRN(onVertical, 'down');
+      const down = e.translationY > 80 || (e.translationY > 20 && e.velocityY > 500);
+      open.value = withTiming(down ? 0 : 1, { duration: 260 });
+      if (down) scheduleOnRN(setStage, 0);
     },
   });
-  // Zdjęcie lekko podjeżdża (jak przewijana strona), a od dołu wjeżdża rozmyta warstwa z informacjami.
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: -open.value * shift * 0.3 }] }));
-  const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - open.value) * (shift + FADE + 40) }] }));
+  // Zdjęcie lekko podjeżdża (jak przewijana strona), a od dołu wjeżdża rozmyta warstwa z informacjami – aż pod wyspę.
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: -open.value * height * 0.25 }] }));
+  const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - open.value) * (height + FADE) }] }));
 
   // Ostatnia decyzja do cofnięcia (jeden krok wstecz; po iskrze nie da się cofnąć).
   const [lastCard, setLastCard] = useState<Card | null>(null);
@@ -202,10 +210,6 @@ export default function Discover() {
     }
   };
 
-  // Układ pełnoekranowy: zdjęcie od góry do dołu, na nim przyciski i przezroczysty pasek zakładek.
-  const barSpace = tabBarSpace(insets.bottom);
-  const actionsBottom = barSpace + space.xs;
-  const infoBottom = actionsBottom + ACTION_BAR_HEIGHT + space.md;
   // Paski galerii (kilka zdjęć profilu) tuż pod górną pigułką.
   const cardProps = { fullBleed: true, contentBottom: infoBottom, cornerBottom: actionsBottom - space.xs, segmentsTop: headerSpace(insets.top) - space.sm };
 
@@ -226,8 +230,8 @@ export default function Discover() {
       leftLabel={t('Pomiń')}
       rightLabel={t('Tak')}
       onSwipe={top ? decide : () => undefined}
-      onPress={top ? () => router.push({ pathname: '/similarity/[userId]', params: { userId: c.id } }) : undefined}
-      pressLabel={t('Zobacz profil')}
+      // Bez wejścia w profil po dotknięciu środka (13.12.2026, prośba właściciela) – informacje są pod przesunięciem w górę,
+      // dotknięcie lewej / prawej strony przełącza zdjęcia.
     >
       <CardTeaser tags={c.sharedTags} />
     </SwipeCard>
@@ -259,14 +263,14 @@ export default function Discover() {
                   {/* Informacje na rozmytym zdjęciu; górna krawędź przechodzi w zdjęcie płynnie (bez ostrej linii). */}
                   <Animated.View
                     pointerEvents={stage === 2 ? 'auto' : 'none'}
-                    style={[{ position: 'absolute', left: 0, right: 0, top: height - shift - FADE, height: shift + FADE }, sheet]}
+                    style={[{ position: 'absolute', left: 0, right: 0, top: contentTop - FADE, height: height - contentTop + FADE }, sheet]}
                   >
                     <BlurSheet />
-                    <View style={{ flex: 1, paddingTop: FADE * 0.55 }}>
-                      {stage === 2 ? <CardInfo card={c} bottomSpace={infoBottom + space.lg} onClose={() => setStage(0)} /> : null}
+                    <View style={{ flex: 1, paddingTop: FADE }}>
+                      <CardInfo card={c} bottomSpace={infoBottom + space.lg} onClose={() => setStage(0)} />
                     </View>
                     <GestureDetector gesture={sheetPan}>
-                      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: FADE * 0.55 }} />
+                      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: FADE }} />
                     </GestureDetector>
                   </Animated.View>
                 </>
