@@ -103,7 +103,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   w dół (na zdjęciu albo na górnym brzegu warstwy) lub „Wróć do zdjęcia” wraca. Koniec przesunięcia nie działa jak dotknięcie karty (`ignoreTap` w `SwipeCard`).
   **Od 13.12.2026 (z nagrań właściciela):** dotknięcie środka karty nie otwiera już profilu (lewa / prawa strona dalej przełącza zdjęcia); warstwa z informacjami idzie za palcem
   przez cały ekran (`travel` = 85% wysokości, w górę do samej wyspy – `headerSpace`), puszczona w połowie domyka się według odległości i prędkości; przesunięcie zaczęte poniżej
-  górnej krawędzi przycisków Nie / Tak (`swipeFloor` – pasek zakładek, gest „do domu” iPhone'a) nic nie otwiera. Propozycje linii pokazującej, skąd ciągnąć: artefakt „Nexo – linia „przesuń w górę” (1–5)”.
+  górnej krawędzi przycisków Nie / Tak (`swipeFloor` – pasek zakładek, gest „do domu” iPhone'a) nic nie otwiera. Podpowiedź (wybór właściciela – wariant 1 z artefaktu „Nexo – linia „przesuń w górę” (1–5)”): tuż nad przyciskami uchwyt jak w arkuszach iOS – krótka biała kreska z napisem „o mnie” (`SwipeHandle`, `HANDLE_H`); dawny dopisek „⌃ Przesuń w górę – o mnie i co Was łączy” pod opisem usunięty.
 - **Decyzja „Nie” / „Tak” (30.11.2026):** `ActionBar` – projekt 18 (okrągłe szklane przyciski ✕ czerwone, ♥ różowe, mały biały podpis) + neonowa ramka z 17
   (świecący obrys w kolorze ikony). Od 3.12.2026 (wybór właściciela ze zrzutu): neutralne szare szklane kółka bez neonu i bez podpisów
   (nazwy w etykietach dostępności), grube białe ✕, pełne serce `#FF6BB5` (`YES_PINK`), mniejszy „Cofnij” z szarą ikoną, gdy nie ma czego cofnąć

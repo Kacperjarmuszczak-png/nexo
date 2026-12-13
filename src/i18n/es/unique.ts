@@ -194,7 +194,7 @@ export const UNIQUE: Record<string, string> = {
   // Krótsza wyspa w czacie (11.12.2026).
   'Zakończ': 'Terminar',
   // Zmiany wyglądu (12.12.2026, punkty 5, 6, 8).
-  'Przesuń w górę – o mnie i co Was łączy': 'Desliza hacia arriba: sobre mí y lo que os une',
+  'o mnie': 'sobre mí',
   'Na razie nikogo nowego': 'De momento no hay nadie nuevo',
   'Nexo szuka dalej i samo doda nowe osoby. W międzyczasie uzupełnij gust – propozycje będą trafniejsze.': 'Nexo sigue buscando y añadirá personas nuevas. Mientras tanto, completa tus gustos: las propuestas serán más acertadas.',
   'Uzupełnij gust': 'Completar mis gustos',

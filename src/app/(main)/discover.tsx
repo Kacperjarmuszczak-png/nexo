@@ -5,7 +5,6 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACTION_BAR_HEIGHT, ActionBar } from '../../components/ActionBar';
-import { Icon } from '../../components/Icon';
 import { EmptyState } from '../../components/EmptyState';
 import { goTo } from '../../lib/nav';
 import { BLUR_FADE as FADE, BlurSheet } from '../../components/BlurSheet';
@@ -23,7 +22,7 @@ import { useSession } from '../../lib/session';
 import { celebrateMatch } from '../../lib/celebrate';
 import { reducedMotion } from '../../lib/motion';
 import { holdStart } from '../../lib/startup';
-import { colors, font, space } from '../../theme/tokens';
+import { MICRO, colors, font, space } from '../../theme/tokens';
 import { t } from '../../i18n';
 
 /**
@@ -211,7 +210,7 @@ export default function Discover() {
   };
 
   // Paski galerii (kilka zdjęć profilu) tuż pod górną pigułką.
-  const cardProps = { fullBleed: true, contentBottom: infoBottom, cornerBottom: actionsBottom - space.xs, segmentsTop: headerSpace(insets.top) - space.sm };
+  const cardProps = { fullBleed: true, contentBottom: infoBottom + HANDLE_H, cornerBottom: actionsBottom - space.xs, segmentsTop: headerSpace(insets.top) - space.sm };
 
   const renderCard = (c: Card, top: boolean) => (
     <SwipeCard
@@ -257,7 +256,10 @@ export default function Discover() {
                 <>
                   <Animated.View style={[StyleSheet.absoluteFill, slide]}>
                     <GestureDetector gesture={pan}>
-                      <View style={StyleSheet.absoluteFill}>{renderCard(c, top)}</View>
+                      <View style={StyleSheet.absoluteFill}>
+                        {renderCard(c, top)}
+                        <SwipeHandle bottom={actionsBottom + ACTION_BAR_HEIGHT + space.sm} />
+                      </View>
                     </GestureDetector>
                   </Animated.View>
                   {/* Informacje na rozmytym zdjęciu; górna krawędź przechodzi w zdjęcie płynnie (bez ostrej linii). */}
@@ -314,14 +316,32 @@ export default function Discover() {
   );
 }
 
+/** Wysokość uchwytu „o mnie” nad przyciskami (napis, odstęp, kreska). */
+const HANDLE_H = 22;
+
 const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', gap: space.lg, paddingHorizontal: space.xl },
   tag: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
   tagText: { fontFamily: font.semibold, fontSize: 13, lineHeight: 18, color: colors.text },
-  more: { fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.8)' },
+  handleWrap: { position: 'absolute', left: 0, right: 0, height: HANDLE_H, alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
+  handleText: { fontSize: MICRO, lineHeight: 13, letterSpacing: 0.4, color: 'rgba(255,255,255,0.75)' },
+  handle: { width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.85)', boxShadow: '0 0 8px rgba(255,255,255,0.5)' },
 });
 
-/** Pod imieniem na karcie (12.12.2026, punkt 5): do 2 wspólnych zainteresowań i podpowiedź, że wyżej jest więcej. */
+/**
+ * Uchwyt „przesuń w górę” (13.12.2026, wariant 1 z artefaktu „Nexo – linia „przesuń w górę” (1–5)”): krótka biała kreska jak w arkuszach iOS,
+ * nad nią „o mnie” – tuż nad przyciskami Nie / Tak. Przesunięcie od niego (i z karty wyżej) otwiera informacje; niżej gest nic nie robi (`swipeFloor`).
+ */
+function SwipeHandle({ bottom }: { bottom: number }) {
+  return (
+    <View pointerEvents="none" style={[styles.handleWrap, { bottom }]}>
+      <T style={styles.handleText}>{t('o mnie')}</T>
+      <View style={styles.handle} />
+    </View>
+  );
+}
+
+/** Pod imieniem na karcie (12.12.2026, punkt 5): do 2 wspólnych zainteresowań; podpowiedź przesunięcia to uchwyt nad przyciskami. */
 function CardTeaser({ tags }: { tags: string[] }) {
   return (
     <View style={{ gap: space.sm, marginTop: space.xs }}>
@@ -334,10 +354,6 @@ function CardTeaser({ tags }: { tags: string[] }) {
           ))}
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Icon name="chevron-up" size={15} color="rgba(255,255,255,0.8)" />
-        <T style={styles.more}>{t('Przesuń w górę – o mnie i co Was łączy')}</T>
-      </View>
     </View>
   );
 }
