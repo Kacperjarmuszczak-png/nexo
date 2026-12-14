@@ -248,7 +248,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`src/components/desktop/`, ta sama wysokość 66 co pasek): logo z „na żywo”, Odkrywaj / Oczekujące (licznik) / Czaty (nieprzeczytane) / Ty i kafelek „Teraz” (kropka = okno otwarte).
   Okno „Teraz” (`NowWindow`): Twój typ, rzeczy na żywo, rozmowy (dotknięcie otwiera czat w aplikacji); przeciąganie za górny pasek, przy krawędziach przyciąga się
   do 24 px, „–” chowa do docka, położenie i otwarcie w `localStorage` `nexo-okna` (`useWindowState`). Telefon i wąskie okno – bez zmian.
-  Jeszcze nie: karta Odkrywaj wąska na środku, okna rozmowy i Oczekujących, pigułka ✎ z wyborem do 3 rzeczy.
+  Drugi etap (15.12.2026): wspólne okno `FloatingWindow` (przeciąganie, przyciąganie, „–”, kliknięte na wierzch); okna z ekranem aplikacji `AppWindow` –
+  rozmowa (z okna „Teraz”, też wiersz „pisze…”) i Oczekujące (kafelek w docku otwiera / chowa, kropka) – w środku ramka `iframe` z adresem `?okno=1`
+  (`inAppWindow()`: bez paska zakładek i bez własnych okien; sesja wspólna przez `localStorage`). Karta w Odkrywaj na laptopie to kolumna `DESKTOP_CARD_W` (440) na środku.
+  Jeszcze nie: pigułka ✎ z wyborem do 3 rzeczy (na razie bańki z „Edytuj wyspę”).
 - **Kilka zdjęć w profilu (11.12.2026, prośba właściciela):** do `PROFILE_PHOTOS` (6). Główne zostaje w `profiles.photo_key` (lista czatów, wyspa, weryfikacja selfie),
   dodatkowe w `profiles.photo_keys` (JSON, R2 `p/<konto>/…`). `POST /api/zdjecia` (JPEG jak `/api/zdjecie`, na koniec; bez zdjęć – zostaje głównym; pełne – `NEXO_PROFILE_PHOTOS_FULL`),
   `POST /api/zdjecia/zmien {index, action: 'remove' | 'main'}` (0 = główne; usunięte głównego – następne zostaje głównym). Zmiana głównego zdejmuje znaczek „Zweryfikowane”.

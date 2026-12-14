@@ -5,7 +5,8 @@ import { colors, font, space } from '../../theme/tokens';
 import { leaveThen } from '../../lib/nav';
 import { liveItem, useLiveStatus } from '../../lib/liveIsland';
 import { refreshUnread, unreadLabel, useUnread } from '../../lib/unread';
-import { useWindowState } from '../../lib/desktop';
+import { openAppWindow, useWindowState } from '../../lib/desktop';
+import { PENDING_WINDOW } from './AppWindow';
 import { GlassCard } from '../GlassCard';
 import { Icon, type IconName } from '../Icon';
 import { TABS, bottomOffset } from '../TabBar';
@@ -26,6 +27,7 @@ export function DesktopDock() {
   const live = useLiveStatus(true);
   const item = liveItem(live, pathname);
   const [now, setNow] = useWindowState(NOW_WINDOW, NOW_DEFAULT);
+  const [pending, setPending] = useWindowState(PENDING_WINDOW, { x: -1, y: -1, open: false });
   useEffect(() => {
     void refreshUnread();
   }, [pathname]);
@@ -48,7 +50,11 @@ export function DesktopDock() {
             </View>
           ) : null}
         </Pressable>
-        {TABS.map((tab) => (
+        {TABS.map((tab) => tab.path === '/pending' ? (
+          // Oczekujące na laptopie to okno obok karty (jak w projekcie C): kafelek otwiera / chowa je, kropka = otwarte.
+          <DockTile key={tab.path} icon={tab.icon} label={t(tab.label)} active={pathname === tab.path} badge={badgeOf(tab.path)} dot={pending.open}
+            onPress={() => (pending.open ? setPending({ open: false }) : openAppWindow(PENDING_WINDOW, { ref: '/pending' }))} />
+        ) : (
           <DockTile key={tab.path} icon={tab.icon} label={t(tab.label)} active={pathname === tab.path} badge={badgeOf(tab.path)} onPress={() => go(tab.path)} />
         ))}
         <View style={styles.sep} />
