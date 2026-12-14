@@ -1,6 +1,7 @@
 import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic, useFonts } from '@expo-google-fonts/instrument-serif';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { reducedMotion } from '../lib/motion';
+import { setRefractBackdrop } from '../lib/refraction';
 import { screenShown } from '../lib/startup';
 import { t } from '../i18n';
 
@@ -95,7 +96,12 @@ export function StartLens({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const cta = useRef<HTMLDivElement>(null);
 
-  useEffect(() => screenShown(), []);
+  useEffect(() => {
+    screenShown();
+    // szkło przycisków załamuje to samo ciemne tło, a nie zachód słońca
+    setRefractBackdrop(paintBackdrop);
+    return () => setRefractBackdrop(null);
+  }, []);
 
   useEffect(() => {
     const el = root.current, box = cta.current;

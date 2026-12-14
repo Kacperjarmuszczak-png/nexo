@@ -22,8 +22,13 @@ export function LinearGradient(props: LinearGradientProps) {
   });
   if (s.y > e.y) stops.reverse();
   const image = `linear-gradient(to bottom, ${stops.join(', ')})`;
+  // Dla szkła z załamaniem (`refraction.web.tsx`): te same stopnie w atrybucie – gradient trafia do tego, co „widzi” szkło.
+  const grad = (colors as readonly string[]).map((c, i) => {
+    const at = locations?.[i] ?? (colors.length > 1 ? i / (colors.length - 1) : 0);
+    return [c, s.y <= e.y ? from + at * span : from + (1 - at) * span];
+  });
   return (
-    <View {...rest} style={[style, { backgroundImage: image } as object]}>
+    <View {...rest} {...({ dataSet: { refractGrad: JSON.stringify(grad) } } as object)} style={[style, { backgroundImage: image } as object]}>
       {children}
     </View>
   );

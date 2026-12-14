@@ -5,6 +5,7 @@ import { LinearGradient } from './Gradient';
 import { Platform, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
 import { radius, space } from '../theme/tokens';
 import { usePalette } from '../theme/palette';
+import { RefractRim } from '../lib/refraction';
 
 /**
  * „Liquid glass” (13.12.2026, prośba właściciela „Wdróż to w całej aplikacji” – z podglądu „Nexo – podgląd „liquid glass””):
@@ -39,7 +40,13 @@ export const NO_SHADOW = (Platform.OS === 'web' ? { boxShadow: 'none' } : { shad
 export function GlassTint({ tint = LIGHT_TINT }: { tint?: string }) {
   if (tint !== LIGHT_TINT) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />;
   if (Platform.OS === 'web') {
-    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(135deg, ${LIQUID_COLORS[0]} 0%, ${LIQUID_COLORS[1]} 100%)`, borderRadius: 'inherit' } as object]} />;
+    // 14.12.2026: przy brzegu prawdziwe załamanie tła (`RefractRim`, WebGL) – nie samo rozmycie
+    return (
+      <>
+        <RefractRim />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(135deg, ${LIQUID_COLORS[0]} 0%, ${LIQUID_COLORS[1]} 100%)`, borderRadius: 'inherit' } as object]} />
+      </>
+    );
   }
   return <ExpoLinearGradient pointerEvents="none" colors={LIQUID_COLORS} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />;
 }

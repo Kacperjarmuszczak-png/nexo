@@ -422,7 +422,13 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   ramka 35% (`RIM_ALPHA`, `glassRim` w paletach; panel – złota 35%), wewnętrzne bliki (web: `box-shadow inset`, w aplikacji natywnej gradient i linia u góry),
   cień `LIQUID_SHADOW` na `GlassCard`. W Chrome / Edge / Samsung Internet tło pod szkłem faluje (filtr SVG `nexo-liquid`, wstawiany raz, tylko w niepoprzedzonym
   `backdrop-filter` – `-webkit-` bez niego, Safari rozmywa normalnie). Na `GlassCard` (web) blik idzie za kursorem / palcem (`usePointerGlint`, styl ustawiany wprost w DOM, bez renderów).
-  Płaskie `colors.glass` / `glassStrong` znowu białe (12% / 20%). Wyspa w menu: jedna warstwa `GlassTint`. `ActionBar` ma własne szare wypełnienie, ale bliki ze wspólnego `GlassFill`.
+  Płaskie `colors.glass` / `glassStrong` znowu białe (12% / 20%).
+  **Prawdziwe załamanie przy brzegu (14.12.2026, z nagrań właściciela „CSS blur vs real glass”):** każde szkło „liquid glass” (`GlassTint`) ma na webie `RefractRim`
+  (`src/lib/refraction.web.tsx`, natywnie `null`): pasek `BAND` (18 px) przy krawędzi, w którym tło zagina się do środka, przy samej krawędzi odwraca, kolory się rozszczepiają,
+  z blikiem od lewej góry; środek dalej rozmyty (`backdrop-filter`). Safari nie daje zajrzeć pod element, więc „to, co pod szkłem” składamy sami (`updateScene`):
+  tło `zachod-gwiazdy` (jak `GlowBackground`), duże zdjęcia ze strony (`img`, ta sama domena, > `MIN_IMAGE_AREA`) i pionowe gradienty z `Gradient.tsx`
+  (atrybut `data-refract-grad` – cienie na karcie, osłona pod wyspą). Jeden kontekst WebGL, pętla co klatkę rysuje tylko szkła, które się ruszyły albo gdy zmieniła się scena.
+  Ekran z własnym tłem podaje je przez `setRefractBackdrop` (start ze szklaną kulą). Nowe tło pod szkłem, którego tu nie ma (np. kolorowy blok), da na brzegu inny kolor – dopisać do sceny. Wyspa w menu: jedna warstwa `GlassTint`. `ActionBar` ma własne szare wypełnienie, ale bliki ze wspólnego `GlassFill`.
 
 ## Panel
 
