@@ -974,6 +974,15 @@ describe('zgłoszenia, testerzy, panel', () => {
     expect((await call('GET', '/api/panel/sprawdz', { admin: 'haslo-panelu' })).status).toBe(200);
   });
 
+  it('panel zdejmuje blokady logowania', async () => {
+    for (let i = 0; i < 8; i++) await call('POST', '/api/konto/wejdz', { body: { code: 'zly' }, ip: '6.6.6.6' });
+    expect((await call('POST', '/api/konto/wejdz', { body: { code: 'zly' }, ip: '6.6.6.6' })).data.blad).toBe('NEXO_LIMIT');
+    expect((await call('GET', '/api/panel/premiera', { admin: 'haslo-panelu' })).data.blokady).toBe(8);
+    expect((await call('POST', '/api/panel/blokady/zdejmij', { admin: 'zle' })).data.blad).toBe('NEXO_ADMIN_PASSWORD');
+    expect((await call('POST', '/api/panel/blokady/zdejmij', { admin: 'haslo-panelu' })).data.ok).toBe(true);
+    expect((await call('POST', '/api/konto/wejdz', { body: { code: 'zly' }, ip: '6.6.6.6' })).data.blad).toBe('NEXO_INVALID_CODE');
+  });
+
   it('bez konfiguracji API mówi, czego brakuje', async () => {
     const res = await handle(new Request('https://nexo.test/api/ja'), {}, () => undefined);
     expect(res.status).toBe(503);

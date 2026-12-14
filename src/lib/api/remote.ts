@@ -566,6 +566,9 @@ export const remoteApi: NexoApi = {
     async setGrace(on) {
       await admin('POST', 'karencja', { on });
     },
+    async clearLocks() {
+      await admin('POST', 'blokady/zdejmij');
+    },
     async clientErrors() {
       return admin<ClientErrorGroup[]>('GET', 'bledy');
     },

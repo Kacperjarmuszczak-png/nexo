@@ -1101,6 +1101,11 @@ function LaunchCard({ data, run }: { data: LaunchChecklist; run: Run }) {
         value={data.przyklad !== false}
         onChange={(on) => run(() => api.admin.setPreviewProfile(on))}
       />
+      <View style={{ gap: space.xs }}>
+        <T style={{ fontFamily: font.semibold }}>Blokady po złych kodach</T>
+        <Meta>{data.blokady ? `${data.blokady} złych prób w ostatniej godzinie. Po 8 złych kodach logowania adres czeka 15 minut – także z dobrym kodem.` : 'Brak złych prób w ostatniej godzinie.'}</Meta>
+        <Button title="Zdejmij blokady logowania" variant="secondary" onPress={() => run(() => api.admin.clearLocks())} />
+      </View>
       <T variant="label" style={{ marginTop: space.sm }}>Poza panelem</T>
       {manual.map((m) => (
         <Row key={m} style={{ gap: space.sm, alignItems: 'flex-start' }}>

@@ -482,7 +482,16 @@ route('GET', '/api/panel/premiera', async (ctx) => {
     noweZdjecia: await count('SELECT COUNT(*) AS n FROM photo_reviews'),
     przyklad: (await setting(db, 'przyklad')) !== 'wylaczony',
     noweBledy: await count("SELECT COUNT(*) AS n FROM feedback WHERE status = 'nowe'"),
+    blokady: await count(`SELECT COUNT(*) AS n FROM proby WHERE rodzaj IN ${LOCK_KINDS} AND czas > ${Math.floor(ctx.now.getTime() / 1000) - 3600}`),
   });
+});
+// Zdejmij blokady logowania (14.12.2026, prośba właściciela – tester zablokowany na 15 min po złych kodach):
+// czyści zapisane złe próby logowania, kodów dostępu i zakładania kont ze wszystkich adresów.
+const LOCK_KINDS = "('logowanie', 'kod-dostepu', 'nowe-konto')";
+route('POST', '/api/panel/blokady/zdejmij', async (ctx) => {
+  await requireAdmin(ctx);
+  const res = await ctx.env.DB.prepare(`DELETE FROM proby WHERE rodzaj IN ${LOCK_KINDS}`).run();
+  return json({ ok: true, usuniete: res.meta?.changes ?? 0 });
 });
 // Profil przykładowy „Szymon” (12.12.2026): na testy włączony, przed premierą do wyłączenia – znika u wszystkich przy następnym wejściu.
 route('POST', '/api/panel/przyklad', async (ctx) => {

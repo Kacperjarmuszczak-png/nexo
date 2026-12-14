@@ -1043,6 +1043,9 @@ const rawDemoApi: NexoApi = {
     async setGrace(on) {
       demoGrace = on;
     },
+    async clearLocks() {
+      await wait(100);
+    },
     async clientErrors() {
       await wait(100);
       const groups = new Map<string, ClientErrorGroup>();
