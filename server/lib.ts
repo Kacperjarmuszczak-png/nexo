@@ -74,7 +74,8 @@ export function newAccessCode(): string {
   return `DOST-${part()}-${part()}`;
 }
 export function normalizeAccessCode(input: string): string {
-  const raw = input.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^DOST/, '');
+  // „NEXO-” przed kodem (pomylone z kodem konta albo dopisane przy kopiowaniu) też przechodzi
+  const raw = input.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(NEXO)?DOST/, '');
   return raw.length === 8 ? `DOST-${raw.slice(0, 4)}-${raw.slice(4)}` : '';
 }
 

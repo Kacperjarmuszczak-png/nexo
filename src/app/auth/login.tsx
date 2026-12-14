@@ -23,7 +23,7 @@ export default function Login() {
   // Zamknięte testy: przy zamkniętej rejestracji konto tylko z kodem dostępu (link z kodem wpisuje go sam).
   const [open, setOpen] = useState<boolean | null>(null);
   const [access, setAccess] = useState(kod ?? '');
-  const accessValid = access.replace(/[^a-z0-9]/gi, '').replace(/^dost/i, '').length === 8;
+  const accessValid = access.replace(/[^a-z0-9]/gi, '').replace(/^(nexo)?dost/i, '').length === 8;
   useEffect(() => {
     if (!login) api.registrationOpen().then(setOpen).catch(() => setOpen(false));
   }, [login]);

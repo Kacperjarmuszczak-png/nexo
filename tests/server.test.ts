@@ -4,7 +4,7 @@
 /** Backend Cloudflare (server/app.ts) na prawdziwym SQLite – odpowiednik dawnego scenariusza SQL. */
 import { handle, pushText, weeklyText } from '../server/app';
 import { resetSchemaFlag } from '../server/db';
-import { normalizeCode } from '../server/lib';
+import { normalizeAccessCode, normalizeCode } from '../server/lib';
 import { b64url, fromB64url } from '../server/webpush';
 import type { Env } from '../server/types';
 import { fakeD1, fakeR2 } from './cloudflare';
@@ -80,6 +80,10 @@ describe('konto i logowanie kodem', () => {
     expect(normalizeCode(' nexo-abcd efgh-jkmn ')).toBe('NEXO-ABCD-EFGH-JKMN');
     expect(normalizeCode('abcdefghjkmn')).toBe('NEXO-ABCD-EFGH-JKMN');
     expect(normalizeCode('za-krotki')).toBe('');
+    // kod testerów: z dopiskiem „NEXO-” (skopiowany obok kodu konta) też przechodzi
+    expect(normalizeAccessCode('NEXO-DOST-AB2C-DE3F')).toBe('DOST-AB2C-DE3F');
+    expect(normalizeAccessCode('dost ab2c de3f')).toBe('DOST-AB2C-DE3F');
+    expect(normalizeAccessCode('AB2CDE3F')).toBe('DOST-AB2C-DE3F');
   });
 });
 
