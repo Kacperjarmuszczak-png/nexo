@@ -17,14 +17,17 @@ type Paint = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 type Item = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; key: string };
 
 /** Szerokość załamanego paska przy brzegu (px CSS), najwyżej taka część krótszego boku. */
-const BAND = 18;
-const BAND_PART = 0.36;
+const BAND = 15;
+const BAND_PART = 0.25;
+/** Siła załamania i rozszczepienie kolorów – wybór właściciela z artefaktu „Nexo – prawdziwe szkło, podgląd i projekt” (14.12.2026). */
+const FORCE = '2.0';
+const CHROMA = '0.20';
 /** Zdjęcia mniejsze niż to pole (px²) pomijamy – kółka z avatarami, miniatury. */
 const MIN_IMAGE_AREA = 20000;
 const BACKDROP_BASE = '#3a1020';
 
 const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
-const FS = `precision highp float;
+const FS = `precision highp float;\n#define FORCE ${FORCE}\n#define CHROMA ${CHROMA}\n
 uniform sampler2D scene;uniform vec4 rect;uniform vec2 view;uniform vec2 res;uniform float rad;uniform float band;uniform float dpr;
 vec3 at(vec2 p){vec2 v=rect.xy+p;return texture2D(scene,vec2(v.x/view.x,1.0-v.y/view.y)).rgb;}
 void main(){
@@ -41,14 +44,22 @@ void main(){
   else n=vec2(0.0,sign(rel.y));
   float t=clamp(1.0-depth/band,0.0,1.0);
   // im bliżej krawędzi, tym dalej do środka sięga – przy samej krawędzi obraz się odwraca
-  float k=pow(t,1.5)*band*2.3;
-  vec3 col=vec3(at(p-n*k*0.8).r,at(p-n*k).g,at(p-n*k*1.24).b);
+  float k=pow(t,1.5)*band*FORCE;
+  // 14.12.2026 (ze zrzutu właściciela – tęczowe smugi świateł przez pół wyspy): każdy kolor uśredniony z 3 próbek wzdłuż brzegu,
+  // słabsze nasycenie i pasek widoczny głównie przy samej krawędzi – przechodzi łagodnie w rozmyty środek
+  vec2 tg=vec2(-n.y,n.x)*2.0;
+  vec3 col=vec3(0.0);
+  for(int i=-1;i<=1;i++){
+    vec2 o=tg*float(i);
+    col+=vec3(at(p+o-n*k*(1.0-CHROMA)).r,at(p+o-n*k).g,at(p+o-n*k*(1.0+CHROMA*1.1)).b);
+  }
+  col/=3.0;
   float g=dot(col,vec3(0.333));
-  col=mix(vec3(g),col,1.35);
+  col=mix(vec3(g),col,1.12);
   // blik od światła z góry z lewej
-  float spec=pow(max(dot(n,normalize(vec2(-0.55,-0.83))),0.0),2.0)*pow(t,5.0);
-  col+=vec3(spec*0.55);
-  float a=smoothstep(0.0,0.6,t)*clamp(depth*dpr+0.5,0.0,1.0);
+  float spec=pow(max(dot(n,normalize(vec2(-0.55,-0.83))),0.0),2.0)*pow(t,6.0);
+  col+=vec3(spec*0.45);
+  float a=smoothstep(0.25,0.85,t)*clamp(depth*dpr+0.5,0.0,1.0);
   gl_FragColor=vec4(clamp(col,0.0,1.0)*a,a);
 }`;
 

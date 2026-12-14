@@ -424,10 +424,13 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   `backdrop-filter` – `-webkit-` bez niego, Safari rozmywa normalnie). Na `GlassCard` (web) blik idzie za kursorem / palcem (`usePointerGlint`, styl ustawiany wprost w DOM, bez renderów).
   Płaskie `colors.glass` / `glassStrong` znowu białe (12% / 20%).
   **Prawdziwe załamanie przy brzegu (14.12.2026, z nagrań właściciela „CSS blur vs real glass”):** każde szkło „liquid glass” (`GlassTint`) ma na webie `RefractRim`
-  (`src/lib/refraction.web.tsx`, natywnie `null`): pasek `BAND` (18 px) przy krawędzi, w którym tło zagina się do środka, przy samej krawędzi odwraca, kolory się rozszczepiają,
+  (`src/lib/refraction.web.tsx`, natywnie `null`): pasek `BAND` (15 px, najwyżej 1/4 krótszego boku) przy krawędzi, w którym tło zagina się do środka, przy samej krawędzi odwraca, kolory się rozszczepiają,
   z blikiem od lewej góry; środek dalej rozmyty (`backdrop-filter`). Safari nie daje zajrzeć pod element, więc „to, co pod szkłem” składamy sami (`updateScene`):
   tło `zachod-gwiazdy` (jak `GlowBackground`), duże zdjęcia ze strony (`img`, ta sama domena, > `MIN_IMAGE_AREA`) i pionowe gradienty z `Gradient.tsx`
   (atrybut `data-refract-grad` – cienie na karcie, osłona pod wyspą). Jeden kontekst WebGL, pętla co klatkę rysuje tylko szkła, które się ruszyły albo gdy zmieniła się scena.
+  Wartości wybrane przez właściciela suwakami w artefakcie „Nexo – prawdziwe szkło, podgląd i projekt”: brzeg 15 px, siła `FORCE` 2,0, rozszczepienie `CHROMA` 0,20,
+  rozmycie środka na webie 10 px (`GLASS_BLUR`; natywnie 20). Po zrzucie właściciela (tęczowe smugi świateł przez pół wyspy) każdy kolor to średnia 3 próbek wzdłuż brzegu,
+  słabsze nasycenie, pasek widoczny głównie przy samej krawędzi.
   Ekran z własnym tłem podaje je przez `setRefractBackdrop` (start ze szklaną kulą). Nowe tło pod szkłem, którego tu nie ma (np. kolorowy blok), da na brzegu inny kolor – dopisać do sceny. Wyspa w menu: jedna warstwa `GlassTint`. `ActionBar` ma własne szare wypełnienie, ale bliki ze wspólnego `GlassFill`.
 
 ## Panel
