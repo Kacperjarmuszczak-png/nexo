@@ -432,6 +432,11 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   rozmycie środka na webie 10 px (`GLASS_BLUR`; natywnie 20). Po zrzucie właściciela (tęczowe smugi świateł przez pół wyspy) każdy kolor to średnia 3 próbek wzdłuż brzegu,
   słabsze nasycenie, pasek widoczny głównie przy samej krawędzi.
   Ekran z własnym tłem podaje je przez `setRefractBackdrop` (start ze szklaną kulą). Nowe tło pod szkłem, którego tu nie ma (np. kolorowy blok), da na brzegu inny kolor – dopisać do sceny. Wyspa w menu: jedna warstwa `GlassTint`. `ActionBar` ma własne szare wypełnienie, ale bliki ze wspólnego `GlassFill`.
+  **Własne „Liquid Glass” (14.12.2026, prośba właściciela – suwaki z podglądu jako personalizacja):** Ty → „Liquid Glass” (`/menu/szklo`) i kafelek `szklo` do dodania do wyspy
+  (`ISLAND_TILES`, `TILE_DEFS`, ikona `drop`). Podgląd: szkło nad zdjęciem; zestawy (Nexo, Przejrzyste, Mleczne, Mocne, Samo rozmycie), przełącznik „Prawdziwe szkło”
+  i suwaki (`Slider` w `src/components/Slider.tsx`): rozmycie środka, szerokość brzegu, siła załamania, tęcza; „Przywróć domyślne” = wartości wyżej. `src/lib/glassPrefs.ts` –
+  zapis na urządzeniu (`nexo-szklo`), zmiana od razu: rozmycie przez zmienną CSS `--nexo-glass-blur` (w `webBlur` dla `GLASS_BLUR`), brzeg – `refraction.web.tsx` czyta
+  ustawienia (uniformy `FORCE` / `CHROMA`, `glassVersion` w kluczu rysowania). W aplikacji natywnej suwaki nieaktywne (załamanie tylko na webie).
 
 ## Panel
 

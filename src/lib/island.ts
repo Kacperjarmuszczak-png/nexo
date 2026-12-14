@@ -19,6 +19,7 @@ export const TILE_DEFS: Record<IslandTile, TileDef> = {
   ty: { key: 'ty', icon: 'person', title: 'Ty', subtitle: 'Twój profil i typ', href: '/me' },
   pytania: { key: 'pytania', icon: 'bulb', title: 'Pytania', subtitle: 'Pytania w profilu', href: '/menu/pytania' },
   informacje: { key: 'informacje', icon: 'info', title: 'Informacje', subtitle: 'Jak działa Nexo', href: '/menu/informacje' },
+  szklo: { key: 'szklo', icon: 'drop', title: 'Liquid Glass', subtitle: 'Rozmycie i załamanie szkła', href: '/menu/szklo' },
 };
 
 /** Tryby zamkniętej pigułki – kolejność jak w edytorze. */

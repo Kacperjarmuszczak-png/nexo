@@ -6,6 +6,7 @@ import { Platform, StyleSheet, View, type ViewProps, type ViewStyle } from 'reac
 import { radius, space } from '../theme/tokens';
 import { usePalette } from '../theme/palette';
 import { RefractRim } from '../lib/refraction';
+import '../lib/glassPrefs';
 
 /**
  * „Liquid glass” (13.12.2026, prośba właściciela „Wdróż to w całej aplikacji” – z podglądu „Nexo – podgląd „liquid glass””):
@@ -109,7 +110,9 @@ function ensureRefraction(): boolean {
 }
 
 function webBlur(px: number, saturate: number, brightness: number) {
-  const filter = `blur(${px}px) saturate(${saturate}%)${brightness !== 1 ? ` brightness(${brightness})` : ''}`;
+  // wspólne szkło: rozmycie z „Liquid Glass” (zmienna CSS ustawiana w `glassPrefs`, zmiana bez przerysowania)
+  const blur = px === GLASS_BLUR ? `var(--nexo-glass-blur, ${px}px)` : `${px}px`;
+  const filter = `blur(${blur}) saturate(${saturate}%)${brightness !== 1 ? ` brightness(${brightness})` : ''}`;
   // -webkit- (Safari) bez filtra SVG – inaczej Safari mógłby nie rozmyć wcale.
   const refract = ensureRefraction() ? ` url(#${REFRACTION_ID})` : '';
   return { backdropFilter: filter + refract, WebkitBackdropFilter: filter } as unknown as ViewStyle;

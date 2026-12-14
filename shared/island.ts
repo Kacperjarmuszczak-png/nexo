@@ -4,7 +4,8 @@
  * i to, co pokazuje zamknięta pigułka. Zapis na koncie (`profiles.island`), wspólny dla aplikacji, demo i serwera.
  */
 // Bez „Zgłoś błąd”, „Weryfikacji” i „Zdjęć” (13.12.2026, prośba właściciela – zgłoszenie błędu i tak jest zawsze w otwartej wyspie); zapisane wcześniej znikają w `cleanIsland`.
-export const ISLAND_TILES = ['odkrywaj', 'oczekujace', 'czaty', 'gust', 'ustawienia', 'ty', 'pytania', 'informacje'] as const;
+// „Liquid Glass” (14.12.2026) – własne ustawienia szkła, kafelek do dodania jak pozostałe.
+export const ISLAND_TILES = ['odkrywaj', 'oczekujace', 'czaty', 'gust', 'ustawienia', 'ty', 'pytania', 'informacje', 'szklo'] as const;
 export type IslandTile = (typeof ISLAND_TILES)[number];
 
 /** Co pokazuje zamknięta pigułka. `live` – jak dotąd: pisze / randka / nowe w Oczekujących, inaczej nazwa ekranu. */

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Image } from 'react-native';
+import { glassPrefs, glassVersion } from './glassPrefs';
 
 /**
  * Prawdziwe szkło zamiast samego rozmycia (14.12.2026, z nagrań właściciela „CSS blur vs real glass” – „w tym stylu Liquid Glass
@@ -17,17 +18,15 @@ type Paint = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 type Item = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; key: string };
 
 /** Szerokość załamanego paska przy brzegu (px CSS), najwyżej taka część krótszego boku. */
-const BAND = 15;
+/** Szerokość brzegu, siła i rozszczepienie – z „Liquid Glass” (`glassPrefs`, domyślnie wybór właściciela z podglądu). */
 const BAND_PART = 0.25;
-/** Siła załamania i rozszczepienie kolorów – wybór właściciela z artefaktu „Nexo – prawdziwe szkło, podgląd i projekt” (14.12.2026). */
-const FORCE = '2.0';
-const CHROMA = '0.20';
 /** Zdjęcia mniejsze niż to pole (px²) pomijamy – kółka z avatarami, miniatury. */
 const MIN_IMAGE_AREA = 20000;
 const BACKDROP_BASE = '#3a1020';
 
 const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
-const FS = `precision highp float;\n#define FORCE ${FORCE}\n#define CHROMA ${CHROMA}\n
+const FS = `precision highp float;
+uniform float FORCE;uniform float CHROMA;
 uniform sampler2D scene;uniform vec4 rect;uniform vec2 view;uniform vec2 res;uniform float rad;uniform float band;uniform float dpr;
 vec3 at(vec2 p){vec2 v=rect.xy+p;return texture2D(scene,vec2(v.x/view.x,1.0-v.y/view.y)).rgb;}
 void main(){
@@ -107,7 +106,7 @@ function setupGl(): boolean {
   c.bindTexture(c.TEXTURE_2D, c.createTexture());
   c.pixelStorei(c.UNPACK_FLIP_Y_WEBGL, true);
   for (const [k, v] of [[c.TEXTURE_MIN_FILTER, c.LINEAR], [c.TEXTURE_MAG_FILTER, c.LINEAR], [c.TEXTURE_WRAP_S, c.CLAMP_TO_EDGE], [c.TEXTURE_WRAP_T, c.CLAMP_TO_EDGE]]) c.texParameteri(c.TEXTURE_2D, k, v);
-  for (const n of ['rect', 'view', 'res', 'rad', 'band', 'dpr']) U[n] = c.getUniformLocation(prog, n);
+  for (const n of ['rect', 'view', 'res', 'rad', 'band', 'dpr', 'FORCE', 'CHROMA']) U[n] = c.getUniformLocation(prog, n);
   gl = c;
   return true;
 }
@@ -202,14 +201,16 @@ function frame() {
   const vw = window.innerWidth, vh = window.innerHeight;
   updateScene(vw, vh);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const prefs = glassPrefs(), ver = glassVersion();
   for (const item of items) {
     const r = item.canvas.getBoundingClientRect();
     const w = Math.round(r.width), h = Math.round(r.height);
     if (w < 4 || h < 4 || r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
     const rad = radiusOf(item, w, h);
-    const key = `${sceneVersion}|${r.left.toFixed(1)},${r.top.toFixed(1)},${w},${h},${rad}`;
+    const key = `${sceneVersion}|${ver}|${r.left.toFixed(1)},${r.top.toFixed(1)},${w},${h},${rad}`;
     if (key === item.key) continue;
     item.key = key;
+    if (!prefs.real) { item.ctx.clearRect(0, 0, item.canvas.width, item.canvas.height); continue; }
     const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
     if (glCanvas.width !== pw || glCanvas.height !== ph) { glCanvas.width = pw; glCanvas.height = ph; }
     if (item.canvas.width !== pw || item.canvas.height !== ph) { item.canvas.width = pw; item.canvas.height = ph; }
@@ -218,7 +219,8 @@ function frame() {
     gl.uniform2f(U.view, vw, vh);
     gl.uniform2f(U.res, pw, ph);
     gl.uniform1f(U.rad, rad);
-    gl.uniform1f(U.band, Math.min(BAND, Math.min(w, h) * BAND_PART));
+    gl.uniform1f(U.band, Math.min(prefs.band, Math.min(w, h) * BAND_PART));
+    gl.uniform1f(U.FORCE, prefs.force); gl.uniform1f(U.CHROMA, prefs.chroma);
     gl.uniform1f(U.dpr, dpr);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
