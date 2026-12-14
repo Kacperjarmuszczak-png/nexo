@@ -4,6 +4,9 @@ import { Button } from '../../components/Button';
 import { Eyebrow } from '../../components/bits';
 import { GlassCard } from '../../components/GlassCard';
 import { TabBar } from '../../components/TabBar';
+import { DesktopDock } from '../../components/desktop/DesktopDock';
+import { NowWindow } from '../../components/desktop/NowWindow';
+import { useDesktop } from '../../lib/desktop';
 import { T } from '../../components/Text';
 import { Footer, Screen } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -15,6 +18,8 @@ import { t } from '../../i18n';
 export default function MainLayout() {
   const { me, loading } = useSession();
   const router = useRouter();
+  // Laptop (opcja C, 14.12.2026): dock na dole i okno „Teraz” zamiast paska zakładek.
+  const desktop = useDesktop();
   if (loading) return <View style={{ flex: 1, backgroundColor: colors.bgTop }} />;
   if (!me) return <Redirect href="/" />;
 
@@ -48,7 +53,7 @@ export default function MainLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgTop }}>
       <Slot />
-      <TabBar />
+      {desktop ? <><NowWindow /><DesktopDock /></> : <TabBar />}
     </View>
   );
 }
