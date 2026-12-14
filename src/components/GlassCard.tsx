@@ -24,8 +24,9 @@ export const LIQUID_COLORS = ['rgba(255,255,255,0.25)', 'rgba(255,255,255,0.05)'
  * Jedno szkło w całej aplikacji (30.11.2026): pasek zakładek, przyciski, wyspa, pigułka, karty i komunikaty
  * mają to samo rozmycie i tę samą jasność. Nie nadpisuj tint/blur w pojedynczych miejscach.
  */
-// Web 10 px (14.12.2026, wybór właściciela z podglądu „prawdziwe szkło” – przejrzyściej, brzeg załamuje tło); natywnie jak dotąd.
-export const GLASS_BLUR = Platform.OS === 'web' ? 10 : 20;
+// Web 3 px (14.12.2026, „ma być takie jak na propozycjach” – szkło jest soczewką, wcześniej 10); natywnie jak dotąd.
+// Na webie i tak rządzi zmienna `--nexo-glass-blur` z „Liquid Glass” (`glassPrefs`).
+export const GLASS_BLUR = Platform.OS === 'web' ? 3 : 20;
 /** Wewnętrzne bliki szkła (web, CSS box-shadow inset). */
 const LIQUID_INSET = 'inset 0 2px 3px rgba(255,255,255,0.6), inset 0 -2px 4px rgba(0,0,0,0.2), inset 0 0 12px rgba(255,255,255,0.15)';
 /** Cień pod szkłem (web) – do kontenera szkła (GlassCard ma go sam). */

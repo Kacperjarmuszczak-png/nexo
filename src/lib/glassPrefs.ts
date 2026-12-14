@@ -9,7 +9,9 @@ import { Platform } from 'react-native';
  */
 export interface GlassPrefs { real: boolean; blur: number; band: number; force: number; chroma: number }
 
-export const GLASS_DEFAULTS: GlassPrefs = { real: true, blur: 10, band: 15, force: 2.0, chroma: 0.2 };
+// Rozmycie środka 3 px (14.12.2026, ze zrzutu właściciela – „ma być takie jak na propozycjach”, było 10): całe szkło jest soczewką,
+// przez środek widać tło jak przez taflę, a nie mleczną szybę.
+export const GLASS_DEFAULTS: GlassPrefs = { real: true, blur: 3, band: 15, force: 2.0, chroma: 0.2 };
 
 export const GLASS_LIMITS = {
   blur: { min: 0, max: 24, step: 1 },
@@ -21,13 +23,14 @@ export const GLASS_LIMITS = {
 /** Gotowe zestawy – nazwy tłumaczone przy wyświetlaniu. */
 export const GLASS_PRESETS: { name: string; prefs: GlassPrefs }[] = [
   { name: 'Nexo', prefs: GLASS_DEFAULTS },
-  { name: 'Przejrzyste', prefs: { real: true, blur: 2, band: 18, force: 2.6, chroma: 0.3 } },
+  { name: 'Przejrzyste', prefs: { real: true, blur: 0, band: 18, force: 2.6, chroma: 0.3 } },
   { name: 'Mleczne', prefs: { real: true, blur: 20, band: 12, force: 1.5, chroma: 0.12 } },
   { name: 'Mocne', prefs: { real: true, blur: 6, band: 24, force: 3.2, chroma: 0.44 } },
   { name: 'Samo rozmycie', prefs: { real: false, blur: 20, band: 15, force: 2.0, chroma: 0.2 } },
 ];
 
-const KEY = 'nexo-szklo';
+// v2 (14.12.2026): nowe szkło – dawne ustawienia (z rozmyciem 10 px) wracają raz do domyślnych
+const KEY = 'nexo-szklo-v2';
 const subs = new Set<(p: GlassPrefs) => void>();
 
 function clamp(v: unknown, k: keyof typeof GLASS_LIMITS): number {

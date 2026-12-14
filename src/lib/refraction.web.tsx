@@ -6,7 +6,9 @@ import { glassPrefs, glassVersion } from './glassPrefs';
  * Prawdziwe szkło zamiast samego rozmycia (14.12.2026, z nagrań właściciela „CSS blur vs real glass” – „w tym stylu Liquid Glass
  * wyspę i dolny pasek…”). Każde szkło (`GlassTint` z „liquid glass”) ma przy brzegu pasek, w którym tło jest załamane jak w grubym
  * szkle: obraz spod spodu zagina się do środka, przy samej krawędzi odwraca, a kolory rozszczepiają się (tęczowy brzeg).
- * Środek zostaje rozmyty jak dotąd (`backdrop-filter`) – napisy na szkle czytelne.
+ * Od 14.12.2026 (zrzut właściciela – poszarpane tęczowe smugi przy brzegu, „ma być takie jak na propozycjach”): gdy pod szkłem jest
+ * tylko to, co zna scena, całe szkło jest jedną soczewką (środek lekko powiększony i rozmyty o „Rozmycie środka”, brzeg gładko zagina
+ * obraz, kolory rozszczepiają się widmem, bliki z dwóch stron) – `lensOk`. Gdy pod spodem jest coś innego, sam brzeg na `backdrop-filter`.
  *
  * Przeglądarka nie daje zajrzeć pod element (Safari nie ma filtrów SVG w `backdrop-filter`), więc „to, co pod spodem” składamy
  * sami na płótnie wielkości ekranu (`scene`): tło aplikacji (`zachod-gwiazdy`, jak w `GlowBackground`) i duże zdjęcia ze strony
@@ -15,7 +17,7 @@ import { glassPrefs, glassVersion } from './glassPrefs';
  */
 
 type Paint = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
-type Item = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; key: string };
+type Item = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; key: string; lens: boolean; probed: number; probeKey: string };
 
 /** Szerokość załamanego paska przy brzegu (px CSS), najwyżej taka część krótszego boku. */
 /** Szerokość brzegu, siła i rozszczepienie – z „Liquid Glass” (`glassPrefs`, domyślnie wybór właściciela z podglądu). */
@@ -23,12 +25,20 @@ const BAND_PART = 0.25;
 /** Zdjęcia mniejsze niż to pole (px²) pomijamy – kółka z avatarami, miniatury. */
 const MIN_IMAGE_AREA = 20000;
 const BACKDROP_BASE = '#3a1020';
+/** Jak `saturate(180%)` w backdrop-filter środka – brzeg ma ten sam kolor co środek. */
+const SATURATE = 1.8;
 
 const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FS = `precision highp float;
-uniform float FORCE;uniform float CHROMA;
-uniform sampler2D scene;uniform vec4 rect;uniform vec2 view;uniform vec2 res;uniform float rad;uniform float band;uniform float dpr;
-vec3 at(vec2 p){vec2 v=rect.xy+p;return texture2D(scene,vec2(v.x/view.x,1.0-v.y/view.y)).rgb;}
+uniform float FORCE;uniform float CHROMA;uniform float SAT;uniform float soft_px;uniform float lens;uniform float sharp;
+uniform sampler2D scene;uniform sampler2D soft;uniform vec4 rect;uniform vec2 view;uniform vec2 res;uniform float rad;uniform float band;uniform float dpr;
+vec2 uv(vec2 p){vec2 v=rect.xy+p;return vec2(v.x/view.x,1.0-v.y/view.y);}
+// rozmyte tło (zmniejszona scena + kilka próbek) – po wewnętrznej stronie brzegu takie jak backdrop-filter środka
+vec3 softAt(vec2 p){
+  vec2 o=vec2(soft_px*0.5,0.0);
+  return (texture2D(soft,uv(p)).rgb*2.0+texture2D(soft,uv(p+o)).rgb+texture2D(soft,uv(p-o)).rgb+texture2D(soft,uv(p+o.yx)).rgb+texture2D(soft,uv(p-o.yx)).rgb)/6.0;
+}
+vec3 at(vec2 p,float sh){return mix(softAt(p),texture2D(scene,uv(p)).rgb,sh);}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/dpr;
   vec2 c=rect.zw*0.5;
@@ -36,29 +46,50 @@ void main(){
   vec2 q=abs(rel)-(c-vec2(rad));
   float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-rad;
   float depth=-d;
-  if(depth>band||depth<-1.0){gl_FragColor=vec4(0.0);return;}
+  if(depth<-1.0||(lens<0.5&&depth>band)){gl_FragColor=vec4(0.0);return;}
+  float aa=clamp(depth*dpr+0.5,0.0,1.0);
+  // całe szkło jako soczewka: środek lekko powiększony (jak gruba tafla), dalej to samo co przy brzegu
+  vec2 pz=c+rel*(1.0-0.045*lens);
+  if(depth>band){
+    vec3 m=at(pz,sharp);
+    float gm=dot(m,vec3(0.2126,0.7152,0.0722));
+    gl_FragColor=vec4(clamp(mix(vec3(gm),m,SAT),0.0,1.0)*aa,aa);
+    return;
+  }
   vec2 n;
   if(q.x>0.0&&q.y>0.0) n=normalize(q)*sign(rel);
   else if(q.x>q.y) n=vec2(sign(rel.x),0.0);
   else n=vec2(0.0,sign(rel.y));
-  float t=clamp(1.0-depth/band,0.0,1.0);
-  // im bliżej krawędzi, tym dalej do środka sięga – przy samej krawędzi obraz się odwraca
-  float k=pow(t,1.5)*band*FORCE;
-  // 14.12.2026 (ze zrzutu właściciela – tęczowe smugi świateł przez pół wyspy): każdy kolor uśredniony z 3 próbek wzdłuż brzegu,
-  // słabsze nasycenie i pasek widoczny głównie przy samej krawędzi – przechodzi łagodnie w rozmyty środek
-  vec2 tg=vec2(-n.y,n.x)*2.0;
+  // e: 1 na samej krawędzi, 0 tam, gdzie brzeg przechodzi w środek
+  float e=clamp(1.0-max(depth,0.0)/band,0.0,1.0);
+  // zaokrąglona krawędź grubego szkła: przesunięcie rośnie gładko od zera (bez schodka przy środku),
+  // przy samej krawędzi tak duże, że obraz się odwraca – jak w kuli z nagrania
+  float k=band*FORCE*e*e*(0.35+0.65*e);
+  // im bliżej krawędzi, tym ostrzej (szkło przy brzegu jest przejrzyste), ale nigdy całkiem ostro – drobne światła nie szumią
+  float sh=lens>0.5?mix(sharp,max(sharp,0.6),smoothstep(0.15,0.85,e)):0.6*smoothstep(0.15,0.85,e);
+  // rozszczepienie gładkim widmem (5 próbek), nie trzema kopiami obrazu
   vec3 col=vec3(0.0);
-  for(int i=-1;i<=1;i++){
-    vec2 o=tg*float(i);
-    col+=vec3(at(p+o-n*k*(1.0-CHROMA)).r,at(p+o-n*k).g,at(p+o-n*k*(1.0+CHROMA*1.1)).b);
-  }
-  col/=3.0;
-  float g=dot(col,vec3(0.333));
-  col=mix(vec3(g),col,1.12);
-  // blik od światła z góry z lewej
-  float spec=pow(max(dot(n,normalize(vec2(-0.55,-0.83))),0.0),2.0)*pow(t,6.0);
-  col+=vec3(spec*0.45);
-  float a=smoothstep(0.25,0.85,t)*clamp(depth*dpr+0.5,0.0,1.0);
+  vec3 w0=vec3(0.95,0.08,0.0),w1=vec3(0.55,0.45,0.0),w2=vec3(0.08,0.85,0.12),w3=vec3(0.0,0.45,0.58),w4=vec3(0.0,0.08,0.95);
+  float sp=CHROMA*1.2;
+  col+=w0*at(pz-n*k*(1.0-sp),sh);
+  col+=w1*at(pz-n*k*(1.0-sp*0.5),sh);
+  col+=w2*at(pz-n*k,sh);
+  col+=w3*at(pz-n*k*(1.0+sp*0.5),sh);
+  col+=w4*at(pz-n*k*(1.0+sp),sh);
+  col/=(w0+w1+w2+w3+w4);
+  // to samo nasycenie co backdrop-filter środka (saturate 180%)
+  float g=dot(col,vec3(0.2126,0.7152,0.0722));
+  col=max(mix(vec3(g),col,SAT),0.0);
+  // grubość szkła: lekko ciemniejszy pierścień w głębi brzegu, jaśniej przy krawędzi (Fresnel)
+  col*=1.0-0.14*smoothstep(0.3,0.55,e)*(1.0-smoothstep(0.6,0.85,e));
+  float fres=pow(e,5.0);
+  col=col*(1.0+0.25*fres)+vec3(0.07*fres);
+  // bliki: mocny z lewej góry, słabszy naprzeciwko (prawy dół)
+  vec2 L=normalize(vec2(-0.6,-0.8));
+  float s1=pow(max(dot(n,L),0.0),2.5)*pow(e,9.0);
+  float s2=pow(max(dot(n,-L),0.0),2.5)*pow(e,12.0);
+  col+=vec3(s1*0.75+s2*0.3);
+  float a=(lens>0.5?1.0:smoothstep(0.0,0.6,e))*aa;
   gl_FragColor=vec4(clamp(col,0.0,1.0)*a,a);
 }`;
 
@@ -70,6 +101,8 @@ let glCanvas: HTMLCanvasElement | null = null;
 let failed = false;
 let U: Record<string, WebGLUniformLocation | null> = {};
 let scene: HTMLCanvasElement | null = null;
+let softScene: HTMLCanvasElement | null = null;
+let half: HTMLCanvasElement | null = null;
 let sceneKey = '';
 let sceneVersion = 0;
 let raf = 0;
@@ -103,15 +136,20 @@ function setupGl(): boolean {
   c.bindBuffer(c.ARRAY_BUFFER, c.createBuffer());
   c.bufferData(c.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), c.STATIC_DRAW);
   const loc = c.getAttribLocation(prog, 'a'); c.enableVertexAttribArray(loc); c.vertexAttribPointer(loc, 2, c.FLOAT, false, 0, 0);
-  c.bindTexture(c.TEXTURE_2D, c.createTexture());
   c.pixelStorei(c.UNPACK_FLIP_Y_WEBGL, true);
-  for (const [k, v] of [[c.TEXTURE_MIN_FILTER, c.LINEAR], [c.TEXTURE_MAG_FILTER, c.LINEAR], [c.TEXTURE_WRAP_S, c.CLAMP_TO_EDGE], [c.TEXTURE_WRAP_T, c.CLAMP_TO_EDGE]]) c.texParameteri(c.TEXTURE_2D, k, v);
-  for (const n of ['rect', 'view', 'res', 'rad', 'band', 'dpr', 'FORCE', 'CHROMA']) U[n] = c.getUniformLocation(prog, n);
+  // 0 – ostra scena, 1 – rozmyta (do wewnętrznej strony brzegu)
+  for (const unit of [1, 0]) {
+    c.activeTexture(c.TEXTURE0 + unit);
+    c.bindTexture(c.TEXTURE_2D, c.createTexture());
+    for (const [k, v] of [[c.TEXTURE_MIN_FILTER, c.LINEAR], [c.TEXTURE_MAG_FILTER, c.LINEAR], [c.TEXTURE_WRAP_S, c.CLAMP_TO_EDGE], [c.TEXTURE_WRAP_T, c.CLAMP_TO_EDGE]]) c.texParameteri(c.TEXTURE_2D, k, v);
+  }
+  for (const n of ['rect', 'view', 'res', 'rad', 'band', 'dpr', 'FORCE', 'CHROMA', 'SAT', 'soft_px', 'lens', 'sharp', 'scene', 'soft']) U[n] = c.getUniformLocation(prog, n);
+  c.uniform1i(U.scene, 0); c.uniform1i(U.soft, 1);
   gl = c;
   return true;
 }
 
-type Layer = { img?: HTMLImageElement; grad?: [string, number][]; r: DOMRect; id: string };
+type Layer = { img?: HTMLImageElement; grad?: [string, number][]; r: DOMRect; id: string; el: Element };
 
 /**
  * Warstwy pod szkłem w kolejności ze strony: duże wczytane zdjęcia z tej samej domeny i pionowe gradienty (`LinearGradient`
@@ -129,11 +167,11 @@ function sceneLayers(vw: number, vh: number): Layer[] {
       if (!el.complete || !el.naturalWidth || r.width * r.height < MIN_IMAGE_AREA) continue;
       const src = el.currentSrc || el.src;
       if (!(src.startsWith(location.origin) || src.startsWith('data:') || src.startsWith('blob:'))) continue;
-      out.push({ img: el, r, id: src });
+      out.push({ img: el, r, id: src, el });
     } else {
       let grad: [string, number][];
       try { grad = JSON.parse(el.dataset.refractGrad ?? '[]'); } catch { continue; }
-      out.push({ grad, r, id: el.dataset.refractGrad ?? '' });
+      out.push({ grad, r, id: el.dataset.refractGrad ?? '', el });
     }
   }
   return out;
@@ -148,9 +186,12 @@ function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: numb
 }
 
 /** Składa „to, co pod szkłem” – tylko gdy coś się zmieniło (rozmiar ekranu, położenie zdjęć, tło). */
-function updateScene(vw: number, vh: number): boolean {
+let layerEls: Element[] = [];
+
+function updateScene(vw: number, vh: number, blur: number): boolean {
   const layers = sceneLayers(vw, vh);
-  const key = `${vw}x${vh}|${backdropPaint ? 'own' : backdropImg?.complete ? 'bg' : '-'}|` + layers.map(({ id, r }) => `${id}@${r.left | 0},${r.top | 0},${r.width | 0},${r.height | 0}`).join(';');
+  layerEls = layers.map((l) => l.el);
+  const key = `${vw}x${vh}|${blur}|${backdropPaint ? 'own' : backdropImg?.complete ? 'bg' : '-'}|` + layers.map(({ id, r }) => `${id}@${r.left | 0},${r.top | 0},${r.width | 0},${r.height | 0}`).join(';');
   if (key === sceneKey && scene) return false;
   sceneKey = key;
   if (!scene) scene = document.createElement('canvas');
@@ -179,7 +220,82 @@ function updateScene(vw: number, vh: number): boolean {
     if (backdropImg?.complete) drawCover(ctx, backdropImg, 0, 0, vw, vh, true);
     gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, scene);
   }
+  uploadSoft(vw, vh, blur);
   sceneVersion += 1;
+  return true;
+}
+
+/**
+ * Rozmyta scena (14.12.2026, ze zrzutu właściciela – ostry, poszarpany tęczowy pasek obok rozmytego środka): zmniejszona
+ * kilkukrotnie (każde zmniejszenie o połowę uśrednia piksele), w shaderze jeszcze kilka próbek – mniej więcej jak `blur()` środka.
+ */
+function uploadSoft(vw: number, vh: number, blur: number) {
+  const steps = Math.max(1, Math.min(4, Math.round(Math.log2(Math.max(2, blur)))));
+  let src: HTMLCanvasElement = scene!;
+  let w = vw, h = vh;
+  if (!half) half = document.createElement('canvas');
+  if (!softScene) softScene = document.createElement('canvas');
+  for (let i = 0; i < steps; i += 1) {
+    w = Math.max(1, Math.round(w / 2)); h = Math.max(1, Math.round(h / 2));
+    const dst = i % 2 === 0 ? softScene : half;
+    if (dst.width !== w || dst.height !== h) { dst.width = w; dst.height = h; }
+    const c = dst.getContext('2d')!;
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.clearRect(0, 0, w, h);
+    c.drawImage(src, 0, 0, src.width, src.height, 0, 0, w, h);
+    src = dst;
+  }
+  gl!.activeTexture(gl!.TEXTURE1);
+  gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, src);
+  gl!.activeTexture(gl!.TEXTURE0);
+}
+
+let frameNo = 0;
+
+/** Czy element sam coś rysuje (napis, kolor, obraz, ramka) – wtedy pod szkłem jest coś, czego scena nie zna. */
+function paints(el: Element): boolean {
+  const tag = el.tagName;
+  if (tag === 'CANVAS' || tag === 'VIDEO' || tag === 'svg' || tag === 'SVG' || tag === 'IMG') return true;
+  for (const n of Array.from(el.childNodes)) if (n.nodeType === 3 && n.textContent?.trim()) return true;
+  const cs = getComputedStyle(el);
+  if (cs.visibility === 'hidden' || cs.opacity === '0') return false;
+  if (cs.backgroundImage !== 'none') return true;
+  const bg = cs.backgroundColor;
+  if (bg && bg !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(bg)) return true;
+  if (parseFloat(cs.borderTopWidth) > 0 && !/rgba\([^)]*,\s*0\)$/.test(cs.borderTopColor)) return true;
+  return false;
+}
+
+/**
+ * Soczewka czy sam brzeg (14.12.2026, ze zrzutu właściciela – „ma być takie jak na propozycjach”): gdy pod szkłem jest tylko to,
+ * co zna scena (tło, duże zdjęcie, cienie z `Gradient.tsx`), WebGL rysuje całe szkło jak jedną soczewkę – jak na nagraniu.
+ * Gdy pod spodem jest coś innego (lista czatów pod paskiem zakładek, inne szkło, napisy), środek zostaje z `backdrop-filter`,
+ * a WebGL rysuje sam brzeg – inaczej to, co pod spodem, by znikło.
+ */
+function lensOk(host: Element, r: DOMRect, layers: Element[]): boolean {
+  // Image z react-native-web pokazuje zdjęcie jako tło sąsiedniego `div` (sam `img` jest niewidoczny) – to samo zdjęcie co w scenie
+  const srcs = layers.filter((l): l is HTMLImageElement => l instanceof HTMLImageElement).map((i) => i.currentSrc || i.src);
+  const pts: [number, number][] = [[0.5, 0.5], [0.22, 0.3], [0.78, 0.3], [0.22, 0.7], [0.78, 0.7]];
+  for (const [fx, fy] of pts) {
+    const x = r.left + r.width * fx, y = r.top + r.height * fy;
+    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+    for (const el of document.elementsFromPoint(x, y)) {
+      if (host.contains(el) || el.contains(host)) continue;
+      if (el instanceof HTMLElement && (el.dataset.refractGrad !== undefined)) continue;
+      if (layers.includes(el)) continue;
+      if (layers.some((l) => el.contains(l)) && el.tagName !== 'IMG') {
+        // obudowa zdjęcia (Image z react-native-web rysuje je też jako tło) – znana, o ile nie ma napisu
+        let text = false;
+        for (const n of Array.from(el.childNodes)) if (n.nodeType === 3 && n.textContent?.trim()) text = true;
+        if (!text) continue;
+      }
+      if (srcs.length && el instanceof HTMLElement) {
+        const bi = getComputedStyle(el).backgroundImage;
+        if (bi.startsWith('url(') && srcs.some((u) => bi.includes(u))) continue;
+      }
+      if (paints(el)) return false;
+    }
+  }
   return true;
 }
 
@@ -198,16 +314,24 @@ function frame() {
   if (!items.size) return;
   raf = requestAnimationFrame(frame);
   if (document.hidden || !gl || !glCanvas) return;
+  frameNo += 1;
   const vw = window.innerWidth, vh = window.innerHeight;
-  updateScene(vw, vh);
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
   const prefs = glassPrefs(), ver = glassVersion();
+  updateScene(vw, vh, prefs.blur);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
   for (const item of items) {
     const r = item.canvas.getBoundingClientRect();
     const w = Math.round(r.width), h = Math.round(r.height);
     if (w < 4 || h < 4 || r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
     const rad = radiusOf(item, w, h);
-    const key = `${sceneVersion}|${ver}|${r.left.toFixed(1)},${r.top.toFixed(1)},${w},${h},${rad}`;
+    const host = item.canvas.parentElement;
+    const pos = `${sceneVersion}|${r.left | 0},${r.top | 0},${w},${h}`;
+    // co ok. pół sekundy albo po ruchu – sprawdza, co leży pod szkłem
+    if (host && (pos !== item.probeKey || frameNo - item.probed > 30)) {
+      item.probeKey = pos; item.probed = frameNo;
+      item.lens = lensOk(host, r, layerEls);
+    }
+    const key = `${sceneVersion}|${ver}|${item.lens ? 'L' : 'R'}|${r.left.toFixed(1)},${r.top.toFixed(1)},${w},${h},${rad}`;
     if (key === item.key) continue;
     item.key = key;
     if (!prefs.real) { item.ctx.clearRect(0, 0, item.canvas.width, item.canvas.height); continue; }
@@ -221,6 +345,9 @@ function frame() {
     gl.uniform1f(U.rad, rad);
     gl.uniform1f(U.band, Math.min(prefs.band, Math.min(w, h) * BAND_PART));
     gl.uniform1f(U.FORCE, prefs.force); gl.uniform1f(U.CHROMA, prefs.chroma);
+    gl.uniform1f(U.lens, item.lens ? 1 : 0);
+    gl.uniform1f(U.sharp, Math.min(1, Math.max(0, 1 - prefs.blur / 6)));
+    gl.uniform1f(U.SAT, SATURATE); gl.uniform1f(U.soft_px, Math.max(1, prefs.blur));
     gl.uniform1f(U.dpr, dpr);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -237,7 +364,7 @@ function register(canvas: HTMLCanvasElement): () => void {
   }
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => undefined;
-  const item: Item = { canvas, ctx, key: '' };
+  const item: Item = { canvas, ctx, key: '', lens: false, probed: -999, probeKey: '' };
   items.add(item);
   if (!raf) raf = requestAnimationFrame(frame);
   return () => { items.delete(item); };

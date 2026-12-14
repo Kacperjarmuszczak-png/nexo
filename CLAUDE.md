@@ -436,13 +436,19 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   tło `zachod-gwiazdy` (jak `GlowBackground`), duże zdjęcia ze strony (`img`, ta sama domena, > `MIN_IMAGE_AREA`) i pionowe gradienty z `Gradient.tsx`
   (atrybut `data-refract-grad` – cienie na karcie, osłona pod wyspą). Jeden kontekst WebGL, pętla co klatkę rysuje tylko szkła, które się ruszyły albo gdy zmieniła się scena.
   Wartości wybrane przez właściciela suwakami w artefakcie „Nexo – prawdziwe szkło, podgląd i projekt”: brzeg 15 px, siła `FORCE` 2,0, rozszczepienie `CHROMA` 0,20,
-  rozmycie środka na webie 10 px (`GLASS_BLUR`; natywnie 20). Po zrzucie właściciela (tęczowe smugi świateł przez pół wyspy) każdy kolor to średnia 3 próbek wzdłuż brzegu,
+  rozmycie środka na webie 10 px (od 14.12.2026 wieczorem 3 px – niżej; natywnie 20). Po zrzucie właściciela (tęczowe smugi świateł przez pół wyspy) każdy kolor to średnia 3 próbek wzdłuż brzegu,
   słabsze nasycenie, pasek widoczny głównie przy samej krawędzi.
+  **Całe szkło jako soczewka (14.12.2026, ze zrzutu właściciela – „Popraw to szkło by było takie jak na propozycjach”, przy brzegu poszarpane tęczowe smugi):**
+  gdy pod szkłem jest tylko to, co zna scena (`lensOk`: `elementsFromPoint` w 5 punktach – tło, zdjęcia ze sceny, także ich tło CSS z react-native-web, gradienty `data-refract-grad`),
+  WebGL rysuje całe szkło: środek lekko powiększony (×1/0,955) i rozmyty z drugiej tekstury (scena zmniejszona `log2(rozmycie)` razy + 5 próbek), brzeg gładko zagina obraz
+  (przesunięcie od zera, bez schodka), kolory rozszczepiają się 5 próbkami widma (nie 3 kopiami), nasycenie jak `saturate(180%)`, ciemniejszy pierścień grubości, Fresnel i bliki
+  z lewej góry i (słabszy) z prawego dołu. Gdy pod spodem jest coś innego (lista pod paskiem zakładek, inne szkło, napisy) – sam brzeg, który gaśnie w `backdrop-filter`.
+  Domyślne rozmycie środka 3 px (było 10; `GLASS_BLUR` na webie 3), zapis ustawień pod nowym kluczem `nexo-szklo-v2` (dawne wracają raz do domyślnych).
   Ekran z własnym tłem podaje je przez `setRefractBackdrop` (start ze szklaną kulą). Nowe tło pod szkłem, którego tu nie ma (np. kolorowy blok), da na brzegu inny kolor – dopisać do sceny. Wyspa w menu: jedna warstwa `GlassTint`. `ActionBar` ma własne szare wypełnienie, ale bliki ze wspólnego `GlassFill`.
   **Własne „Liquid Glass” (14.12.2026, prośba właściciela – suwaki z podglądu jako personalizacja):** Ty → „Liquid Glass” (`/menu/szklo`) i kafelek `szklo` do dodania do wyspy
   (`ISLAND_TILES`, `TILE_DEFS`, ikona `drop`). Podgląd: szkło nad zdjęciem; zestawy (Nexo, Przejrzyste, Mleczne, Mocne, Samo rozmycie), przełącznik „Prawdziwe szkło”
   i suwaki (`Slider` w `src/components/Slider.tsx`): rozmycie środka, szerokość brzegu, siła załamania, tęcza; „Przywróć domyślne” = wartości wyżej. `src/lib/glassPrefs.ts` –
-  zapis na urządzeniu (`nexo-szklo`), zmiana od razu: rozmycie przez zmienną CSS `--nexo-glass-blur` (w `webBlur` dla `GLASS_BLUR`), brzeg – `refraction.web.tsx` czyta
+  zapis na urządzeniu (`nexo-szklo-v2`), zmiana od razu: rozmycie przez zmienną CSS `--nexo-glass-blur` (w `webBlur` dla `GLASS_BLUR`), brzeg – `refraction.web.tsx` czyta
   ustawienia (uniformy `FORCE` / `CHROMA`, `glassVersion` w kluczu rysowania). W aplikacji natywnej suwaki nieaktywne (załamanie tylko na webie).
 
 ## Panel
