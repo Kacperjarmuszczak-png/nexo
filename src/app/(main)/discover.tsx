@@ -24,6 +24,10 @@ import { reducedMotion } from '../../lib/motion';
 import { holdStart } from '../../lib/startup';
 import { MICRO, colors, font, space } from '../../theme/tokens';
 import { t } from '../../i18n';
+import { useDesktop } from '../../lib/desktop';
+/** Karta na laptopie – jak w projekcie C. */
+const DESK_CARD_W = 400;
+const DESK_CARD_H = 560;
 
 /**
  * 5. Odkrywaj – karta osoby z procentem dopasowania. Decyzja przyciskami „Pomiń” / „Tak”.
@@ -66,7 +70,8 @@ export default function Discover() {
   const [checking, setChecking] = useState(false);
   const [round, setRound] = useState(0);
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
+  const desktop = useDesktop();
   // 0 – samo zdjęcie, 1 – komunikat „przesuń jeszcze raz”, 2 – informacje pod zdjęciem.
   const [stage, setStage] = useState<0 | 1 | 2>(0);
   const open = useSharedValue(0);
@@ -239,6 +244,41 @@ export default function Discover() {
   // Następna rysowana najpierw (pod spodem), bieżąca na wierzchu; przyciski są rysowane dalej.
   const layers = [next, card].filter((c): c is Card => !!c);
 
+  // Laptop (opcja C, 15.12.2026): karta 400 × 560 z cieniem na środku, pod nią „Nie / Cofnij / Tak”; obok okna i dock.
+  if (desktop) {
+    return (
+      <Screen header="Odkrywaj" bleed>
+        <View pointerEvents="box-none" style={[styles.deskStage, { top: Math.max(96, (height - DESK_CARD_H - 76) * 0.44) }]}>
+          {card ? (
+            <>
+              <View style={styles.deskCard}>
+                {layers.map((c) => (
+                  <View key={`${c.id}:${round}`} style={StyleSheet.absoluteFill} pointerEvents={c === card ? 'auto' : 'none'}>
+                    <SwipeCard fullBleed contentBottom={20} segmentsTop={12} pageLeft={(width - DESK_CARD_W) / 2}
+                      ignoreTap={ignoreTap} verified={c.verified} photoUrl={c.photoUrl} photos={c.photos} hue={c.hue} seed={c.id} name={c.name} age={c.age}
+                      eyebrow={[c.city, c.age, t('{score}% dopasowania', { score: c.score })].filter(Boolean).join(' · ')}
+                      subtitle={c.bio ? t(c.bio) : undefined} leftLabel={t('Pomiń')} rightLabel={t('Tak')} onSwipe={c === card ? decide : () => undefined} />
+                  </View>
+                ))}
+              </View>
+              <ActionBar onNo={() => decide('left')} onYes={() => decide('right')} onUndo={undo} canUndo={!!lastCard} />
+            </>
+          ) : cards === null ? null : (
+            <View style={[styles.deskCard, styles.deskEmpty]}>
+              <EmptyState
+                title={t('Na razie nikogo nowego')}
+                text={t('Nexo szuka dalej i samo doda nowe osoby. W międzyczasie uzupełnij gust – propozycje będą trafniejsze.')}
+                action={{ title: t('Uzupełnij gust'), onPress: () => goTo('/menu/gust', '/discover') }}
+                links={[{ title: checking ? t('Sprawdzam…') : t('Sprawdź ponownie'), onPress: load }]}
+              />
+            </View>
+          )}
+          <ErrorText>{error}</ErrorText>
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen header="Odkrywaj" bleed>
       {cards === null ? null : card ? (
@@ -320,6 +360,9 @@ export default function Discover() {
 const HANDLE_H = 22;
 
 const styles = StyleSheet.create({
+  deskStage: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 18 },
+  deskCard: { width: DESK_CARD_W, height: DESK_CARD_H, borderRadius: 28, overflow: 'hidden', boxShadow: '0 20px 50px rgba(0,0,0,0.4)' } as object,
+  deskEmpty: { justifyContent: 'center', padding: space.lg, backgroundColor: 'rgba(36,12,24,0.45)' },
   empty: { flex: 1, justifyContent: 'center', gap: space.lg, paddingHorizontal: space.xl },
   tag: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
   tagText: { fontFamily: font.semibold, fontSize: 13, lineHeight: 18, color: colors.text },

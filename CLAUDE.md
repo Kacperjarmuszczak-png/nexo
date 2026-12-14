@@ -243,12 +243,16 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   zdjęcie gaśnie, bańki się pojawiają, logo od razu w docelowym rozmiarze). Przy otwieraniu wyspy zawartość baniek leci do prawej części nagłówka wyspy (`ownContent`, skala `OWN_HEAD_SCALE`),
   a szkło baniek gaśnie w miejscu, gdy pigułka na nie nachodzi (`ownGlass` – sama kopia szkła bez treści, `BubbleGroup content={false}`; od 13.12.2026 z nagrań właściciela:
   wcześniej kopia niosła też treść i była przesuwana / rozciągana, więc przy zamykaniu napisy się dublowały, a przy 2 kulach zostawały „duchy” obrysów).
-- **Nexo na laptopie (14.12.2026, prośba właściciela „robimy opcję C” z artefaktu „Nexo – na laptopie, wyspa obok ekranu”, strona „Dock + okna”):**
-  w przeglądarce od `DESKTOP_MIN_W` (1100) × `DESKTOP_MIN_H` (640) px (`useDesktop` w `src/lib/desktop.ts`) zamiast paska zakładek `DesktopDock`
-  (`src/components/desktop/`, ta sama wysokość 66 co pasek): logo z „na żywo”, Odkrywaj / Oczekujące (licznik) / Czaty (nieprzeczytane) / Ty i kafelek „Teraz” (kropka = okno otwarte).
-  Okno „Teraz” (`NowWindow`): Twój typ, rzeczy na żywo, rozmowy (dotknięcie otwiera czat w aplikacji); przeciąganie za górny pasek, przy krawędziach przyciąga się
-  do 24 px, „–” chowa do docka, położenie i otwarcie w `localStorage` `nexo-okna` (`useWindowState`). Telefon i wąskie okno – bez zmian.
-  Jeszcze nie: karta Odkrywaj wąska na środku, okna rozmowy i Oczekujących, pigułka ✎ z wyborem do 3 rzeczy.
+- **Nexo na laptopie (15.12.2026, opcja C z artefaktu „Nexo – na laptopie, wyspa obok ekranu”, strona „Dock + okna”, tablica C):**
+  pierwsza wersja z 14.12.2026 (okna z aplikacją w ramce) usunięta na prośbę właściciela („to miała być opcja C”) i zrobiona od nowa wiernie według tablicy.
+  W przeglądarce od `DESKTOP_MIN_W` (1100) × `DESKTOP_MIN_H` (700) px (`useDesktop` w `src/lib/desktop.ts`), tylko w układzie zakładek `(main)`:
+  na zakładkach głównych (`DESKTOP_MAIN`) zamiast wyspy pigułka ✎ u góry (`DeskPill` w `src/components/desktop/DeskChrome.tsx` – do 3 z: Twój typ, Na żywo, Oczekujące,
+  Nowe wiadomości, Randka, Odliczanie; panel „Twoja pigułka” z numerkami, `localStorage` `nexo-pigulka`), zamiast paska zakładek dock 92 px (`DeskDock`: logo z „na żywo”,
+  Odkrywaj, Oczekujące / Czaty / Twój gust – otwierają i chowają okna Oczekujące / Rozmowa / Teraz, kropka = otwarte, Ustawienia). Okna (`DeskWindow`: szkło z wypełnieniem
+  `rgba(36,12,24,.62)`, pasek 44 px z kropkami i „–”, przeciąganie, przyciąganie do 24 px, położenie w `nexo-okna`) w `DeskWindows.tsx`: „Wyspa · Teraz” (316 × 700 przy prawej:
+  Twój typ, na żywo, rozmowy), „Rozmowa” (400 × 480 po lewej: nagłówek z osobą i randką, dymki, „Przeczytane”, „pisze…”, pole – prawdziwe `listMessages` / `sendMessage`,
+  odświeżanie co 4 s, otwarte = przeczytane), „Oczekujące” (400 × 300, dwie osoby z „Nie” / „Tak” – `decide`, przy dopasowaniu `celebrateMatch`). Odkrywaj na laptopie:
+  karta 400 × 560 z cieniem, pod nią `ActionBar` (`SwipeCard pageLeft` – dotknięcia lewej / prawej strony). Telefon i wąskie okno – bez zmian.
 - **Kilka zdjęć w profilu (11.12.2026, prośba właściciela):** do `PROFILE_PHOTOS` (6). Główne zostaje w `profiles.photo_key` (lista czatów, wyspa, weryfikacja selfie),
   dodatkowe w `profiles.photo_keys` (JSON, R2 `p/<konto>/…`). `POST /api/zdjecia` (JPEG jak `/api/zdjecie`, na koniec; bez zdjęć – zostaje głównym; pełne – `NEXO_PROFILE_PHOTOS_FULL`),
   `POST /api/zdjecia/zmien {index, action: 'remove' | 'main'}` (0 = główne; usunięte głównego – następne zostaje głównym). Zmiana głównego zdejmuje znaczek „Zweryfikowane”.
