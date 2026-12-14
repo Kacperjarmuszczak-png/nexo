@@ -8,7 +8,7 @@ import { glassPrefs, glassVersion } from './glassPrefs';
  * szkle: obraz spod spodu zagina się do środka, przy samej krawędzi odwraca, a kolory rozszczepiają się (tęczowy brzeg).
  * Od 14.12.2026 (zrzut właściciela – poszarpane tęczowe smugi przy brzegu, „ma być takie jak na propozycjach”): gdy pod szkłem jest
  * tylko to, co zna scena, całe szkło jest jedną soczewką (środek lekko powiększony i rozmyty o „Rozmycie środka”, brzeg gładko zagina
- * obraz, kolory rozszczepiają się widmem, bliki z dwóch stron) – `lensOk`. Gdy pod spodem jest coś innego, sam brzeg na `backdrop-filter`.
+ * obraz, kolory rozszczepiają się widmem, bliki z dwóch stron) – `lensOk`. Gdy na szkło zachodzi coś innego, środek z `backdrop-filter` i same bliki.
  *
  * Przeglądarka nie daje zajrzeć pod element (Safari nie ma filtrów SVG w `backdrop-filter`), więc „to, co pod spodem” składamy
  * sami na płótnie wielkości ekranu (`scene`): tło aplikacji (`zachod-gwiazdy`, jak w `GlowBackground`) i duże zdjęcia ze strony
@@ -48,6 +48,17 @@ void main(){
   float depth=-d;
   if(depth<-1.0||(lens<0.5&&depth>band)){gl_FragColor=vec4(0.0);return;}
   float aa=clamp(depth*dpr+0.5,0.0,1.0);
+  if(lens<0.5){
+    // nie wiemy, co jest pod szkłem – same bliki na grubej krawędzi, bez zgadywanego obrazu
+    vec2 nn;
+    if(q.x>0.0&&q.y>0.0) nn=normalize(q)*sign(rel); else if(q.x>q.y) nn=vec2(sign(rel.x),0.0); else nn=vec2(0.0,sign(rel.y));
+    float ee=clamp(1.0-max(depth,0.0)/band,0.0,1.0);
+    vec2 LL=normalize(vec2(-0.6,-0.8));
+    float h=pow(max(dot(nn,LL),0.0),2.5)*pow(ee,9.0)*0.7+pow(max(dot(nn,-LL),0.0),2.5)*pow(ee,12.0)*0.3+0.08*pow(ee,5.0);
+    h=clamp(h,0.0,1.0)*aa;
+    gl_FragColor=vec4(vec3(h),h);
+    return;
+  }
   // całe szkło jako soczewka: środek lekko powiększony (jak gruba tafla), dalej to samo co przy brzegu
   vec2 pz=c+rel*(1.0-0.045*lens);
   if(depth>band){
@@ -267,34 +278,67 @@ function paints(el: Element): boolean {
 }
 
 /**
- * Soczewka czy sam brzeg (14.12.2026, ze zrzutu właściciela – „ma być takie jak na propozycjach”): gdy pod szkłem jest tylko to,
+ * Soczewka czy same bliki (14.12.2026, ze zrzutu właściciela – „ma być takie jak na propozycjach”): gdy pod szkłem jest tylko to,
  * co zna scena (tło, duże zdjęcie, cienie z `Gradient.tsx`), WebGL rysuje całe szkło jak jedną soczewkę – jak na nagraniu.
- * Gdy pod spodem jest coś innego (lista czatów pod paskiem zakładek, inne szkło, napisy), środek zostaje z `backdrop-filter`,
- * a WebGL rysuje sam brzeg – inaczej to, co pod spodem, by znikło.
+ * Gdy na szkło zachodzi coś innego (lista czatów pod paskiem zakładek, inne szkło, napisy, warstwa „o mnie” z rozmyciem),
+ * środek zostaje z `backdrop-filter`, a WebGL dokłada same bliki – inaczej pokazałby ostre zdjęcie tam, gdzie go nie widać.
+ *
+ * 15.12.2026 (nagranie właściciela – po wysunięciu „o mnie” pasek i karty pomarańczowe, w pigułce ostra bluza): sprawdzanie
+ * geometryczne zamiast `elementsFromPoint`, które pomija warstwy z `pointer-events: none` (rozmycie „o mnie”, zasłony, osłony).
  */
-function lensOk(host: Element, r: DOMRect, layers: Element[]): boolean {
-  // Image z react-native-web pokazuje zdjęcie jako tło sąsiedniego `div` (sam `img` jest niewidoczny) – to samo zdjęcie co w scenie
+type Painter = { el: Element; r: DOMRect };
+let painters: Painter[] = [];
+let paintersAt = -999;
+let paintersKey = '';
+
+/** Przezroczystość elementu razem z rodzicami (zasłona z kopią tła ma rodzica z opacity 0). */
+function shown(el: Element, cache: Map<Element, boolean>): boolean {
+  const hit = cache.get(el);
+  if (hit !== undefined) return hit;
+  const cs = getComputedStyle(el);
+  let ok = cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.02;
+  if (ok && el.parentElement && el.parentElement !== document.body) ok = shown(el.parentElement, cache);
+  cache.set(el, ok);
+  return ok;
+}
+
+/** Elementy, które coś rysują i zachodzą na któreś szkło – raz na kilka klatek dla wszystkich szkieł naraz. */
+function collectPainters(glass: DOMRect[], hosts: Element[], layers: Element[]) {
   const srcs = layers.filter((l): l is HTMLImageElement => l instanceof HTMLImageElement).map((i) => i.currentSrc || i.src);
-  const pts: [number, number][] = [[0.5, 0.5], [0.22, 0.3], [0.78, 0.3], [0.22, 0.7], [0.78, 0.7]];
-  for (const [fx, fy] of pts) {
-    const x = r.left + r.width * fx, y = r.top + r.height * fy;
-    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
-    for (const el of document.elementsFromPoint(x, y)) {
-      if (host.contains(el) || el.contains(host)) continue;
-      if (el instanceof HTMLElement && (el.dataset.refractGrad !== undefined)) continue;
-      if (layers.includes(el)) continue;
-      if (layers.some((l) => el.contains(l)) && el.tagName !== 'IMG') {
-        // obudowa zdjęcia (Image z react-native-web rysuje je też jako tło) – znana, o ile nie ma napisu
-        let text = false;
-        for (const n of Array.from(el.childNodes)) if (n.nodeType === 3 && n.textContent?.trim()) text = true;
-        if (!text) continue;
-      }
-      if (srcs.length && el instanceof HTMLElement) {
-        const bi = getComputedStyle(el).backgroundImage;
-        if (bi.startsWith('url(') && srcs.some((u) => bi.includes(u))) continue;
-      }
-      if (paints(el)) return false;
+  const vis = new Map<Element, boolean>();
+  const out: Painter[] = [];
+  for (const el of Array.from(document.body.querySelectorAll('*'))) {
+    if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
+    if (hosts.some((h) => h.contains(el))) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    if (!glass.some((g) => r.left < g.right - 1 && r.right > g.left + 1 && r.top < g.bottom - 1 && r.bottom > g.top + 1)) continue;
+    if (layers.includes(el)) continue;
+    if (el instanceof HTMLElement && (el.dataset.refractGrad !== undefined || el.dataset.refractBg !== undefined)) continue;
+    if (!paints(el)) continue;
+    if (el.tagName !== 'IMG' && layers.some((l) => el.contains(l))) {
+      // obudowa zdjęcia ze sceny (tło pod zdjęciem) – znana, o ile nie ma własnego napisu
+      let text = false;
+      for (const n of Array.from(el.childNodes)) if (n.nodeType === 3 && n.textContent?.trim()) text = true;
+      if (!text) continue;
     }
+    if (srcs.length && el instanceof HTMLElement) {
+      // Image z react-native-web pokazuje zdjęcie jako tło sąsiedniego `div` (sam `img` jest niewidoczny) – to samo zdjęcie co w scenie
+      const bi = getComputedStyle(el).backgroundImage;
+      if (bi.startsWith('url(') && srcs.some((u) => bi.includes(u))) continue;
+    }
+    if (!shown(el, vis)) continue;
+    out.push({ el, r });
+  }
+  painters = out;
+}
+
+function lensOk(host: Element, r: DOMRect): boolean {
+  for (const { el, r: o } of painters) {
+    if (el.contains(host)) continue;
+    // dalej w dokumencie = rysuje się nad szkłem (podświetlenie zakładki, napis) – nie zmienia tego, co pod spodem
+    if (host.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) continue;
+    if (o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1) return false;
   }
   return true;
 }
@@ -319,6 +363,15 @@ function frame() {
   const prefs = glassPrefs(), ver = glassVersion();
   updateScene(vw, vh, prefs.blur);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
+  // co najwyżej co 6 klatek (i po każdej zmianie sceny / położenia szkieł) – co zachodzi na szkło
+  const rects: DOMRect[] = [], hosts: Element[] = [];
+  for (const it of items) if (it.canvas.parentElement) { hosts.push(it.canvas.parentElement); rects.push(it.canvas.getBoundingClientRect()); }
+  const pk = sceneVersion + '|' + rects.map((g) => `${g.left | 0},${g.top | 0},${g.width | 0},${g.height | 0}`).join(';');
+  if (frameNo - paintersAt >= 30 || (pk !== paintersKey && frameNo - paintersAt >= 6)) {
+    paintersAt = frameNo; paintersKey = pk;
+    collectPainters(rects, hosts, layerEls);
+    for (const it of items) it.probed = -999;
+  }
   for (const item of items) {
     const r = item.canvas.getBoundingClientRect();
     const w = Math.round(r.width), h = Math.round(r.height);
@@ -327,9 +380,9 @@ function frame() {
     const host = item.canvas.parentElement;
     const pos = `${sceneVersion}|${r.left | 0},${r.top | 0},${w},${h}`;
     // co ok. pół sekundy albo po ruchu – sprawdza, co leży pod szkłem
-    if (host && (pos !== item.probeKey || frameNo - item.probed > 30)) {
+    if (host && (pos !== item.probeKey || item.probed < 0)) {
       item.probeKey = pos; item.probed = frameNo;
-      item.lens = lensOk(host, r, layerEls);
+      item.lens = lensOk(host, r);
     }
     const key = `${sceneVersion}|${ver}|${item.lens ? 'L' : 'R'}|${r.left.toFixed(1)},${r.top.toFixed(1)},${w},${h},${rad}`;
     if (key === item.key) continue;

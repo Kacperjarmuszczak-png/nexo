@@ -20,10 +20,11 @@ export function GlowBackground() {
   if (colors.backdrop != null) {
     const uri = Platform.OS === 'web' ? assetUri(colors.backdrop) : null;
     return (
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdropBase }]} pointerEvents="none">
+      // `refractBg`: szkło z załamaniem (`refraction.web.tsx`) zna to tło – nie traktuje go jak czegoś obcego pod szkłem
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdropBase }]} pointerEvents="none" {...({ dataSet: { refractBg: '1' } } as object)}>
         {uri ? (
           // Web: zwykłe tło CSS – przeglądarka rysuje je z pamięci od razu przy każdym ekranie (Image na webie czeka na wczytanie).
-          <View style={[StyleSheet.absoluteFill, { backgroundImage: `url("${uri}")`, backgroundSize: 'cover', backgroundPosition: 'center top' } as object]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundImage: `url("${uri}")`, backgroundSize: 'cover', backgroundPosition: 'center top' } as object]} {...({ dataSet: { refractBg: '1' } } as object)} />
         ) : (
           <Image source={colors.backdrop} resizeMode="cover" style={StyleSheet.absoluteFill} fadeDuration={0} />
         )}

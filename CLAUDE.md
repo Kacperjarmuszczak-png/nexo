@@ -447,6 +447,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   WebGL rysuje całe szkło: środek lekko powiększony (×1/0,955) i rozmyty z drugiej tekstury (scena zmniejszona `log2(rozmycie)` razy + 5 próbek), brzeg gładko zagina obraz
   (przesunięcie od zera, bez schodka), kolory rozszczepiają się 5 próbkami widma (nie 3 kopiami), nasycenie jak `saturate(180%)`, ciemniejszy pierścień grubości, Fresnel i bliki
   z lewej góry i (słabszy) z prawego dołu. Gdy pod spodem jest coś innego (lista pod paskiem zakładek, inne szkło, napisy) – sam brzeg, który gaśnie w `backdrop-filter`.
+  **Bez zgadywania (15.12.2026, z nagrania właściciela – po wysunięciu „o mnie” pasek i karty pomarańczowe, w pigułce ostra bluza):** `lensOk` sprawdza geometrycznie
+  wszystko, co zachodzi na szkło (`collectPainters` co ≤ 30 klatek, po ruchu co 6; też warstwy z `pointer-events: none`, z przezroczystością rodziców), pomija znane
+  (zdjęcia ze sceny i ich tło CSS, `data-refract-grad`, tło `GlowBackground` z `data-refract-bg`) i to, co jest dalej w dokumencie (rysuje się nad szkłem). Gdy nie wiadomo,
+  co pod szkłem – zamiast zginać zgadywany obraz, WebGL dokłada same bliki na krawędzi.
   Domyślne rozmycie środka 3 px (było 10; `GLASS_BLUR` na webie 3), zapis ustawień pod nowym kluczem `nexo-szklo-v2` (dawne wracają raz do domyślnych).
   Ekran z własnym tłem podaje je przez `setRefractBackdrop` (start ze szklaną kulą). Nowe tło pod szkłem, którego tu nie ma (np. kolorowy blok), da na brzegu inny kolor – dopisać do sceny. Wyspa w menu: jedna warstwa `GlassTint`. `ActionBar` ma własne szare wypełnienie, ale bliki ze wspólnego `GlassFill`.
   **Własne „Liquid Glass” (14.12.2026, prośba właściciela – suwaki z podglądu jako personalizacja):** Ty → „Liquid Glass” (`/menu/szklo`) i kafelek `szklo` do dodania do wyspy
