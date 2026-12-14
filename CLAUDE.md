@@ -285,6 +285,15 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Nad całą aplikacją `StartCurtain` (kopia tła, zastąpiła zasłonę na czas `/api/status`) gaśnie raz, gdy pierwszy ekran jest gotowy
   (`src/lib/startup.ts`: `Screen` → `screenShown`, Odkrywaj `holdStart` do danych i wczytania zdjęcia pierwszej karty, najwyżej 1,5 s; całość najpóźniej `START_MAX_MS`).
   Odkrywaj ma też własną zasłonę z tła przy czekaniu na karty (kółko dopiero po 0,9 s).
+- **Szklana kula na starcie (14.12.2026, z nagrania właściciela – „Ma być to samo”, ciemne tło z artefaktu „Nexo – szklana kula na start”):** na webie `/`
+  (niezalogowany) to `StartLens` (`src/components/StartLens.web.tsx`; natywnie `StartLens.tsx` = `null` i dawny start z „RANDKI” i logo). Własne ciemne tło
+  (śliwka z bordową poświatą, `backdropCss` = `paintBackdrop` na płótnie – muszą być takie same, inaczej kula zabarwia tło), czcionka Instrument Serif
+  (`@expo-google-fonts/instrument-serif`, wczytywana tylko tu). „Ktoś, kto ma podobnie, już tu jest.” i na dole duża, prawie przezroczysta kula; dotknięcie –
+  kula spłaszcza się, dolny brzeg świeci niebiesko-fioletowo, napis gaśnie z rozmyciem; ciągnięta w górę maleje i niesie „Poznaj nexo.” (WebGL: środek ×1,4,
+  przy brzegu obraz zawija się do środka, każdy kolor inaczej – tęczowe nawiasy, mocniej przy szybkim ruchu). Puszczona wyżej niż `RELEASE_AT` maleje do małej
+  bańki, pojawia się napis, podpis, bańki z emotkami (`BUBS`, `SPOTS`) i przyciski (dawne „Zaczynamy”, „Mam już konto”, „Zapisz się do testów”, stopka);
+  niżej wraca. Samo dotknięcie (i Enter na niewidocznym przycisku „Przeciągnij kulę w górę”) odtwarza ruch. Raz odsłonięta – w tej karcie od razu stan końcowy
+  (`sessionStorage` `nexo-start-kula`), tak samo przy „Ogranicz ruch” i bez WebGL. Test e2e dotyka kuli przed „Zaczynamy”.
 - **Start bez migania (6.12.2026, z nagrań właściciela):** `/` przy wczytywaniu sesji i przekierowaniu zalogowanego pokazuje samo tło (nie „Zaczynamy / Mam już konto”),
   `/testy` – dopóki nie wiadomo, czy telefon ma zapis (`chat === undefined`), pusty ekran zamiast formularza. Stopka na `/testy` i w panelu po polsku (`Footer polish`).
 - Logowanie: osobisty kod konta `NEXO-XXXX-XXXX-XXXX` (bez maila), pokazywany raz; w bazie tylko HMAC.

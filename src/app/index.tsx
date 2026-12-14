@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Logo } from '../components/Logo';
+import { START_LENS, StartLens } from '../components/StartLens';
 import { T } from '../components/Text';
 import { Footer, Screen } from '../components/ui';
 import { DEMO_MODE } from '../lib/config';
@@ -36,19 +37,21 @@ export default function Start() {
   // samo tło – inaczej przez chwilę migał ekran „Zaczynamy / Mam już konto”.
   if (loading || me) return <Screen scroll={false}>{null}</Screen>;
 
+  const buttons = (
+    <>
+      <Button title={t('Zaczynamy')} onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'signup' } })} />
+      <Button title={t('Mam już konto')} variant="secondary" onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'login' } })} />
+      <Button title={t('Zapisz się do testów')} variant="ghost" onPress={() => openOwnApp('/testy', router.push)} />
+      {DEMO_MODE ? <T variant="small" style={{ textAlign: 'center', color: colors.accent2 }}>{t('Wersja demo · dane tylko na tym urządzeniu')}</T> : null}
+      <Footer />
+    </>
+  );
+
+  // Web (14.12.2026): szklana kula wyciągana palcem z dołu, potem „Poznaj nexo.” i przyciski.
+  if (START_LENS) return <StartLens>{buttons}</StartLens>;
+
   return (
-    <Screen
-      style={{ flexGrow: 1, justifyContent: 'center' }}
-      footer={
-        <>
-          <Button title={t('Zaczynamy')} onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'signup' } })} />
-          <Button title={t('Mam już konto')} variant="secondary" onPress={() => router.push({ pathname: '/auth/login', params: { mode: 'login' } })} />
-          <Button title={t('Zapisz się do testów')} variant="ghost" onPress={() => openOwnApp('/testy', router.push)} />
-          {DEMO_MODE ? <T variant="small" style={{ textAlign: 'center', color: colors.accent2 }}>{t('Wersja demo · dane tylko na tym urządzeniu')}</T> : null}
-          <Footer />
-        </>
-      }
-    >
+    <Screen style={{ flexGrow: 1, justifyContent: 'center' }} footer={buttons}>
       <View style={{ alignItems: 'center', gap: space.xl }}>
         <T
           accessibilityRole="header"

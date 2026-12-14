@@ -82,6 +82,11 @@ test('nowe konto → dopasowanie → pierwsza wiadomość', async () => {
   page.on('pageerror', (e) => errors.push(e.message));
 
   await page.goto(nexo.url);
+  // start (14.12.2026): szklana kula – dotknięcie wyciąga ją sama, potem „Poznaj nexo.” i przyciski
+  await snap(page, 'start-kula');
+  await button(page, 'Przeciągnij kulę w górę').click();
+  if (SHOTS) await page.waitForTimeout(4000);
+  await snap(page, 'start-poznaj');
   await button(page, 'Zaczynamy').click();
   await button(page, 'Załóż konto').click();
   // kod konta pokazany raz – potwierdzenie zapisania
