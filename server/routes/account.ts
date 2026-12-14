@@ -53,7 +53,7 @@ route('POST', '/api/konto/nowe', async (ctx) => {
   let accessId: number | null = null;
   let via: string | null = null;
   if (!(await registrationOpen(db))) {
-    if (await tooMany(db, ip, 'kod-dostepu', 8, 900, ctx.now)) fail('NEXO_LIMIT', 429);
+    // bez blokady po złych kodach (14.12.2026, prośba właściciela – wcześniej 8 prób na 15 min)
     const norm = normalizeAccessCode(String((await body<{ access?: string }>(ctx.request)).access ?? ''));
     if (!norm) fail('NEXO_ACCESS_REQUIRED', 403);
     const shared = await setting(db, 'kod_testow');
@@ -61,10 +61,7 @@ route('POST', '/api/konto/nowe', async (ctx) => {
     else {
       const row = await db.prepare('SELECT id FROM access_codes WHERE code_hash = ? AND used_at IS NULL AND revoked_at IS NULL')
         .bind(await hmac(ctx.env.CODE_PEPPER, `d:${norm}`)).first<{ id: number }>();
-      if (!row) {
-        await recordAttempt(db, ip, 'kod-dostepu', ctx.now);
-        fail('NEXO_ACCESS_INVALID', 403);
-      }
+      if (!row) fail('NEXO_ACCESS_INVALID', 403);
       accessId = row!.id;
       via = 'osobisty';
     }

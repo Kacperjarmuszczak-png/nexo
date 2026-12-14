@@ -27,6 +27,7 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
 - **Zamknięte testy (3.12.2026, wcześniej kody jednorazowe):** rejestracja domyślnie zamknięta – nowe konto tylko z **jednym wspólnym
   kodem testerów** `DOST-XXXX-XXXX` (ustawienie `kod_testow`, widoczny w panelu, działa wiele razy; „Nowy kod” unieważnia stary).
   Konta nim założone mają `profiles.joined_via = 'wspolny'` – panel pokazuje ich liczbę i listę. Dawne jednorazowe kody (`access_codes`) nadal działają.
+  Bez blokady po złych kodach (14.12.2026, prośba właściciela); kod z dopiskiem `NEXO-` przed `DOST-` też przechodzi (`normalizeAccessCode`).
   Przełącznik otwiera rejestrację dla wszystkich. Nabór bez e-maila (tabela `testers`, wymagane urządzenie i od 3.12.2026 nick: imię + pierwsza litera nazwiska + wiek 18–35,
   np. `WiktoriaN20` – `shared/testerNick.ts`, wielkość liter i spacje dowolne, zapis w postaci kanonicznej; tym nickiem też wejście do czatu).
 - **Wspólny czat testerów (3.12.2026, zastępuje czaty 1:1):** po zapisie `/testy` pokazuje „Otwórz aplikację”, „Zgłoś błąd” i jedną rozmowę
