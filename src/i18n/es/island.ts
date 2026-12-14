@@ -98,15 +98,4 @@ export const ISLAND: Record<string, string> = {
   'Rozszczepienie kolorów jak w pryzmacie': 'Separación de colores como en un prisma',
   'Przywróć domyślne': 'Restablecer valores',
   'Ustawienie zapisuje się na tym urządzeniu.': 'El ajuste se guarda en este dispositivo.',
-  // Laptop – dock i okno „Teraz” (14.12.2026)
-  'Teraz': 'Ahora',
-  'Schowaj okno Teraz': 'Ocultar la ventana Ahora',
-  'Pokaż okno Teraz': 'Mostrar la ventana Ahora',
-  'Okno Teraz': 'Ventana Ahora',
-  'Schowaj do docka': 'Ocultar en el dock',
-  'Nexo zna go w {pct}%': 'Nexo lo conoce en un {pct}%',
-  'Na razie cisza – nic nowego.': 'Por ahora, silencio: nada nuevo.',
-  'Rozmowy': 'Conversaciones',
-  'pisze…': 'escribiendo…',
-  'Tu pojawią się rozmowy po dopasowaniu.': 'Aquí aparecerán las conversaciones tras un match.',
 };
