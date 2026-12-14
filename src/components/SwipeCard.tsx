@@ -34,6 +34,8 @@ interface Props {
   children?: React.ReactNode;
   /** Zdjęcie na cały ekran (bez ramki i zaokrągleń). */
   fullBleed?: boolean;
+  /** Lewa krawędź karty na stronie (karta na laptopie nie zaczyna się przy krawędzi ekranu) – do dotknięć lewej / prawej strony. */
+  pageLeft?: number;
   /** Odstęp opisu od dołu karty (miejsce na przyciski i pasek zakładek). */
   contentBottom?: number;
   /** Odstęp czerwono-zielonych narożników od dołu karty. */
@@ -55,7 +57,7 @@ const STROKE = 4;
  * Karta z dużym zdjęciem. Lewy dolny róg – czerwone obramowanie („nie mój typ”),
  * prawy dolny – zielone („mój typ”). Decyzja przyciskami (bez przeciągania palcem – karta stoi w miejscu).
  */
-export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel, rightLabel, onSwipe, onPress, pressLabel, children, fullBleed, photos, contentBottom, cornerBottom = 0, segmentsTop = space.lg, infoHidden, ignoreTap, verified }: Props) {
+export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, leftLabel, rightLabel, onSwipe, onPress, pressLabel, children, fullBleed, photos, contentBottom, cornerBottom = 0, segmentsTop = space.lg, infoHidden, ignoreTap, verified, pageLeft = 0 }: Props) {
   // Galeria: dotknięcie lewej / prawej części karty przełącza zdjęcia, środek – jak dotąd (np. Podobieństwo).
   // Profil przykładowy (bez zdjęcia z serwera) ma zdjęcia w aplikacji; prawdziwe konto – kilka zdjęć z serwera (`photos`).
   const gallery = photoUrl ? null : realPhotosFor(seed);
@@ -91,7 +93,7 @@ export function SwipeCard({ photoUrl, hue, seed, name, age, subtitle, eyebrow, l
         style={StyleSheet.absoluteFill}
         // Na pełnym ekranie liczymy od lewej krawędzi ekranu (pageX), bo locationX na webie bywa względne
         // względem elementu w środku karty.
-        onPress={(e) => tap(fullBleed ? e.nativeEvent.pageX : e.nativeEvent.locationX)}
+        onPress={(e) => tap(fullBleed ? e.nativeEvent.pageX - pageLeft : e.nativeEvent.locationX)}
         onLayout={(e) => setCardW(e.nativeEvent.layout.width)}
         disabled={!onPress && count < 2}
         accessibilityRole={onPress || count > 1 ? 'button' : undefined}

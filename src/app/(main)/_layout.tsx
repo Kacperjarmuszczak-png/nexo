@@ -4,6 +4,9 @@ import { Button } from '../../components/Button';
 import { Eyebrow } from '../../components/bits';
 import { GlassCard } from '../../components/GlassCard';
 import { TabBar } from '../../components/TabBar';
+import { DeskDock, DeskPill } from '../../components/desktop/DeskChrome';
+import { ChatWindow, NowWindow, PendingWindow } from '../../components/desktop/DeskWindows';
+import { useDesktop } from '../../lib/desktop';
 import { T } from '../../components/Text';
 import { Footer, Screen } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -15,6 +18,8 @@ import { t } from '../../i18n';
 export default function MainLayout() {
   const { me, loading } = useSession();
   const router = useRouter();
+  // Laptop (opcja C, 15.12.2026): pigułka ✎, okna i dock zamiast paska zakładek.
+  const desktop = useDesktop();
   if (loading) return <View style={{ flex: 1, backgroundColor: colors.bgTop }} />;
   if (!me) return <Redirect href="/" />;
 
@@ -48,7 +53,7 @@ export default function MainLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgTop }}>
       <Slot />
-      <TabBar />
+      {desktop ? <><DeskPill /><NowWindow /><ChatWindow /><PendingWindow /><DeskDock /></> : <TabBar />}
     </View>
   );
 }

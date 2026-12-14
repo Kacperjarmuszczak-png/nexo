@@ -13,6 +13,8 @@ export { Chip } from './ui-chip';
 import { T } from './Text';
 import { DEFAULT_PALETTE, usePalette } from '../theme/palette';
 import { t } from '../i18n';
+import { usePathname } from 'expo-router';
+import { DESKTOP_MAIN, useDesktop } from '../lib/desktop';
 
 export const FOOTER_TEXT = '© 2026 Kacper Jarmuszczak, twórca aplikacji Nexo.';
 
@@ -76,6 +78,10 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
 }) {
   const insets = useSafeAreaInsets();
   const pal = usePalette();
+  // Laptop (opcja C): na zakładkach głównych zamiast wyspy jest pigułka ✎ i dock (`DeskPill`, `DeskDock`).
+  const pathname = usePathname();
+  const desktop = useDesktop();
+  const showHeader = !!header && !(desktop && DESKTOP_MAIN.includes(pathname));
   const headerTop = insets.top + space.sm;
   const contentTop = header ? headerSpace(insets.top, bigIsland) : insets.top + space.lg;
   const nearBottom = bottomOffset(insets.bottom);
@@ -120,7 +126,7 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
         </>
       ) : null}
       </ScreenMotion>
-      {header ? (
+      {showHeader ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
           <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} onBack={onBack} large={bigIsland} morphFrom={islandFrom} date={islandDate} progress={progress} />
         </View>
