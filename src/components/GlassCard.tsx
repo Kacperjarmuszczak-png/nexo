@@ -25,7 +25,7 @@ export const LIQUID_COLORS = ['rgba(255,255,255,0.25)', 'rgba(255,255,255,0.05)'
  * mają to samo rozmycie i tę samą jasność. Nie nadpisuj tint/blur w pojedynczych miejscach.
  */
 // Web 3 px (14.12.2026, „ma być takie jak na propozycjach” – szkło jest soczewką, wcześniej 10); natywnie jak dotąd.
-// Na webie i tak rządzi zmienna `--nexo-glass-blur` z „Liquid Glass” (`glassPrefs`).
+// Na webie i tak rządzi zmienna `--nexo-glass-blur` z „Liquid Glass” (`glassPrefs`: Przezroczyste 3 px, Przyciemnione 10 px).
 export const GLASS_BLUR = Platform.OS === 'web' ? 3 : 20;
 /** Wewnętrzne bliki szkła (web, CSS box-shadow inset). */
 const LIQUID_INSET = 'inset 0 2px 3px rgba(255,255,255,0.6), inset 0 -2px 4px rgba(0,0,0,0.2), inset 0 0 12px rgba(255,255,255,0.15)';
@@ -47,7 +47,8 @@ export function GlassTint({ tint = LIGHT_TINT }: { tint?: string }) {
     return (
       <>
         <RefractRim />
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(135deg, ${LIQUID_COLORS[0]} 0%, ${LIQUID_COLORS[1]} 100%)`, borderRadius: 'inherit' } as object]} />
+        {/* „Przyciemnione” z „Liquid Glass” (`--nexo-glass-dim`, przy „Przezroczyste” przezroczyste) pod ukośnym gradientem bieli */}
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(135deg, ${LIQUID_COLORS[0]} 0%, ${LIQUID_COLORS[1]} 100%), linear-gradient(var(--nexo-glass-dim, transparent), var(--nexo-glass-dim, transparent))`, borderRadius: 'inherit' } as object]} />
       </>
     );
   }

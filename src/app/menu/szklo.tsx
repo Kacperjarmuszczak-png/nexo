@@ -1,37 +1,40 @@
-import { Image, Platform, View } from 'react-native';
-import { Button } from '../../components/Button';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Image, Platform, Pressable, View } from 'react-native';
 import { GlassCard } from '../../components/GlassCard';
 import { Icon } from '../../components/Icon';
-import { Slider } from '../../components/Slider';
 import { T } from '../../components/Text';
-import { Chip, Screen, ToggleRow } from '../../components/ui';
-import { GLASS_DEFAULTS, GLASS_LIMITS, GLASS_PRESETS, setGlassPrefs, useGlassPrefs, type GlassPrefs } from '../../lib/glassPrefs';
+import { Screen } from '../../components/ui';
+import { setGlassMode, useGlassPrefs, type GlassMode } from '../../lib/glassPrefs';
 import { colors, font, radius, space } from '../../theme/tokens';
 import { t } from '../../i18n';
 
 const PHOTO = require('../../../assets/people/szymon/01.jpg');
 const WEB = Platform.OS === 'web';
-
-type Num = 'blur' | 'band' | 'force' | 'chroma';
-const ROWS: { key: Num; label: string; hint: string; show: (v: number) => string; real?: boolean }[] = [
-  { key: 'blur', label: 'Rozmycie środka', hint: 'Jak mocno szkło rozmywa to, co pod nim', show: (v) => `${v} px` },
-  { key: 'band', label: 'Szerokość brzegu', hint: 'Pas przy krawędzi, w którym tło się zagina', show: (v) => `${v} px`, real: true },
-  { key: 'force', label: 'Siła załamania', hint: 'Jak daleko zagina się obraz przy brzegu', show: (v) => v.toFixed(1), real: true },
-  { key: 'chroma', label: 'Tęcza przy brzegu', hint: 'Rozszczepienie kolorów jak w pryzmacie', show: (v) => v.toFixed(2), real: true },
+const OPTIONS: { mode: GlassMode; label: string }[] = [
+  { mode: 'clear', label: 'Przezroczyste' },
+  { mode: 'tinted', label: 'Przyciemnione' },
 ];
-
-const same = (a: GlassPrefs, b: GlassPrefs) => a.real === b.real && a.blur === b.blur && a.band === b.band && a.force === b.force && a.chroma === b.chroma;
+const TRACK_H = 44;
+const PAD = 3;
 
 /**
- * Ty → „Liquid Glass” (14.12.2026, prośba właściciela: suwaki z podglądu „Nexo – prawdziwe szkło” jako własna personalizacja,
- * kafelek `szklo` do dodania do wyspy). Zmiana od razu w całej aplikacji, zapis na tym urządzeniu (`src/lib/glassPrefs.ts`).
+ * Ty → „Liquid Glass” (15.12.2026, prośba właściciela „jedno stałe Liquid Glass bez możliwości konfiguracji, tylko suwak tak jak
+ * jest w iPhone”; wcześniej zestawy i 4 suwaki): podgląd szkła nad zdjęciem i jeden przełącznik Przezroczyste / Przyciemnione
+ * z przesuwanym kciukiem, jak w iOS (Ekran i jasność → Liquid Glass). Zmiana od razu w całej aplikacji (`src/lib/glassPrefs.ts`).
  */
 export default function GlassSettings() {
   const g = useGlassPrefs();
+  const [w, setW] = useState(0);
+  const x = useRef(new Animated.Value(g.mode === 'tinted' ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(x, { toValue: g.mode === 'tinted' ? 1 : 0, useNativeDriver: false, speed: 18, bounciness: 6 }).start();
+  }, [g.mode, x]);
+  const half = Math.max(0, (w - PAD * 2) / 2);
+
   return (
     <Screen header="Liquid Glass">
-      {/* podgląd: szkło nad zdjęciem – załamanie widać na brzegach pigułki i karty */}
-      <View style={{ height: 220, borderRadius: radius.lg, overflow: 'hidden' }}>
+      {/* podgląd: szkło nad zdjęciem – widać różnicę między Przezroczystym a Przyciemnionym */}
+      <View style={{ height: 240, borderRadius: radius.lg, overflow: 'hidden' }}>
         <Image source={PHOTO} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" accessibilityIgnoresInvertColors />
         <View style={{ flex: 1, justifyContent: 'space-between', padding: space.md }}>
           <GlassCard padded={false} style={{ alignSelf: 'center', borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: space.sm, flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
@@ -40,40 +43,49 @@ export default function GlassSettings() {
           </GlassCard>
           <GlassCard style={{ gap: 2 }}>
             <T style={{ fontFamily: font.bold }}>{t('Tak wygląda szkło w Nexo')}</T>
-            <T variant="small">{t('Przesuń suwaki – zmiana od razu w całej aplikacji.')}</T>
+            <T variant="small">{t(g.mode === 'tinted' ? 'Ciemniejsze szkło – napisy czytelniejsze.' : 'Przezroczyste szkło – widać, co jest pod spodem.')}</T>
           </GlassCard>
         </View>
       </View>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {GLASS_PRESETS.map((s) => <Chip key={s.name} small label={t(s.name)} selected={same(g, s.prefs)} onPress={() => setGlassPrefs(s.prefs)} />)}
-      </View>
-
-      <GlassCard style={{ gap: space.md }}>
-        <ToggleRow
-          label={t('Prawdziwe szkło')}
-          description={WEB ? t('Załamanie światła i tęcza przy brzegu') : t('Załamanie przy brzegu działa w wersji w przeglądarce')}
-          value={g.real}
-          disabled={!WEB}
-          onChange={(real) => setGlassPrefs({ real })}
-        />
-        {ROWS.map((r) => {
-          const off = (r.real && !g.real) || !WEB;
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Liquid Glass"
+        onLayout={(e) => setW(e.nativeEvent.layout.width)}
+        style={{ height: TRACK_H, borderRadius: TRACK_H / 2, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', flexDirection: 'row' }}
+      >
+        {w > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute', top: PAD - 1, left: PAD - 1, width: half, height: TRACK_H - PAD * 2,
+              borderRadius: (TRACK_H - PAD * 2) / 2, backgroundColor: 'rgba(255,255,255,0.92)',
+              transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, half] }) }],
+            }}
+          />
+        ) : null}
+        {OPTIONS.map((o) => {
+          const on = g.mode === o.mode;
           return (
-            <View key={r.key} style={{ gap: 2, opacity: off ? 0.45 : 1 }} pointerEvents={off ? 'none' : 'auto'}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <T style={{ fontFamily: font.bold }}>{t(r.label)}</T>
-                <T style={{ color: colors.textMuted }}>{r.show(g[r.key])}</T>
-              </View>
-              <T variant="small">{t(r.hint)}</T>
-              <Slider label={t(r.label)} value={g[r.key]} {...GLASS_LIMITS[r.key]} onChange={(v) => setGlassPrefs({ [r.key]: v })} />
-            </View>
+            <Pressable
+              key={o.mode}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={t(o.label)}
+              onPress={() => setGlassMode(o.mode)}
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <T style={{ fontFamily: font.bold, color: on ? '#2a0717' : colors.text }}>{t(o.label)}</T>
+            </Pressable>
           );
         })}
-      </GlassCard>
+      </View>
 
-      <Button title={t('Przywróć domyślne')} variant="secondary" disabled={same(g, GLASS_DEFAULTS)} onPress={() => setGlassPrefs(GLASS_DEFAULTS)} />
-      <T variant="small" style={{ textAlign: 'center' }}>{t('Ustawienie zapisuje się na tym urządzeniu.')}</T>
+      <T variant="small" style={{ textAlign: 'center' }}>
+        {WEB
+          ? t('Jak w iPhonie: przezroczyste szkło pokazuje więcej tła, przyciemnione jest czytelniejsze. Zapisuje się na tym urządzeniu.')
+          : t('Załamanie światła przy brzegu działa w wersji w przeglądarce.')}
+      </T>
     </Screen>
   );
 }

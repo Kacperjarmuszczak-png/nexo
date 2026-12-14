@@ -451,13 +451,13 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   wszystko, co zachodzi na szkło (`collectPainters` co ≤ 30 klatek, po ruchu co 6; też warstwy z `pointer-events: none`, z przezroczystością rodziców), pomija znane
   (zdjęcia ze sceny i ich tło CSS, `data-refract-grad`, tło `GlowBackground` z `data-refract-bg`) i to, co jest dalej w dokumencie (rysuje się nad szkłem). Gdy nie wiadomo,
   co pod szkłem – zamiast zginać zgadywany obraz, WebGL dokłada same bliki na krawędzi.
-  Domyślne rozmycie środka 3 px (było 10; `GLASS_BLUR` na webie 3), zapis ustawień pod nowym kluczem `nexo-szklo-v2` (dawne wracają raz do domyślnych).
+  Domyślne rozmycie środka 3 px (było 10; `GLASS_BLUR` na webie 3), (od 15.12.2026 stałe – „Jedno stałe Liquid Glass” niżej).
   Ekran z własnym tłem podaje je przez `setRefractBackdrop` (start ze szklaną kulą). Nowe tło pod szkłem, którego tu nie ma (np. kolorowy blok), da na brzegu inny kolor – dopisać do sceny. Wyspa w menu: jedna warstwa `GlassTint`. `ActionBar` ma własne szare wypełnienie, ale bliki ze wspólnego `GlassFill`.
-  **Własne „Liquid Glass” (14.12.2026, prośba właściciela – suwaki z podglądu jako personalizacja):** Ty → „Liquid Glass” (`/menu/szklo`) i kafelek `szklo` do dodania do wyspy
-  (`ISLAND_TILES`, `TILE_DEFS`, ikona `drop`). Podgląd: szkło nad zdjęciem; zestawy (Nexo, Przejrzyste, Mleczne, Mocne, Samo rozmycie), przełącznik „Prawdziwe szkło”
-  i suwaki (`Slider` w `src/components/Slider.tsx`): rozmycie środka, szerokość brzegu, siła załamania, tęcza; „Przywróć domyślne” = wartości wyżej. `src/lib/glassPrefs.ts` –
-  zapis na urządzeniu (`nexo-szklo-v2`), zmiana od razu: rozmycie przez zmienną CSS `--nexo-glass-blur` (w `webBlur` dla `GLASS_BLUR`), brzeg – `refraction.web.tsx` czyta
-  ustawienia (uniformy `FORCE` / `CHROMA`, `glassVersion` w kluczu rysowania). W aplikacji natywnej suwaki nieaktywne (załamanie tylko na webie).
+  **Jedno stałe „Liquid Glass” (15.12.2026, prośba właściciela „bez możliwości konfiguracji, tylko suwak tak jak jest w iPhone”; zastąpiło zestawy i 4 suwaki z 14.12.2026):**
+  Ty → „Liquid Glass” (`/menu/szklo`, kafelek `szklo` do wyspy, ikona `drop`): podgląd szkła nad zdjęciem i jeden przełącznik z przesuwanym kciukiem
+  Przezroczyste / Przyciemnione (jak iOS: Ekran i jasność → Liquid Glass). Stałe: brzeg 15 px, siła 2,0, tęcza 0,20, prawdziwe szkło zawsze włączone.
+  Przezroczyste – rozmycie 3 px; Przyciemnione – 10 px i ciemna warstwa `rgba(18,6,13,0.38)` w `GlassTint` (zmienna CSS `--nexo-glass-dim`). `src/lib/glassPrefs.ts`
+  (`setGlassMode`, zapis `nexo-szklo-v3` na urządzeniu), rozmycie przez `--nexo-glass-blur`. `Slider.tsx` usunięty. Natywnie – tylko napis, że załamanie działa w przeglądarce.
 
 ## Panel
 

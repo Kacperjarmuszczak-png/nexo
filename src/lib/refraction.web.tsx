@@ -20,7 +20,7 @@ type Paint = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 type Item = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; key: string; lens: boolean; probed: number; probeKey: string };
 
 /** Szerokość załamanego paska przy brzegu (px CSS), najwyżej taka część krótszego boku. */
-/** Szerokość brzegu, siła i rozszczepienie – z „Liquid Glass” (`glassPrefs`, domyślnie wybór właściciela z podglądu). */
+/** Szerokość brzegu, siła i rozszczepienie – stałe z `glassPrefs` (jedno „Liquid Glass”, 15.12.2026). */
 const BAND_PART = 0.25;
 /** Zdjęcia mniejsze niż to pole (px²) pomijamy – kółka z avatarami, miniatury. */
 const MIN_IMAGE_AREA = 20000;

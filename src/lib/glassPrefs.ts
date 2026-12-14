@@ -2,73 +2,52 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 /**
- * Własne „Liquid Glass” (14.12.2026, prośba właściciela: „zostaw te opcje dla własnej personalizacji w zakładce Liquid Glass możliwej
- * do dodania do wyspy”). Suwaki z artefaktu „Nexo – prawdziwe szkło, podgląd i projekt”: rozmycie środka, szerokość brzegu, siła
- * załamania, rozszczepienie kolorów i włącznik prawdziwego szkła. Zapis na tym urządzeniu (`nexo-szklo`), tylko web
- * (rozmycie – zmienna CSS `--nexo-glass-blur`, brzeg – `refraction.web.tsx`). Domyślne = wybór właściciela.
+ * Jedno stałe „Liquid Glass” (15.12.2026, prośba właściciela: „zrób jedno stałe Liquid Glass bez możliwości konfiguracji, tylko suwak
+ * tak jak jest w iPhone”) – zastąpiło suwaki i zestawy z 14.12.2026. Jak w iOS (Ekran i jasność → Liquid Glass) jest tylko wybór
+ * Przezroczyste / Przyciemnione. Reszta stała: brzeg 15 px, siła załamania 2,0, tęcza 0,20 (wybór właściciela z podglądu).
+ * Przezroczyste – rozmycie środka 3 px; Przyciemnione – 10 px i ciemniejsze szkło (lepiej czytać napisy).
+ * Zapis na tym urządzeniu (`nexo-szklo-v3`), tylko web (rozmycie – zmienna CSS `--nexo-glass-blur`, przyciemnienie – `--nexo-glass-dim`).
  */
-export interface GlassPrefs { real: boolean; blur: number; band: number; force: number; chroma: number }
+export type GlassMode = 'clear' | 'tinted';
 
-// Rozmycie środka 3 px (14.12.2026, ze zrzutu właściciela – „ma być takie jak na propozycjach”, było 10): całe szkło jest soczewką,
-// przez środek widać tło jak przez taflę, a nie mleczną szybę.
-export const GLASS_DEFAULTS: GlassPrefs = { real: true, blur: 3, band: 15, force: 2.0, chroma: 0.2 };
+export interface GlassPrefs { mode: GlassMode; real: boolean; blur: number; band: number; force: number; chroma: number; dim: number }
 
-export const GLASS_LIMITS = {
-  blur: { min: 0, max: 24, step: 1 },
-  band: { min: 6, max: 32, step: 1 },
-  force: { min: 0.5, max: 4, step: 0.1 },
-  chroma: { min: 0, max: 0.6, step: 0.02 },
-} as const;
+const FIXED = { real: true, band: 15, force: 2.0, chroma: 0.2 };
+const MODES: Record<GlassMode, { blur: number; dim: number }> = {
+  clear: { blur: 3, dim: 0 },
+  tinted: { blur: 10, dim: 0.38 },
+};
 
-/** Gotowe zestawy – nazwy tłumaczone przy wyświetlaniu. */
-export const GLASS_PRESETS: { name: string; prefs: GlassPrefs }[] = [
-  { name: 'Nexo', prefs: GLASS_DEFAULTS },
-  { name: 'Przejrzyste', prefs: { real: true, blur: 0, band: 18, force: 2.6, chroma: 0.3 } },
-  { name: 'Mleczne', prefs: { real: true, blur: 20, band: 12, force: 1.5, chroma: 0.12 } },
-  { name: 'Mocne', prefs: { real: true, blur: 6, band: 24, force: 3.2, chroma: 0.44 } },
-  { name: 'Samo rozmycie', prefs: { real: false, blur: 20, band: 15, force: 2.0, chroma: 0.2 } },
-];
-
-// v2 (14.12.2026): nowe szkło – dawne ustawienia (z rozmyciem 10 px) wracają raz do domyślnych
-const KEY = 'nexo-szklo-v2';
+const KEY = 'nexo-szklo-v3';
 const subs = new Set<(p: GlassPrefs) => void>();
 
-function clamp(v: unknown, k: keyof typeof GLASS_LIMITS): number {
-  const n = typeof v === 'number' && Number.isFinite(v) ? v : GLASS_DEFAULTS[k];
-  return Math.min(GLASS_LIMITS[k].max, Math.max(GLASS_LIMITS[k].min, n));
-}
-
-/** Czyści dowolne dane (z pamięci urządzenia). */
-export function cleanGlass(raw: unknown): GlassPrefs {
-  const r = raw && typeof raw === 'object' ? (raw as Partial<Record<keyof GlassPrefs, unknown>>) : {};
-  return {
-    real: typeof r.real === 'boolean' ? r.real : GLASS_DEFAULTS.real,
-    blur: clamp(r.blur, 'blur'), band: clamp(r.band, 'band'), force: clamp(r.force, 'force'), chroma: clamp(r.chroma, 'chroma'),
-  };
-}
+const build = (mode: GlassMode): GlassPrefs => ({ mode, ...FIXED, ...MODES[mode] });
 
 function load(): GlassPrefs {
-  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return GLASS_DEFAULTS;
-  try { return cleanGlass(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return GLASS_DEFAULTS; }
+  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return build('clear');
+  try { return build(localStorage.getItem(KEY) === 'tinted' ? 'tinted' : 'clear'); } catch { return build('clear'); }
 }
 
 let current = load();
-/** Rośnie przy każdej zmianie – szkła rysują brzeg od nowa. */
+/** Rośnie przy każdej zmianie – szkła rysują się od nowa. */
 let version = 0;
 
 function apply() {
-  if (Platform.OS === 'web' && typeof document !== 'undefined') document.documentElement.style.setProperty('--nexo-glass-blur', `${current.blur}px`);
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const s = document.documentElement.style;
+  s.setProperty('--nexo-glass-blur', `${current.blur}px`);
+  s.setProperty('--nexo-glass-dim', `rgba(18,6,13,${current.dim})`);
 }
 apply();
 
 export function glassPrefs(): GlassPrefs { return current; }
 export function glassVersion(): number { return version; }
 
-export function setGlassPrefs(next: Partial<GlassPrefs>) {
-  current = cleanGlass({ ...current, ...next });
+export function setGlassMode(mode: GlassMode) {
+  current = build(mode);
   version += 1;
   apply();
-  try { if (Platform.OS === 'web') localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* bez pamięci – tylko do odświeżenia */ }
+  try { if (Platform.OS === 'web') localStorage.setItem(KEY, mode); } catch { /* bez pamięci – tylko do odświeżenia */ }
   subs.forEach((f) => f(current));
 }
 
