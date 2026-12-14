@@ -23,6 +23,7 @@ export default function Login() {
   // Zamknięte testy: przy zamkniętej rejestracji konto tylko z kodem dostępu (link z kodem wpisuje go sam).
   const [open, setOpen] = useState<boolean | null>(null);
   const [access, setAccess] = useState(kod ?? '');
+  useEffect(() => { if (kod) setAccess(kod); }, [kod]);
   const accessValid = access.replace(/[^a-z0-9]/gi, '').replace(/^(nexo)?dost/i, '').length === 8;
   useEffect(() => {
     if (!login) api.registrationOpen().then(setOpen).catch(() => setOpen(false));
@@ -45,7 +46,13 @@ export default function Login() {
     const newCode = await api.createAccount(open ? undefined : access.trim());
     router.replace({ pathname: '/auth/code', params: { code: newCode } });
   });
+  // Kod testerów (DOST-…) wpisany w logowanie (14.12.2026 – tester łapał przez to blokadę 15 min): od razu do zakładania konta z tym kodem.
+  const testerCode = /^(NEXO)?DOST[A-Z0-9]{8}$/.test(code.toUpperCase().replace(/[^A-Z0-9]/g, ''));
   const signIn = () => run(async () => {
+    if (testerCode) {
+      router.replace({ pathname: '/auth/login', params: { kod: code.trim() } });
+      return;
+    }
     await api.signInWithCode(code.trim());
     router.replace(routeFor(await refresh()));
   });
@@ -94,15 +101,16 @@ export default function Login() {
   return (
     <Screen
       header={t('Logowanie')}
-      footer={<><Button title={t('Zaloguj')} onPress={signIn} loading={busy} disabled={!valid} /><Button title={t('Wróć')} variant="ghost" onPress={() => router.back()} /></>}
+      footer={<><Button title={testerCode ? t('Załóż konto') : t('Zaloguj')} onPress={signIn} loading={busy} disabled={!valid && !testerCode} /><Button title={t('Wróć')} variant="ghost" onPress={() => router.back()} /></>}
     >
       <Eyebrow>{t('Kod konta')}</Eyebrow>
       <T variant="title" accessibilityRole="header">{t('Witaj ponownie.')}</T>
       <T variant="muted">{t('Wpisz osobisty kod, który dostałeś/aś przy zakładaniu konta.')}</T>
       <Field
         label={t('Kod konta')} value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} autoComplete="password"
-        placeholder="NEXO-XXXX-XXXX-XXXX" maxLength={24} onSubmitEditing={() => valid && signIn()}
+        placeholder="NEXO-XXXX-XXXX-XXXX" maxLength={24} onSubmitEditing={() => (valid || testerCode) && signIn()}
       />
+      {testerCode ? <T variant="muted">{t('To kod testerów (DOST-…) – nim zakładasz nowe konto. Wybierz „Zaczynamy” i wpisz go tam.')}</T> : null}
       <ErrorText>{error}</ErrorText>
       {passkey ? <Button title={t('Wejdź kluczem dostępu')} variant="secondary" onPress={withPasskey} disabled={busy} /> : null}
       {passkey ? <T variant="small">{t('Działa, jeśli klucz dostępu dodano w Ustawieniach (Face ID, odcisk palca albo blokada ekranu).')}</T> : null}

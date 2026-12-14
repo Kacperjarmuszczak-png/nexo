@@ -65,6 +65,8 @@ describe('konto i logowanie kodem', () => {
   it('po 8 błędnych kodach adres jest blokowany', async () => {
     for (let i = 0; i < 8; i++) await call('POST', '/api/konto/wejdz', { body: { code: 'zly' }, ip: '9.9.9.9' });
     expect((await call('POST', '/api/konto/wejdz', { body: { code: 'zly' }, ip: '9.9.9.9' })).data.blad).toBe('NEXO_LIMIT');
+    // kod testerów wpisany w logowanie: podpowiedź zamiast blokady, nawet na zablokowanym adresie
+    expect((await call('POST', '/api/konto/wejdz', { body: { code: 'NEXO-DOST-AB2C-DE3F' }, ip: '9.9.9.9' })).data.blad).toBe('NEXO_ACCESS_ON_LOGIN');
   });
 
   it('nowy kod unieważnia stary i inne sesje', async () => {

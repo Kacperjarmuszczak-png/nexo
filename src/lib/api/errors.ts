@@ -30,6 +30,7 @@ const MESSAGES: Record<string, string> = {
   NEXO_SIGNUP_LIMIT: 'Dużo zapisów naraz – spróbuj ponownie za kilka minut.',
   NEXO_NOT_MODERATOR: 'Ten panel jest tylko dla moderatorów.',
   NEXO_NOT_FOUND: 'Nie znaleziono tego wpisu – odśwież listę.',
+  NEXO_ACCESS_ON_LOGIN: 'To kod testerów (DOST-…) – nim zakładasz nowe konto. Wybierz „Zaczynamy” i wpisz go tam.',
   NEXO_INVALID_CODE: 'Nie znamy takiego kodu. Sprawdź, czy przepisujesz go dokładnie (np. NEXO-ABCD-EFGH-JKMN).',
   NEXO_PASSKEY_INVALID: 'Ten klucz dostępu nie zadziałał. Spróbuj jeszcze raz albo zaloguj się kodem konta.',
   NEXO_PASSKEY_EXPIRED: 'Minęło za dużo czasu – spróbuj jeszcze raz.',

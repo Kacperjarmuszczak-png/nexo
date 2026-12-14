@@ -27,6 +27,7 @@ export const ERRORS: Record<string, string> = {
   'Dużo zapisów naraz – spróbuj ponownie za kilka minut.': 'Hay muchas inscripciones a la vez: inténtalo de nuevo en unos minutos.',
   'Ten panel jest tylko dla moderatorów.': 'Este panel es solo para moderadores.',
   'Nie znaleziono tego wpisu – odśwież listę.': 'No se ha encontrado esta entrada: actualiza la lista.',
+  'To kod testerów (DOST-…) – nim zakładasz nowe konto. Wybierz „Zaczynamy” i wpisz go tam.': 'Es el código de testers (DOST-…): sirve para crear una cuenta nueva. Elige «Empezar» e introdúcelo allí.',
   'Nie znamy takiego kodu. Sprawdź, czy przepisujesz go dokładnie (np. NEXO-ABCD-EFGH-JKMN).': 'No conocemos ese código. Comprueba que lo escribes exactamente (p. ej., NEXO-ABCD-EFGH-JKMN).',
   'Za dużo prób. Odczekaj 15 minut i spróbuj ponownie.': 'Demasiados intentos. Espera 15 minutos y vuelve a intentarlo.',
   'Zaloguj się ponownie.': 'Vuelve a iniciar sesión.',

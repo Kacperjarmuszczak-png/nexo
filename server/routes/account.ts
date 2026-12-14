@@ -88,8 +88,10 @@ route('POST', '/api/konto/nowe', async (ctx) => {
 route('POST', '/api/konto/wejdz', async (ctx) => {
   const db = ctx.env.DB;
   const ip = clientIp(ctx.request);
-  if (await tooMany(db, ip, 'logowanie', 8, 900, ctx.now)) fail('NEXO_LIMIT', 429);
   const { code } = await body<{ code?: string }>(ctx.request);
+  // kod testerów (DOST-…) to nie kod konta – nie liczy się jako zła próba i nie trafia na blokadę (14.12.2026)
+  if (normalizeAccessCode(String(code ?? ''))) fail('NEXO_ACCESS_ON_LOGIN', 400);
+  if (await tooMany(db, ip, 'logowanie', 8, 900, ctx.now)) fail('NEXO_LIMIT', 429);
   const norm = normalizeCode(String(code ?? ''));
   const user = norm ? await db.prepare('SELECT id FROM profiles WHERE code_hash = ?').bind(await codeHash(ctx, norm)).first<{ id: string }>() : null;
   if (!user) {
