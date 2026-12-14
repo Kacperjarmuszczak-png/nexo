@@ -24,9 +24,6 @@ import { reducedMotion } from '../../lib/motion';
 import { holdStart } from '../../lib/startup';
 import { MICRO, colors, font, space } from '../../theme/tokens';
 import { t } from '../../i18n';
-import { useDesktop } from '../../lib/desktop';
-/** Szerokość kolumny z kartą na laptopie (jak telefon). */
-const DESKTOP_CARD_W = 440;
 
 /**
  * 5. Odkrywaj – karta osoby z procentem dopasowania. Decyzja przyciskami „Pomiń” / „Tak”.
@@ -69,8 +66,7 @@ export default function Discover() {
   const [checking, setChecking] = useState(false);
   const [round, setRound] = useState(0);
   const insets = useSafeAreaInsets();
-  const { height, width } = useWindowDimensions();
-  const desktop = useDesktop();
+  const { height } = useWindowDimensions();
   // 0 – samo zdjęcie, 1 – komunikat „przesuń jeszcze raz”, 2 – informacje pod zdjęciem.
   const [stage, setStage] = useState<0 | 1 | 2>(0);
   const open = useSharedValue(0);
@@ -245,8 +241,6 @@ export default function Discover() {
 
   return (
     <Screen header="Odkrywaj" bleed>
-      {/* Laptop (opcja C, 14.12.2026): karta jako kolumna szerokości telefonu na środku, obok okna – nie zdjęcie na cały ekran. */}
-      <View pointerEvents="box-none" style={desktop ? [styles.column, { left: (width - DESKTOP_CARD_W) / 2 }] : StyleSheet.absoluteFill}>
       {cards === null ? null : card ? (
         layers.map((c) => {
           const top = c === card;
@@ -306,7 +300,6 @@ export default function Discover() {
           <ActionBar onNo={() => decide('left')} onYes={() => decide('right')} onUndo={undo} canUndo={!!lastCard} />
         </View>
       ) : null}
-      </View>
 
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, curtain]}>
         <GlowBackground />
@@ -328,7 +321,6 @@ const HANDLE_H = 22;
 
 const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', gap: space.lg, paddingHorizontal: space.xl },
-  column: { position: 'absolute', top: 0, bottom: 0, width: DESKTOP_CARD_W, overflow: 'hidden' },
   tag: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
   tagText: { fontFamily: font.semibold, fontSize: 13, lineHeight: 18, color: colors.text },
   handleWrap: { position: 'absolute', left: 0, right: 0, height: HANDLE_H, alignItems: 'center', justifyContent: 'flex-end', gap: 4 },

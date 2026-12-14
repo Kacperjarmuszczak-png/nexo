@@ -109,5 +109,4 @@ export const ISLAND: Record<string, string> = {
   'Rozmowy': 'Conversaciones',
   'pisze…': 'escribiendo…',
   'Tu pojawią się rozmowy po dopasowaniu.': 'Aquí aparecerán las conversaciones tras un match.',
-  'Rozmowa · {name}': 'Conversación · {name}',
 };

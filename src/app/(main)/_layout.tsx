@@ -6,8 +6,7 @@ import { GlassCard } from '../../components/GlassCard';
 import { TabBar } from '../../components/TabBar';
 import { DesktopDock } from '../../components/desktop/DesktopDock';
 import { NowWindow } from '../../components/desktop/NowWindow';
-import { inAppWindow, useDesktop } from '../../lib/desktop';
-import { ChatWindow, PendingWindow } from '../../components/desktop/AppWindow';
+import { useDesktop } from '../../lib/desktop';
 import { T } from '../../components/Text';
 import { Footer, Screen } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -54,7 +53,7 @@ export default function MainLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgTop }}>
       <Slot />
-      {desktop ? <><NowWindow /><ChatWindow /><PendingWindow /><DesktopDock /></> : inAppWindow() ? null : <TabBar />}
+      {desktop ? <><NowWindow /><DesktopDock /></> : <TabBar />}
     </View>
   );
 }
