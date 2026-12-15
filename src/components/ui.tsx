@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type TextIn
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, MIN_TOUCH, radius, space } from '../theme/tokens';
 import { GlassCard } from './GlassCard';
-import { BackdropDim, GlowBackground } from './GlowBackground';
+import { BackdropDim, EdgeCover, GlowBackground } from './GlowBackground';
 import { LinearGradient } from './Gradient';
 import { ScreenMotion } from './ScreenMotion';
 import { HeaderPill, LARGE_ISLAND_H, type IslandAction, type IslandDate, type IslandPerson } from './HeaderPill';
@@ -126,6 +126,8 @@ export function Screen({ children, header, menu = true, footer, scroll = true, s
         </>
       ) : null}
       </ScreenMotion>
+      {/* krawędź przewijania (15.12.2026): treść chowa się pod wyspą i paskiem zakładek zamiast prześwitywać przez szkło; poza ScreenMotion – stoi przy przejściach */}
+      {scroll && !bleed && !underIsland && showHeader ? <EdgeCover top={headerTop + PILL_HEIGHT + space.xs} bottom={tabBar ? bottom - space.sm : 0} /> : null}
       {showHeader ? (
         <View pointerEvents="box-none" style={[styles.header, { top: headerTop }]}>
           <HeaderPill title={header} menu={menu} person={person} actions={actions} count={count} verified={verified} onSettings={onSettings} settingsLabel={settingsLabel} onBack={onBack} large={bigIsland} morphFrom={islandFrom} date={islandDate} progress={progress} />

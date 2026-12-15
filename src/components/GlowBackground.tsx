@@ -40,6 +40,29 @@ export function GlowBackground() {
 }
 
 /**
+ * Krawędź przewijania jak w iOS (15.12.2026, z nagrania właściciela – przewijana treść „Ty” wchodziła pod godzinę i wyspę i prześwitywała
+ * przez pigułkę i pasek zakładek): nad treścią kopia tego samego tła, kryjąca u góry do `top` px (i u dołu od `bottom` px), dalej gaśnie na `fade` px.
+ * Treść znika pod wyspą i paskiem, a szkło ma pod sobą samo tło – `refraction.web.tsx` zna je (`refractBg`) i wie, że pasy kryją (`refractCover`).
+ * Tylko web (natywnie – nic).
+ */
+export function EdgeCover({ top, bottom = 0, fade = 28 }: { top: number; bottom?: number; fade?: number }) {
+  const colors = usePalette();
+  if (Platform.OS !== 'web' || colors.backdrop == null) return null;
+  const uri = assetUri(colors.backdrop);
+  if (!uri) return null;
+  const mask = bottom > 0
+    ? `linear-gradient(to bottom, #000 0, #000 ${top}px, transparent ${top + fade}px, transparent calc(100% - ${bottom + fade}px), #000 calc(100% - ${bottom}px), #000 100%)`
+    : `linear-gradient(to bottom, #000 0, #000 ${top}px, transparent ${top + fade}px, transparent 100%)`;
+  return (
+    <View pointerEvents="none" {...({ dataSet: { refractBg: '1', refractCover: `${top},${bottom}` } } as object)}
+      style={[StyleSheet.absoluteFill, {
+        backgroundColor: colors.backdropBase, backgroundImage: `url("${uri}")`, backgroundSize: 'cover', backgroundPosition: 'center top',
+        maskImage: mask, WebkitMaskImage: mask,
+      } as object]} />
+  );
+}
+
+/**
  * Przyciemnienie tła pod rozmową: u góry nic (osłona pod wyspą ma kolor samego tła), niżej coraz ciemniej.
  * Kolory jak w propozycji „1 · Czytelność” z artefaktu „Nexo – zmiany w wyglądzie (1–8)”.
  */

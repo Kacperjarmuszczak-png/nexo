@@ -354,12 +354,33 @@ function collectPainters(glass: DOMRect[], hosts: Element[], layers: Element[]) 
   painters = out;
 }
 
+/**
+ * Pasy kryjące (`EdgeCover`, data-refract-cover="góra,dół" w px): kopia tła nad treścią – to, co pod nimi, nie zmienia obrazu pod szkłem.
+ */
+function coverBands(vh: number): { el: Element; top: number; bottom: number }[] {
+  const out: { el: Element; top: number; bottom: number }[] = [];
+  for (const el of Array.from(document.querySelectorAll('[data-refract-cover]'))) {
+    if (!(el instanceof HTMLElement)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1) continue;
+    const [t, b] = (el.dataset.refractCover ?? '0,0').split(',').map(Number);
+    out.push({ el, top: r.top + (t || 0), bottom: (b || 0) > 0 ? r.bottom - b : vh + 1 });
+  }
+  return out;
+}
+let covers: { el: Element; top: number; bottom: number }[] = [];
+
 function lensOk(host: Element, r: DOMRect): boolean {
   for (const { el, r: o } of painters) {
     if (el.contains(host)) continue;
     // dalej w dokumencie = rysuje się nad szkłem (podświetlenie zakładki, napis) – nie zmienia tego, co pod spodem
     if (host.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) continue;
-    if (o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1) return false;
+    if (o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1) {
+      // część pod szkłem w całości pod kryjącym pasem kopii tła (dalej w dokumencie niż ta treść) – jakby jej nie było
+      const y0 = Math.max(o.top, r.top), y1 = Math.min(o.bottom, r.bottom);
+      const hidden = covers.some((c) => (el.compareDocumentPosition(c.el) & Node.DOCUMENT_POSITION_FOLLOWING) && (y1 <= c.top + 0.5 || y0 >= c.bottom - 0.5));
+      if (!hidden) return false;
+    }
   }
   return true;
 }
@@ -383,7 +404,7 @@ function frame() {
   const vw = window.innerWidth, vh = window.innerHeight;
   const prefs = glassPrefs(), ver = glassVersion();
   updateScene(vw, vh, prefs.blur);
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
   // co najwyżej co 6 klatek (i po każdej zmianie sceny / położenia szkieł) – co zachodzi na szkło
   const rects: DOMRect[] = [], hosts: Element[] = [];
   for (const it of items) if (it.canvas.parentElement) { hosts.push(it.canvas.parentElement); rects.push(it.canvas.getBoundingClientRect()); }
@@ -391,6 +412,7 @@ function frame() {
   if (frameNo - paintersAt >= 30 || (pk !== paintersKey && frameNo - paintersAt >= 6)) {
     paintersAt = frameNo; paintersKey = pk;
     collectPainters(rects, hosts, layerEls);
+    covers = coverBands(vh);
     for (const it of items) it.probed = -999;
   }
   for (const item of items) {

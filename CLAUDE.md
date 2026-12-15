@@ -468,6 +468,11 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Porównanie z nagraniem na paskach (15.12.2026, „Dalej nie jest jak na nagraniu”; stanowisko: ten sam shader nad paskami jak w wideo): wygięcie było za mocne i za szerokie –
   cała pigułka była krzywym lustrem. Teraz `force` 0,8 (było 2,0), pas `BAND_PART` 20% krótszego boku (było 35%), środek ostrego szkła powiększony ×1/0,87
   (jak na nagraniu), ciemny pierścień, biała poświata (Fresnel) i bliki przy ostrym szkle słabsze (`clear` w shaderze); Przyciemnione jak dotąd.
+  **Krawędź przewijania jak w iOS (15.12.2026, nagranie właściciela z „Ty” – „Wszystko jest nie tak”: treść wchodziła pod godzinę i wyspę, prześwitywała przez pigułkę,
+  pasek zakładek jaskrawo pomarańczowy):** `EdgeCover` (`GlowBackground.tsx`) – na przewijanych ekranach z wyspą (`Screen`, bez `underIsland`; poza `ScreenMotion`) kopia tła
+  kryjąca do dołu pigułki i (z `tabBar`) od góry paska zakładek, dalej gaśnie na 28 px (CSS `mask-image`). `data-refract-cover` mówi `refraction.web.tsx`, że treść pod pasami
+  jest niewidoczna (`coverBands` w `lensOk`), więc wyspa i pasek zostają czystą soczewką nad tłem. Nasycenie `backdrop-filter` wspólnego szkła z `--nexo-glass-sat`
+  (Przezroczyste 115%, Przyciemnione 180%). Płótno szkła do ×3 gęstości (było ×2).
 
 ## Panel
 

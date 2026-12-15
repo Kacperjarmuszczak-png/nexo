@@ -114,7 +114,9 @@ function ensureRefraction(): boolean {
 function webBlur(px: number, saturate: number, brightness: number) {
   // wspólne szkło: rozmycie z „Liquid Glass” (zmienna CSS ustawiana w `glassPrefs`, zmiana bez przerysowania)
   const blur = px === GLASS_BLUR ? `var(--nexo-glass-blur, ${px}px)` : `${px}px`;
-  const filter = `blur(${blur}) saturate(${saturate}%)${brightness !== 1 ? ` brightness(${brightness})` : ''}`;
+  // nasycenie wspólnego szkła też z „Liquid Glass” (15.12.2026: przy 180% pasek zakładek nad pomarańczowym dołem tła był jaskrawo pomarańczowy)
+  const sat = px === GLASS_BLUR && saturate === 180 ? 'var(--nexo-glass-sat, 180%)' : `${saturate}%`;
+  const filter = `blur(${blur}) saturate(${sat})${brightness !== 1 ? ` brightness(${brightness})` : ''}`;
   // -webkit- (Safari) bez filtra SVG – inaczej Safari mógłby nie rozmyć wcale.
   const refract = ensureRefraction() ? ` url(#${REFRACTION_ID})` : '';
   return { backdropFilter: filter + refract, WebkitBackdropFilter: filter } as unknown as ViewStyle;
