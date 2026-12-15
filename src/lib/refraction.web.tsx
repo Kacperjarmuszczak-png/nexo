@@ -21,7 +21,7 @@ type Item = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; key: str
 
 /** Szerokość załamanego paska przy brzegu (px CSS), najwyżej taka część krótszego boku. */
 /** Szerokość brzegu, siła i rozszczepienie – stałe z `glassPrefs` (jedno „Liquid Glass”, 15.12.2026). */
-const BAND_PART = 0.25;
+const BAND_PART = 0.35;
 /** Zdjęcia mniejsze niż to pole (px²) pomijamy – kółka z avatarami, miniatury. */
 const MIN_IMAGE_AREA = 20000;
 const BACKDROP_BASE = '#3a1020';
@@ -60,11 +60,13 @@ void main(){
     return;
   }
   // całe szkło jako soczewka: środek lekko powiększony (jak gruba tafla), dalej to samo co przy brzegu
-  vec2 pz=c+rel*(1.0-0.045*lens);
+  // ostre szkło (bez rozmycia) – czyste jak tafla: prawie bez powiększenia i bez podbijania kolorów, jak „REAL GLASS” na nagraniu
+  float S=lens>0.5?mix(SAT,1.12,sharp):SAT;
+  vec2 pz=c+rel*(1.0-mix(0.045,0.02,sharp)*lens);
   if(depth>band){
     vec3 m=at(pz,sharp);
     float gm=dot(m,vec3(0.2126,0.7152,0.0722));
-    gl_FragColor=vec4(clamp(mix(vec3(gm),m,SAT),0.0,1.0)*aa,aa);
+    gl_FragColor=vec4(clamp(mix(vec3(gm),m,S),0.0,1.0)*aa,aa);
     return;
   }
   vec2 n;
@@ -90,7 +92,7 @@ void main(){
   col/=(w0+w1+w2+w3+w4);
   // to samo nasycenie co backdrop-filter środka (saturate 180%)
   float g=dot(col,vec3(0.2126,0.7152,0.0722));
-  col=max(mix(vec3(g),col,SAT),0.0);
+  col=max(mix(vec3(g),col,S),0.0);
   // grubość szkła: lekko ciemniejszy pierścień w głębi brzegu, jaśniej przy krawędzi (Fresnel)
   col*=1.0-0.14*smoothstep(0.3,0.55,e)*(1.0-smoothstep(0.6,0.85,e));
   float fres=pow(e,5.0);

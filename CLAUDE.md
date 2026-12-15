@@ -456,8 +456,12 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   **Jedno stałe „Liquid Glass” (15.12.2026, prośba właściciela „bez możliwości konfiguracji, tylko suwak tak jak jest w iPhone”; zastąpiło zestawy i 4 suwaki z 14.12.2026):**
   Ty → „Liquid Glass” (`/menu/szklo`, kafelek `szklo` do wyspy, ikona `drop`): podgląd szkła nad zdjęciem i jeden przełącznik z przesuwanym kciukiem
   Przezroczyste / Przyciemnione (jak iOS: Ekran i jasność → Liquid Glass). Stałe: brzeg 15 px, siła 2,0, tęcza 0,20, prawdziwe szkło zawsze włączone.
-  Przezroczyste – rozmycie 3 px; Przyciemnione – 10 px i ciemna warstwa `rgba(18,6,13,0.38)` w `GlassTint` (zmienna CSS `--nexo-glass-dim`). `src/lib/glassPrefs.ts`
+  Przezroczyste – rozmycie 3 px (od wieczora 0 – niżej); Przyciemnione – 10 px i ciemna warstwa `rgba(18,6,13,0.38)` w `GlassTint` (zmienna CSS `--nexo-glass-dim`). `src/lib/glassPrefs.ts`
   (`setGlassMode`, zapis `nexo-szklo-v3` na urządzeniu), rozmycie przez `--nexo-glass-blur`. `Slider.tsx` usunięty. Natywnie – tylko napis, że załamanie działa w przeglądarce.
+  **Czyste szkło jak na nagraniu (15.12.2026 wieczorem; wcześniej tego dnia próba „liquid metal” – chrom – wycofana na prośbę właściciela „zostań jednak przy Liquid Glass”):**
+  Przezroczyste: środek w WebGL bez rozmycia (`blur` 0 → `sharp` 1), prawie bez powiększenia (×1/0,98) i bez podbijania kolorów (nasycenie 1,12), szerszy pas wygięcia
+  (`band` 22 px, najwyżej 35% krótszego boku – `BAND_PART`), biała mgiełka `GlassTint` tylko 7% (`--nexo-glass-hi/-lo`). `backdrop-filter` (`css` w `MODES`) zostaje 6 px –
+  działa tylko tam, gdzie pod szkłem są napisy i listy (tryb samych blików), żeby pasek zakładek nad listą był czytelny. Przyciemnione bez zmian (10 px, 25% bieli).
 
 ## Panel
 
