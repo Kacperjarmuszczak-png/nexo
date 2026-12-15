@@ -30,7 +30,7 @@ const SATURATE = 1.8;
 
 const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FS = `precision highp float;
-uniform float FORCE;uniform float CHROMA;uniform float SAT;uniform float soft_px;uniform float lens;uniform float sharp;
+uniform float FORCE;uniform float CHROMA;uniform float SAT;uniform float soft_px;uniform float lens;uniform float sharp;uniform float metal;
 uniform sampler2D scene;uniform sampler2D soft;uniform vec4 rect;uniform vec2 view;uniform vec2 res;uniform float rad;uniform float band;uniform float dpr;
 vec2 uv(vec2 p){vec2 v=rect.xy+p;return vec2(v.x/view.x,1.0-v.y/view.y);}
 // rozmyte tło (zmniejszona scena + kilka próbek) – po wewnętrznej stronie brzegu takie jak backdrop-filter środka
@@ -46,8 +46,45 @@ void main(){
   vec2 q=abs(rel)-(c-vec2(rad));
   float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-rad;
   float depth=-d;
-  if(depth<-1.0||(lens<0.5&&depth>band)){gl_FragColor=vec4(0.0);return;}
+  if(depth<-1.0){gl_FragColor=vec4(0.0);return;}
   float aa=clamp(depth*dpr+0.5,0.0,1.0);
+  if(metal>0.5){
+    // Liquid metal (15.12.2026, nagranie właściciela „CSS gradient vs real metal”): nieprzezroczysty chrom – nie pokazuje tego,
+    // co pod spodem, tylko odbija otoczenie (tło, zdjęcia). Zaokrąglony brzeg jak rura: im bliżej krawędzi, tym dalej sięga odbicie
+    // (lustrzane, rozciągnięte), środek ciemny i dymny ze słabym odwróconym odbiciem, u góry pas światła (soft box), u dołu jasna warga.
+    float bev=min(band*1.7,min(rect.z,rect.w)*0.5);
+    float sN=clamp(1.0-max(depth,0.0)/bev,0.0,1.0);
+    float cz=sqrt(max(1.0-sN*sN,0.0));
+    vec2 mn;
+    if(q.x>0.0&&q.y>0.0) mn=normalize(q)*sign(rel); else if(q.x>q.y) mn=vec2(sign(rel.x),0.0); else mn=vec2(0.0,sign(rel.y));
+    float reach=36.0+0.45*min(rect.z,rect.w);
+    vec2 sp=p+mn*(reach*sN/(cz+0.22));
+    float cs=CHROMA*6.0*sN*sN;
+    vec2 tg2=vec2(-mn.y,mn.x);
+    vec3 env=vec3(softAt(sp-tg2*cs).r,softAt(sp).g,softAt(sp+tg2*cs).b);
+    env=mix(env,texture2D(scene,uv(sp)).rgb,0.35*sN);
+    float ge=dot(env,vec3(0.2126,0.7152,0.0722));
+    // chrom: kolory otoczenia przygaszone ku srebru i z mocniejszym kontrastem (jasne odbicia bieleją, ciemne czernieją)
+    env=mix(vec3(ge),env,0.6);
+    env=smoothstep(0.04,0.9,env);
+    // środek: dymna czerń z odwróconym (jak w lustrze) i rozmytym odbiciem otoczenia
+    vec3 refl=softAt(c+vec2(rel.x,-rel.y)*1.6+vec2(0.0,-rect.w*0.9));
+    vec3 body=mix(vec3(0.055,0.05,0.06),refl,0.30);
+    float yN=rel.y/(rect.w*0.5);
+    body+=vec3(0.07)*smoothstep(-1.0,-0.55,yN)*(1.0-smoothstep(-0.55,-0.05,yN));
+    vec3 col=mix(body,env*1.08,smoothstep(0.05,0.7,sN));
+    // ciemna linia między płaskim środkiem a brzegiem – grubość metalu
+    col*=1.0-0.45*smoothstep(0.02,0.18,sN)*(1.0-smoothstep(0.18,0.4,sN));
+    float up=max(-mn.y,0.0),dn=max(mn.y,0.0);
+    float box1=smoothstep(0.38,0.55,sN)*(1.0-smoothstep(0.72,0.88,sN))*pow(up,1.4);
+    float box2=smoothstep(0.82,0.95,sN)*pow(dn,1.1);
+    float side=smoothstep(0.5,0.8,sN)*(1.0-smoothstep(0.85,1.0,sN))*pow(abs(mn.x),2.0)*0.35;
+    col+=vec3(0.85)*box1+vec3(0.62,0.86,0.95)*box2*0.75+vec3(side);
+    col+=vec3(0.55)*smoothstep(0.94,1.0,sN);
+    gl_FragColor=vec4(clamp(col,0.0,1.0)*aa,aa);
+    return;
+  }
+  if(lens<0.5&&depth>band){gl_FragColor=vec4(0.0);return;}
   if(lens<0.5){
     // nie wiemy, co jest pod szkłem – same bliki na grubej krawędzi, bez zgadywanego obrazu
     vec2 nn;
@@ -154,7 +191,7 @@ function setupGl(): boolean {
     c.bindTexture(c.TEXTURE_2D, c.createTexture());
     for (const [k, v] of [[c.TEXTURE_MIN_FILTER, c.LINEAR], [c.TEXTURE_MAG_FILTER, c.LINEAR], [c.TEXTURE_WRAP_S, c.CLAMP_TO_EDGE], [c.TEXTURE_WRAP_T, c.CLAMP_TO_EDGE]]) c.texParameteri(c.TEXTURE_2D, k, v);
   }
-  for (const n of ['rect', 'view', 'res', 'rad', 'band', 'dpr', 'FORCE', 'CHROMA', 'SAT', 'soft_px', 'lens', 'sharp', 'scene', 'soft']) U[n] = c.getUniformLocation(prog, n);
+  for (const n of ['rect', 'view', 'res', 'rad', 'band', 'dpr', 'FORCE', 'CHROMA', 'SAT', 'soft_px', 'lens', 'sharp', 'metal', 'scene', 'soft']) U[n] = c.getUniformLocation(prog, n);
   c.uniform1i(U.scene, 0); c.uniform1i(U.soft, 1);
   gl = c;
   return true;
@@ -399,6 +436,7 @@ function frame() {
     gl.uniform1f(U.band, Math.min(prefs.band, Math.min(w, h) * BAND_PART));
     gl.uniform1f(U.FORCE, prefs.force); gl.uniform1f(U.CHROMA, prefs.chroma);
     gl.uniform1f(U.lens, item.lens ? 1 : 0);
+    gl.uniform1f(U.metal, prefs.mode === 'metal' ? 1 : 0);
     gl.uniform1f(U.sharp, Math.min(1, Math.max(0, 1 - prefs.blur / 6)));
     gl.uniform1f(U.SAT, SATURATE); gl.uniform1f(U.soft_px, Math.max(1, prefs.blur));
     gl.uniform1f(U.dpr, dpr);
