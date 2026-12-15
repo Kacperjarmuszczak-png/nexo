@@ -458,11 +458,6 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Przezroczyste / Przyciemnione (jak iOS: Ekran i jasność → Liquid Glass). Stałe: brzeg 15 px, siła 2,0, tęcza 0,20, prawdziwe szkło zawsze włączone.
   Przezroczyste – rozmycie 3 px; Przyciemnione – 10 px i ciemna warstwa `rgba(18,6,13,0.38)` w `GlassTint` (zmienna CSS `--nexo-glass-dim`). `src/lib/glassPrefs.ts`
   (`setGlassMode`, zapis `nexo-szklo-v3` na urządzeniu), rozmycie przez `--nexo-glass-blur`. `Slider.tsx` usunięty. Natywnie – tylko napis, że załamanie działa w przeglądarce.
-  **Liquid metal (15.12.2026 po południu, nagranie właściciela „CSS gradient vs real metal” – „Dalej to nie jest ten Liquid Glass może spróbuj z liquid metal?”):**
-  przełącznik to teraz **Metal** (domyślnie) / **Szkło** (dawne przezroczyste z soczewką; „Przyciemnione” usunięte, zapis `nexo-szklo-v4`). Metal: w `refraction.web.tsx`
-  uniform `metal` – każde szkło (też w trybie samych blików) rysuje nieprzezroczysty chrom: zaokrąglony brzeg jak rura (szerokość ok. 1,7 × `BAND`) odbija lustrzanie
-  i rozciągnięte otoczenie ze sceny (przygaszone ku srebru, mocny kontrast), dymny ciemny środek ze słabym odwróconym odbiciem, ciemna linia grubości, pas światła u góry
-  (soft box), chłodna jasna warga u dołu i boczne połyski. Ukośny blik bieli `GlassTint` przez `--nexo-glass-hi/-lo` (na metalu 6%).
 
 ## Panel
 

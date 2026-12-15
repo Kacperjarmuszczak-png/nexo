@@ -48,7 +48,7 @@ export function GlassTint({ tint = LIGHT_TINT }: { tint?: string }) {
       <>
         <RefractRim />
         {/* „Przyciemnione” z „Liquid Glass” (`--nexo-glass-dim`, przy „Przezroczyste” przezroczyste) pod ukośnym gradientem bieli */}
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(135deg, var(--nexo-glass-hi, ${LIQUID_COLORS[0]}) 0%, var(--nexo-glass-lo, ${LIQUID_COLORS[1]}) 100%), linear-gradient(var(--nexo-glass-dim, transparent), var(--nexo-glass-dim, transparent))`, borderRadius: 'inherit' } as object]} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(135deg, ${LIQUID_COLORS[0]} 0%, ${LIQUID_COLORS[1]} 100%), linear-gradient(var(--nexo-glass-dim, transparent), var(--nexo-glass-dim, transparent))`, borderRadius: 'inherit' } as object]} />
       </>
     );
   }
