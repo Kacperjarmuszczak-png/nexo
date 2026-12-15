@@ -49,38 +49,44 @@ void main(){
   if(depth<-1.0){gl_FragColor=vec4(0.0);return;}
   float aa=clamp(depth*dpr+0.5,0.0,1.0);
   if(metal>0.5){
-    // Liquid metal (15.12.2026, nagranie właściciela „CSS gradient vs real metal”): nieprzezroczysty chrom – nie pokazuje tego,
-    // co pod spodem, tylko odbija otoczenie (tło, zdjęcia). Zaokrąglony brzeg jak rura: im bliżej krawędzi, tym dalej sięga odbicie
-    // (lustrzane, rozciągnięte), środek ciemny i dymny ze słabym odwróconym odbiciem, u góry pas światła (soft box), u dołu jasna warga.
-    float bev=min(band*1.7,min(rect.z,rect.w)*0.5);
-    float sN=clamp(1.0-max(depth,0.0)/bev,0.0,1.0);
-    float cz=sqrt(max(1.0-sN*sN,0.0));
+    // Liquid metal (15.12.2026, nagranie właściciela „CSS gradient vs real metal” – LIVE REFLECTION · SOFT BOXES · BEVEL):
+    // element to wypukła bryła – pigułka jak walec (zaokrąglenie przez całą wysokość), duża karta z płaskim środkiem i grubym brzegiem.
+    // Normalna z profilu → kierunek odbicia R → „studio”: żywe odbicie tła (rozmyte, przyciemnione), jasny soft box u góry,
+    // ciepłe odbicie tego, co pod spodem, przy dolnym brzegu, boczne połyski. Płaski środek to przyciemnione szkło (widać tło).
+    float bev=min(min(rect.z,rect.w)*0.5,26.0);
+    float s=clamp(1.0-max(depth,0.0)/bev,0.0,1.0);
     vec2 mn;
     if(q.x>0.0&&q.y>0.0) mn=normalize(q)*sign(rel); else if(q.x>q.y) mn=vec2(sign(rel.x),0.0); else mn=vec2(0.0,sign(rel.y));
-    float reach=36.0+0.45*min(rect.z,rect.w);
-    vec2 sp=p+mn*(reach*sN/(cz+0.22));
-    float cs=CHROMA*6.0*sN*sN;
-    vec2 tg2=vec2(-mn.y,mn.x);
-    vec3 env=vec3(softAt(sp-tg2*cs).r,softAt(sp).g,softAt(sp+tg2*cs).b);
-    env=mix(env,texture2D(scene,uv(sp)).rgb,0.35*sN);
-    float ge=dot(env,vec3(0.2126,0.7152,0.0722));
-    // chrom: kolory otoczenia przygaszone ku srebru i z mocniejszym kontrastem (jasne odbicia bieleją, ciemne czernieją)
-    env=mix(vec3(ge),env,0.6);
-    env=smoothstep(0.04,0.9,env);
-    // środek: dymna czerń z odwróconym (jak w lustrze) i rozmytym odbiciem otoczenia
-    vec3 refl=softAt(c+vec2(rel.x,-rel.y)*1.6+vec2(0.0,-rect.w*0.9));
-    vec3 body=mix(vec3(0.055,0.05,0.06),refl,0.30);
-    float yN=rel.y/(rect.w*0.5);
-    body+=vec3(0.07)*smoothstep(-1.0,-0.55,yN)*(1.0-smoothstep(-0.55,-0.05,yN));
-    vec3 col=mix(body,env*1.08,smoothstep(0.05,0.7,sN));
-    // ciemna linia między płaskim środkiem a brzegiem – grubość metalu
-    col*=1.0-0.45*smoothstep(0.02,0.18,sN)*(1.0-smoothstep(0.18,0.4,sN));
+    // „ciecz”: lekkie falowanie normalnej
+    float wv=(0.035*sin(p.x*0.045+p.y*0.03)+0.02*sin(p.x*0.11-p.y*0.07))*s;
+    vec3 col3;
+    float reach=40.0+0.5*min(rect.z,rect.w);
     float up=max(-mn.y,0.0),dn=max(mn.y,0.0);
-    float box1=smoothstep(0.38,0.55,sN)*(1.0-smoothstep(0.72,0.88,sN))*pow(up,1.4);
-    float box2=smoothstep(0.82,0.95,sN)*pow(dn,1.1);
-    float side=smoothstep(0.5,0.8,sN)*(1.0-smoothstep(0.85,1.0,sN))*pow(abs(mn.x),2.0)*0.35;
-    col+=vec3(0.85)*box1+vec3(0.62,0.86,0.95)*box2*0.75+vec3(side);
-    col+=vec3(0.55)*smoothstep(0.94,1.0,sN);
+    for(int k=0;k<3;k++){
+      // każdy kolor z lekko przesuniętym profilem – cienka tęcza tam, gdzie odbicie zmienia się najszybciej
+      float sk=clamp(s*(1.0+(float(k)-1.0)*CHROMA*0.15)+wv,0.0,1.0);
+      float tilt=sk/(sqrt(max(1.0-sk*sk,0.0))+0.25);
+      vec3 live=softAt(p+mn*reach*tilt);
+      float lg=dot(live,vec3(0.2126,0.7152,0.0722));
+      live=mix(vec3(lg),live,1.2);
+      // przód odbija ciemne wnętrze pokoju, brzeg – coraz jaśniejsze otoczenie
+      vec3 e=vec3(0.03)+live*(0.3+0.5*smoothstep(0.35,0.9,sk));
+      // soft box u góry: jasny pas na górnym brzegu, cienki drugi niżej; od dołu ciepłe odbicie tła i chłodna warga
+      float box=smoothstep(0.6,0.7,sk)*(1.0-smoothstep(0.82,0.9,sk))*pow(up,1.6);
+      float box2=smoothstep(0.42,0.47,sk)*(1.0-smoothstep(0.5,0.55,sk))*pow(up,2.0)*0.35;
+      float low=smoothstep(0.66,0.9,sk)*pow(dn,1.3);
+      float side=smoothstep(0.6,0.9,sk)*pow(abs(mn.x),2.0)*0.45;
+      e+=vec3(1.0)*box+vec3(box2)+live*low*1.3+vec3(0.35,0.42,0.45)*low+vec3(side);
+      col3[k]=e[k];
+    }
+    // płaski środek dużych kart: przyciemnione szkło z tłem i szerokim miękkim połyskiem
+    float plate=1.0-smoothstep(0.0,0.12,s);
+    float yN=rel.y/max(rect.w*0.5,1.0);
+    vec3 glass=softAt(p)*0.3+vec3(0.045,0.045,0.05)+vec3(0.06)*smoothstep(-1.0,-0.4,yN)*(1.0-smoothstep(-0.4,0.3,yN));
+    vec3 col=mix(col3,glass,plate*step(25.0,bev));
+    // ciemna linia, gdzie brzeg przechodzi w płaski środek (grubość metalu), i jasna nitka na samej krawędzi
+    col*=1.0-0.35*step(25.0,bev)*smoothstep(0.0,0.08,s)*(1.0-smoothstep(0.08,0.25,s));
+    col+=vec3(0.7,0.85,0.9)*smoothstep(0.93,1.0,s)*0.6;
     gl_FragColor=vec4(clamp(col,0.0,1.0)*aa,aa);
     return;
   }

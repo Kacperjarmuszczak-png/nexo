@@ -460,9 +460,10 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   (`setGlassMode`, zapis `nexo-szklo-v3` na urządzeniu), rozmycie przez `--nexo-glass-blur`. `Slider.tsx` usunięty. Natywnie – tylko napis, że załamanie działa w przeglądarce.
   **Liquid metal (15.12.2026 po południu, nagranie właściciela „CSS gradient vs real metal” – „Dalej to nie jest ten Liquid Glass może spróbuj z liquid metal?”):**
   przełącznik to teraz **Metal** (domyślnie) / **Szkło** (dawne przezroczyste z soczewką; „Przyciemnione” usunięte, zapis `nexo-szklo-v4`). Metal: w `refraction.web.tsx`
-  uniform `metal` – każde szkło (też w trybie samych blików) rysuje nieprzezroczysty chrom: zaokrąglony brzeg jak rura (szerokość ok. 1,7 × `BAND`) odbija lustrzanie
-  i rozciągnięte otoczenie ze sceny (przygaszone ku srebru, mocny kontrast), dymny ciemny środek ze słabym odwróconym odbiciem, ciemna linia grubości, pas światła u góry
-  (soft box), chłodna jasna warga u dołu i boczne połyski. Ukośny blik bieli `GlassTint` przez `--nexo-glass-hi/-lo` (na metalu 6%).
+  uniform `metal` – każde szkło (też w trybie samych blików) rysuje wypukłą bryłę z chromu (drugie podejście tego samego dnia – „przecież to jest bardzo proste”):
+  pigułka jak walec (profil przez całą wysokość, brzeg do 26 px – duże karty mają płaski środek z przyciemnionym tłem i ciemną linią grubości), ciemny przód odbijający
+  rozmyte tło, jasny soft box na górnym brzegu (i cienki drugi niżej), od dołu ciepłe odbicie tła z chłodną wargą, boczne połyski, lekkie falowanie („ciecz”)
+  i cienka tęcza (każdy kolor z przesuniętym profilem, `CHROMA`). Uwaga: `flat` to słowo zarezerwowane w GLSL – shader się wtedy nie kompiluje i zostaje samo CSS. Ukośny blik bieli `GlassTint` przez `--nexo-glass-hi/-lo` (na metalu 6%).
 
 ## Panel
 
