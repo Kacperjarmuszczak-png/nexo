@@ -21,7 +21,7 @@ type Item = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; key: str
 
 /** Szerokość załamanego paska przy brzegu (px CSS), najwyżej taka część krótszego boku. */
 /** Szerokość brzegu, siła i rozszczepienie – stałe z `glassPrefs` (jedno „Liquid Glass”, 15.12.2026). */
-const BAND_PART = 0.35;
+const BAND_PART = 0.2;
 /** Zdjęcia mniejsze niż to pole (px²) pomijamy – kółka z avatarami, miniatury. */
 const MIN_IMAGE_AREA = 20000;
 const BACKDROP_BASE = '#3a1020';
@@ -63,7 +63,7 @@ void main(){
   // całe szkło jako soczewka: środek lekko powiększony (jak gruba tafla), dalej to samo co przy brzegu
   // ostre szkło (bez rozmycia) – czyste jak tafla: prawie bez powiększenia i bez podbijania kolorów, jak „REAL GLASS” na nagraniu
   float S=lens>0.5?mix(SAT,1.12,sharp):SAT;
-  vec2 pz=c+rel*(1.0-mix(0.045,0.02,sharp)*lens);
+  vec2 pz=c+rel*(1.0-mix(0.045,0.13,sharp)*lens);
   if(depth>band){
     vec3 m=at(pz,sharp);
     float gm=dot(m,vec3(0.2126,0.7152,0.0722));
@@ -96,14 +96,16 @@ void main(){
   float g=dot(col,vec3(0.2126,0.7152,0.0722));
   col=max(mix(vec3(g),col,S),0.0);
   // grubość szkła: lekko ciemniejszy pierścień w głębi brzegu, jaśniej przy krawędzi (Fresnel)
-  col*=1.0-0.14*smoothstep(0.3,0.55,e)*(1.0-smoothstep(0.6,0.85,e));
-  float fres=pow(e,5.0);
-  col=col*(1.0+0.25*fres)+vec3(0.07*fres);
+  // ostre szkło jak na nagraniu: prawie bez ciemnego pierścienia i białej poświaty – widać samo wygięcie obrazu
+  float clear=lens*sharp;
+  col*=1.0-mix(0.14,0.04,clear)*smoothstep(0.3,0.55,e)*(1.0-smoothstep(0.6,0.85,e));
+  float fres=pow(e,mix(5.0,9.0,clear));
+  col=col*(1.0+mix(0.25,0.08,clear)*fres)+vec3(mix(0.07,0.02,clear)*fres);
   // bliki: mocny z lewej góry, słabszy naprzeciwko (prawy dół)
   vec2 L=normalize(vec2(-0.6,-0.8));
   float s1=pow(max(dot(n,L),0.0),2.5)*pow(e,9.0);
   float s2=pow(max(dot(n,-L),0.0),2.5)*pow(e,12.0);
-  col+=vec3(s1*0.75+s2*0.3);
+  col+=vec3(s1*0.75+s2*0.3)*mix(1.0,0.4,clear);
   float a=(lens>0.5?1.0:smoothstep(0.0,0.6,e))*aa;
   gl_FragColor=vec4(clamp(col,0.0,1.0)*a,a);
 }`;

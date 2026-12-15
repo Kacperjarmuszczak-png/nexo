@@ -465,6 +465,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Ostrość na iPhonie (15.12.2026, zrzut właściciela – w szkle zdjęcie rozmazane i w pikselach, obok ostre, do tego druga linia przy ramce): scena składana
   ×`devicePixelRatio` (najwyżej ×3, do `MAX_TEXTURE_SIZE` – `sceneDpr`), rozmyta tekstura zmniejszana o tyle razy więcej; skrajny piksel płótna kryje w pełni
   (`aa` + 1,5), rozrzut widma przy brzegu `CHROMA` × 0,4 (było × 1,2 – mlecznie rozmazany brzeg).
+  Porównanie z nagraniem na paskach (15.12.2026, „Dalej nie jest jak na nagraniu”; stanowisko: ten sam shader nad paskami jak w wideo): wygięcie było za mocne i za szerokie –
+  cała pigułka była krzywym lustrem. Teraz `force` 0,8 (było 2,0), pas `BAND_PART` 20% krótszego boku (było 35%), środek ostrego szkła powiększony ×1/0,87
+  (jak na nagraniu), ciemny pierścień, biała poświata (Fresnel) i bliki przy ostrym szkle słabsze (`clear` w shaderze); Przyciemnione jak dotąd.
 
 ## Panel
 

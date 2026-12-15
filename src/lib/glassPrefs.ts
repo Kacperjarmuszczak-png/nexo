@@ -12,7 +12,7 @@ export type GlassMode = 'clear' | 'tinted';
 
 export interface GlassPrefs { mode: GlassMode; real: boolean; blur: number; css: number; band: number; force: number; chroma: number; dim: number; hi: number }
 
-const FIXED = { real: true, band: 22, force: 2.0, chroma: 0.2 };
+const FIXED = { real: true, band: 22, force: 0.8, chroma: 0.2 };
 // blur – ostrość środka w WebGL (prawdziwe szkło nad tłem i zdjęciami); css – rozmycie `backdrop-filter`, gdy pod szkłem jest coś,
 // czego scena nie zna (napisy, listy – wtedy przezroczyste szkło byłoby nieczytelne); hi/lo – biała mgiełka `GlassTint` (na nagraniu jej nie ma)
 const MODES: Record<GlassMode, { blur: number; css: number; dim: number; hi: number }> = {
