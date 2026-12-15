@@ -47,7 +47,8 @@ void main(){
   float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-rad;
   float depth=-d;
   if(depth<-1.0||(lens<0.5&&depth>band)){gl_FragColor=vec4(0.0);return;}
-  float aa=clamp(depth*dpr+0.5,0.0,1.0);
+  // pełne krycie aż do samej krawędzi (zrzut właściciela: półprzezroczysty skrajny piksel dawał drugą linię obok ramki)
+  float aa=clamp(depth*dpr+1.5,0.0,1.0);
   if(lens<0.5){
     // nie wiemy, co jest pod szkłem – same bliki na grubej krawędzi, bez zgadywanego obrazu
     vec2 nn;
@@ -83,7 +84,8 @@ void main(){
   // rozszczepienie gładkim widmem (5 próbek), nie trzema kopiami obrazu
   vec3 col=vec3(0.0);
   vec3 w0=vec3(0.95,0.08,0.0),w1=vec3(0.55,0.45,0.0),w2=vec3(0.08,0.85,0.12),w3=vec3(0.0,0.45,0.58),w4=vec3(0.0,0.08,0.95);
-  float sp=CHROMA*1.2;
+  // rozrzut widma mały (zrzut właściciela 15.12.2026: przy ±10 px brzeg był mlecznie rozmazany) – ostre wygięte linie z cienką tęczą jak na nagraniu
+  float sp=CHROMA*0.4;
   col+=w0*at(pz-n*k*(1.0-sp),sh);
   col+=w1*at(pz-n*k*(1.0-sp*0.5),sh);
   col+=w2*at(pz-n*k,sh);
@@ -198,19 +200,31 @@ function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: numb
   ctx.restore();
 }
 
+/** Gęstość sceny: jak ekran (iPhone ×3), ale tekstura nie większa niż pozwala WebGL. */
+function sceneDpr(vw: number, vh: number): number {
+  const max = (gl?.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096;
+  const want = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  return Math.max(1, Math.min(want, max / Math.max(vw, vh)));
+}
+
 /** Składa „to, co pod szkłem” – tylko gdy coś się zmieniło (rozmiar ekranu, położenie zdjęć, tło). */
 let layerEls: Element[] = [];
 
 function updateScene(vw: number, vh: number, blur: number): boolean {
   const layers = sceneLayers(vw, vh);
   layerEls = layers.map((l) => l.el);
-  const key = `${vw}x${vh}|${blur}|${backdropPaint ? 'own' : backdropImg?.complete ? 'bg' : '-'}|` + layers.map(({ id, r }) => `${id}@${r.left | 0},${r.top | 0},${r.width | 0},${r.height | 0}`).join(';');
+  const key = `${vw}x${vh}@${sceneDpr(vw, vh)}|${blur}|${backdropPaint ? 'own' : backdropImg?.complete ? 'bg' : '-'}|` + layers.map(({ id, r }) => `${id}@${r.left | 0},${r.top | 0},${r.width | 0},${r.height | 0}`).join(';');
   if (key === sceneKey && scene) return false;
   sceneKey = key;
+  // 15.12.2026 (zrzut właściciela z iPhone'a – zdjęcie w szkle rozmazane i w pikselach, obok ostre): scena w rozdzielczości ekranu
+  // (×devicePixelRatio, najwyżej ×3 i do granicy tekstury), a nie w punktach CSS – inaczej na iPhonie była 3 razy mniej ostra niż strona.
+  const sd = sceneDpr(vw, vh);
   if (!scene) scene = document.createElement('canvas');
-  if (scene.width !== vw || scene.height !== vh) { scene.width = vw; scene.height = vh; }
+  const sw = Math.round(vw * sd), sh = Math.round(vh * sd);
+  if (scene.width !== sw || scene.height !== sh) { scene.width = sw; scene.height = sh; }
   const ctx = scene.getContext('2d')!;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(sd, 0, 0, sd, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   if (backdropPaint) backdropPaint(ctx, vw, vh);
   else {
     ctx.fillStyle = BACKDROP_BASE; ctx.fillRect(0, 0, vw, vh);
@@ -229,6 +243,7 @@ function updateScene(vw: number, vh: number, blur: number): boolean {
   } catch {
     // zdjęcie z innej domeny „zabrudziło” płótno – zostaje samo tło
     sceneKey = '';
+    ctx.setTransform(sd, 0, 0, sd, 0, 0);
     ctx.fillStyle = BACKDROP_BASE; ctx.fillRect(0, 0, vw, vh);
     if (backdropImg?.complete) drawCover(ctx, backdropImg, 0, 0, vw, vh, true);
     gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, scene);
@@ -243,9 +258,11 @@ function updateScene(vw: number, vh: number, blur: number): boolean {
  * kilkukrotnie (każde zmniejszenie o połowę uśrednia piksele), w shaderze jeszcze kilka próbek – mniej więcej jak `blur()` środka.
  */
 function uploadSoft(vw: number, vh: number, blur: number) {
-  const steps = Math.max(1, Math.min(4, Math.round(Math.log2(Math.max(2, blur)))));
+  // scena jest ×sceneDpr – o tyle zmniejszeń więcej, żeby rozmycie w punktach CSS zostało takie samo
+  const extra = Math.round(Math.log2(scene!.width / vw));
+  const steps = Math.max(1, Math.min(4, Math.round(Math.log2(Math.max(2, blur))))) + Math.max(0, extra);
   let src: HTMLCanvasElement = scene!;
-  let w = vw, h = vh;
+  let w = scene!.width, h = scene!.height;
   if (!half) half = document.createElement('canvas');
   if (!softScene) softScene = document.createElement('canvas');
   for (let i = 0; i < steps; i += 1) {

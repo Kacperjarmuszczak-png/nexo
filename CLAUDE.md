@@ -462,6 +462,9 @@ został tylko do pracy lokalnej i testów – domyślnie `npx expo start` startu
   Przezroczyste: środek w WebGL bez rozmycia (`blur` 0 → `sharp` 1), prawie bez powiększenia (×1/0,98) i bez podbijania kolorów (nasycenie 1,12), szerszy pas wygięcia
   (`band` 22 px, najwyżej 35% krótszego boku – `BAND_PART`), biała mgiełka `GlassTint` tylko 7% (`--nexo-glass-hi/-lo`). `backdrop-filter` (`css` w `MODES`) zostaje 6 px –
   działa tylko tam, gdzie pod szkłem są napisy i listy (tryb samych blików), żeby pasek zakładek nad listą był czytelny. Przyciemnione bez zmian (10 px, 25% bieli).
+  Ostrość na iPhonie (15.12.2026, zrzut właściciela – w szkle zdjęcie rozmazane i w pikselach, obok ostre, do tego druga linia przy ramce): scena składana
+  ×`devicePixelRatio` (najwyżej ×3, do `MAX_TEXTURE_SIZE` – `sceneDpr`), rozmyta tekstura zmniejszana o tyle razy więcej; skrajny piksel płótna kryje w pełni
+  (`aa` + 1,5), rozrzut widma przy brzegu `CHROMA` × 0,4 (było × 1,2 – mlecznie rozmazany brzeg).
 
 ## Panel
 
